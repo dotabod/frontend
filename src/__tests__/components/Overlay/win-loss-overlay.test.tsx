@@ -272,6 +272,21 @@ describe(WinLossOverlay, () => {
     )
   })
 
+  it.each(['', 'not-a-date', '2026-02-30', '2026-11-23T00:00:00.000Z'])(
+    'renders invalid saved challenge date %s without crashing or sending it to the socket',
+    (startDate) => {
+      settingsState.statsStartDate = startDate
+      render(<WinLossOverlay />)
+
+      expect(screen.getByRole('button', { name: 'Save challenge' })).toBeDisabled()
+      expect(socketState.socket.emit).toHaveBeenCalledWith(
+        'request-wl',
+        { statsDays: null, statsStartDate: null },
+        expect.any(Function),
+      )
+    },
+  )
+
   it('saves a fixed challenge start date and duration together', () => {
     render(<WinLossOverlay />)
 

@@ -12880,26 +12880,6 @@
         "severity": "error"
       }
     },
-    "18d55f5cf809e2363426c79d74704af15973b7077b2f209e9fec60e89b3d823b": {
-      "count": 1,
-      "summary": {
-        "code": "anti-slop(no-module-mocking)",
-        "file": "src/__tests__/lib/hooks/use-update-setting.test.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "vi.mock('@sentry/nextjs', () => ({",
-              "next": "captureException: vi.fn(),",
-              "previous": ""
-            },
-            "span": "vi.mock('@sentry/nextjs', () => ({\n  captureException: vi.fn(),\n}))",
-            "text": ""
-          }
-        ],
-        "message": "Replace module mocking with dependency injection through a real interface, service layer, or faithful test implementation.",
-        "severity": "error"
-      }
-    },
     "18f7e454b8a897df41113ac5914d3abccd30e17f0eb58a6d4bc3ba6744cc3d04": {
       "count": 1,
       "summary": {
@@ -42634,26 +42614,6 @@
         "severity": "error"
       }
     },
-    "548b058baf0ddef8ebdc68cdecc07b9e37c31a7ce9c7384416ec97cdf79f81c3": {
-      "count": 1,
-      "summary": {
-        "code": "vitest(require-mock-type-parameters)",
-        "file": "src/__tests__/lib/hooks/use-update-setting.test.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "captureException: vi.fn(),",
-              "next": "}))",
-              "previous": "vi.mock('@sentry/nextjs', () => ({"
-            },
-            "span": "fn",
-            "text": ""
-          }
-        ],
-        "message": "Missing type parameters on mock function call",
-        "severity": "error"
-      }
-    },
     "549373dcc051f83a7456187508cdfdc0eec9c27e8601b5590f1d29844795c0e7": {
       "count": 1,
       "summary": {
@@ -61762,26 +61722,6 @@
           }
         ],
         "message": "Extract this nested ternary operation into an independent statement.",
-        "severity": "error"
-      }
-    },
-    "7cb8037a87f2632c07dee1ae36c5e307a7713edbb21281b8a6c85578f44fbb9a": {
-      "count": 1,
-      "summary": {
-        "code": "sonarjs(no-wildcard-import)",
-        "file": "src/__tests__/lib/hooks/use-update-setting.test.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "import * as Sentry from '@sentry/nextjs'",
-              "next": "import { act, render, waitFor } from '@testing-library/react'",
-              "previous": ""
-            },
-            "span": "* as Sentry",
-            "text": ""
-          }
-        ],
-        "message": "Explicitly import the specific member needed.",
         "severity": "error"
       }
     },
@@ -81122,26 +81062,6 @@
         "severity": "error"
       }
     },
-    "a431e84253b50e111cb5c992705dfd60e839e5f6aecdebf76d48fd3fba6c2846": {
-      "count": 1,
-      "summary": {
-        "code": "eslint(sort-keys)",
-        "file": "src/lib/hooks/use-update-setting.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "Sentry.captureException(error, {",
-              "next": "tags: { feature: 'settings-mutation' },",
-              "previous": "}"
-            },
-            "span": "{\n          tags: { feature: 'settings-mutation' },\n          extra: { path: targetPath, status: response?.status },\n        }",
-            "text": ""
-          }
-        ],
-        "message": "Object keys should be sorted",
-        "severity": "error"
-      }
-    },
     "a4390a23cda5c79033a3f6bf1810b6a3ed098d2301cc3ea06d9ec1a21d089a31": {
       "count": 1,
       "summary": {
@@ -81646,26 +81566,6 @@
           }
         ],
         "message": "Invalid type used in template literal expression.",
-        "severity": "error"
-      }
-    },
-    "a4fd7f8960f68b43ce2c24bf4ae9506b82bea7f8654866947d29a9c7ddcc6f5d": {
-      "count": 1,
-      "summary": {
-        "code": "vitest(prefer-import-in-mock)",
-        "file": "src/__tests__/lib/hooks/use-update-setting.test.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "vi.mock('@sentry/nextjs', () => ({",
-              "next": "captureException: vi.fn(),",
-              "previous": ""
-            },
-            "span": "'@sentry/nextjs', () => ({\n  captureException: vi.fn(),\n})",
-            "text": ""
-          }
-        ],
-        "message": "Mocked modules must be dynamic imported.",
         "severity": "error"
       }
     },
@@ -85410,26 +85310,6 @@
           }
         ],
         "message": "Unsafe assignment of an error typed value.",
-        "severity": "error"
-      }
-    },
-    "ad4430cb32f9a2f2314fc00926f6b1511179d576526c5f520d37107574056eba": {
-      "count": 1,
-      "summary": {
-        "code": "eslint(complexity)",
-        "file": "src/components/Overlay/win-loss-overlay.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "const WinLossOverlay = () => {",
-              "next": "const userId = useSession().data?.user?.id",
-              "previous": ""
-            },
-            "span": "() => {\n  const userId = useSession().data?.user?.id\n  const {\n    data: statsDays,\n    loading: statsDaysLoading,\n    isSaving: statsDaysSaving,\n    updateSetting: updateStatsDays,\n  } = useUpdateSetting<number | null>(Settings.wlStatsDays)\n  const {\n    data: statsStartDate,\n    loading: statsStartDateLoading,\n    isSaving: statsStartDateSaving,\n    updateSetting: updateStatsStartDate,\n  } = useUpdateSetting<string | null>(Settings.wlStatsStartDate)\n  const [draftStatsDays, setDraftStatsDays] = useState<number | null>(() =>\n    typeof statsDays === 'number' && Number.isFinite(statsDays) ? statsDays : null,\n  )\n  const [draftStatsStartDate, setDraftStatsStartDate] = useState<string | null>(() =>\n    typeof statsStartDate === 'string' ? statsStartDate : null,\n  )\n  const [adjustmentLobbyType, setAdjustmentLobbyType] = useState<0 | 7>(7)\n  const [adjustmentAmount, setAdjustmentAmount] = useState<number | null>(1)\n  const [adjustmentSaving, setAdjustmentSaving] = useState(false)\n  const [adjustmentError, setAdjustmentError] = useState<string | null>(null)\n  const {\n    error: previewError,\n    loading: previewLoading,\n    refresh: refreshWinLoss,\n    wl,\n  } = useWinLoss({\n    statsDays: draftStatsDays,\n    statsStartDate: draftStatsStartDate,\n    userId: statsDaysLoading || statsStartDateLoading ? null : userId,\n  })\n\n  useEffect(() => {\n    if (typeof statsDays === 'number' && Number.isFinite(statsDays)) {\n      setDraftStatsDays(statsDays)\n      return\n    }\n\n    setDraftStatsDays(null)\n  }, [statsDays])\n\n  useEffect(() => {\n    setDraftStatsStartDate(typeof statsStartDate === 'string' ? statsStartDate : null)\n  }, [statsStartDate])\n\n  const challengeConfigured = draftStatsDays !== null && draftStatsStartDate !== null\n  const settingsSaving = statsDaysSaving || statsStartDateSaving\n\n  const saveChallenge = () => {\n    if (!challengeConfigured) {\n      return\n    }\n    updateStatsStartDate(draftStatsStartDate)\n    updateStatsDays(draftStatsDays)\n  }\n\n  const endChallenge = () => {\n    setDraftStatsDays(null)\n    setDraftStatsStartDate(null)\n    updateStatsStartDate(null)\n    updateStatsDays(null)\n  }\n\n  const validAdjustmentAmount =\n    adjustmentAmount !== null &&\n    Number.isInteger(adjustmentAmount) &&\n    adjustmentAmount >= 1 &&\n    adjustmentAmount <= 1000\n\n  const adjustWinLoss = async (won: boolean, direction: -1 | 1) => {\n    if (!validAdjustmentAmount) {\n      return\n    }\n\n    setAdjustmentSaving(true)\n    setAdjustmentError(null)\n\n    try {\n      const response = await fetch('/api/win-loss-adjustments', {\n        body: JSON.stringify({\n          delta: direction * adjustmentAmount,\n          lobbyType: adjustmentLobbyType,\n          won,\n        }),\n        headers: { 'Content-Type': 'application/json' },\n        method: 'POST',\n      })\n      if (!response.ok) {\n        throw new Error(`Win/loss adjustment failed: ${response.status}`)\n      }\n      refreshWinLoss()\n    } catch {\n      setAdjustmentError(\"Couldn't update the record. Try again.\")\n    } finally {\n      setAdjustmentSaving(false)\n    }\n  }\n\n  const adjustmentTypeLabel = adjustmentLobbyType === 7 ? 'ranked' : 'unranked'\n  const adjustmentRecordType = adjustmentLobbyType === 7 ? 'R' : 'U'\n  const adjustmentRecord = wl?.records.find((record) => record.type === adjustmentRecordType)\n  const canRemoveWin = validAdjustmentAmount && adjustmentAmount <= (adjustmentRecord?.win ?? 0)\n  const canRemoveLoss = validAdjustmentAmount && adjustmentAmount <= (adjustmentRecord?.lose ?? 0)\n\n  return (\n    <Card title='Win/loss'>\n      <div className='subtitle'>\n        Show your win/loss record in the overlay and !wl. Turning this off disables both.\n      </div>\n\n      <div className='py-4'>\n        <TierSwitch settingKey={Settings.commandWL} label='Show win/loss' />\n      </div>\n\n      <div className='mb-6 max-w-md'>\n        <div className='mb-1 text-sm font-medium'>Challenge window</div>\n        <p aria-live='polite' className='mb-3 text-sm text-gray-400'>\n          {challengeConfigured\n            ? `Counts matches from ${draftStatsStartDate} until ${getChallengeEndDate(draftStatsStartDate, draftStatsDays)}. It ends automatically and returns to per-stream stats.`\n            : 'No challenge active. The counter resets when a new stream starts.'}\n        </p>\n        <Form layout='vertical'>\n          <div className='grid gap-3 sm:grid-cols-[minmax(0,1fr)_9rem]'>\n            <Form.Item colon={false} label='Challenge start date' className='mb-0'>\n              <Input\n                aria-label='Challenge start date'\n                disabled={statsStartDateLoading || settingsSaving}\n                type='date'\n                value={draftStatsStartDate ?? ''}\n                onChange={(event) => {\n                  setDraftStatsStartDate(event.target.value || null)\n                }}\n              />\n            </Form.Item>\n            <Form.Item colon={false} label='Duration' className='mb-0'>\n              <InputNumber\n                aria-label='Challenge duration'\n                className='w-full!'\n                disabled={statsDaysLoading || settingsSaving}\n                max={365}\n                min={1}\n                placeholder='30 days'\n                precision={0}\n                value={draftStatsDays}\n                onChange={setDraftStatsDays}\n              />\n            </Form.Item>\n          </div>\n          <div className='mt-3 flex flex-wrap gap-2'>\n            <Button\n              disabled={!challengeConfigured || settingsSaving}\n              loading={settingsSaving}\n              onClick={saveChallenge}\n              type='primary'\n            >\n              Save challenge\n            </Button>\n            {(statsDays !== null || statsStartDate !== null) && (\n              <Button disabled={settingsSaving} onClick={endChallenge}>\n                End challenge\n              </Button>\n            )}\n          </div>\n        </Form>\n        <p className='mt-2 text-xs text-gray-500'>\n          Choose 1–365 days. !today still reports today only.\n        </p>\n      </div>\n\n      <fieldset className='max-w-md border-0 p-0'>\n        <legend className='mb-1 text-sm font-medium'>Manual corrections</legend>\n        <p className='mb-3 text-sm text-gray-400'>\n          Add games played off stream or correct a missed result. Dotabod stores only this\n          correction, not your offline match history. It follows the active challenge or per-stream\n          counter.\n        </p>\n        <Radio.Group\n          aria-label='Correction match type'\n          disabled={adjustmentSaving}\n          onChange={(event) => {\n            setAdjustmentLobbyType(event.target.value as 0 | 7)\n          }}\n          value={adjustmentLobbyType}\n        >\n          <Radio.Button value={7}>Ranked</Radio.Button>\n          <Radio.Button value={0}>Unranked</Radio.Button>\n        </Radio.Group>\n        <div className='mt-3 flex flex-wrap items-end gap-3'>\n          <div>\n            <label className='mb-1 block text-xs font-medium text-gray-400' htmlFor='wl-adjustment'>\n              Correction amount\n            </label>\n            <InputNumber\n              aria-label='Correction amount'\n              className='w-32!'\n              disabled={adjustmentSaving}\n              id='wl-adjustment'\n              max={1000}\n              min={1}\n              precision={0}\n              value={adjustmentAmount}\n              onChange={setAdjustmentAmount}\n            />\n          </div>\n          <span className='pb-1 text-xs text-gray-400'>Totals cannot go below zero.</span>\n        </div>\n        <div className='mt-3 flex flex-wrap gap-2'>\n          <Button\n            aria-label={`Add ${adjustmentTypeLabel} win`}\n            disabled={adjustmentSaving || !validAdjustmentAmount}\n            onClick={() => void adjustWinLoss(true, 1)}\n          >\n            + Win\n          </Button>\n          <Button\n            aria-label={`Remove ${adjustmentTypeLabel} win`}\n            disabled={adjustmentSaving || !canRemoveWin}\n            onClick={() => void adjustWinLoss(true, -1)}\n          >\n            − Win\n          </Button>\n          <Button\n            aria-label={`Add ${adjustmentTypeLabel} loss`}\n            disabled={adjustmentSaving || !validAdjustmentAmount}\n            onClick={() => void adjustWinLoss(false, 1)}\n          >\n            + Loss\n          </Button>\n          <Button\n            aria-label={`Remove ${adjustmentTypeLabel} loss`}\n            disabled={adjustmentSaving || !canRemoveLoss}\n            onClick={() => void adjustWinLoss(false, -1)}\n          >\n            − Loss\n          </Button>\n        </div>\n        {adjustmentError ? (\n          <p aria-live='polite' className='mt-2 text-sm text-red-400'>\n            {adjustmentError}\n          </p>\n        ) : null}\n      </fieldset>\n\n      <div className='my-6 flex min-h-12 flex-col items-center justify-center gap-2'>\n        <span className='text-xs font-medium text-gray-500'>Your record</span>\n        {previewLoading || !wl ? (\n          <Skeleton.Input active size='small' style={{ height: 34, width: 132 }} />\n        ) : (\n          <WinLossCard wl={wl} />\n        )}\n        {previewError && <span className='text-xs text-gray-400'>Preview unavailable</span>}\n      </div>\n    </Card>\n  )\n}",
-            "text": ""
-          }
-        ],
-        "message": "function has a complexity of 34. Maximum allowed is 20.",
         "severity": "error"
       }
     },
@@ -107417,6 +107297,26 @@
         "severity": "error"
       }
     },
+    "db7177efb7dd3e4b4e2c9c50b352104ef4d6dbb4e787c50615f6dbd45ec593ed": {
+      "count": 1,
+      "summary": {
+        "code": "sonarjs(no-wildcard-import)",
+        "file": "src/__tests__/lib/hooks/use-update-setting.test.tsx",
+        "labels": [
+          {
+            "context": {
+              "current": "import * as Sentry from '@sentry/nextjs'",
+              "next": "import { act, render, renderHook, waitFor } from '@testing-library/react'",
+              "previous": ""
+            },
+            "span": "* as Sentry",
+            "text": ""
+          }
+        ],
+        "message": "Explicitly import the specific member needed.",
+        "severity": "error"
+      }
+    },
     "db7684ae1145891044c4baa52ec1d8b3c3bc8abc3540ee8c348d5ed2855845a4": {
       "count": 1,
       "summary": {
@@ -114877,26 +114777,6 @@
           }
         ],
         "message": "Do not delete dynamically computed property keys.",
-        "severity": "error"
-      }
-    },
-    "ea06adb186fb4994dc4be7632dfd0aee4c4a0676baf394b723428d36e272f0e4": {
-      "count": 1,
-      "summary": {
-        "code": "promise(prefer-await-to-then)",
-        "file": "src/components/Dashboard/code-block.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": ".then(() => {",
-              "next": "setCopied(true)",
-              "previous": ".writeText(`powershell -c \"irm https://${window.location.host}/install | iex\"`)"
-            },
-            "span": "then",
-            "text": ""
-          }
-        ],
-        "message": "Prefer await to then()/catch()/finally()",
         "severity": "error"
       }
     },
@@ -125967,6 +125847,7 @@
           "postcss.config.mjs",
           "scripts/__tests__/cloudflare-preview-auth.test.mjs",
           "scripts/__tests__/finding-match-overlay.test.mjs",
+          "scripts/__tests__/prisma-compiler-lifetime.test.ts",
           "scripts/audit-whats-new.mjs",
           "scripts/backfill-hubspot-contacts.ts",
           "scripts/ban-user.ts",
@@ -125983,6 +125864,7 @@
           "scripts/update-finding-match-overlay.mjs",
           "sentry.edge.config.ts",
           "sentry.server.config.ts",
+          "src/__tests__/components/Dashboard/code-block.test.tsx",
           "src/__tests__/components/Dashboard/dashboard-shell.test.tsx",
           "src/__tests__/components/Dashboard/mmr-form.test.tsx",
           "src/__tests__/components/Dashboard/navigation.test.ts",
@@ -126054,6 +125936,7 @@
           "src/__tests__/lib/translate-dom-guard.test.ts",
           "src/__tests__/lib/twitch-helix-profile.test.ts",
           "src/__tests__/lib/whats-new.test.ts",
+          "src/__tests__/lib/win-loss-challenge.test.ts",
           "src/__tests__/pages/api/diagnostics-overlay-page.test.ts",
           "src/__tests__/pages/api/diagnostics-status.test.ts",
           "src/__tests__/pages/api/gift-subscription.test.ts",
@@ -126149,6 +126032,7 @@
           "src/components/Dashboard/export-cfg.tsx",
           "src/components/Dashboard/header.tsx",
           "src/components/Dashboard/help-menu.tsx",
+          "src/components/Dashboard/installer-command.tsx",
           "src/components/Dashboard/moderated-channels.tsx",
           "src/components/Dashboard/navigation.tsx",
           "src/components/Dashboard/obs-overlay.tsx",
@@ -126392,6 +126276,7 @@
           "src/lib/twitch-moderated-channels.ts",
           "src/lib/validations/setting.ts",
           "src/lib/whats-new.ts",
+          "src/lib/win-loss-challenge.ts",
           "src/pages/404.tsx",
           "src/pages/[username].tsx",
           "src/pages/[username]/gift.tsx",

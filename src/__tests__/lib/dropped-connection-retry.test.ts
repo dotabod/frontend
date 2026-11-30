@@ -17,6 +17,8 @@ describe(isDroppedConnectionError, () => {
   it.each([
     hyperdriveSevered(),
     socketClosed(),
+    new Error('Timed out while creating a new server connection.'),
+    new Error('Node shutting down.'),
     new Error('Connection to the origin database was lost.'),
     new Error('Query failed', { cause: socketClosed() }),
   ])('recognizes a dropped connection: $message', (thrown) => {
@@ -36,10 +38,14 @@ describe(retryReadOnDroppedConnection, () => {
     vi.spyOn(console, 'warn').mockReturnValue()
   })
 
-  it('runs a read again after the connection drops', async () => {
+  it.each([
+    hyperdriveSevered(),
+    new Error('Timed out while creating a new server connection.'),
+    new Error('Node shutting down.'),
+  ])('runs a read again after a transient failure: $message', async (failure) => {
     const run = vi
       .fn<() => Promise<string>>()
-      .mockRejectedValueOnce(hyperdriveSevered())
+      .mockRejectedValueOnce(failure)
       .mockResolvedValueOnce('row')
 
     await expect(retryReadOnDroppedConnection('findUnique', run)).resolves.toBe('row')
@@ -56,12 +62,14 @@ describe(retryReadOnDroppedConnection, () => {
   })
 
   // The first attempt may already have committed.
-  it('does not retry a write', async () => {
-    const run = vi.fn<() => Promise<string>>().mockRejectedValue(hyperdriveSevered())
+  it.each([
+    hyperdriveSevered(),
+    new Error('Timed out while creating a new server connection.'),
+    new Error('Node shutting down.'),
+  ])('does not retry a write: $message', async (failure) => {
+    const run = vi.fn<() => Promise<string>>().mockRejectedValue(failure)
 
-    await expect(retryReadOnDroppedConnection('update', run)).rejects.toThrow(
-      'Egress connection severed outside of Hyperdrive',
-    )
+    await expect(retryReadOnDroppedConnection('update', run)).rejects.toBe(failure)
     expect(run).toHaveBeenCalledOnce()
   })
 

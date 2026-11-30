@@ -194,10 +194,25 @@ export const useUpdate = <
           // optimistic value so SWR doesn't roll it back on the user.
           return dataTransform(currentData, newValue)
         }
-        Sentry.captureException(error, {
-          tags: { feature: 'settings-mutation' },
-          extra: { path: targetPath, status: response?.status },
-        })
+        if (
+          response === undefined &&
+          error instanceof TypeError &&
+          /^(?:Failed to fetch|Load failed|NetworkError when attempting to fetch resource\.?)$/u.test(
+            error.message,
+          )
+        ) {
+          Sentry.addBreadcrumb({
+            category: 'settings-mutation',
+            data: { path: targetPath },
+            level: 'warning',
+            message: 'Network unavailable while saving settings',
+          })
+        } else {
+          Sentry.captureException(error, {
+            extra: { path: targetPath, status: response?.status },
+            tags: { feature: 'settings-mutation' },
+          })
+        }
         message.open({
           content: describeMutationFailure(response?.status),
           type: 'error',

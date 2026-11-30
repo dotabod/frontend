@@ -5,20 +5,13 @@ import { useEffect, useState } from 'react'
 import { Settings } from '@/lib/default-settings'
 import { useUpdateSetting } from '@/lib/hooks/use-update-setting'
 import { useWinLoss } from '@/lib/hooks/use-win-loss'
+import { getChallengeEndDate } from '@/lib/win-loss-challenge'
 import { Card } from '@/ui/card'
 
 import { TierSwitch } from '../Dashboard/Features/tier-switch'
 import WinLossCard from './wl/win-loss-card'
 
-const getChallengeEndDate = function getChallengeEndDate(
-  startDate: string,
-  durationDays: number,
-): string {
-  const endDate = new Date(`${startDate}T00:00:00.000Z`)
-  endDate.setUTCDate(endDate.getUTCDate() + durationDays)
-  return endDate.toISOString().slice(0, 10)
-}
-
+// oxlint-disable-next-line complexity -- This existing editor combines challenge controls and manual corrections; keep the Sentry date validation fix scoped to this surface.
 const WinLossOverlay = () => {
   const userId = useSession().data?.user?.id
   const {
@@ -43,14 +36,15 @@ const WinLossOverlay = () => {
   const [adjustmentAmount, setAdjustmentAmount] = useState<number | null>(1)
   const [adjustmentSaving, setAdjustmentSaving] = useState(false)
   const [adjustmentError, setAdjustmentError] = useState<string | null>(null)
+  const challengeEndDate = getChallengeEndDate(draftStatsStartDate, draftStatsDays)
   const {
     error: previewError,
     loading: previewLoading,
     refresh: refreshWinLoss,
     wl,
   } = useWinLoss({
-    statsDays: draftStatsDays,
-    statsStartDate: draftStatsStartDate,
+    statsDays: challengeEndDate === null ? null : draftStatsDays,
+    statsStartDate: challengeEndDate === null ? null : draftStatsStartDate,
     userId: statsDaysLoading || statsStartDateLoading ? null : userId,
   })
 
@@ -67,11 +61,11 @@ const WinLossOverlay = () => {
     setDraftStatsStartDate(typeof statsStartDate === 'string' ? statsStartDate : null)
   }, [statsStartDate])
 
-  const challengeConfigured = draftStatsDays !== null && draftStatsStartDate !== null
+  const challengeConfigured = challengeEndDate !== null
   const settingsSaving = statsDaysSaving || statsStartDateSaving
 
   const saveChallenge = () => {
-    if (!challengeConfigured) {
+    if (!challengeConfigured || draftStatsStartDate === null || draftStatsDays === null) {
       return
     }
     updateStatsStartDate(draftStatsStartDate)
@@ -140,7 +134,7 @@ const WinLossOverlay = () => {
         <div className='mb-1 text-sm font-medium'>Challenge window</div>
         <p aria-live='polite' className='mb-3 text-sm text-gray-400'>
           {challengeConfigured
-            ? `Counts matches from ${draftStatsStartDate} until ${getChallengeEndDate(draftStatsStartDate, draftStatsDays)}. It ends automatically and returns to per-stream stats.`
+            ? `Counts matches from ${draftStatsStartDate} until ${challengeEndDate}. It ends automatically and returns to per-stream stats.`
             : 'No challenge active. The counter resets when a new stream starts.'}
         </p>
         <Form layout='vertical'>
