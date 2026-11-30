@@ -165,6 +165,19 @@ jobs:
             exit 1
           fi
 
+          # Each request must initialize/use Prisma without retaining another request's promise.
+          for attempt in 1 2 3; do
+            status=$(curl --silent --show-error \
+              --output "${RUNNER_TEMP}/prisma-smoke.json" \
+              --write-out '%{http_code}' \
+              'http://127.0.0.1:8787/api/subscription/by-username?username=__ci_missing_compiler_probe__')
+            if [ "${status}" != '404' ] || ! grep -q 'User not found' "${RUNNER_TEMP}/prisma-smoke.json"; then
+              cat "${log_file}"
+              cat "${RUNNER_TEMP}/prisma-smoke.json"
+              exit 1
+            fi
+          done
+
           for smoke_path in \
             /api/latest-post \
             /blog \

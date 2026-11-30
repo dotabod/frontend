@@ -1,5 +1,5 @@
 import * as Sentry from '@sentry/nextjs'
-import { act, render, waitFor } from '@testing-library/react'
+import { act, render, renderHook, waitFor } from '@testing-library/react'
 import useSWR from 'swr'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -29,8 +29,10 @@ vi.mock('swr', () => ({
   }),
 }))
 
-vi.mock('@sentry/nextjs', () => ({
-  captureException: vi.fn(),
+// oxlint-disable-next-line anti-slop/no-module-mocking -- Extend the existing Sentry test seam to distinguish recoverable network failures from reportable exceptions.
+vi.mock(import('@sentry/nextjs'), () => ({
+  addBreadcrumb: vi.fn<typeof Sentry.addBreadcrumb>(),
+  captureException: vi.fn<typeof Sentry.captureException>(),
 }))
 
 // useUpdateSetting gates writes on tier access via useSubscription; stub it. tip is
@@ -49,6 +51,7 @@ describe(useUpdate, () => {
     mutateMock.mockReset()
     messageOpenMock.mockReset()
     vi.mocked(Sentry.captureException).mockReset()
+    vi.mocked(Sentry.addBreadcrumb).mockReset()
   })
 
   it('patches custom setting endpoints while mutating the main settings cache', () => {
@@ -162,6 +165,52 @@ describe(useUpdate, () => {
 
     expect(savingHistory).toContain(true)
   })
+
+  it.each([
+    { error: new TypeError('Failed to fetch'), report: false },
+    { error: new TypeError('Load failed'), report: false },
+    { error: new TypeError('NetworkError when attempting to fetch resource.'), report: false },
+    { error: new TypeError('Cannot convert circular structure to JSON'), report: true },
+  ])(
+    'rolls back a rejected mutation and preserves actionable errors: $error.message',
+    async ({ error, report }) => {
+      vi.mocked(useSWR).mockReturnValue({
+        data: { value: false },
+        error: null,
+        isLoading: false,
+        isValidating: false,
+        mutate: async () => {
+          await Promise.resolve()
+        },
+      })
+      vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockRejectedValue(error))
+      let pending: Promise<unknown> | null = null
+      mutateMock.mockImplementation(async (_path: string, promise: Promise<unknown>) => {
+        pending = promise
+        return await promise
+      })
+      const { result } = renderHook(() =>
+        useUpdate<{ value: boolean }, { value: boolean }>({ path: '/api/settings' }),
+      )
+      await act(async () => {
+        result.current.updateSetting({ value: true })
+        await expect(pending).rejects.toBe(error)
+      })
+      expect(global.fetch).toHaveBeenCalledOnce()
+      expect(mutateMock).toHaveBeenCalledWith(
+        '/api/settings',
+        expect.any(Promise),
+        expect.objectContaining({ rollbackOnError: true }),
+      )
+      expect(messageOpenMock).toHaveBeenCalledWith({
+        content: "Couldn't reach the server. Check your connection.",
+        type: 'error',
+      })
+      expect(Sentry.captureException).toHaveBeenCalledTimes(report ? 1 : 0)
+      expect(Sentry.addBreadcrumb).toHaveBeenCalledTimes(report ? 0 : 1)
+      vi.unstubAllGlobals()
+    },
+  )
 
   it('reports failed mutations to Sentry and shows a status-aware toast', async () => {
     const updateRef: {

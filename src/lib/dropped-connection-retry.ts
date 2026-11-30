@@ -5,6 +5,8 @@ const DROPPED_CONNECTION_MESSAGES = [
   'Egress connection severed outside of Hyperdrive',
   'Connection to the origin database was lost',
   'Connection terminated unexpectedly',
+  'Timed out while creating a new server connection',
+  'Node shutting down',
 ]
 
 const READ_OPERATIONS = new Set([
