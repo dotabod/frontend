@@ -87,12 +87,12 @@ const showLoginError = function showLoginError(notification: NotificationApi, co
   // `AccessDenied` and `SignInExpired` before NextAuth sees them.
   if (!EXPECTED_AUTH_ERRORS.has(known)) {
     Sentry.captureMessage('Login error', {
-      level: 'info',
+      extra: known === 'Unknown' ? { rawCode: code.slice(0, 100) } : undefined,
       // Fingerprint is bounded by KNOWN_AUTH_ERRORS so unknown codes
       // can't create unbounded Sentry issues.
       fingerprint: ['login-error', known],
+      level: 'info',
       tags: { oauthError: known, page: 'login' },
-      extra: known === 'Unknown' ? { rawCode: code.slice(0, 100) } : undefined,
     })
   }
 
