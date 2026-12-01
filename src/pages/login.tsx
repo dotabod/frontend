@@ -35,6 +35,13 @@ const KNOWN_AUTH_ERRORS = new Set([
 // Outcomes of the visitor's own choices or browser, not failures worth a Sentry event.
 const EXPECTED_AUTH_ERRORS = new Set(['AccessDenied', 'SignInExpired'])
 
+const SIGN_IN_EXPIRED_DESCRIPTION = (
+  <span>
+    Your sign-in didn&apos;t finish in time. Please sign in again, and approve Dotabod on Twitch in
+    the same browser window within 15 minutes.
+  </span>
+)
+
 const Login: NextPageWithLayout = () => {
   const { status } = useSession()
   App.useApp()
@@ -58,14 +65,9 @@ const Login: NextPageWithLayout = () => {
         })
       }
 
-      const description =
+      const knownDescription =
         code === 'AccessDenied' ? (
           <span>You denied access on Twitch. Try again and approve the requested permissions.</span>
-        ) : code === 'SignInExpired' ? (
-          <span>
-            Your sign-in didn&apos;t finish in time. Please sign in again, and approve Dotabod on
-            Twitch in the same browser window within 15 minutes.
-          </span>
         ) : code === 'Verification' ? (
           <span>This sign-in link is no longer valid. Please request a new one.</span>
         ) : (
@@ -87,6 +89,7 @@ const Login: NextPageWithLayout = () => {
             <Link href='/contact'>contact page</Link>.
           </span>
         )
+      const description = code === 'SignInExpired' ? SIGN_IN_EXPIRED_DESCRIPTION : knownDescription
 
       notification.error({
         description,

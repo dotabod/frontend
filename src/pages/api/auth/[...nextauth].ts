@@ -7,7 +7,7 @@ import { resolveOAuthCallbackShortCircuit } from '@/lib/oauth-callback-guard'
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse): Promise<void> {
   const shortCircuit = resolveOAuthCallbackShortCircuit(req)
-  if (!shortCircuit) {
+  if (shortCircuit === null) {
     await NextAuth(req, res, authOptions)
     return
   }

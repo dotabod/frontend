@@ -44,13 +44,11 @@ const hasCookie = function hasCookie(
 export const resolveOAuthCallbackShortCircuit = function resolveOAuthCallbackShortCircuit(
   request: OAuthCallbackRequest,
 ): OAuthCallbackShortCircuit | null {
+  if (request.method !== 'GET') {
+    return null
+  }
   const route = request.query.nextauth
-  if (
-    request.method !== 'GET' ||
-    !Array.isArray(route) ||
-    route[0] !== 'callback' ||
-    route[1] !== 'twitch'
-  ) {
+  if (!Array.isArray(route) || route.join('/') !== 'callback/twitch') {
     return null
   }
 
@@ -63,7 +61,7 @@ export const resolveOAuthCallbackShortCircuit = function resolveOAuthCallbackSho
     return { hasSession, location: ACCESS_DENIED_REDIRECT, reason: 'access_denied' }
   }
   // Any other provider error, or a callback without a code, is left to NextAuth to report.
-  if (providerError || !first(request.query.code)) {
+  if (providerError !== undefined || first(request.query.code) === undefined) {
     return null
   }
 
