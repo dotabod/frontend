@@ -4,6 +4,17 @@ import type { FC } from 'react'
 import { Badge } from '@/components/badge'
 import { getRankDetail, getRankImage } from '@/lib/ranks'
 import type { StreamerTier } from '@/lib/ranks'
+import { formatCount } from '@/utils/format-number'
+
+const RankLabel = ({ standing, mmr }: { standing?: number | null; mmr: number }) => {
+  if (standing) {
+    return <span className='text-sm font-medium text-gray-200'>Immortal #{standing}</span>
+  }
+  if (mmr > 0) {
+    return <span className='text-sm font-medium text-gray-200'>{formatCount(mmr)} MMR</span>
+  }
+  return <span className='text-sm text-gray-500'>Unranked</span>
+}
 
 export interface StreamerSummary {
   name: string
@@ -80,13 +91,7 @@ export const StreamerCard: FC<{ streamer: StreamerSummary }> = ({ streamer }) =>
             />
           ) : null}
           <div className='leading-tight'>
-            {standing ? (
-              <span className='text-sm font-medium text-gray-200'>Immortal #{standing}</span>
-            ) : mmr > 0 ? (
-              <span className='text-sm font-medium text-gray-200'>{mmr.toLocaleString()} MMR</span>
-            ) : (
-              <span className='text-sm text-gray-500'>Unranked</span>
-            )}
+            <RankLabel standing={standing} mmr={mmr} />
           </div>
         </div>
 

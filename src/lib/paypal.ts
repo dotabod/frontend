@@ -1,3 +1,5 @@
+import { z } from 'zod'
+
 const LIVE_BASE_URL = 'https://api-m.paypal.com'
 const SANDBOX_BASE_URL = 'https://api-m.sandbox.paypal.com'
 
@@ -51,12 +53,39 @@ const getAccessToken = async function getAccessToken(): Promise<string> {
 
 export class PayPalApiError extends Error {
   readonly status: number
+  // PayPal's error name and detail issues, e.g. RESOURCE_NOT_FOUND and INVALID_RESOURCE_ID.
+  readonly codes: readonly string[]
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, codes: readonly string[] = []) {
     super(message)
     this.name = 'PayPalApiError'
     this.status = status
+    this.codes = codes
   }
+}
+
+// PayPal's error body names the failure and lists its detail issues.
+const payPalErrorBody = z.object({
+  details: z.array(z.object({ issue: z.string() })).optional(),
+  name: z.string().optional(),
+})
+
+type PayPalErrorBody = z.infer<typeof payPalErrorBody>
+
+const errorCodes = function errorCodes({ details = [], name }: PayPalErrorBody): string[] {
+  return [...(name === undefined ? [] : [name]), ...details.map(({ issue }) => issue)]
+}
+
+// Only PayPal's own answer that the resource does not exist. A bare 404 can also come from a
+// wrong API base URL or a proxy, which says nothing about the subscription.
+export const isPayPalResourceNotFound = function isPayPalResourceNotFound(
+  error: unknown,
+): error is PayPalApiError {
+  return (
+    error instanceof PayPalApiError &&
+    error.status === 404 &&
+    (error.codes.includes('RESOURCE_NOT_FOUND') || error.codes.includes('INVALID_RESOURCE_ID'))
+  )
 }
 
 const authedRequest = async function authedRequest<T>(
@@ -86,9 +115,11 @@ const authedRequest = async function authedRequest<T>(
     parsed = text
   }
   if (!res.ok) {
+    const errorBody = payPalErrorBody.safeParse(parsed)
     throw new PayPalApiError(
       res.status,
       `PayPal ${method} ${path} failed: ${res.status} ${typeof parsed === 'string' ? parsed : JSON.stringify(parsed)}`,
+      errorBody.success ? errorCodes(errorBody.data) : [],
     )
   }
   return parsed as T
