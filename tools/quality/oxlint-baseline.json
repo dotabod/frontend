@@ -46782,26 +46782,6 @@
         "severity": "error"
       }
     },
-    "5e4cd7a615beecbdbac37805956313127612a9345b1edb86c098819bf2e66696": {
-      "count": 1,
-      "summary": {
-        "code": "react-doctor(react-compiler-no-manual-memoization)",
-        "file": "src/pages/login.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "const showError = useCallback(",
-              "next": "(code: string) => {",
-              "previous": ""
-            },
-            "span": "useCallback(\n    (code: string) => {\n      const known = KNOWN_AUTH_ERRORS.has(code) ? code : 'Unknown'\n      // Skip Sentry for user-initiated denial. Note: NextAuth's Twitch flow\n      // currently maps Twitch's `?error=access_denied` to `OAuthCallback`,\n      // not `AccessDenied` — this branch is defensive for a future custom\n      // signIn callback returning false.\n      if (known !== 'AccessDenied') {\n        Sentry.captureMessage('Login error', {\n          level: 'info',\n          // Fingerprint is bounded by KNOWN_AUTH_ERRORS so unknown codes\n          // can't create unbounded Sentry issues.\n          fingerprint: ['login-error', known],\n          tags: { oauthError: known, page: 'login' },\n          extra: known === 'Unknown' ? { rawCode: code.slice(0, 100) } : undefined,\n        })\n      }\n\n      const description =\n        code === 'AccessDenied' ? (\n          <span>You denied access on Twitch. Try again and approve the requested permissions.</span>\n        ) : code === 'Verification' ? (\n          <span>This sign-in link is no longer valid. Please request a new one.</span>\n        ) : (\n          <span>\n            We couldn&apos;t log you in. First, try to login with{' '}\n            <a\n              href='https://support.google.com/chrome/answer/95464?hl=en&co=GENIE.Platform%3DDesktop'\n              target='_blank'\n              rel='noreferrer'\n            >\n              Incognito mode in Chrome\n            </a>\n            . If that doesn&apos;t work, maybe you already have an account on Dotabod with this\n            email. Try to update your email on{' '}\n            <a href='https://www.twitch.tv/settings/security' target='_blank' rel='noreferrer'>\n              Twitch\n            </a>{' '}\n            to a new one and then try again. If you need more help, reach out to us through our{' '}\n            <Link href='/contact'>contact page</Link>.\n          </span>\n        )\n\n      notification.error({\n        description,\n        duration: 50_000,\n        key: 'login-error',\n        message: 'Login error',\n      })\n    },\n    [notification],\n  )",
-            "text": ""
-          }
-        ],
-        "message": "React Compiler can cache this function automatically. Verify that removing `useCallback` preserves behavior before simplifying it.",
-        "severity": "error"
-      }
-    },
     "5e59904d5a24c1cc45b2d38defb2294b12b234e244fea5c120ccbec8cab3958d": {
       "count": 1,
       "summary": {
@@ -76201,26 +76181,6 @@
         "severity": "error"
       }
     },
-    "9a01c7b45c8f68cd4c0f3ff5d326feb0aea4efd0f97e4a364277b07e70780f0f": {
-      "count": 1,
-      "summary": {
-        "code": "eslint(no-nested-ternary)",
-        "file": "src/components/Streamers/streamer-card.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "{standing ? (",
-              "next": "<span className='text-sm font-medium text-gray-200'>Immortal #{standing}</span>",
-              "previous": "<div className='leading-tight'>"
-            },
-            "span": "standing ? (\n              <span className='text-sm font-medium text-gray-200'>Immortal #{standing}</span>\n            ) : mmr > 0 ? (\n              <span className='text-sm font-medium text-gray-200'>{mmr.toLocaleString()} MMR</span>\n            ) : (\n              <span className='text-sm text-gray-500'>Unranked</span>\n            )",
-            "text": ""
-          }
-        ],
-        "message": "Do not nest ternary expressions.",
-        "severity": "error"
-      }
-    },
     "9a20fe64b3e266e9f25d2a8a380c2079145ee03316e5bb162bdc4c47183bd9cb": {
       "count": 1,
       "summary": {
@@ -87117,26 +87077,6 @@
           }
         ],
         "message": "Use null instead.",
-        "severity": "error"
-      }
-    },
-    "b11d3733d27e61aa07d343406022b673d157224b35a7b67430aa04d0cdecddc0": {
-      "count": 1,
-      "summary": {
-        "code": "sonarjs(no-nested-conditional)",
-        "file": "src/components/Streamers/streamer-card.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": ") : mmr > 0 ? (",
-              "next": "<span className='text-sm font-medium text-gray-200'>{mmr.toLocaleString()} MMR</span>",
-              "previous": "<span className='text-sm font-medium text-gray-200'>Immortal #{standing}</span>"
-            },
-            "span": "mmr > 0 ? (\n              <span className='text-sm font-medium text-gray-200'>{mmr.toLocaleString()} MMR</span>\n            ) : (\n              <span className='text-sm text-gray-500'>Unranked</span>\n            )",
-            "text": ""
-          }
-        ],
-        "message": "Extract this nested ternary operation into an independent statement.",
         "severity": "error"
       }
     },

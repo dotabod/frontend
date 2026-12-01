@@ -64,7 +64,7 @@ const CHUNK_ERROR_MESSAGES = [
   'Importing a module script failed',
 ]
 
-export const isChunkLoadError = function isChunkLoadError(cause: unknown): boolean {
+export const isChunkLoadError = function isChunkLoadError(cause?: unknown): boolean {
   const message = cause instanceof Error ? cause.message : String(cause)
   return CHUNK_ERROR_MESSAGES.some((text) => message.includes(text))
 }

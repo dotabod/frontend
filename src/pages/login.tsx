@@ -3,7 +3,7 @@ import { App, Typography } from 'antd'
 import { useSession } from 'next-auth/react'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
-import { useCallback, useEffect } from 'react'
+import { useEffect } from 'react'
 import type { ReactElement } from 'react'
 
 import { Container } from '@/components/container'
@@ -42,64 +42,73 @@ const SIGN_IN_EXPIRED_DESCRIPTION = (
   </span>
 )
 
+const GENERIC_LOGIN_ERROR_DESCRIPTION = (
+  <span>
+    We couldn&apos;t log you in. First, try to login with{' '}
+    <a
+      href='https://support.google.com/chrome/answer/95464?hl=en&co=GENIE.Platform%3DDesktop'
+      target='_blank'
+      rel='noreferrer'
+    >
+      Incognito mode in Chrome
+    </a>
+    . If that doesn&apos;t work, maybe you already have an account on Dotabod with this email. Try
+    to update your email on{' '}
+    <a href='https://www.twitch.tv/settings/security' target='_blank' rel='noreferrer'>
+      Twitch
+    </a>{' '}
+    to a new one and then try again. If you need more help, reach out to us through our{' '}
+    <Link href='/contact'>contact page</Link>.
+  </span>
+)
+
+const describeLoginError = function describeLoginError(code: string): ReactElement {
+  if (code === 'SignInExpired') {
+    return SIGN_IN_EXPIRED_DESCRIPTION
+  }
+  if (code === 'AccessDenied') {
+    return (
+      <span>You denied access on Twitch. Try again and approve the requested permissions.</span>
+    )
+  }
+  if (code === 'Verification') {
+    return <span>This sign-in link is no longer valid. Please request a new one.</span>
+  }
+  return GENERIC_LOGIN_ERROR_DESCRIPTION
+}
+
+type NotificationApi = ReturnType<typeof App.useApp>['notification']
+
+// Module-level so the error effect below needs no memoized callback in its dependencies.
+const showLoginError = function showLoginError(notification: NotificationApi, code: string): void {
+  const known = KNOWN_AUTH_ERRORS.has(code) ? code : 'Unknown'
+  // Twitch's `?error=access_denied` (Cancel on the consent screen) and a
+  // callback without its state cookie are redirected here as
+  // `AccessDenied` and `SignInExpired` before NextAuth sees them.
+  if (!EXPECTED_AUTH_ERRORS.has(known)) {
+    Sentry.captureMessage('Login error', {
+      level: 'info',
+      // Fingerprint is bounded by KNOWN_AUTH_ERRORS so unknown codes
+      // can't create unbounded Sentry issues.
+      fingerprint: ['login-error', known],
+      tags: { oauthError: known, page: 'login' },
+      extra: known === 'Unknown' ? { rawCode: code.slice(0, 100) } : undefined,
+    })
+  }
+
+  notification.error({
+    description: describeLoginError(code),
+    duration: 50_000,
+    key: 'login-error',
+    message: code === 'SignInExpired' ? 'Sign-in expired' : 'Login error',
+  })
+}
+
 const Login: NextPageWithLayout = () => {
   const { status } = useSession()
   App.useApp()
   const router = useRouter()
   const { notification } = App.useApp()
-
-  const showError = useCallback(
-    (code: string) => {
-      const known = KNOWN_AUTH_ERRORS.has(code) ? code : 'Unknown'
-      // Twitch's `?error=access_denied` (Cancel on the consent screen) and a
-      // callback without its state cookie are redirected here as
-      // `AccessDenied` and `SignInExpired` before NextAuth sees them.
-      if (!EXPECTED_AUTH_ERRORS.has(known)) {
-        Sentry.captureMessage('Login error', {
-          level: 'info',
-          // Fingerprint is bounded by KNOWN_AUTH_ERRORS so unknown codes
-          // can't create unbounded Sentry issues.
-          fingerprint: ['login-error', known],
-          tags: { oauthError: known, page: 'login' },
-          extra: known === 'Unknown' ? { rawCode: code.slice(0, 100) } : undefined,
-        })
-      }
-
-      const knownDescription =
-        code === 'AccessDenied' ? (
-          <span>You denied access on Twitch. Try again and approve the requested permissions.</span>
-        ) : code === 'Verification' ? (
-          <span>This sign-in link is no longer valid. Please request a new one.</span>
-        ) : (
-          <span>
-            We couldn&apos;t log you in. First, try to login with{' '}
-            <a
-              href='https://support.google.com/chrome/answer/95464?hl=en&co=GENIE.Platform%3DDesktop'
-              target='_blank'
-              rel='noreferrer'
-            >
-              Incognito mode in Chrome
-            </a>
-            . If that doesn&apos;t work, maybe you already have an account on Dotabod with this
-            email. Try to update your email on{' '}
-            <a href='https://www.twitch.tv/settings/security' target='_blank' rel='noreferrer'>
-              Twitch
-            </a>{' '}
-            to a new one and then try again. If you need more help, reach out to us through our{' '}
-            <Link href='/contact'>contact page</Link>.
-          </span>
-        )
-      const description = code === 'SignInExpired' ? SIGN_IN_EXPIRED_DESCRIPTION : knownDescription
-
-      notification.error({
-        description,
-        duration: 50_000,
-        key: 'login-error',
-        message: code === 'SignInExpired' ? 'Sign-in expired' : 'Login error',
-      })
-    },
-    [notification],
-  )
 
   useEffect(() => {
     if (status === 'authenticated') {
@@ -114,7 +123,7 @@ const Login: NextPageWithLayout = () => {
     const rawError = router.query.error
     const errorCode = Array.isArray(rawError) ? rawError[0] : rawError
     if (errorCode) {
-      showError(errorCode)
+      showLoginError(notification, errorCode)
     } else if (router.asPath.toLowerCase().includes('setup-scopes')) {
       notification.info({
         description: (
@@ -128,7 +137,7 @@ const Login: NextPageWithLayout = () => {
         message: 'Relink account',
       })
     }
-  }, [router.asPath, router.query.error, status, notification, showError])
+  }, [router.asPath, router.query.error, status, notification])
 
   if (status === 'authenticated') {
     return null

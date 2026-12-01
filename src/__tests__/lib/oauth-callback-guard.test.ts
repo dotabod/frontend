@@ -9,7 +9,7 @@ import {
 const STATE_COOKIE = '__Secure-next-auth.state'
 const SESSION_COOKIE = '__Secure-next-auth.session-token'
 
-const callback = (
+const callbackRequest = (
   query: Record<string, string | string[]>,
   cookies: Record<string, string> = {},
   method = 'GET',
@@ -22,7 +22,7 @@ const callback = (
 describe(resolveOAuthCallbackShortCircuit, () => {
   it('sends a streamer who cancelled on Twitch to the login page without an error', () => {
     const result = resolveOAuthCallbackShortCircuit(
-      callback(
+      callbackRequest(
         { error: 'access_denied', error_description: 'The user denied you access' },
         { [STATE_COOKIE]: 'signed-state' },
       ),
@@ -36,7 +36,7 @@ describe(resolveOAuthCallbackShortCircuit, () => {
   })
 
   it('sends a callback whose state cookie is gone back to sign in again', () => {
-    const result = resolveOAuthCallbackShortCircuit(callback({ code: 'abc', state: 'xyz' }))
+    const result = resolveOAuthCallbackShortCircuit(callbackRequest({ code: 'abc', state: 'xyz' }))
 
     expect(result).toStrictEqual({
       hasSession: false,
@@ -47,7 +47,7 @@ describe(resolveOAuthCallbackShortCircuit, () => {
 
   it('notes a session, including a chunked one, on a repeated callback', () => {
     const result = resolveOAuthCallbackShortCircuit(
-      callback({ code: 'abc', state: 'xyz' }, { [`${SESSION_COOKIE}.0`]: 'jwt-part' }),
+      callbackRequest({ code: 'abc', state: 'xyz' }, { [`${SESSION_COOKIE}.0`]: 'jwt-part' }),
     )
 
     expect(result).toMatchObject({ hasSession: true, reason: 'state_missing' })
@@ -56,20 +56,22 @@ describe(resolveOAuthCallbackShortCircuit, () => {
   it('leaves a normal callback to NextAuth', () => {
     expect(
       resolveOAuthCallbackShortCircuit(
-        callback({ code: 'abc', state: 'xyz' }, { [STATE_COOKIE]: 'signed-state' }),
+        callbackRequest({ code: 'abc', state: 'xyz' }, { [STATE_COOKIE]: 'signed-state' }),
       ),
     ).toBeNull()
     expect(
       resolveOAuthCallbackShortCircuit(
-        callback({ code: 'abc', state: 'xyz' }, { 'next-auth.state': 'signed-state' }),
+        callbackRequest({ code: 'abc', state: 'xyz' }, { 'next-auth.state': 'signed-state' }),
       ),
     ).toBeNull()
   })
 
   it('leaves other provider errors and other auth routes to NextAuth', () => {
-    expect(resolveOAuthCallbackShortCircuit(callback({ error: 'server_error' }))).toBeNull()
-    expect(resolveOAuthCallbackShortCircuit(callback({}))).toBeNull()
-    expect(resolveOAuthCallbackShortCircuit(callback({ code: 'abc' }, {}, 'POST'))).toBeNull()
+    expect(resolveOAuthCallbackShortCircuit(callbackRequest({ error: 'server_error' }))).toBeNull()
+    expect(resolveOAuthCallbackShortCircuit(callbackRequest({}))).toBeNull()
+    expect(
+      resolveOAuthCallbackShortCircuit(callbackRequest({ code: 'abc' }, {}, 'POST')),
+    ).toBeNull()
     expect(
       resolveOAuthCallbackShortCircuit({
         cookies: {},

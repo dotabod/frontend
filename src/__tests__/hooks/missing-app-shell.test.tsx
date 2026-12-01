@@ -39,8 +39,10 @@ describe('subscription hooks rendered without _app', () => {
   it('starts only one reload when several hooks find no provider', async () => {
     const { useSubscription, useSubscriptionContext } = await loadHooks()
 
-    expect(() => renderHook(() => useSubscription())).toThrow()
-    expect(() => renderHook(() => useSubscriptionContext())).toThrow()
+    expect(() => renderHook(() => useSubscription())).toThrow('useSubscription must be used')
+    expect(() => renderHook(() => useSubscriptionContext())).toThrow(
+      'useSubscriptionContext must be used',
+    )
     expect(reloadAttempts()).toBe('1')
   })
 })

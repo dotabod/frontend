@@ -71,13 +71,15 @@ describe(isChunkLoadError, () => {
   it('recognises a failed dynamic import in each browser', () => {
     const chromium = new TypeError('Failed to fetch dynamically imported module: /chunks/a.js')
 
-    expect(isChunkLoadError(chromium)).toBe(true)
-    expect(isChunkLoadError(new TypeError('error loading dynamically imported module'))).toBe(true)
-    expect(isChunkLoadError(new TypeError('Importing a module script failed.'))).toBe(true)
+    expect(isChunkLoadError(chromium)).toBeTruthy()
+    expect(
+      isChunkLoadError(new TypeError('error loading dynamically imported module')),
+    ).toBeTruthy()
+    expect(isChunkLoadError(new TypeError('Importing a module script failed.'))).toBeTruthy()
   })
 
   it('ignores other rejections', () => {
-    expect(isChunkLoadError(new Error('Network request failed'))).toBe(false)
-    expect(isChunkLoadError(undefined)).toBe(false)
+    expect(isChunkLoadError(new Error('Network request failed'))).toBeFalsy()
+    expect(isChunkLoadError()).toBeFalsy()
   })
 })

@@ -11,7 +11,7 @@
 //
 // This decides, before NextAuth runs, where to send those visitors instead. /login shows a
 // message they can act on, and already sends a signed-in visitor on to the dashboard.
-const STATE_COOKIE_NAMES = ['__Secure-next-auth.state', 'next-auth.state']
+const STATE_COOKIE_NAMES = new Set(['__Secure-next-auth.state', 'next-auth.state'])
 // The session token is split into .0, .1, ... chunks when it is large.
 const SESSION_COOKIE_PREFIXES = ['__Secure-next-auth.session-token', 'next-auth.session-token']
 
@@ -65,7 +65,7 @@ export const resolveOAuthCallbackShortCircuit = function resolveOAuthCallbackSho
     return null
   }
 
-  if (hasCookie(request.cookies, (name) => STATE_COOKIE_NAMES.includes(name))) {
+  if (hasCookie(request.cookies, (name) => STATE_COOKIE_NAMES.has(name))) {
     return null
   }
   return { hasSession, location: SIGN_IN_EXPIRED_REDIRECT, reason: 'state_missing' }
