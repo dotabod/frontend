@@ -3,7 +3,7 @@ import type { Prisma } from '@prisma/client'
 import { captureException } from '@sentry/nextjs'
 
 import prisma from '@/lib/db'
-import { PayPalApiError } from '@/lib/paypal'
+import { isPayPalResourceNotFound } from '@/lib/paypal'
 import { syncPaypalSubscription } from '@/lib/paypal-subscriptions'
 
 // A crypto renewal invoice falls due at currentPeriodEnd. Three more days cover slow
@@ -12,6 +12,10 @@ const GRACE_MS = 3 * 24 * 60 * 60 * 1000
 const BATCH_SIZE = 50
 const PAYPAL_PREFIX = 'paypal_'
 const ACTIVE_STATUSES = [SubscriptionStatus.ACTIVE, SubscriptionStatus.TRIALING]
+
+// Recorded in the row's metadata, so a PayPal subscription PayPal no longer knows can be told
+// apart from one that simply stopped renewing.
+type CancellationReason = 'paypal_not_found' | 'period_lapsed'
 
 interface LapsedSubscription {
   id: string
@@ -22,7 +26,12 @@ interface LapsedSubscription {
 interface ExpireLapsedStore {
   findLapsed: (endedBefore: Date, limit: number) => Promise<LapsedSubscription[]>
   // Resolves false when the row was renewed or changed since it was read.
-  expire: (subscription: LapsedSubscription, endedBefore: Date, expiredAt: Date) => Promise<boolean>
+  expire: (
+    subscription: LapsedSubscription,
+    endedBefore: Date,
+    expiredAt: Date,
+    reason: CancellationReason,
+  ) => Promise<boolean>
 }
 
 interface ExpireLapsedDependencies {
@@ -51,13 +60,13 @@ const defaultDependencies: ExpireLapsedDependencies = {
     captureException(error, { extra: { subscriptionId: subscription.id } })
   },
   store: {
-    expire: async (subscription, endedBefore, expiredAt) => {
+    expire: async (subscription, endedBefore, expiredAt, reason) => {
       const { count } = await prisma.subscription.updateMany({
         data: {
           metadata: {
             ...toMetadataObject(subscription.metadata),
             canceledAt: expiredAt.toISOString(),
-            cancellationReason: 'period_lapsed',
+            cancellationReason: reason,
           },
           status: SubscriptionStatus.CANCELED,
           updatedAt: expiredAt,
@@ -89,16 +98,18 @@ const defaultDependencies: ExpireLapsedDependencies = {
   syncPaypal: syncPaypalSubscription,
 }
 
-// PayPal answers 404 for a subscription it has no record of, which leaves nothing to sync from.
+// PayPal answers 404 RESOURCE_NOT_FOUND for a subscription it has no record of, which leaves
+// nothing to sync from. The row is then expired like any other lapsed one, which also takes it
+// out of the next run. Any other failure, including a 404 without that code, keeps the row.
 const resyncPaypal = async function resyncPaypal(
   paypalSubscriptionId: string,
   syncPaypal: ExpireLapsedDependencies['syncPaypal'],
-): Promise<boolean> {
+): Promise<'no_record' | 'not_found' | 'resynced'> {
   try {
-    return await syncPaypal(paypalSubscriptionId)
+    return (await syncPaypal(paypalSubscriptionId)) ? 'resynced' : 'no_record'
   } catch (error) {
-    if (error instanceof PayPalApiError && error.status === 404) {
-      return false
+    if (isPayPalResourceNotFound(error)) {
+      return 'not_found'
     }
     throw error
   }
@@ -113,14 +124,18 @@ const settleSubscription = async function settleSubscription(
   const id = subscription.stripeSubscriptionId ?? ''
   // PayPal bills on its own schedule, so a stale row usually means a missed webhook.
   // Its API decides; only a row with nothing left to sync from is expired here.
-  if (
-    id.startsWith(PAYPAL_PREFIX) &&
-    (await resyncPaypal(id.slice(PAYPAL_PREFIX.length), dependencies.syncPaypal))
-  ) {
-    return 'resynced'
+  let reason: CancellationReason = 'period_lapsed'
+  if (id.startsWith(PAYPAL_PREFIX)) {
+    const outcome = await resyncPaypal(id.slice(PAYPAL_PREFIX.length), dependencies.syncPaypal)
+    if (outcome === 'resynced') {
+      return 'resynced'
+    }
+    if (outcome === 'not_found') {
+      reason = 'paypal_not_found'
+    }
   }
 
-  return (await dependencies.store.expire(subscription, endedBefore, expiredAt))
+  return (await dependencies.store.expire(subscription, endedBefore, expiredAt, reason))
     ? 'expired'
     : 'unchanged'
 }

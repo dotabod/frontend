@@ -51,12 +51,42 @@ const getAccessToken = async function getAccessToken(): Promise<string> {
 
 export class PayPalApiError extends Error {
   readonly status: number
+  // PayPal's error name and detail issues, e.g. RESOURCE_NOT_FOUND and INVALID_RESOURCE_ID.
+  readonly codes: readonly string[]
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, codes: readonly string[] = []) {
     super(message)
     this.name = 'PayPalApiError'
     this.status = status
+    this.codes = codes
   }
+}
+
+const readErrorCodes = function readErrorCodes(body: unknown): string[] {
+  if (!(body instanceof Object)) {
+    return []
+  }
+  const codes: string[] = []
+  if ('name' in body && body.name !== undefined) {
+    codes.push(String(body.name))
+  }
+  const details: unknown[] = 'details' in body && Array.isArray(body.details) ? body.details : []
+  for (const detail of details) {
+    if (detail instanceof Object && 'issue' in detail) {
+      codes.push(String(detail.issue))
+    }
+  }
+  return codes
+}
+
+// Only PayPal's own answer that the resource does not exist. A bare 404 can also come from a
+// wrong API base URL or a proxy, which says nothing about the subscription.
+export const isPayPalResourceNotFound = function isPayPalResourceNotFound(error: unknown): boolean {
+  return (
+    error instanceof PayPalApiError &&
+    error.status === 404 &&
+    (error.codes.includes('RESOURCE_NOT_FOUND') || error.codes.includes('INVALID_RESOURCE_ID'))
+  )
 }
 
 const authedRequest = async function authedRequest<T>(
@@ -89,6 +119,7 @@ const authedRequest = async function authedRequest<T>(
     throw new PayPalApiError(
       res.status,
       `PayPal ${method} ${path} failed: ${res.status} ${typeof parsed === 'string' ? parsed : JSON.stringify(parsed)}`,
+      readErrorCodes(parsed),
     )
   }
   return parsed as T

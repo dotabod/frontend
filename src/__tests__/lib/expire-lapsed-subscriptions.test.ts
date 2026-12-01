@@ -44,7 +44,7 @@ describe(expireLapsedSubscriptions, () => {
 
     const summary = await expireLapsedSubscriptions(dependencies)
 
-    expect(expire).toHaveBeenCalledWith(row, threeDaysBeforeNow, now)
+    expect(expire).toHaveBeenCalledWith(row, threeDaysBeforeNow, now, 'period_lapsed')
     expect(syncPaypal).not.toHaveBeenCalled()
     expect(summary).toMatchObject({ checked: 1, expired: 1, failed: 0 })
   })
@@ -70,16 +70,33 @@ describe(expireLapsedSubscriptions, () => {
   })
 
   it('expires a PayPal row that PayPal has no record of', async () => {
-    const { dependencies, expire, reportFailure, syncPaypal } = createFakes([
-      lapsed('paypal_I-UNKNOWN'),
-    ])
-    syncPaypal.mockRejectedValue(new PayPalApiError(404, 'PayPal GET failed: 404'))
+    const row = lapsed('paypal_I-UNKNOWN')
+    const { dependencies, expire, reportFailure, syncPaypal } = createFakes([row])
+    syncPaypal.mockRejectedValue(
+      new PayPalApiError(404, 'PayPal GET failed: 404', [
+        'RESOURCE_NOT_FOUND',
+        'INVALID_RESOURCE_ID',
+      ]),
+    )
 
     const summary = await expireLapsedSubscriptions(dependencies)
 
-    expect(expire).toHaveBeenCalledOnce()
+    expect(expire).toHaveBeenCalledWith(row, threeDaysBeforeNow, now, 'paypal_not_found')
     expect(reportFailure).not.toHaveBeenCalled()
     expect(summary).toMatchObject({ expired: 1, failed: 0 })
+  })
+
+  it('keeps a PayPal row when a 404 does not say the subscription is gone', async () => {
+    const { dependencies, expire, reportFailure, syncPaypal } = createFakes([
+      lapsed('paypal_I-ROUTE'),
+    ])
+    syncPaypal.mockRejectedValue(new PayPalApiError(404, 'PayPal GET failed: 404 Not Found'))
+
+    const summary = await expireLapsedSubscriptions(dependencies)
+
+    expect(expire).not.toHaveBeenCalled()
+    expect(reportFailure).toHaveBeenCalledOnce()
+    expect(summary).toMatchObject({ expired: 0, failed: 1 })
   })
 
   it('keeps a PayPal row when PayPal fails for another reason', async () => {
