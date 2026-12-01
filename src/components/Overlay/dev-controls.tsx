@@ -220,6 +220,7 @@ export const DevControls = ({
         </div>
         <div className='flex gap-2'>
           <Select
+            aria-label='Block team'
             value={block.team}
             onChange={handleTeamChange}
             options={[
@@ -231,6 +232,7 @@ export const DevControls = ({
             placeholder='Select team'
           />
           <Select
+            aria-label='Block type'
             value={block.type}
             onChange={handleTypeChange}
             options={[
@@ -308,7 +310,13 @@ export const DevControls = ({
           </Button>
         </div>
         <div className='flex gap-2'>
-          <Button onClick={handleClearChatMessages} size='small' danger>
+          {/* antd's danger red is 3.57:1 on this panel; red-400 meets the 4.5:1 text contrast. */}
+          <Button
+            onClick={handleClearChatMessages}
+            size='small'
+            danger
+            style={{ color: '#f87171' }}
+          >
             Clear Messages
           </Button>
           <span className='self-center text-xs text-gray-400'>{chatMessages.length} messages</span>
