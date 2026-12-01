@@ -11,6 +11,7 @@ on:
       - 'prisma/**'
       - 'prisma-mongo/**'
       - 'src/components/CosmeticSet/**'
+      - 'src/components/Overlay/dev-controls.tsx'
       - 'src/components/profile-match-overview.tsx'
       - 'src/components/profile-section-nav.tsx'
       - 'src/lib/match-history.ts'
