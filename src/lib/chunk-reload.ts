@@ -69,31 +69,41 @@ export const isChunkLoadError = function isChunkLoadError(cause: unknown): boole
   return CHUNK_ERROR_MESSAGES.some((text) => message.includes(text))
 }
 
+// A page only ever starts one reload, however many chunk failures or missing providers it
+// reports.
+let reloadStarted = false
+
+const startReload = function startReload(): void {
+  if (reloadStarted || !('window' in globalThis)) {
+    return
+  }
+  reloadStarted = true
+  try {
+    reloadAfterChunkError(window.location, window.sessionStorage, Date.now())
+  } catch {
+    // Without session storage there is no loop guard, so leave the page as it is.
+  }
+}
+
+// A provider hook calls this when its provider is missing. That only happens when the _app
+// chunk failed to load and vinext rendered the page without _app, which no listener below sees,
+// so the page would stay crashed. Reloading fetches a working _app, with the same backoff.
+export const reloadForMissingAppShell = function reloadForMissingAppShell(): void {
+  startReload()
+}
+
 // Vite's preload helper dispatches vite:preloadError when a page chunk or one of its
 // dependencies fails to load. An import that bypasses the helper only shows up as an unhandled
 // rejection, so that is watched too. Neither handler stops the error, so Sentry keeps recording
-// it. Both can fire for one failure, and a page can fail several chunks at once, so a page
-// only ever starts one reload.
+// it.
 export const reloadOnChunkError = function reloadOnChunkError(): void {
   if (!('window' in globalThis)) {
     return
   }
-  let reloadStarted = false
-  const reload = () => {
-    if (reloadStarted) {
-      return
-    }
-    reloadStarted = true
-    try {
-      reloadAfterChunkError(window.location, window.sessionStorage, Date.now())
-    } catch {
-      // Without session storage there is no loop guard, so leave the page as it is.
-    }
-  }
-  window.addEventListener('vite:preloadError', reload)
+  window.addEventListener('vite:preloadError', startReload)
   window.addEventListener('unhandledrejection', (event) => {
     if (isChunkLoadError(event.reason)) {
-      reload()
+      startReload()
     }
   })
 }
