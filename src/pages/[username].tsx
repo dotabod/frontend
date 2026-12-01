@@ -490,9 +490,7 @@ const PageContent = ({
                 />
                 <span>
                   Using Dotabod since{' '}
-                  {finalLoading || !profile?.createdAt
-                    ? '...'
-                    : formatMonthYear(profile.createdAt)}
+                  {finalLoading || !profile?.createdAt ? '...' : formatMonthYear(profile.createdAt)}
                 </span>
                 {!finalLoading && commands.length > 0 && (
                   <span>{commands.filter((c) => c.isEnabled).length} commands active</span>
