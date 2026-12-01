@@ -11,6 +11,7 @@ import { StreamersDirectory } from '@/components/Streamers/streamers-directory'
 import prisma from '@/lib/db'
 import { tierForRank } from '@/lib/ranks'
 import type { NextPageWithLayout } from '@/pages/_app'
+import { formatCount } from '@/utils/format-number'
 
 interface StreamersPageProps {
   live: StreamerSummary[]
@@ -138,9 +139,9 @@ const StreamersPage: NextPageWithLayout<StreamersPageProps> = ({ live, roster })
         <p className='mt-3 text-sm text-gray-500'>
           {liveCount === 0
             ? 'No one is playing right now'
-            : `${liveCount.toLocaleString()} ${liveCount === 1 ? 'streamer' : 'streamers'} playing now`}
+            : `${formatCount(liveCount)} ${liveCount === 1 ? 'streamer' : 'streamers'} playing now`}
           {trackedCount > 0
-            ? ` · ${trackedCount.toLocaleString()} ${trackedCount === 1 ? 'streamer' : 'streamers'} tracked`
+            ? ` · ${formatCount(trackedCount)} ${trackedCount === 1 ? 'streamer' : 'streamers'} tracked`
             : ''}
         </p>
       </header>

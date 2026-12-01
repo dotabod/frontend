@@ -4,6 +4,7 @@ import type { FC } from 'react'
 import { Badge } from '@/components/badge'
 import { getRankDetail, getRankImage } from '@/lib/ranks'
 import type { StreamerTier } from '@/lib/ranks'
+import { formatCount } from '@/utils/format-number'
 
 export interface StreamerSummary {
   name: string
@@ -83,7 +84,7 @@ export const StreamerCard: FC<{ streamer: StreamerSummary }> = ({ streamer }) =>
             {standing ? (
               <span className='text-sm font-medium text-gray-200'>Immortal #{standing}</span>
             ) : mmr > 0 ? (
-              <span className='text-sm font-medium text-gray-200'>{mmr.toLocaleString()} MMR</span>
+              <span className='text-sm font-medium text-gray-200'>{formatCount(mmr)} MMR</span>
             ) : (
               <span className='text-sm text-gray-500'>Unranked</span>
             )}

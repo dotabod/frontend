@@ -36,6 +36,8 @@ import {
 } from '@/lib/match-history'
 import type { HeroPerformance, MatchHistoryRow } from '@/lib/match-history'
 import { getValueOrDefault } from '@/lib/settings'
+import { formatMonthYear } from '@/utils/format-date'
+import { formatCount } from '@/utils/format-number'
 import { createGiftLink } from '@/utils/gift-links'
 import { getSubscription } from '@/utils/subscription'
 
@@ -480,7 +482,7 @@ const PageContent = ({
 
               <div className='mb-6 flex flex-wrap gap-x-5 gap-y-1 text-sm text-gray-400'>
                 {profile?.mmr !== null && profile?.mmr !== undefined && profile.mmr > 0 && (
-                  <span>⚔ {profile.mmr.toLocaleString()} MMR</span>
+                  <span>⚔ {formatCount(profile.mmr)} MMR</span>
                 )}
                 <LiveProfileWinLossCounter
                   isLive={profile.stream_online === true}
@@ -490,10 +492,7 @@ const PageContent = ({
                   Using Dotabod since{' '}
                   {finalLoading || !profile?.createdAt
                     ? '...'
-                    : new Date(profile.createdAt).toLocaleDateString('en-US', {
-                        month: 'long',
-                        year: 'numeric',
-                      })}
+                    : formatMonthYear(profile.createdAt)}
                 </span>
                 {!finalLoading && commands.length > 0 && (
                   <span>{commands.filter((c) => c.isEnabled).length} commands active</span>
