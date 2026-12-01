@@ -1,30 +1,99 @@
 // A deploy replaces the page chunks, and a page still pointing at the old ones fails to import
 // them (Sentry DOTABOD-FRONTEND-15E). OBS keeps overlays open across deploys, and pages that
-// load within a minute or so of a deploy hit the same error on their own page chunk. Either way
-// the page is broken until it is refreshed, so reload it to fetch the current HTML and chunks.
-// The timestamp stops a reload loop when a chunk is missing for another reason.
-const LAST_RELOAD_KEY = 'dotabod:chunk-reload-at'
-const MIN_RELOAD_INTERVAL_MS = 60_000
+// load within a minute or so of a deploy hit the same error on their own page chunk. A flaky
+// network fails the same import for a chunk that still exists. Either way the page is broken
+// until it is refreshed, so reload it to fetch the current HTML and chunks.
+//
+// A failed _app chunk is worse: vinext then renders the page without _app, so every provider is
+// missing and hooks such as useSubscription throw (Sentry DOTABOD-FRONTEND-16T).
+//
+// The first failure reloads at once. A failure soon after that reload used to leave the page
+// broken for good, which an overlay nobody is looking at never recovers from. Now it waits
+// before trying again, doubling the wait each time up to five minutes, so the page still heals
+// without a reload loop. The count resets once a page goes ten minutes without a reload.
+const ATTEMPTS_KEY = 'dotabod:chunk-reload-attempts'
+const RELOAD_AT_KEY = 'dotabod:chunk-reload-at'
+const FIRST_RETRY_DELAY_MS = 5000
+const MAX_RETRY_DELAY_MS = 5 * 60_000
+const RESET_AFTER_MS = 10 * 60_000
+
+type Schedule = (reload: () => void, delayMs: number) => void
+
+const scheduleWithTimeout: Schedule = (reload, delayMs) => {
+  setTimeout(reload, delayMs)
+}
+
+const readNumber = function readNumber(storage: Pick<Storage, 'getItem'>, key: string): number {
+  const value = Number(storage.getItem(key))
+  return Number.isFinite(value) ? value : 0
+}
+
+export const chunkReloadDelay = function chunkReloadDelay(attempts: number): number {
+  if (attempts <= 0) {
+    return 0
+  }
+  return Math.min(FIRST_RETRY_DELAY_MS * 2 ** (attempts - 1), MAX_RETRY_DELAY_MS)
+}
 
 export const reloadAfterChunkError = function reloadAfterChunkError(
   location: Pick<Location, 'reload'>,
   storage: Pick<Storage, 'getItem' | 'setItem'>,
   now: number,
-) {
-  if (now - Number(storage.getItem(LAST_RELOAD_KEY)) < MIN_RELOAD_INTERVAL_MS) {
+  schedule: Schedule = scheduleWithTimeout,
+): void {
+  const lastReloadAt = readNumber(storage, RELOAD_AT_KEY)
+  const attempts = now - lastReloadAt < RESET_AFTER_MS ? readNumber(storage, ATTEMPTS_KEY) : 0
+  const delayMs = chunkReloadDelay(attempts)
+  storage.setItem(ATTEMPTS_KEY, String(attempts + 1))
+  storage.setItem(RELOAD_AT_KEY, String(now + delayMs))
+  if (delayMs === 0) {
+    location.reload()
     return
   }
-  storage.setItem(LAST_RELOAD_KEY, String(now))
-  location.reload()
+  schedule(() => {
+    location.reload()
+  }, delayMs)
+}
+
+const CHUNK_ERROR_MESSAGES = [
+  // Chromium
+  'Failed to fetch dynamically imported module',
+  // Firefox
+  'error loading dynamically imported module',
+  // Safari
+  'Importing a module script failed',
+]
+
+export const isChunkLoadError = function isChunkLoadError(reason: unknown): boolean {
+  const message = reason instanceof Error ? reason.message : String(reason)
+  return CHUNK_ERROR_MESSAGES.some((text) => message.includes(text))
 }
 
 // Vite's preload helper dispatches vite:preloadError when a page chunk or one of its
-// dependencies fails to load. The error still propagates, so Sentry keeps recording it.
-export const reloadOnChunkError = function reloadOnChunkError() {
+// dependencies fails to load. An import that bypasses the helper only shows up as an unhandled
+// rejection, so that is watched too. Neither handler stops the error, so Sentry keeps recording
+// it. Both can fire for one failure, and a page can fail several chunks at once, so a page
+// only ever starts one reload.
+export const reloadOnChunkError = function reloadOnChunkError(): void {
   if (!('window' in globalThis)) {
     return
   }
-  window.addEventListener('vite:preloadError', () => {
-    reloadAfterChunkError(window.location, window.sessionStorage, Date.now())
+  let reloadStarted = false
+  const reload = () => {
+    if (reloadStarted) {
+      return
+    }
+    reloadStarted = true
+    try {
+      reloadAfterChunkError(window.location, window.sessionStorage, Date.now())
+    } catch {
+      // Without session storage there is no loop guard, so leave the page as it is.
+    }
+  }
+  window.addEventListener('vite:preloadError', reload)
+  window.addEventListener('unhandledrejection', (event) => {
+    if (isChunkLoadError(event.reason)) {
+      reload()
+    }
   })
 }
