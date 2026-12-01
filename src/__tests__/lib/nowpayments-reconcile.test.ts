@@ -62,6 +62,7 @@ const createFakes = (stale: NowPaymentsInvoice[], withoutPaymentId = 0) => {
   })
   const recordProgress = vi.fn<Dependencies['recordProgress']>().mockResolvedValue()
   const reportFailure = vi.fn<Dependencies['reportFailure']>()
+  const reportStuck = vi.fn<Dependencies['reportStuck']>().mockResolvedValue()
   const findStale = vi.fn<Dependencies['store']['findStale']>().mockResolvedValue(stale)
   const countWithoutPaymentId = vi
     .fn<Dependencies['store']['countWithoutPaymentId']>()
@@ -72,6 +73,7 @@ const createFakes = (stale: NowPaymentsInvoice[], withoutPaymentId = 0) => {
     processConfirmed,
     recordProgress,
     reportFailure,
+    reportStuck,
     store: { countWithoutPaymentId, findStale },
   }
   return {
@@ -82,6 +84,7 @@ const createFakes = (stale: NowPaymentsInvoice[], withoutPaymentId = 0) => {
     processConfirmed,
     recordProgress,
     reportFailure,
+    reportStuck,
   }
 }
 
@@ -176,5 +179,67 @@ describe(reconcileNowPaymentsInvoices, () => {
     )
     expect(fakes.fetchPayment).not.toHaveBeenCalled()
     expect(summary).toMatchObject({ checked: 0, withoutPaymentId: 19 })
+  })
+
+  it('flags a payment whose money arrived but has not finished an hour after checkout', async () => {
+    const invoice = invoiceWith('in_1', '9999', 'confirmed')
+    const payment = paymentFor('in_1', 'confirmed')
+    const fakes = createFakes([invoice])
+    fakes.fetchPayment.mockResolvedValue(payment)
+
+    await reconcileNowPaymentsInvoices(fakes.dependencies)
+
+    expect(fakes.reportStuck).toHaveBeenCalledExactlyOnceWith(invoice, payment)
+  })
+
+  it('flags a stuck payment whose status just changed too', async () => {
+    const invoice = invoiceWith('in_1', '9999', 'confirmed')
+    const payment = paymentFor('in_1', 'sending')
+    const fakes = createFakes([invoice])
+    fakes.fetchPayment.mockResolvedValue(payment)
+
+    await reconcileNowPaymentsInvoices(fakes.dependencies)
+
+    expect(fakes.reportStuck).toHaveBeenCalledExactlyOnceWith(invoice, payment)
+  })
+
+  it('does not flag a payment within the first hour after checkout', async () => {
+    const invoice = {
+      ...invoiceWith('in_1', '9999', 'confirmed'),
+      createdAt: new Date('2026-10-16T11:10:00.000Z'),
+    }
+    const fakes = createFakes([invoice])
+    fakes.fetchPayment.mockResolvedValue(paymentFor('in_1', 'confirmed'))
+
+    await reconcileNowPaymentsInvoices(fakes.dependencies)
+
+    expect(fakes.reportStuck).not.toHaveBeenCalled()
+  })
+
+  it('does not flag a payment the customer has not sent money for', async () => {
+    const fakes = createFakes([invoiceWith('in_1', '9999', 'waiting')])
+    fakes.fetchPayment.mockResolvedValue({ ...paymentFor('in_1', 'waiting'), actually_paid: 0 })
+
+    await reconcileNowPaymentsInvoices(fakes.dependencies)
+
+    expect(fakes.reportStuck).not.toHaveBeenCalled()
+  })
+
+  it('leaves partial payments to their own alert', async () => {
+    const fakes = createFakes([invoiceWith('in_1', '9999', 'partially_paid')])
+    fakes.fetchPayment.mockResolvedValue(paymentFor('in_1', 'partially_paid'))
+
+    await reconcileNowPaymentsInvoices(fakes.dependencies)
+
+    expect(fakes.reportStuck).not.toHaveBeenCalled()
+  })
+
+  it('does not flag a payment that finished', async () => {
+    const fakes = createFakes([invoiceWith('in_1', '9999', 'sending')])
+    fakes.fetchPayment.mockResolvedValue(paymentFor('in_1', 'finished'))
+
+    await reconcileNowPaymentsInvoices(fakes.dependencies)
+
+    expect(fakes.reportStuck).not.toHaveBeenCalled()
   })
 })

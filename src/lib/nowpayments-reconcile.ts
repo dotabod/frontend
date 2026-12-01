@@ -1,5 +1,6 @@
+import { Prisma } from '@prisma/client'
 import type { NowPaymentsInvoice } from '@prisma/client'
-import { captureException } from '@sentry/nextjs'
+import { captureException, captureMessage } from '@sentry/nextjs'
 
 import prisma from '@/lib/db'
 import { getNowPaymentsPayment, isNowPaymentsConfirmed } from '@/lib/nowpayments'
@@ -29,6 +30,7 @@ interface NowPaymentsReconcileDependencies {
   ) => Promise<NowPaymentsProcessResult>
   recordProgress: (invoice: NowPaymentsInvoice, payment: NowPaymentsPaymentStatus) => Promise<void>
   reportFailure: (invoice: NowPaymentsInvoice, error: Error) => void
+  reportStuck: (invoice: NowPaymentsInvoice, payment: NowPaymentsPaymentStatus) => Promise<void>
   store: NowPaymentsReconcileStore
 }
 
@@ -50,6 +52,33 @@ const defaultDependencies: NowPaymentsReconcileDependencies = {
     console.error(`NOWPayments reconciliation failed for invoice ${invoice.nowPaymentsId}:`, error)
     captureException(error, {
       extra: { nowPaymentsId: invoice.nowPaymentsId, stripeInvoiceId: invoice.stripeInvoiceId },
+    })
+  },
+  // The marker in metadata makes the alert fire once per invoice, though the cron sees the invoice
+  // Every 15 minutes until it finishes.
+  reportStuck: async (invoice, payment) => {
+    const marked = await prisma.$executeRaw(Prisma.sql`
+      UPDATE nowpayments_invoices
+      SET metadata = coalesce(metadata, '{}'::jsonb) || jsonb_build_object('stuckAlertedAt', now())
+      WHERE nowpayments_id = ${invoice.nowPaymentsId}
+        AND NOT jsonb_exists(coalesce(metadata, '{}'::jsonb), 'stuckAlertedAt')`)
+    if (marked === 0) {
+      return
+    }
+    console.warn(
+      `NOWPayments invoice ${invoice.nowPaymentsId} received ${payment.actually_paid} ${payment.pay_currency} but is still ${payment.payment_status}`,
+    )
+    captureMessage('NOWPayments payment received money but has not finished', {
+      extra: {
+        actuallyPaid: payment.actually_paid,
+        nowPaymentsId: invoice.nowPaymentsId,
+        payCurrency: payment.pay_currency,
+        paymentId: payment.payment_id,
+        status: payment.payment_status,
+        stripeInvoiceId: invoice.stripeInvoiceId,
+        userId: invoice.userId,
+      },
+      level: 'warning',
     })
   },
   store: {
@@ -75,9 +104,25 @@ const defaultDependencies: NowPaymentsReconcileDependencies = {
   },
 }
 
+// Money that reached NOWPayments but never finished needs a person, e.g. a coin sent to the wrong
+// Network, which NOWPayments holds as "Wrong Asset" until its support processes it. A partial
+// Payment is left out because recordNowPaymentsProgress already alerts on it.
+const isStuck = function isStuck(
+  invoice: NowPaymentsInvoice,
+  payment: NowPaymentsPaymentStatus,
+  now: number,
+): boolean {
+  return (
+    payment.actually_paid > 0 &&
+    payment.payment_status !== 'partially_paid' &&
+    now - invoice.createdAt.getTime() >= ONE_HOUR_MS
+  )
+}
+
 const reconcileInvoice = async function reconcileInvoice(
   invoice: NowPaymentsInvoice,
   dependencies: NowPaymentsReconcileDependencies,
+  now: number,
 ): Promise<'finished' | 'unchanged' | 'updated'> {
   if (invoice.paymentId === null) {
     throw new Error(`NOWPayments invoice ${invoice.nowPaymentsId} has no payment id to look up`)
@@ -95,12 +140,14 @@ const reconcileInvoice = async function reconcileInvoice(
     return 'finished'
   }
 
-  if (payment.payment_status === invoice.status) {
-    return 'unchanged'
+  const outcome = payment.payment_status === invoice.status ? 'unchanged' : 'updated'
+  if (outcome === 'updated') {
+    await dependencies.recordProgress(invoice, payment)
   }
-
-  await dependencies.recordProgress(invoice, payment)
-  return 'updated'
+  if (isStuck(invoice, payment, now)) {
+    await dependencies.reportStuck(invoice, payment)
+  }
+  return outcome
 }
 
 /**
@@ -121,7 +168,7 @@ export const reconcileNowPaymentsInvoices = async function reconcileNowPaymentsI
   ])
 
   const results = await Promise.allSettled(
-    stale.map(async (invoice) => await reconcileInvoice(invoice, dependencies)),
+    stale.map(async (invoice) => await reconcileInvoice(invoice, dependencies, now)),
   )
 
   const summary: NowPaymentsReconcileSummary = {
