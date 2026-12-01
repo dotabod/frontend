@@ -28,7 +28,12 @@ const KNOWN_AUTH_ERRORS = new Set([
   'EmailSignin',
   'CredentialsSignin',
   'SessionRequired',
+  // Set by the OAuth callback guard in pages/api/auth/[...nextauth].ts
+  'SignInExpired',
 ])
+
+// Outcomes of the visitor's own choices or browser, not failures worth a Sentry event.
+const EXPECTED_AUTH_ERRORS = new Set(['AccessDenied', 'SignInExpired'])
 
 const Login: NextPageWithLayout = () => {
   const { status } = useSession()
@@ -39,11 +44,10 @@ const Login: NextPageWithLayout = () => {
   const showError = useCallback(
     (code: string) => {
       const known = KNOWN_AUTH_ERRORS.has(code) ? code : 'Unknown'
-      // Skip Sentry for user-initiated denial. Note: NextAuth's Twitch flow
-      // currently maps Twitch's `?error=access_denied` to `OAuthCallback`,
-      // not `AccessDenied` — this branch is defensive for a future custom
-      // signIn callback returning false.
-      if (known !== 'AccessDenied') {
+      // Twitch's `?error=access_denied` (Cancel on the consent screen) and a
+      // callback without its state cookie are redirected here as
+      // `AccessDenied` and `SignInExpired` before NextAuth sees them.
+      if (!EXPECTED_AUTH_ERRORS.has(known)) {
         Sentry.captureMessage('Login error', {
           level: 'info',
           // Fingerprint is bounded by KNOWN_AUTH_ERRORS so unknown codes
@@ -57,6 +61,11 @@ const Login: NextPageWithLayout = () => {
       const description =
         code === 'AccessDenied' ? (
           <span>You denied access on Twitch. Try again and approve the requested permissions.</span>
+        ) : code === 'SignInExpired' ? (
+          <span>
+            Your sign-in didn&apos;t finish in time. Please sign in again, and approve Dotabod on
+            Twitch in the same browser window within 15 minutes.
+          </span>
         ) : code === 'Verification' ? (
           <span>This sign-in link is no longer valid. Please request a new one.</span>
         ) : (
@@ -83,7 +92,7 @@ const Login: NextPageWithLayout = () => {
         description,
         duration: 50_000,
         key: 'login-error',
-        message: 'Login error',
+        message: code === 'SignInExpired' ? 'Sign-in expired' : 'Login error',
       })
     },
     [notification],
