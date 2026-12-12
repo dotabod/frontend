@@ -131,12 +131,12 @@ export const BillingPlans = ({ showTitle = true }: BillingPlansProps) => {
         <div className='mx-auto mb-12 max-w-3xl text-center'>
           <h2
             id='pricing-title'
-            className='text-4xl leading-tight font-semibold tracking-tight text-balance text-gray-100 sm:text-5xl'
+            className='mb-0! text-3xl leading-tight font-semibold! tracking-[-0.04em] text-balance text-gray-100 sm:text-4xl'
           >
             Two plans. Free covers the basics, Pro covers the rest.
           </h2>
 
-          {inGracePeriod && !hasActivePlan ? (
+          {inGracePeriod && !hasActivePlan && (
             <>
               <p className='mt-4 text-base font-medium text-amber-300'>
                 You have free access to every Pro feature until {gracePeriodPrettyDate}.
@@ -145,17 +145,19 @@ export const BillingPlans = ({ showTitle = true }: BillingPlansProps) => {
                 Subscribe before then to keep Pro once the free window closes.
               </p>
             </>
-          ) : hasActivePlan ? (
+          )}
+          {hasActivePlan && (
             <p className='mt-4 text-base text-purple-300'>
               <SubscriptionStatus />
             </p>
-          ) : (
-            <p className='mt-4 text-base text-pretty text-gray-400'>
+          )}
+          {!inGracePeriod && !hasActivePlan && (
+            <p className='mt-4! text-base text-pretty text-gray-300'>
               Start on Free, no card needed. Move up to Pro when you want the full kit.
             </p>
           )}
 
-          <ul className='mt-6 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-sm text-gray-500'>
+          <ul className='mt-5! flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-sm text-gray-400'>
             <li>Free plan, no card needed</li>
             <li aria-hidden className='text-gray-700'>
               ·

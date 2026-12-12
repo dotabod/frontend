@@ -4,7 +4,7 @@ import { GiftIcon } from 'lucide-react'
 import Link from 'next/link'
 import type { FC } from 'react'
 import { Container } from 'src/components/container'
-import { Logo } from 'src/components/logo'
+import { DarkLogo } from 'src/components/logo'
 import { NavLinks, primaryNavLinks } from 'src/components/nav-links'
 
 import { ChevronUpIcon } from '../chevron-up-icon'
@@ -13,14 +13,14 @@ import { MenuIcon } from './menu-icon'
 import { MobileNavLink } from './mobile-nav-link'
 
 export const Header: FC = () => (
-  <header className='bg-gray-800 has-[~main_#homepage-hero]:bg-[#0d101a]'>
+  <header className='border-b border-white/8 bg-gray-900 has-[~main_#homepage-hero]:bg-gray-950'>
     <nav>
-      <Container className='relative z-50 flex justify-between py-8'>
-        <div className='relative z-10 flex items-center gap-16'>
+      <Container className='relative z-50 flex min-h-16 items-center justify-between py-3 lg:min-h-19'>
+        <div className='relative z-10 flex items-center gap-10 xl:gap-16'>
           <Link href='/' aria-label='Home'>
-            <Logo className='h-10 w-auto' />
+            <DarkLogo className='h-8 w-auto' />
           </Link>
-          <div className='hidden lg:flex lg:gap-10'>
+          <div className='hidden lg:flex lg:gap-6 xl:gap-9'>
             <NavLinks />
           </div>
         </div>
@@ -29,7 +29,7 @@ export const Header: FC = () => (
             {({ open }) => (
               <>
                 <PopoverButton
-                  className='relative z-10 -m-2 inline-flex items-center rounded-lg stroke-slate-300 p-2 hover:bg-gray-200/50 hover:stroke-gray-600 not-focus-visible:focus:outline-hidden active:stroke-gray-900'
+                  className='relative z-10 -m-2 inline-flex items-center rounded-lg stroke-slate-300 p-2 hover:bg-white/10 hover:stroke-white not-focus-visible:focus:outline-hidden active:stroke-purple-300'
                   aria-label='Toggle site navigation'
                 >
                   {({ open }) =>
@@ -45,7 +45,7 @@ export const Header: FC = () => (
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
                         exit={{ opacity: 0 }}
-                        className='fixed inset-0 z-0 bg-gray-300/60 backdrop-blur-sm'
+                        className='fixed inset-0 z-0 bg-black/60 backdrop-blur-sm'
                       />
                       <Popover.Panel
                         static
@@ -57,7 +57,7 @@ export const Header: FC = () => (
                           transition: { duration: 0.2 },
                           y: -32,
                         }}
-                        className='absolute inset-x-0 top-0 z-0 max-h-dvh origin-top overflow-y-auto rounded-b-2xl bg-gray-800 px-6 pt-32 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-2xl shadow-gray-900/20'
+                        className='absolute inset-x-0 top-0 z-0 max-h-dvh origin-top overflow-y-auto rounded-b-2xl bg-gray-900 px-6 pt-20 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-2xl shadow-gray-900/20'
                       >
                         {/* Derived from the same primaryNavLinks the desktop nav uses
                             so the two never drift. Legal + GitHub/Discord live in the footer. */}

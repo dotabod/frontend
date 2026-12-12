@@ -3,7 +3,7 @@
 import { Empty, Input, List, Popover, Typography } from 'antd'
 import type { InputRef } from 'antd'
 import { clsx } from 'clsx'
-import { ChevronRight, CornerDownRight, Settings } from 'lucide-react'
+import { ChevronRight, CornerDownRight, Search, Settings } from 'lucide-react'
 import { useSession } from 'next-auth/react'
 import { useRouter } from 'next/router'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -378,7 +378,7 @@ export const SettingsSearch = () => {
             setSelectedIndex(index)
           }}
           style={{
-            backgroundColor: selectedIndex === index ? '#374151' : 'transparent',
+            backgroundColor: selectedIndex === index ? 'var(--color-gray-700)' : 'transparent',
             margin: '0 8px',
             padding: '8px 12px',
           }}
@@ -448,7 +448,7 @@ export const SettingsSearch = () => {
         }}
         placement='bottomLeft'
       >
-        <Input.Search
+        <Input
           ref={searchInputRef}
           value={query}
           onChange={(e) => {
@@ -463,11 +463,15 @@ export const SettingsSearch = () => {
           aria-label='Search settings'
           placeholder='Search'
           size='large'
-          style={{
-            backgroundColor: '#1f2937',
-            borderColor: '#374151',
-            width: '100%',
-          }}
+          prefix={
+            <Search size={17} aria-hidden className='me-1 hidden text-gray-400 min-[360px]:block' />
+          }
+          suffix={
+            <kbd className='hidden rounded border border-white/15 px-1.5 py-0.5 font-sans text-xs text-gray-400 lg:block'>
+              ⌘K
+            </kbd>
+          }
+          className='rounded-lg! border-white/10! bg-gray-950/60! text-sm! focus-within:border-purple-400! hover:border-white/20!'
         />
       </Popover>
     </div>

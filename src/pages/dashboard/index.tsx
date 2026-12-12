@@ -96,6 +96,28 @@ interface SettingsPayload {
   settings?: { key: string }[]
 }
 
+const SetupProgress = ({ steps }: { steps: { title: string; verified: boolean }[] }) => {
+  const verifiedCount = steps.filter((step) => step.verified).length
+  return (
+    <div className='mb-5 flex flex-wrap items-center justify-between gap-3'>
+      <h1 className='m-0! text-2xl leading-tight font-bold! tracking-[-0.04em] text-gray-100 sm:text-3xl'>
+        Stream setup
+      </h1>
+      <output className='flex! shrink-0 items-center gap-3 text-xs font-medium text-gray-300 tabular-nums sm:text-sm'>
+        <span className='hidden gap-1 @sm:flex' aria-hidden>
+          {steps.map(({ title }, index) => (
+            <span
+              key={title}
+              className={`h-1.5 w-6 rounded-full ${index < verifiedCount ? 'bg-emerald-400' : 'bg-gray-700'}`}
+            />
+          ))}
+        </span>
+        {verifiedCount} of {steps.length} verified
+      </output>
+    </div>
+  )
+}
+
 const SetupPage = () => {
   const session = useSession()
   const { notification } = App.useApp()
@@ -135,7 +157,6 @@ const SetupPage = () => {
       verified: steamLinked,
     },
   ]
-  const verifiedCount = steps.filter((step) => step.verified).length
   const navigation = useRef<HTMLElement>(null)
   const router = useRouter()
   const maxStepIndex = steps.length - 1
@@ -323,13 +344,8 @@ const SetupPage = () => {
         <title>Dotabod | Setup</title>
       </Head>
       <nav ref={navigation} aria-label='Setup steps' className='@container scroll-mt-6'>
-        <div className='mb-5 flex items-center justify-between gap-3'>
-          <h1 className='text-2xl font-semibold tracking-tight'>Stream setup</h1>
-          <output className='shrink-0 text-sm text-gray-300 tabular-nums'>
-            {verifiedCount} of {steps.length} verified
-          </output>
-        </div>
-        <ol className='m-0 grid list-none grid-cols-2 gap-2 p-0 @2xl:grid-cols-4'>
+        <SetupProgress steps={steps} />
+        <ol className='m-0! grid list-none grid-cols-2 gap-1 rounded-2xl border border-white/10 bg-gray-900 p-1.5 @2xl:grid-cols-4'>
           {steps.map(({ title, task, verified }, index) => (
             <li key={title}>
               <button
@@ -339,17 +355,17 @@ const SetupPage = () => {
                   updateStepInUrl(index)
                   track('setup/change_step', { step: index })
                 }}
-                className={`group flex h-full w-full cursor-pointer items-center gap-2 rounded-lg border px-3 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-300 @2xl:gap-3 @2xl:p-4 ${
+                className={`group flex h-full w-full cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-300 @2xl:gap-3 @2xl:p-4 ${
                   active === index
-                    ? 'border-purple-400 bg-purple-500/10 text-purple-200'
-                    : 'border-gray-700 bg-gray-900 text-gray-200 hover:border-gray-500 hover:bg-gray-700'
+                    ? 'border-purple-400/40 bg-purple-500/15 text-purple-200'
+                    : 'border-transparent text-gray-200 hover:bg-white/5'
                 }`}
               >
                 <span
-                  className={`grid size-7 shrink-0 place-items-center rounded-full text-sm font-semibold ${
+                  className={`grid size-7 shrink-0 place-items-center rounded-full text-sm font-semibold @2xl:size-8 ${
                     verified
                       ? 'bg-emerald-400/15 text-emerald-300'
-                      : 'bg-gray-700 text-gray-300 group-aria-[current=step]:bg-purple-300 group-aria-[current=step]:text-purple-950'
+                      : 'bg-gray-800 text-gray-300 ring-1 ring-white/10 group-aria-[current=step]:bg-purple-700 group-aria-[current=step]:text-white'
                   }`}
                 >
                   {verified ? (
@@ -362,8 +378,10 @@ const SetupPage = () => {
                   )}
                 </span>
                 <span>
-                  <span className='block text-sm font-semibold'>{title}</span>
-                  <span className='mt-0.5 hidden text-xs text-gray-300 @sm:block'>{task}</span>
+                  <span className='block text-sm leading-5 font-semibold @2xl:text-base'>
+                    {title}
+                  </span>
+                  <span className='mt-0.5 hidden text-xs text-gray-400 @sm:block'>{task}</span>
                 </span>
               </button>
             </li>
@@ -373,20 +391,20 @@ const SetupPage = () => {
 
       {steps[active].content}
 
-      <div className='flex items-center justify-between gap-3 border-t border-gray-700 pt-5 pb-16'>
+      <div className='flex items-center justify-between gap-3 pb-6'>
         {active > 0 && (
           <Button size='large' onClick={prevStep}>
             <ArrowLeft aria-hidden size={16} /> Back
           </Button>
         )}
         {active < maxStepIndex ? (
-          <Button className='ml-auto' size='large' type='primary' onClick={nextStep}>
+          <Button className='ml-auto!' size='large' type='primary' onClick={nextStep}>
             Next: {next.title} <ArrowRight aria-hidden size={16} />
           </Button>
         ) : (
           <Link
             href='/dashboard/features'
-            className='inline-flex min-h-10 items-center gap-2 rounded-lg bg-purple-700 px-4 font-medium text-white! hover:bg-purple-600'
+            className='inline-flex min-h-10 items-center gap-2 rounded-lg bg-purple-700! px-4 font-medium text-white! hover:bg-purple-600!'
           >
             View features <ArrowRight aria-hidden size={16} />
           </Link>

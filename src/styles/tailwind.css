@@ -647,21 +647,93 @@ html:not(.hs-messages-widget-open):has(.dashboard-main) #hubspot-messages-iframe
   display: none !important;
 }
 
-.dashboard-nav .ant-menu .ant-menu-item-selected {
-  @apply bg-purple-500/15! text-purple-300!;
+/* Keep the site palette available to portaled menus and dialogs, outside OBS. */
+body:has(#homepage-hero, .dashboard-main) {
+  --color-gray-950: #0b0c14;
+  --color-gray-900: #141621;
+  --color-gray-800: #1e2130;
+  --color-gray-700: #34384c;
+  --color-gray-600: #535970;
+  --color-gray-500: #878ca5;
+  --color-gray-400: #a3a8bf;
+  --color-gray-300: #c1c5d8;
+  --color-gray-200: #e3e5f1;
+  --color-gray-100: #f5f5fc;
+  --color-purple-200: #ddd2ff;
+  --color-purple-300: #c2abff;
+  --color-purple-400: #ac8aff;
+  --color-purple-500: #9468ff;
+  --color-purple-600: #8051ef;
+  --color-purple-700: #7041dd;
+  --color-purple-800: #6236c7;
+  --color-purple-900: #49268e;
+
+  .ant-app,
+  .ant-layout,
+  .ant-menu,
+  .ant-btn,
+  .ant-tabs,
+  .ant-input,
+  .ant-select,
+  .ant-segmented,
+  .ant-popover,
+  .ant-drawer {
+    font-family: var(--font-sans);
+  }
+
+  .ant-popover-inner {
+    background: var(--color-gray-800);
+    border: 1px solid var(--color-gray-700);
+  }
+
+  .ant-input::placeholder {
+    color: var(--color-gray-400);
+  }
 }
 
-.dashboard-nav .ant-menu-item-selected a {
-  @apply font-semibold text-purple-200!;
+#secondary-features .twitch-chat {
+  @apply mt-0 w-full max-w-none border-0 p-0 leading-5;
+}
+
+:is(#secondary-features, .dashboard-main) .twitch-chat {
+  .chat-viewer {
+    @apply text-teal-300;
+  }
+  .chat-bot {
+    @apply text-purple-300;
+  }
+}
+
+.dashboard-nav {
+  .ant-menu .ant-menu-item,
+  .ant-menu .ant-menu-submenu-title {
+    @apply flex items-center ps-3! text-gray-400;
+  }
+
+  .ant-menu .ant-menu-item-selected {
+    @apply bg-purple-500/15! text-purple-300!;
+  }
+
+  .ant-menu-item a {
+    @apply font-medium text-gray-300!;
+  }
+
+  .ant-menu-item:hover a {
+    @apply text-white!;
+  }
+
+  .ant-menu-item-selected a {
+    @apply font-semibold text-purple-200!;
+  }
+}
+
+:is(#pricing, .dashboard-main) legend.sr-only {
+  width: 1px !important;
 }
 
 .dashboard-main {
-  legend.sr-only {
-    width: 1px !important;
-  }
-
   .dotabod-card {
-    @apply min-w-0 border-white/10 p-4 shadow-none transition-none sm:p-5;
+    @apply min-w-0 rounded-xl border-white/10 p-5 shadow-none transition-none sm:p-6;
   }
 
   .dotabod-card:hover {
@@ -669,11 +741,15 @@ html:not(.hs-messages-widget-open):has(.dashboard-main) #hubspot-messages-iframe
   }
 
   .title h3 {
-    @apply m-0! text-base! font-semibold! text-gray-100;
+    @apply m-0! text-base! font-semibold! tracking-tight text-gray-100 sm:text-lg!;
   }
 
   .subtitle {
-    @apply border-gray-800 pb-3;
+    @apply border-white/8 pb-4;
+
+    p {
+      margin-bottom: 0;
+    }
   }
 
   :where([id]) {

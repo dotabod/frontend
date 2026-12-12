@@ -335,7 +335,7 @@ const MmrForm = ({ hideText = false }) => {
       {form.values.accounts.length === 0 && (
         <div className='mt-6'>
           <EmptyAccountsState hideText={hideText} />
-          <div className='flex flex-wrap gap-4'>
+          <div className='flex flex-wrap items-center gap-4'>
             <MMRBadge
               leaderboard={null}
               image={noSteamRank?.image}
@@ -358,7 +358,7 @@ const MmrForm = ({ hideText = false }) => {
                   onChange={debouncedMmr}
                 />
               )}
-              <label htmlFor='mmr' className='mb-2 flex text-sm text-gray-400'>
+              <label htmlFor='mmr' className='order-first mb-2 text-sm font-medium text-gray-300'>
                 Enter your current MMR
               </label>
             </div>

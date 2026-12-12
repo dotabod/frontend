@@ -13,37 +13,51 @@ import { Settings } from '@/lib/default-settings'
 import { chatterInfo } from '../Dashboard/Features/chatter-card'
 import { MMRBadge } from '../Overlay/rank/mmr-badge'
 
+const FeaturePreview = ({ children }: { children: React.ReactNode }) => (
+  <Popover trigger='click' styles={{ root: { maxWidth: 'calc(100vw - 2rem)' } }} content={children}>
+    <button
+      type='button'
+      className='flex min-h-9 cursor-pointer items-center gap-1.5 text-sm font-medium text-purple-300 hover:text-purple-200'
+    >
+      <SparklesIcon className='text-purple-200' size={16} aria-hidden />
+      Preview
+    </button>
+  </Popover>
+)
+
 const features = [
   {
     background: (
       <div className='flex flex-col items-center justify-center'>
         {CommandDetail[Settings.commandWL].response({}, false)}
+        <Image
+          src='/images/dashboard/wl-overlay.png'
+          width={534}
+          height={349}
+          alt=''
+          className='mt-3 h-28 w-full rounded-md object-cover object-bottom'
+        />
       </div>
     ),
-    className: 'lg:row-start-1 lg:row-end-3 lg:col-start-1 lg:col-end-2',
     cta: (
-      <Popover
-        className='self-end'
-        content={
-          <Image alt='wl overlay' width={534} height={82} src='/images/dashboard/wl-overlay.png' />
-        }
-      >
-        <button type='button' className='flex items-center space-x-1 text-purple-300'>
-          <SparklesIcon className='text-purple-200' height={22} />
-          <span>Preview</span>
-        </button>
-      </Popover>
+      <FeaturePreview>
+        <Image
+          alt='Win/loss overlay'
+          width={534}
+          height={349}
+          src='/images/dashboard/wl-overlay.png'
+        />
+      </FeaturePreview>
     ),
     description:
       'Instantly display your ranked or unranked win-loss record, current MMR, and progress to next rank on stream with one simple command.',
-    disableHover: false,
     name: 'Win/loss overlay',
   },
   {
     background: (
       <div className='flex flex-col items-center justify-center'>
         {CommandDetail[Settings.commandMmr].response()}
-        <div className='mt-6 flex justify-center space-x-4'>
+        <div className='mt-3 flex flex-wrap justify-center gap-3'>
           <MMRBadge image='55.png' rank={3860} className='self-center rounded-md!' />
           <MMRBadge
             image='92.png'
@@ -54,26 +68,12 @@ const features = [
         </div>
       </div>
     ),
-    className: 'lg:row-start-1 lg:row-end-3 lg:col-start-2 lg:col-end-3',
     cta: (
-      <Popover
-        content={
-          <Image
-            alt='mmr tracker'
-            width={534}
-            height={82}
-            src='/images/dashboard/mmr-tracker.png'
-          />
-        }
-      >
-        <button type='button' className='flex items-center space-x-1 text-purple-300'>
-          <SparklesIcon className='text-purple-200' height={22} />
-          <span>Preview</span>
-        </button>
-      </Popover>
+      <FeaturePreview>
+        <Image alt='MMR tracker' width={534} height={301} src='/images/dashboard/mmr-tracker.png' />
+      </FeaturePreview>
     ),
     description: 'Show off your current rank, or leaderboard standing on stream.',
-    disableHover: false,
     name: 'MMR badge and tracking',
   },
   {
@@ -82,7 +82,6 @@ const features = [
         {CommandDetail[Settings.commandSmurfs].response()}
       </div>
     ),
-    className: 'lg:row-start-1 lg:row-end-2 lg:col-start-3 lg:col-end-4',
     description:
       'Immediately identify smurfs by displaying the lifetime matches of players in your current game.',
     name: 'Smurf detection',
@@ -100,7 +99,6 @@ const features = [
         />
       </div>
     ),
-    className: 'lg:row-start-2 lg:row-end-3 lg:col-start-3 lg:col-end-4',
     description: 'Choose which game events trigger messages in Twitch chat.',
     name: 'In-game chat alerts',
   },
@@ -119,36 +117,22 @@ const features = [
         />
       </div>
     ),
-    className: 'lg:row-start-3 lg:row-end-4 lg:col-start-1 lg:col-end-3',
     cta: (
-      <Popover
-        content={
-          <div className='flex flex-col items-center space-y-4 text-white'>
-            <Image
-              alt='aegis timer'
-              width={372}
-              height={141}
-              src='/images/dashboard/just-aegis-timer.png'
-            />
-            <span>Aegis timer</span>
-            <Image
-              alt='rosh timer'
-              width={336}
-              height={249}
-              src='/images/dashboard/rosh-timer.png'
-            />
-            <span>Roshan timer</span>
-          </div>
-        }
-      >
-        <button type='button' className='flex items-center space-x-1 text-purple-300'>
-          <SparklesIcon className='text-purple-200' height={22} />
-          <span>Preview</span>
-        </button>
-      </Popover>
+      <FeaturePreview>
+        <div className='flex max-h-[75dvh] flex-col items-center gap-3 overflow-y-auto text-white [&_img]:shrink-0'>
+          <Image
+            alt='aegis timer'
+            width={372}
+            height={133}
+            src='/images/dashboard/just-aegis-timer.png'
+          />
+          <span>Aegis timer</span>
+          <Image alt='rosh timer' width={336} height={281} src='/images/dashboard/rosh-timer.png' />
+          <span>Roshan timer</span>
+        </div>
+      </FeaturePreview>
     ),
     description: 'Automatic timers clearly showing Roshan respawn windows and Aegis pickups.',
-    disableHover: false,
     name: 'Roshan and Aegis timers',
   },
   {
@@ -157,7 +141,6 @@ const features = [
         {CommandDetail[Settings.commandGM].response()}
       </div>
     ),
-    className: 'lg:row-start-3 lg:row-end-4 lg:col-start-3 lg:col-end-4',
     description: CommandDetail[Settings.commandGM].description,
     name: 'In-game medals',
   },
@@ -167,18 +150,18 @@ export const SecondaryFeatures = () => (
   <section
     id='secondary-features'
     aria-label='More Dotabod features'
-    className='bg-[#141722] py-16'
+    className='border-y border-white/8 bg-gray-900/45 py-14 sm:py-20'
   >
     <Container>
-      <div className='mb-10 max-w-2xl'>
-        <h2 className='text-3xl font-medium tracking-tight text-gray-200'>
+      <div className='mb-8 max-w-2xl'>
+        <h2 className='mb-0! text-3xl leading-tight font-semibold! tracking-[-0.04em] text-balance text-white sm:text-4xl'>
           Match stats for your viewers
         </h2>
-        <p className='mt-2 text-lg text-gray-300'>
+        <p className='mt-3! text-base text-gray-300 sm:text-lg'>
           Show your rank, track wins and call out key moments in chat.
         </p>
       </div>
-      <BentoGrid className='lg:grid-rows-3'>
+      <BentoGrid>
         {features.map((feature) => (
           <BentoCard key={feature.name} {...feature} />
         ))}

@@ -25,7 +25,10 @@ export const LoginButton = ({ className, ...props }: LoginButtonProps) => {
 
   return (
     <Button
-      className={clsx(className)}
+      className={clsx(
+        'h-10! gap-1! rounded-lg! border-white/15! bg-white/5! font-medium! text-white! shadow-none! hover:border-purple-400! hover:bg-purple-400/10!',
+        className,
+      )}
       loading={loading}
       onClick={async () => {
         setLoading(true)
@@ -55,7 +58,7 @@ export const LoginButton = ({ className, ...props }: LoginButtonProps) => {
           viewBox='0 0 48 48'
           width='48px'
           height='48px'
-          className='me-2 inline h-4 w-4'
+          className='me-1 inline size-5'
           aria-hidden='true'
           focusable='false'
           data-prefix='fab'
@@ -64,10 +67,10 @@ export const LoginButton = ({ className, ...props }: LoginButtonProps) => {
         >
           <path fill='#FFF' d='M12 32L12 8 39 8 39 26 33 32 24 32 18 38 18 32z' />
           <path
-            fill='#8E24AA'
+            fill='#a677ff'
             d='M9,5l-3,7.123V38h9v5h5l5-5h7l10-10V5H9z M38,26l-5,5h-9l-5,5v-5h-6V9h25V26z'
           />
-          <path fill='#8E24AA' d='M32 25h-5V15h5V25zM24 25h-5V15h5V25z' />
+          <path fill='#a677ff' d='M32 25h-5V15h5V25zM24 25h-5V15h5V25z' />
         </svg>
       </span>
       <span>Log in with Twitch</span>

@@ -3,18 +3,22 @@ import Image from 'next/image'
 import { Container } from '@/components/container'
 
 export const PrimaryFeatures = () => (
-  <section id='features' aria-labelledby='features-title' className='bg-[#0d101a] pb-16 text-white'>
+  <section
+    id='features'
+    aria-labelledby='features-title'
+    className='bg-gray-950 pb-14 text-white sm:pb-20'
+  >
     <Container>
-      <div className='border-t border-white/10 pt-12'>
+      <div className='pt-12 sm:pt-16'>
         <h2
           id='features-title'
-          className='text-3xl leading-tight font-semibold! tracking-tight text-balance text-white sm:text-4xl'
+          className='mb-0! text-3xl leading-tight font-semibold! tracking-[-0.04em] text-balance text-white sm:text-4xl'
         >
           What happens when you queue up?
         </h2>
-        <div className='mt-9 grid gap-10 md:grid-cols-3 md:gap-6'>
+        <div className='mt-8 grid gap-8 md:grid-cols-3 md:gap-5'>
           <article>
-            <div className='flex h-48 items-center justify-center rounded-2xl bg-[#211b33] px-4'>
+            <div className='flex h-48 items-center justify-center rounded-2xl border border-white/10 bg-linear-to-br from-[#292145] to-gray-900 px-4'>
               <div className='w-full max-w-72 text-sm'>
                 <p className='mb-4 font-semibold'>Will we win this match?</p>
                 <div className='flex justify-between font-bold'>
@@ -30,15 +34,17 @@ export const PrimaryFeatures = () => (
                 </div>
               </div>
             </div>
-            <h3 className='pt-5 text-xl font-semibold! text-white'>Twitch predictions</h3>
-            <p className='mt-2 leading-relaxed text-slate-300'>
+            <h3 className='mb-0! pt-5 text-xl font-semibold! tracking-tight text-white'>
+              Twitch predictions
+            </h3>
+            <p className='mt-2! mb-0! leading-relaxed text-pretty text-gray-300 sm:text-base'>
               Viewers put channel points on the outcome. Dotabod opens and settles each prediction
               automatically.
             </p>
           </article>
           <article>
-            <div className='flex h-48 items-center justify-center rounded-2xl bg-[#18242c] px-4'>
-              <div className='max-w-72 space-y-3 text-sm'>
+            <div className='flex h-48 items-center justify-center rounded-2xl border border-white/10 bg-linear-to-br from-[#162b36] to-gray-900 px-4'>
+              <div className='flex max-w-72 flex-col gap-3 text-sm leading-5 [&_p]:m-0!'>
                 <p>
                   <strong className='text-purple-300'>Dotabod</strong> Roshan has been slain!
                 </p>
@@ -59,14 +65,16 @@ export const PrimaryFeatures = () => (
                 </p>
               </div>
             </div>
-            <h3 className='pt-5 text-xl font-semibold! text-white'>Automatic chat updates</h3>
-            <p className='mt-2 leading-relaxed text-slate-300'>
+            <h3 className='mb-0! pt-5 text-xl font-semibold! tracking-tight text-white'>
+              Automatic chat updates
+            </h3>
+            <p className='mt-2! mb-0! leading-relaxed text-pretty text-gray-300 sm:text-base'>
               Keep chat up to speed on Roshan kills, Aegis pickups and pauses. You choose which
               events to announce.
             </p>
           </article>
           <article>
-            <div className='flex h-48 items-start justify-center overflow-hidden rounded-2xl bg-[#172628] pt-5'>
+            <div className='flex h-48 items-start justify-center overflow-hidden rounded-2xl border border-white/10 bg-linear-to-br from-[#173137] to-gray-900 pt-5'>
               <Image
                 className='-rotate-6 rounded-lg'
                 src='/images/overlay/minimap/741-Complex-Large-AntiStreamSnipeMap.png'
@@ -75,8 +83,10 @@ export const PrimaryFeatures = () => (
                 alt='Minimap cover showing terrain and camps'
               />
             </div>
-            <h3 className='pt-5 text-xl font-semibold! text-white'>Stream snipe protection</h3>
-            <p className='mt-2 leading-relaxed text-slate-300'>
+            <h3 className='mb-0! pt-5 text-xl font-semibold! tracking-tight text-white'>
+              Stream snipe protection
+            </h3>
+            <p className='mt-2! mb-0! leading-relaxed text-pretty text-gray-300 sm:text-base'>
               Hide your picks during the draft and cover the minimap on stream without changing your
               own view.
             </p>

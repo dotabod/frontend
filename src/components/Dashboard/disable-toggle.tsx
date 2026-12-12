@@ -155,7 +155,9 @@ export const DisableToggle = () => {
     <div className='space-y-2'>
       <Toggle />
       {isLive === false && (
-        <p className='text-xs leading-5 text-gray-400'>Stream offline. Go live to connect Steam.</p>
+        <p className='mb-0! text-xs leading-5 font-normal text-gray-400'>
+          Stream offline. Go live to connect Steam.
+        </p>
       )}
     </div>
   )

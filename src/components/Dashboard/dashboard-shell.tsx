@@ -236,17 +236,14 @@ const DashboardShell = ({ children, seo }: { children: React.ReactElement; seo?:
         aria-label='Dashboard'
         className='dashboard-nav flex h-full min-h-0 flex-col overflow-hidden'
       >
-        <div className='shrink-0 border-b border-gray-800 px-5 py-4'>
-          <div className='mb-3 flex h-8 items-center'>
-            <Link href='/' aria-label='Dotabod home'>
-              <DarkLogo className='h-7 w-auto' />
-            </Link>
-          </div>
-
-          <div className='flex flex-col items-start gap-3'>
-            <SubscriptionBadge collapsed={false} />
-            <DisableToggle />
-          </div>
+        <div className='flex min-h-18 shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-white/8 px-5 py-4'>
+          <Link href='/' aria-label='Dotabod home'>
+            <DarkLogo className='h-8 w-auto' />
+          </Link>
+          <SubscriptionBadge collapsed={false} />
+        </div>
+        <div className='mx-3 mt-4 shrink-0 rounded-xl border border-white/8 bg-white/3 p-3 text-sm font-medium text-gray-100'>
+          <DisableToggle />
         </div>
 
         <div
@@ -265,7 +262,7 @@ const DashboardShell = ({ children, seo }: { children: React.ReactElement; seo?:
         {(utilityItems.length > 0 || adminItems.length > 0) && (
           <div
             data-testid='dashboard-utility-navigation'
-            className='max-h-[42%] shrink-0 overflow-y-auto border-t border-gray-800 px-2 pt-2 pb-[env(safe-area-inset-bottom)]'
+            className='max-h-[42%] shrink-0 overflow-y-auto border-t border-white/8 px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]'
           >
             {utilityItems.length > 0 && (
               <Menu
@@ -318,8 +315,8 @@ const DashboardShell = ({ children, seo }: { children: React.ReactElement; seo?:
         {seo?.noindex && <meta name='robots' content='noindex, nofollow' />}
       </Head>
       <HubSpot />
-      <div data-testid='dashboard-viewport' className='h-dvh overflow-hidden bg-gray-800'>
-        <Layout className='h-full min-h-0 bg-gray-800'>
+      <div data-testid='dashboard-viewport' className='h-dvh overflow-hidden bg-gray-950'>
+        <Layout className='h-full min-h-0 bg-gray-950'>
           <Sider
             breakpoint='md'
             collapsedWidth={0}
@@ -328,7 +325,7 @@ const DashboardShell = ({ children, seo }: { children: React.ReactElement; seo?:
               background: colorBgLayout,
             }}
             width={250}
-            className='h-dvh shrink-0 overflow-hidden border-e border-gray-800'
+            className='h-dvh shrink-0 overflow-hidden border-e border-white/8'
             trigger={null}
             collapsible
             collapsed={broken}
@@ -363,12 +360,12 @@ const DashboardShell = ({ children, seo }: { children: React.ReactElement; seo?:
             })}
           </Drawer>
 
-          <Layout className='min-h-0 min-w-0 overflow-hidden bg-gray-800!'>
+          <Layout className='min-h-0 min-w-0 overflow-hidden bg-gray-950!'>
             <div className='shrink-0'>
               <Banner whatsNewPath='/dashboard/whats-new' />
             </div>
 
-            <Header className='dashboard-toolbar flex h-auto! shrink-0 items-center justify-between gap-1 border-b border-gray-800 bg-gray-900! px-2! py-2! leading-normal! sm:gap-3 sm:px-4! md:gap-4 md:px-8!'>
+            <Header className='dashboard-toolbar flex h-auto! min-h-16 shrink-0 items-center justify-between gap-1 border-b border-white/8 bg-gray-900! px-2! py-2! leading-normal! sm:gap-3 sm:px-4! md:min-h-18 md:gap-4 md:px-6! lg:px-8!'>
               <div className='flex min-w-0 flex-1 items-center gap-2 md:gap-3'>
                 <Button
                   type='text'
@@ -379,12 +376,12 @@ const DashboardShell = ({ children, seo }: { children: React.ReactElement; seo?:
                     setDrawerOpen(true)
                   }}
                 />
-                <div className='w-full max-w-lg min-w-0'>
+                <div className='w-full max-w-md min-w-0'>
                   <SettingsSearch />
                 </div>
               </div>
 
-              <div className='flex w-fit shrink-0 items-center gap-1 py-1 md:gap-3 md:py-2'>
+              <div className='flex w-fit shrink-0 items-center gap-1 py-1 md:gap-3'>
                 <div className='hidden md:block'>
                   <CopyButton value={copyOverlayUrl}>
                     {({ copied, copy }) => (
@@ -394,9 +391,7 @@ const DashboardShell = ({ children, seo }: { children: React.ReactElement; seo?:
                         className={clsx(copied && 'border-green-600! text-green-600!')}
                         onClick={copy}
                       >
-                        <span className='lg:hidden' aria-hidden>
-                          {copied ? <Check size={16} /> : <Copy size={16} />}
-                        </span>
+                        {copied ? <Check aria-hidden size={15} /> : <Copy aria-hidden size={15} />}
                         <span className='sr-only lg:not-sr-only'>
                           {copied ? 'Overlay URL copied' : 'Copy Overlay URL'}
                         </span>
@@ -424,13 +419,13 @@ const DashboardShell = ({ children, seo }: { children: React.ReactElement; seo?:
               data-testid='dashboard-content-scroll'
               className='min-h-0 flex-1 overflow-y-auto overscroll-contain'
             >
-              <div className='flex min-h-full flex-col bg-[#202020]'>
-                <Content className='dashboard-main @container mx-auto w-full max-w-7xl min-w-0 flex-1 space-y-5 px-4 pt-5 pb-24 sm:px-6 sm:pt-6 lg:px-8 lg:pt-8'>
+              <div className='flex min-h-full flex-col bg-gray-950'>
+                <Content className='dashboard-main @container mx-auto w-full max-w-7xl min-w-0 flex-1 space-y-5 px-4 py-6 sm:space-y-6 sm:px-6 lg:px-8 lg:py-8'>
                   <PastDueNotice pathname={router.pathname} subscription={subscription} />
                   {children}
                 </Content>
-                <footer className='shrink-0 border-t border-gray-700 bg-gray-900 px-6 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-center text-xs text-gray-400'>
-                  <p>
+                <footer className='shrink-0 border-t border-white/8 bg-gray-950 px-6 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-center text-xs text-gray-400'>
+                  <p className='m-0!'>
                     Dota 2 and the Dota 2 logo are registered trademarks of Valve Corporation. This
                     site is not affiliated with Valve Corporation.
                   </p>

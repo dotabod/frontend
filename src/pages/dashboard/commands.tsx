@@ -110,7 +110,7 @@ const CommandsPage = () => {
       </div>
       {filteredCommands.length === 0 && <Empty description='No matching commands' />}
       <ErrorBoundary>
-        <div className='divide-y divide-gray-800 rounded-lg bg-gray-900'>
+        <div className='divide-y divide-white/8 rounded-xl border border-white/10 bg-gray-900'>
           {filteredCommands.map((key) => (
             <CommandsCard key={key} id={key} command={CommandDetail[key]} />
           ))}

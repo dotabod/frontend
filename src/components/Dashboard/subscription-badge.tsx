@@ -158,27 +158,16 @@ export const SubscriptionBadge = ({ collapsed }: { collapsed: boolean }) => {
               size='small'
               shape='default'
               block
-              className='w-full min-w-[130px] rounded-md px-3 py-1.5 transition-all duration-200'
+              className='w-16! min-w-0! rounded-md'
             />
           ) : (
             <Tag
               color={badgeDetails?.color ?? statusInfo?.badge}
-              className='w-full rounded-md px-3 py-1.5 transition-all duration-200 hover:shadow-md'
+              className='m-0! rounded-md! px-2! py-0.5! transition-colors hover:border-purple-400!'
             >
-              <div className={`${commonClasses} w-full justify-center`}>
-                <div className='flex w-full items-center justify-center gap-4'>
-                  {badgeDetails?.icon ? (
-                    <div className='flex w-full items-center justify-between'>
-                      {badgeDetails.icon}
-                      <span className='font-medium'>{badgeDetails.text}</span>
-                    </div>
-                  ) : (
-                    <div className='flex w-full items-center justify-between'>
-                      {logo}
-                      <span className='font-medium'>{currentPlan?.name} Plan</span>
-                    </div>
-                  )}
-                </div>
+              <div className='flex items-center justify-center gap-1.5 font-medium'>
+                {badgeDetails?.icon}
+                {badgeDetails?.text ?? `${currentPlan.name} Plan`}
               </div>
               {!badgeDetails && statusInfo?.message && (
                 <div className='mt-1 w-full text-center text-xs break-words opacity-90'>

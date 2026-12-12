@@ -1,10 +1,15 @@
+import { CloseButton } from '@headlessui/react'
 import Link from 'next/link'
 import type { ComponentProps } from 'react'
 
-interface MobileNavLinkProps extends ComponentProps<typeof Link> {}
+type MobileNavLinkProps = Pick<ComponentProps<typeof Link>, 'children' | 'href' | 'prefetch'>
 
 export const MobileNavLink = ({ children, ...props }: MobileNavLinkProps) => (
-  <Link className='block text-base leading-7 tracking-tight text-gray-300' {...props}>
+  <CloseButton
+    as={Link}
+    className='block py-1 text-base leading-7 font-medium text-gray-200! hover:text-white!'
+    {...props}
+  >
     {children}
-  </Link>
+  </CloseButton>
 )
