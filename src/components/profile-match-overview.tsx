@@ -40,7 +40,7 @@ const HeroOverview = ({ heroes, username }: { heroes: HeroPerformance[]; usernam
 
   return (
     <section aria-labelledby='most-played-heroes-heading'>
-      <div className='mb-4 flex items-end justify-between gap-4'>
+      <div className='mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-1'>
         <div className='flex flex-wrap items-baseline gap-x-3 gap-y-1'>
           <h2 id='most-played-heroes-heading' className='text-xl font-semibold text-gray-100'>
             Most played heroes
@@ -54,12 +54,12 @@ const HeroOverview = ({ heroes, username }: { heroes: HeroPerformance[]; usernam
       </div>
 
       {visibleHeroes.length === 0 ? (
-        <div className='rounded-lg border border-gray-700 bg-gray-900/60 px-5 py-8 text-center'>
+        <div className='rounded-xl border border-white/10 bg-[#151927] px-5 py-8 text-center'>
           <p className='font-medium text-gray-200'>No recorded hero results yet</p>
           <p className='mt-1 text-sm text-gray-400'>Hero win rates appear after a tracked match.</p>
         </div>
       ) : (
-        <div className='overflow-hidden rounded-lg border border-gray-700 bg-gray-900/60'>
+        <div className='overflow-hidden rounded-xl border border-white/10 bg-[#151927]'>
           <table aria-label='Most played heroes' className='w-full table-fixed'>
             <thead className='hidden text-start text-xs font-medium text-gray-400 sm:table-header-group'>
               <tr className='border-b border-gray-700'>
@@ -77,7 +77,7 @@ const HeroOverview = ({ heroes, username }: { heroes: HeroPerformance[]; usernam
                 </th>
               </tr>
             </thead>
-            <tbody className='divide-y divide-gray-800'>
+            <tbody className='divide-y divide-white/10'>
               {visibleHeroes.map((hero) => (
                 <tr
                   key={hero.heroKey}
@@ -101,7 +101,9 @@ const HeroOverview = ({ heroes, username }: { heroes: HeroPerformance[]; usernam
                     </div>
                   </td>
                   <td className='col-start-2 row-start-1 block text-end text-sm text-gray-300 tabular-nums sm:table-cell sm:px-3 sm:py-3 sm:text-start sm:align-middle'>
-                    <span className='sm:hidden'>{hero.matches} matches</span>
+                    <span className='sm:hidden'>
+                      {hero.matches} {hero.matches === 1 ? 'match' : 'matches'}
+                    </span>
                     <span className='hidden sm:inline'>{hero.matches}</span>
                   </td>
                   <td className='col-start-1 row-start-2 block text-sm text-gray-300 tabular-nums sm:table-cell sm:px-3 sm:py-3 sm:align-middle'>
@@ -143,7 +145,7 @@ const MatchOverview = ({ matches, username }: { matches: MatchHistoryRow[]; user
 
   return (
     <section aria-labelledby='latest-matches-heading'>
-      <div className='mb-4 flex items-end justify-between gap-4'>
+      <div className='mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-1'>
         <h2 id='latest-matches-heading' className='text-xl font-semibold text-gray-100'>
           Latest matches
         </h2>
@@ -151,14 +153,14 @@ const MatchOverview = ({ matches, username }: { matches: MatchHistoryRow[]; user
       </div>
 
       {visibleMatches.length === 0 ? (
-        <div className='rounded-lg border border-gray-700 bg-gray-900/60 px-5 py-8 text-center'>
+        <div className='rounded-xl border border-white/10 bg-[#151927] px-5 py-8 text-center'>
           <p className='font-medium text-gray-200'>No recorded matches yet</p>
           <p className='mt-1 text-sm text-gray-400'>
             Tracked matches appear here after the next game.
           </p>
         </div>
       ) : (
-        <div className='overflow-hidden rounded-lg border border-gray-700 bg-gray-900/60'>
+        <div className='overflow-hidden rounded-xl border border-white/10 bg-[#151927]'>
           <table aria-label='Latest matches' className='w-full table-fixed'>
             <thead className='hidden text-start text-xs font-medium text-gray-400 md:table-header-group'>
               <tr className='border-b border-gray-700'>
@@ -182,7 +184,7 @@ const MatchOverview = ({ matches, username }: { matches: MatchHistoryRow[]; user
                 </th>
               </tr>
             </thead>
-            <tbody className='divide-y divide-gray-800'>
+            <tbody className='divide-y divide-white/10'>
               {visibleMatches.map((match) => {
                 const queueLabel = `${match.queueLabel}${match.isDoubleDown ? ' · Double down' : ''}`
                 return (
@@ -275,7 +277,7 @@ export const ProfileMatchOverview = ({
   recentMatches: MatchHistoryRow[]
   username: string
 }) => (
-  <div data-testid='profile-match-overview' className='mb-12 space-y-10 font-sans'>
+  <div data-testid='profile-match-overview' className='mb-10 space-y-8 font-sans'>
     <HeroOverview heroes={heroPerformance} username={username} />
     <MatchOverview matches={recentMatches} username={username} />
   </div>

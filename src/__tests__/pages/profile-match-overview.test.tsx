@@ -343,6 +343,24 @@ describe('public profile match overview', () => {
     )
   })
 
+  it('connects the overview to this streamer’s history, collection and gift page', () => {
+    render(<ProfilePage {...baseProps} />)
+    const sections = within(screen.getByRole('navigation', { name: 'Profile sections' }))
+    expect(sections.getByRole('link', { current: 'page' })).toHaveAccessibleName('Overview')
+    expect(sections.getByRole('link', { name: 'Match history' })).toHaveAttribute(
+      'href',
+      '/streamer/matches',
+    )
+    expect(sections.getByRole('link', { name: 'Cosmetic collection' })).toHaveAttribute(
+      'href',
+      '/streamer/set',
+    )
+    expect(sections.getByRole('link', { name: 'Gift Pro' })).toHaveAttribute(
+      'href',
+      '/streamer/gift',
+    )
+  })
+
   it('keeps profile navigation on Dotabod when a supplied username resembles a protocol-relative URL', () => {
     const unsafeUsername = '//attacker.example'
     const { rerender } = render(

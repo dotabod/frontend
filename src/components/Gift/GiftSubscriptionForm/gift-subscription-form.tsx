@@ -273,39 +273,33 @@ export const GiftSubscriptionForm = ({
       )}
 
       {/* Hero */}
-      <motion.header {...fadeUp(0)} className='pt-12 md:pt-16'>
-        <h1 className='text-4xl leading-tight font-semibold tracking-tight text-balance text-gray-100 sm:text-5xl'>
+      <motion.header {...fadeUp(0)} className='pt-8 sm:pt-10'>
+        <h1 className='text-3xl leading-tight font-semibold tracking-tight text-balance wrap-anywhere text-white sm:text-4xl'>
           {recipientLink ? <>Gift Dotabod Pro to {recipientLink}</> : 'Gift Dotabod Pro'}
         </h1>
-        <p className='mt-4 max-w-2xl text-lg text-pretty text-gray-400'>
+        <p className='mt-2 max-w-2xl text-base leading-6 text-pretty text-gray-300'>
           Includes auto predictions, advanced overlays, and every Pro command.
         </p>
-        <ul className='mt-6 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-gray-500'>
+        <ul className='mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-gray-300'>
           <li className='flex items-center gap-1.5'>
-            <ReceiptTextIcon className='h-4 w-4 text-gray-500' aria-hidden />
+            <ReceiptTextIcon className='h-4 w-4 text-gray-400' aria-hidden />
             {formatPrice(unitPrice)} per month
           </li>
-          <li aria-hidden className='text-gray-700'>
-            ·
-          </li>
           <li className='flex items-center gap-1.5'>
-            <InfinityIcon className='h-4 w-4 text-gray-500' aria-hidden />
+            <InfinityIcon className='h-4 w-4 text-gray-400' aria-hidden />
             Pay once, no recurring charges
           </li>
-          <li aria-hidden className='text-gray-700'>
-            ·
-          </li>
           <li className='flex items-center gap-1.5'>
-            <ShieldCheckIcon className='h-4 w-4 text-gray-500' aria-hidden />
+            <ShieldCheckIcon className='h-4 w-4 text-gray-400' aria-hidden />
             Secure checkout via Stripe
           </li>
         </ul>
       </motion.header>
 
       {/* Form + live preview */}
-      <div className='mt-10 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-8'>
+      <div className='mt-7 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-8'>
         <motion.div {...fadeUp(0.08)}>
-          <Card className='h-full'>
+          <Card className='rounded-2xl! border-white/10! bg-[#151927]! shadow-none!'>
             <Form
               form={form}
               layout='vertical'
@@ -315,8 +309,8 @@ export const GiftSubscriptionForm = ({
             >
               {/* Duration */}
               <div className='mb-6'>
-                <span className='block text-sm font-medium text-gray-200'>How long?</span>
-                <div className='mt-3 flex flex-wrap gap-2'>
+                <span className='block text-sm font-medium text-gray-200'>Gift duration</span>
+                <div className='mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4'>
                   {DURATION_PRESETS.map((months) => {
                     const selected = quantity === months
                     return (
@@ -328,7 +322,7 @@ export const GiftSubscriptionForm = ({
                           setQuantity(months)
                         }}
                         className={clsx(
-                          'rounded-md border px-4 py-2 text-sm font-medium transition-colors duration-200',
+                          'min-h-11 cursor-pointer rounded-xl border px-2 py-2 text-sm font-medium transition-colors duration-200',
                           selected
                             ? 'border-purple-500 bg-purple-500/15 text-purple-200'
                             : 'border-gray-700 bg-gray-800 text-gray-300 hover:border-gray-600 hover:text-gray-100',
@@ -338,8 +332,8 @@ export const GiftSubscriptionForm = ({
                       </button>
                     )
                   })}
-                  <div className='flex items-center gap-2 rounded-md border border-gray-700 bg-gray-800 px-3 py-1.5'>
-                    <span className='text-xs text-gray-500'>Custom</span>
+                  <div className='col-span-full flex items-center justify-between gap-2 rounded-xl border border-white/10 px-3 py-2'>
+                    <span className='text-sm text-gray-300'>Custom duration in months</span>
                     <InputNumber
                       min={1}
                       max={100}
@@ -421,7 +415,7 @@ export const GiftSubscriptionForm = ({
               )}
 
               {/* Price summary */}
-              <div className='rounded-lg border border-gray-700 bg-gray-800/60 p-4'>
+              <div className='rounded-xl border border-white/10 bg-[#0d101a] p-4'>
                 <div className='flex items-center justify-between text-sm text-gray-300'>
                   <span>
                     {quantity} {quantity === 1 ? 'month' : 'months'} of Pro
@@ -443,7 +437,7 @@ export const GiftSubscriptionForm = ({
                 size='large'
                 block
                 disabled={isSubmitting || Boolean(usernameError)}
-                className='mt-4'
+                className='mt-4 min-h-12 rounded-xl! font-semibold! enabled:bg-[#7841de]! enabled:hover:bg-[#6832c9]!'
                 icon={<GiftIcon className='h-4 w-4' />}
               >
                 Continue to payment · {formatPrice(total)}
@@ -452,56 +446,52 @@ export const GiftSubscriptionForm = ({
           </Card>
         </motion.div>
 
-        <motion.div {...fadeUp(0.16)}>
-          <div className='lg:sticky lg:top-24'>
-            <GiftPreview senderName={senderName} giftMessage={giftMessage} />
-          </div>
+        <motion.div {...fadeUp(0.16)} className='min-w-0 space-y-5'>
+          <GiftPreview senderName={senderName} giftMessage={giftMessage} />
+          <Card className='rounded-2xl! border-white/10! bg-[#151927]! shadow-none!'>
+            <div className='flex items-center gap-2'>
+              <SparklesIcon className='h-5 w-5 text-purple-300' aria-hidden />
+              <h2 className='text-lg font-semibold tracking-tight text-gray-100'>
+                What you&apos;re unlocking
+              </h2>
+            </div>
+            <ul className='mt-4 space-y-2.5'>
+              {PRO_HIGHLIGHTS.map((feature) => (
+                <li key={feature} className='flex items-start gap-2.5 text-sm text-gray-300'>
+                  <span
+                    aria-hidden
+                    className='mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-purple-400'
+                  />
+                  {feature}
+                </li>
+              ))}
+            </ul>
+            <p className='mt-4 text-xs text-gray-400'>
+              Gift credits apply to monthly Pro, not to lifetime purchases.
+            </p>
+          </Card>
+
+          <Card className='rounded-2xl! border-white/10! bg-[#151927]! shadow-none!'>
+            <div className='flex items-center gap-2'>
+              <GiftIcon className='h-5 w-5 text-purple-300' aria-hidden />
+              <h2 className='text-lg font-semibold tracking-tight text-gray-100'>How it works</h2>
+            </div>
+            <ol className='mt-4 space-y-4'>
+              {HOW_IT_WORKS.map((step, index) => (
+                <li key={step.title} className='flex items-start gap-3'>
+                  <span className='mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-purple-500/15 text-xs font-semibold text-purple-200'>
+                    {index + 1}
+                  </span>
+                  <div>
+                    <p className='text-sm font-medium text-gray-200'>{step.title}</p>
+                    <p className='mt-0.5 text-sm text-gray-400'>{step.body}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </Card>
         </motion.div>
       </div>
-
-      {/* What you're unlocking + how it works */}
-      <motion.div {...fadeUp(0.24)} className='mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-8'>
-        <Card className='h-full'>
-          <div className='flex items-center gap-2'>
-            <SparklesIcon className='h-5 w-5 text-purple-300' aria-hidden />
-            <h2 className='text-lg font-medium text-gray-100'>What you&apos;re unlocking</h2>
-          </div>
-          <ul className='mt-4 space-y-2.5'>
-            {PRO_HIGHLIGHTS.map((feature) => (
-              <li key={feature} className='flex items-start gap-2.5 text-sm text-gray-300'>
-                <span
-                  aria-hidden
-                  className='mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-purple-400'
-                />
-                {feature}
-              </li>
-            ))}
-          </ul>
-          <p className='mt-4 text-xs text-gray-500'>
-            Gift credits apply to monthly Pro, not to lifetime purchases.
-          </p>
-        </Card>
-
-        <Card className='h-full'>
-          <div className='flex items-center gap-2'>
-            <GiftIcon className='h-5 w-5 text-purple-300' aria-hidden />
-            <h2 className='text-lg font-medium text-gray-100'>How it works</h2>
-          </div>
-          <ol className='mt-4 space-y-4'>
-            {HOW_IT_WORKS.map((step, index) => (
-              <li key={step.title} className='flex items-start gap-3'>
-                <span className='mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-purple-500/15 text-xs font-semibold text-purple-200'>
-                  {index + 1}
-                </span>
-                <div>
-                  <p className='text-sm font-medium text-gray-200'>{step.title}</p>
-                  <p className='mt-0.5 text-sm text-gray-400'>{step.body}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
-        </Card>
-      </motion.div>
     </div>
   )
 }

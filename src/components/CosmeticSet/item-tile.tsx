@@ -17,7 +17,7 @@ export const ItemTile = ({
 
   const inner = (
     <div
-      className={`group/tile relative flex h-full flex-col overflow-hidden rounded-xl border bg-gray-900/80 transition-transform duration-200 ease-out hover:-translate-y-0.5 ${
+      className={`group/tile relative flex h-full flex-col overflow-hidden rounded-xl border bg-[#151927] transition-transform duration-200 ease-out hover:-translate-y-0.5 ${
         featured ? 'p-4' : 'p-3'
       }`}
       style={{ borderColor: accent ? hexA(accent, featured ? 0.55 : 0.3) : 'rgb(55 65 81)' }}
@@ -69,7 +69,7 @@ export const ItemTile = ({
           <p className={`font-medium break-words text-white ${featured ? 'text-base' : 'text-sm'}`}>
             {item.name}
           </p>
-          <p className='mt-0.5 text-xs text-gray-500'>{formatSlot(item.slot)}</p>
+          <p className='mt-0.5 text-xs text-gray-400'>{formatSlot(item.slot)}</p>
         </div>
         {href && (
           <ArrowUpRight

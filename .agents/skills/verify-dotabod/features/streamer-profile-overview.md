@@ -33,6 +33,6 @@ Preconditions:
 ## Gotchas
 
 - The screenshots are clipped to the overview component, not the whole profile page.
-- The overview route does not render the shared `Profile sections` rail; prove its two explicit history links instead.
+- The shared `Profile sections` navigation marks Overview as current and links Gift Pro to `/maxid1337/gift`. The two history links remain available in the match summary.
 - The external OpenDota destination is asserted as an href. The adapter does not navigate away from Dotabod.
 - Public fixture changes can make seeding fail before the local app starts; report that as a fixture precondition failure, not a product regression.

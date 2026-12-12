@@ -160,6 +160,7 @@ for (const viewport of viewports) {
       href: link.getAttribute('href'),
       label: link.getAttribute('aria-label') || link.textContent.trim(),
     }))
+    const sections = document.querySelector('nav[aria-label="Profile sections"]')
     const bounds = overview.getBoundingClientRect()
 
     return {
@@ -172,6 +173,8 @@ for (const viewport of viewports) {
       error: null,
       headings: [...overview.querySelectorAll('h2')].map((heading) => heading.textContent.trim()),
       heroRows: heroRows.length,
+      currentSection: sections?.querySelector('[aria-current="page"]')?.textContent.trim(),
+      giftHref: sections?.querySelector('a[href$="/gift"]')?.getAttribute('href'),
       links,
       matchRows: matchRows.length,
       newestMatchHref: matchRows[0]?.querySelector('a[href*="opendota.com/matches/"]')?.getAttribute('href') ?? null,
@@ -222,6 +225,11 @@ for (const viewport of viewports) {
     )
   }
 
+  assert(
+    profileDom.currentSection === 'Overview' && profileDom.giftHref === `/${username}/gift`,
+    `/${username} ${viewport.name}: missing overview state or streamer gift link`,
+    failures,
+  )
   assert(!profileDom.error, `/${username} ${viewport.name}: ${profileDom.error}`, failures)
   assert(
     ['Most played heroes', 'Latest matches'].every((heading) =>

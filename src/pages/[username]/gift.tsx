@@ -6,6 +6,7 @@ import type { ReactElement } from 'react'
 
 import { GiftSubscriptionForm } from '@/components/Gift/GiftSubscriptionForm/gift-subscription-form'
 import HomepageShell from '@/components/Homepage/homepage-shell'
+import { ProfileSectionNav } from '@/components/profile-section-nav'
 import { useGetSettingsByUsername } from '@/lib/hooks/use-update-setting'
 import type { NextPageWithLayout } from '@/pages/_app'
 import { Card } from '@/ui/card'
@@ -67,12 +68,14 @@ GiftSubscriptionPage.getLayout = function getLayout(page: ReactElement) {
 
   return (
     <HomepageShell
+      streamerPage
       seo={{
         canonicalUrl: `https://dotabod.com/${username}/gift`,
         description: `Support ${username || 'streamers'} by gifting them Dotabod Pro!`,
         title: `Gift a subscription to ${username || 'streamers'} - Dotabod`,
       }}
     >
+      {username && <ProfileSectionNav current='gift' username={username} />}
       {page}
     </HomepageShell>
   )

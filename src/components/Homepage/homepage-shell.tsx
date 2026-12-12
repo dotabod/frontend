@@ -26,12 +26,14 @@ interface OGImageProps {
 const HomepageShell = ({
   title,
   dontUseTitle,
+  streamerPage,
   children,
   seo,
   username,
   ogImage,
 }: {
   dontUseTitle?: boolean
+  streamerPage?: boolean
   title?: ReactNode
   children?: ReactNode
   seo?: SEOProps
@@ -116,7 +118,8 @@ const HomepageShell = ({
       <Header />
       <HubSpot />
       <main
-        className='bg-gray-800 has-[#homepage-hero]:bg-gray-950'
+        data-streamer-page={streamerPage}
+        className='bg-gray-800 has-[#homepage-hero]:bg-gray-950 data-[streamer-page=true]:bg-[#0d101a] data-[streamer-page=true]:font-sans data-[streamer-page=true]:text-gray-200'
         style={{
           minHeight: 'calc(100dvh - 379px)',
         }}

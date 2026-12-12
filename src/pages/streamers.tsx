@@ -126,7 +126,7 @@ const StreamersPage: NextPageWithLayout<StreamersPageProps> = ({ live, roster })
   }
 
   return (
-    <Container className='py-10 sm:py-14'>
+    <Container className='py-8 sm:py-10'>
       <Head>
         <script
           type='application/ld+json'
@@ -134,9 +134,11 @@ const StreamersPage: NextPageWithLayout<StreamersPageProps> = ({ live, roster })
         />
       </Head>
 
-      <header className='mb-8'>
-        <h1 className='text-3xl font-bold text-gray-100 sm:text-4xl'>Dota 2 streamers</h1>
-        <p className='mt-3 text-sm text-gray-500'>
+      <header className='mb-8 border-b border-white/10 pb-6'>
+        <h1 className='text-3xl font-semibold tracking-tight text-white sm:text-4xl'>
+          Dota 2 streamers
+        </h1>
+        <p className='mt-2 text-sm text-gray-300'>
           {liveCount === 0
             ? 'No one is playing right now'
             : `${formatCount(liveCount)} ${liveCount === 1 ? 'streamer' : 'streamers'} playing now`}
@@ -165,6 +167,7 @@ const StreamersPage: NextPageWithLayout<StreamersPageProps> = ({ live, roster })
 StreamersPage.getLayout = function getLayout(page: ReactElement) {
   return (
     <HomepageShell
+      streamerPage
       seo={{
         canonicalUrl: 'https://dotabod.com/streamers',
         description:

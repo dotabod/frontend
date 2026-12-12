@@ -110,16 +110,18 @@ const DetailPage = ({
         <meta name='robots' content='noindex, follow' />
       </Head>
       <HomepageShell
+        streamerPage
         dontUseTitle
         ogImage={{ subtitle: pageDescription, title: `${displayName}'s ${heroName}` }}
       >
-        <header className='relative overflow-hidden border-b border-gray-800 bg-gray-950'>
+        <ProfileSectionNav current='collection' username={username} />
+        <header className='relative overflow-hidden border-b border-white/10 bg-[#101321]'>
           {heroImage && (
             <img
               aria-hidden
               src={heroImage}
               alt=''
-              className='absolute inset-y-0 end-0 hidden h-full w-2/3 object-cover object-center opacity-40 sm:block'
+              className='absolute inset-y-0 end-0 h-full w-2/3 object-cover object-center opacity-50'
             />
           )}
           <div
@@ -131,23 +133,23 @@ const DetailPage = ({
           />
           <div
             aria-hidden
-            className='absolute inset-0 bg-gradient-to-r from-gray-950 via-gray-950/85 to-transparent rtl:bg-gradient-to-l'
+            className='absolute inset-0 bg-gradient-to-r from-gray-950 via-gray-950/65 to-transparent rtl:bg-gradient-to-l'
           />
 
-          <Container className='relative py-10 sm:py-16'>
+          <Container className='relative py-7 sm:py-10'>
             <div className='flex flex-wrap items-center gap-2 text-sm text-gray-400'>
-              <Link href={`/${username}`} className='font-medium text-gray-200 hover:text-white'>
+              <Link href={`/${username}`} className='font-medium text-gray-200! hover:text-white!'>
                 {displayName}
               </Link>
               <span className='text-gray-700'>/</span>
-              <Link href={`/${username}/set`} className='text-gray-300 hover:text-white'>
+              <Link href={`/${username}/set`} className='text-gray-300! hover:text-white!'>
                 Collection
               </Link>
               <span className='text-gray-700'>/</span>
               <span className='text-gray-400'>{heroName}</span>
             </div>
 
-            <h1 className='mt-4 text-3xl font-bold tracking-tight text-white sm:text-5xl'>
+            <h1 className='mt-4 text-3xl font-semibold tracking-tight text-white sm:text-4xl'>
               {heroName}
             </h1>
 
@@ -167,15 +169,13 @@ const DetailPage = ({
           </Container>
         </header>
 
-        <ProfileSectionNav current='collection' username={username} />
-
         {/* Binder navigation: flip to the adjacent hero in the collection. */}
         <div className='border-b border-gray-800 bg-gray-900/40'>
-          <Container className='flex items-center justify-between gap-3 py-3 text-sm'>
+          <Container className='flex items-center justify-between gap-3 py-4 text-sm'>
             {prev ? (
               <Link
                 href={`/${username}/set/${prev.heroId}`}
-                className='inline-flex min-w-0 items-center gap-1.5 text-gray-300 hover:text-white'
+                className='inline-flex min-w-0 items-center gap-1.5 text-gray-300! hover:text-white!'
               >
                 <ArrowLeft size={16} className='flex-shrink-0 rtl:rotate-180' />
                 <span className='truncate'>{prev.heroName}</span>
@@ -185,14 +185,14 @@ const DetailPage = ({
             )}
             <Link
               href={`/${username}/set`}
-              className='flex-shrink-0 text-xs font-medium tracking-wider text-gray-500 uppercase hover:text-gray-300'
+              className='flex-shrink-0 rounded-lg bg-white/5 px-3 py-2 text-xs font-medium text-gray-300! tabular-nums hover:text-gray-300'
             >
               {position} of {total}
             </Link>
             {next ? (
               <Link
                 href={`/${username}/set/${next.heroId}`}
-                className='inline-flex min-w-0 items-center justify-end gap-1.5 text-gray-300 hover:text-white'
+                className='inline-flex min-w-0 items-center justify-end gap-1.5 text-gray-300! hover:text-white!'
               >
                 <span className='truncate'>{next.heroName}</span>
                 <ArrowRight size={16} className='flex-shrink-0 rtl:rotate-180' />
@@ -203,12 +203,10 @@ const DetailPage = ({
           </Container>
         </div>
 
-        <Container className='py-10'>
+        <Container className='py-7 sm:py-9'>
           {featured.length > 0 && (
             <section className='mb-12'>
-              <h2 className='mb-4 text-xs font-semibold tracking-widest text-gray-500 uppercase'>
-                Spotlight
-              </h2>
+              <h2 className='mb-4 text-xl font-semibold tracking-tight text-gray-100'>Spotlight</h2>
               <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3'>
                 {featured.map((item) => (
                   <ItemTile key={item.defindex} item={item} featured />
@@ -219,11 +217,11 @@ const DetailPage = ({
 
           <section>
             {featured.length > 0 && (
-              <h2 className='mb-4 text-xs font-semibold tracking-widest text-gray-500 uppercase'>
+              <h2 className='mb-4 text-xl font-semibold tracking-tight text-gray-100'>
                 Full loadout
               </h2>
             )}
-            <div className='grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5'>
+            <div className='grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4 xl:grid-cols-5'>
               {sorted.map((item) => (
                 <ItemTile
                   key={item.defindex}
@@ -234,7 +232,7 @@ const DetailPage = ({
             </div>
           </section>
 
-          <div className='mt-12 flex flex-col items-center gap-2 text-center text-xs text-gray-600'>
+          <div className='mt-12 flex flex-col items-center gap-2 text-center text-xs text-gray-400'>
             <p>
               Marketable items link to the Steam Community Market. Captured{' '}
               <time dateTime={updatedIso}>{updatedLabel}</time>.

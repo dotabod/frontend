@@ -108,14 +108,14 @@ const HeroWinRatesTable = ({ heroes }: { heroes: HeroPerformance[] }) => (
     </div>
 
     {heroes.length === 0 ? (
-      <div className='rounded-lg border border-gray-700 bg-gray-900 px-6 py-12 text-center'>
+      <div className='rounded-xl border border-white/10 bg-[#151927] px-6 py-12 text-center'>
         <p className='font-medium text-gray-200'>No hero data in this period</p>
         <p className='mt-1 text-sm text-gray-400'>
           Hero information was not recorded for these matches.
         </p>
       </div>
     ) : (
-      <div className='overflow-hidden rounded-lg border border-gray-700 bg-gray-900'>
+      <div className='overflow-hidden rounded-xl border border-white/10 bg-[#151927]'>
         <table aria-label='Hero win rates' className='w-full table-fixed'>
           <thead className='hidden bg-gray-950/40 text-start text-xs text-gray-400 sm:table-header-group'>
             <tr className='border-b border-gray-800'>
@@ -157,7 +157,9 @@ const HeroWinRatesTable = ({ heroes }: { heroes: HeroPerformance[] }) => (
                   </div>
                 </td>
                 <td className='col-start-2 row-start-1 block text-end text-sm text-gray-400 tabular-nums sm:table-cell sm:px-3 sm:py-3 sm:text-start sm:align-middle'>
-                  <span className='sm:hidden'>{hero.matches} matches</span>
+                  <span className='sm:hidden'>
+                    {hero.matches} {hero.matches === 1 ? 'match' : 'matches'}
+                  </span>
                   <span className='hidden sm:inline'>{hero.matches}</span>
                 </td>
                 <td className='col-start-1 row-start-2 block text-sm text-gray-300 tabular-nums sm:table-cell sm:px-3 sm:py-3 sm:align-middle'>
@@ -185,7 +187,7 @@ const MatchList = ({ matches }: { matches: MatchHistoryRow[] }) => {
   )
 
   return (
-    <div className='overflow-hidden rounded-lg border border-gray-700 bg-gray-900'>
+    <div className='overflow-hidden rounded-xl border border-white/10 bg-[#151927]'>
       <table aria-label='Recent matches' className='w-full table-fixed'>
         <thead className='hidden bg-gray-950/40 text-start text-xs text-gray-400 sm:table-header-group'>
           <tr className='border-b border-gray-800'>
@@ -291,18 +293,24 @@ const MatchList = ({ matches }: { matches: MatchHistoryRow[] }) => {
 const MatchSummary = ({ summary }: Pick<MatchHistoryPageProps, 'summary'>) => (
   <section aria-label='Match record' className='min-w-0'>
     <p className='text-xs font-medium tracking-[0.14em] text-gray-400 uppercase'>Record</p>
-    <dl className='mt-2 flex flex-wrap items-baseline gap-x-4 gap-y-1'>
+    <dl className='mt-3 flex flex-wrap items-baseline gap-x-6 gap-y-2 sm:gap-x-9'>
       <div>
         <dt className='sr-only'>Wins</dt>
-        <dd className='font-semibold text-emerald-300 tabular-nums'>{summary.wins} wins</dd>
+        <dd className='text-lg font-semibold text-emerald-300 tabular-nums sm:text-2xl'>
+          {summary.wins} wins
+        </dd>
       </div>
       <div>
         <dt className='sr-only'>Losses</dt>
-        <dd className='font-semibold text-red-300 tabular-nums'>{summary.losses} losses</dd>
+        <dd className='text-lg font-semibold text-red-300 tabular-nums sm:text-2xl'>
+          {summary.losses} losses
+        </dd>
       </div>
       <div>
         <dt className='sr-only'>Win rate</dt>
-        <dd className='text-sm text-gray-200 tabular-nums'>{summary.winRate}% win rate</dd>
+        <dd className='text-base font-medium text-gray-100 tabular-nums'>
+          {summary.winRate}% win rate
+        </dd>
       </div>
       <div>
         <dt className='sr-only'>Matches</dt>
@@ -342,16 +350,15 @@ const MatchHistoryPage = ({
         <meta name='robots' content='noindex, follow' />
       </Head>
       <HomepageShell
+        streamerPage
         dontUseTitle
         ogImage={{ subtitle: 'Streamed Dota 2 record and hero win rates.', title: displayName }}
       >
-        <div
-          data-testid='match-history-page'
-          className='min-h-dvh bg-gray-950 font-sans text-gray-300'
-        >
-          <header className='border-b border-gray-800 bg-gray-950'>
-            <Container className='py-7 sm:py-9'>
-              <div className='mx-auto max-w-6xl'>
+        <div data-testid='match-history-page' className='min-h-dvh font-sans text-gray-300'>
+          <ProfileSectionNav current='matches' username={username} />
+          <header className='border-b border-white/10 bg-linear-to-r from-[#101321] to-[#211936]'>
+            <Container className='py-6 sm:py-8'>
+              <div className='min-w-0'>
                 <Link
                   href={`/${username}`}
                   aria-label={`Back to ${displayName}'s profile`}
@@ -374,7 +381,7 @@ const MatchHistoryPage = ({
                   </span>
                 </Link>
 
-                <div className='mt-7 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between'>
+                <div className='mt-4 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between'>
                   <div>
                     <h1 className='text-3xl font-semibold tracking-tight text-gray-100 sm:text-4xl'>
                       Match history
@@ -390,15 +397,13 @@ const MatchHistoryPage = ({
             </Container>
           </header>
 
-          <ProfileSectionNav current='matches' username={username} />
-
-          <Container className='py-7 sm:py-10'>
-            <div className='mx-auto max-w-6xl'>
-              <div className='mb-6 border-b border-gray-800 pb-6'>
+          <Container className='py-6 sm:py-8'>
+            <div className='min-w-0'>
+              <div className='mb-5'>
                 <MatchSummary summary={summary} />
               </div>
 
-              <div className='mb-8 flex flex-col gap-4 rounded-lg border border-gray-700 bg-gray-900 px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-4'>
+              <div className='mb-6 flex flex-col gap-3 rounded-xl border border-white/10 bg-[#151927] px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-4'>
                 <nav aria-label='Match history view' className='flex min-w-0 gap-1 overflow-x-auto'>
                   {VIEWS.map((option) => {
                     const active = option.value === view
@@ -409,8 +414,8 @@ const MatchHistoryPage = ({
                         aria-current={active ? 'page' : undefined}
                         className={`rounded-md px-3 py-1.5 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-2! focus-visible:outline-offset-2 focus-visible:outline-purple-400 ${
                           active
-                            ? 'bg-gray-700 text-gray-100!'
-                            : 'text-gray-400! hover:bg-gray-800 hover:text-gray-200!'
+                            ? 'bg-purple-400/20! text-purple-200!'
+                            : 'text-gray-400! hover:bg-gray-800! hover:text-gray-200!'
                         }`}
                       >
                         {option.label}
@@ -434,8 +439,8 @@ const MatchHistoryPage = ({
                           aria-current={active ? 'page' : undefined}
                           className={`rounded-md px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-2! focus-visible:outline-offset-2 focus-visible:outline-purple-400 ${
                             active
-                              ? 'bg-gray-700 text-gray-100!'
-                              : 'text-gray-400! hover:bg-gray-800 hover:text-gray-200!'
+                              ? 'bg-purple-400/20! text-purple-200!'
+                              : 'text-gray-400! hover:bg-gray-800! hover:text-gray-200!'
                           }`}
                         >
                           {option.label}
@@ -447,7 +452,7 @@ const MatchHistoryPage = ({
               </div>
 
               {summary.matches === 0 ? (
-                <section className='rounded-lg border border-gray-700 bg-gray-900 px-6 py-14 text-center'>
+                <section className='rounded-xl border border-white/10 bg-[#151927] px-6 py-14 text-center'>
                   <h2 className='text-lg font-semibold text-gray-100'>No matches in this period</h2>
                   <p className='mx-auto mt-2 max-w-lg text-sm leading-6 text-gray-400'>
                     Try a longer time range, or check back after {displayName}&apos;s next tracked

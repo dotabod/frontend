@@ -2,40 +2,48 @@ import Link from 'next/link'
 
 import { Container } from '@/components/container'
 
-type ProfileSection = 'collection' | 'matches'
+const sections = [
+  { label: 'Overview', path: '', section: 'overview' },
+  { label: 'Match history', path: '/matches', section: 'matches' },
+  {
+    label: (
+      <>
+        <span className='sr-only sm:not-sr-only'>Cosmetic </span>collection
+      </>
+    ),
+    path: '/set',
+    section: 'collection',
+  },
+  { label: 'Gift Pro', path: '/gift', section: 'gift' },
+] as const
 
 interface ProfileSectionNavProps {
-  current: ProfileSection
+  current: (typeof sections)[number]['section']
   username: string
 }
 
-const sections: { href: 'matches' | 'set'; label: string; section: ProfileSection }[] = [
-  { href: 'matches', label: 'Match history', section: 'matches' },
-  { href: 'set', label: 'Cosmetic collection', section: 'collection' },
-]
-
-export const ProfileSectionNav = ({ current, username }: ProfileSectionNavProps) => (
-  <div className='border-b border-gray-800 bg-gray-950 font-sans'>
-    <Container>
-      <nav aria-label='Profile sections' className='flex overflow-x-auto overflow-y-hidden'>
-        {sections.map((item) => {
-          const active = item.section === current
-          return (
+export const ProfileSectionNav = ({ current, username }: ProfileSectionNavProps) => {
+  const login = username.trim().toLowerCase()
+  const valid = /^[a-z0-9_]{1,25}$/u.test(login)
+  return (
+    <div className='border-y border-white/10 bg-gray-950 font-sans'>
+      <Container>
+        <nav
+          aria-label='Profile sections'
+          className='flex justify-between gap-3 overflow-x-auto overflow-y-hidden sm:justify-start sm:gap-8'
+        >
+          {sections.map((item) => (
             <Link
               key={item.section}
-              href={`/${username}/${item.href}`}
-              aria-current={active ? 'page' : undefined}
-              className={`-mb-px border-b-2 px-3 py-3 text-sm font-medium whitespace-nowrap transition-colors first:ps-0 last:pe-0 focus-visible:rounded-sm focus-visible:outline-2! focus-visible:outline-offset-2 focus-visible:outline-purple-400 sm:px-4 ${
-                active
-                  ? 'border-purple-500 text-purple-200!'
-                  : 'border-transparent text-gray-400! hover:border-gray-700 hover:text-gray-200!'
-              }`}
+              href={valid ? `/${login}${item.path}` : '/streamers'}
+              aria-current={item.section === current ? 'page' : undefined}
+              className='shrink-0 border-b-2 border-transparent py-3 text-sm font-medium whitespace-nowrap text-gray-400! transition-colors first-letter:uppercase hover:border-gray-700 hover:text-gray-200! focus-visible:outline-2! focus-visible:-outline-offset-2 focus-visible:outline-purple-400 aria-[current=page]:border-purple-500 aria-[current=page]:text-purple-200!'
             >
               {item.label}
             </Link>
-          )
-        })}
-      </nav>
-    </Container>
-  </div>
-)
+          ))}
+        </nav>
+      </Container>
+    </div>
+  )
+}

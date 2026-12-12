@@ -94,7 +94,7 @@ const TierGroupSection = ({
           <h3 id={headingId} className='text-lg leading-tight font-semibold text-gray-100'>
             {tierLabel[group.tier]}
           </h3>
-          <p className='text-xs text-gray-500'>{tierRangeLabel(group.tier)}</p>
+          <p className='text-xs text-gray-400'>{tierRangeLabel(group.tier)}</p>
         </div>
         <span className='text-sm text-gray-400 tabular-nums'>{group.streamers.length}</span>
       </div>
@@ -181,7 +181,10 @@ export const StreamersDirectory = ({
           they're the first thing visitors see when anyone is playing. */}
       {liveGroups.length > 0 && (
         <section aria-labelledby='live-now-heading' className='mb-14'>
-          <h2 id='live-now-heading' className='mb-6 text-xl font-bold text-gray-100'>
+          <h2
+            id='live-now-heading'
+            className='mb-6 text-xl font-semibold tracking-tight text-white'
+          >
             Live now
           </h2>
           <div className='space-y-12'>
@@ -197,8 +200,10 @@ export const StreamersDirectory = ({
         </section>
       )}
 
-      <h2 className='mb-1 text-xl font-bold text-gray-100'>Browse offline streamers by rank</h2>
-      <p className='mb-6 text-sm text-gray-500'>
+      <h2 className='mb-1 text-xl font-semibold tracking-tight text-white'>
+        Browse offline streamers by rank
+      </h2>
+      <p className='mb-6 text-sm text-gray-400'>
         Recently active streamers who aren&apos;t live right now. Jump to your bracket to find
         someone to follow.
       </p>
@@ -208,7 +213,7 @@ export const StreamersDirectory = ({
           screens it becomes a bordered panel sharing a row with the sort control. */}
       <div
         ref={railRef}
-        className='sticky top-0 z-20 -mx-4 mb-8 border-b border-gray-800 bg-gray-900/95 px-4 py-2 backdrop-blur-sm sm:mx-0 sm:mb-10 sm:rounded-lg sm:border sm:px-3 sm:py-3'
+        className='sticky top-0 z-20 -mx-4 mb-8 border-b border-gray-800 bg-[#151927]/95 px-4 py-2 backdrop-blur-sm sm:mx-0 sm:mb-10 sm:rounded-xl sm:border sm:px-3 sm:py-3'
       >
         <div className='flex min-w-0 items-center gap-3'>
           {/* Pills wrap instead of scrolling so every rank stays visible on a phone;
@@ -242,7 +247,7 @@ export const StreamersDirectory = ({
                   />
                   <span>{tierLabel[tier]}</span>
                   <span
-                    className={`tabular-nums ${active ? 'text-purple-300/80' : 'text-gray-500'}`}
+                    className={`tabular-nums ${active ? 'text-purple-300/80' : 'text-gray-400'}`}
                   >
                     {group.length}
                   </span>
@@ -250,23 +255,24 @@ export const StreamersDirectory = ({
               )
             })}
           </nav>
-          <Select<SortKey>
-            value={sort}
-            onChange={setSort}
-            options={sortOptions}
-            size='small'
-            variant='borderless'
-            className='hidden flex-shrink-0 sm:block'
-            style={{ width: 168 }}
-            aria-label='Sort streamers within each rank'
-          />
+          <div className='hidden shrink-0 sm:block'>
+            <Select<SortKey>
+              value={sort}
+              onChange={setSort}
+              options={sortOptions}
+              size='small'
+              variant='borderless'
+              style={{ width: 168 }}
+              aria-label='Sort streamers within each rank'
+            />
+          </div>
         </div>
       </div>
 
       {/* Mobile sort, below the rail so the rank pills get full width up top. Large size
           gives it a 40px touch target; the label clarifies the bare control. */}
       <div className='mb-8 flex items-center justify-end gap-2 sm:hidden'>
-        <span className='text-xs text-gray-500'>Sort</span>
+        <span className='text-xs text-gray-400'>Sort</span>
         <Select<SortKey>
           value={sort}
           onChange={setSort}

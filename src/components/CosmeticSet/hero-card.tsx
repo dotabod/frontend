@@ -175,11 +175,12 @@ export const HeroCard = ({
             {card.heroName}
           </p>
           <div
-            className={`mt-1 flex items-center gap-1.5 font-semibold tracking-wider uppercase ${s.meta}`}
+            className={`mt-1 flex flex-wrap items-center justify-between gap-1 font-semibold tracking-wide uppercase ${s.meta}`}
           >
             {meta && <span style={{ color: meta.color }}>{meta.label}</span>}
-            {meta && <span className='text-gray-600'>·</span>}
-            <span className='text-gray-400'>{card.itemCount} items</span>
+            <span className='text-gray-400'>
+              {card.itemCount} {card.itemCount === 1 ? 'item' : 'items'}
+            </span>
           </div>
         </div>
       </div>
