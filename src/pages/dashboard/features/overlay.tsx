@@ -24,9 +24,12 @@ const FeaturesPage: NextPageWithLayout = () => (
       <title>Dotabod | Overlay features</title>
     </Head>
 
-    <Header title='Overlay' />
+    <Header
+      title='Stream overlay'
+      subtitle='Choose what viewers see during the draft, in a match, and between games.'
+    />
 
-    <div className='grid grid-cols-1 gap-6 md:grid-cols-1 lg:grid-cols-2'>
+    <div className='grid grid-cols-1 gap-4 @4xl:grid-cols-2 [&>div]:min-w-0 [&>div>.dotabod-card]:h-full'>
       <div id='minimap'>
         <ErrorBoundary>
           <MinimapCard />

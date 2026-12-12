@@ -183,7 +183,7 @@ const OBSOverlay = () => {
         The overlay shows rank, blockers, predictions, and other game data. Commands such as !hero
         also require it.
       </p>
-      <div className='space-y-4 px-0 pb-4 text-sm text-gray-300 sm:px-4 md:px-8 md:pb-8'>
+      <div className='space-y-4 pb-8 text-sm text-gray-300 lg:px-8'>
         <RegionalBlockingNote />
         <Tabs
           defaultActiveKey={activeKey}

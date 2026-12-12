@@ -1,10 +1,10 @@
 const Header = ({ title, subtitle }: { title: React.ReactNode; subtitle?: React.ReactNode }) => (
-  <div className={subtitle !== undefined && subtitle !== null ? 'mb-12 space-y-4' : 'mb-12'}>
-    <h1 className='text-2xl leading-6 font-bold'>{title}</h1>
+  <header className='space-y-1.5'>
+    <h1 className='text-2xl font-semibold tracking-tight text-gray-100'>{title}</h1>
     {subtitle !== undefined && subtitle !== null ? (
-      <div className='text-gray-300'>{subtitle}</div>
+      <div className='max-w-2xl text-sm leading-6 text-gray-300'>{subtitle}</div>
     ) : null}
-  </div>
+  </header>
 )
 
 export default Header

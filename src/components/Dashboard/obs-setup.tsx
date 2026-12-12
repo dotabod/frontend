@@ -574,7 +574,7 @@ const ObsSetup: React.FC = () => {
         style={{ margin: '0 auto', maxWidth: 600 }}
         className='space-y-2'
       >
-        <Space direction='vertical' size='middle' className='mb-4'>
+        <Space direction='vertical' size='middle' className='mb-4 max-w-full'>
           {lnaChecked && lnaPermissionState === 'denied' && !connected && (
             <Alert
               className='max-w-2xl'
@@ -638,6 +638,7 @@ const ObsSetup: React.FC = () => {
           {/* Show version recommendation alert if no errors or if error is non-actionable */}
           {!error?.actionable && (
             <Alert
+              className='max-sm:flex-wrap max-sm:gap-y-3 max-sm:[&_.ant-alert-content]:min-w-36'
               message='OBS v30.2.3 is recommended. Versions below 30.2.3 or 31.0 and above are not supported.'
               type='warning'
               showIcon

@@ -6,6 +6,7 @@ import type { ReactElement } from 'react'
 import DashboardShell from '@/components/Dashboard/dashboard-shell'
 import CommandsCard from '@/components/Dashboard/Features/commands-card'
 import Header from '@/components/Dashboard/header'
+import { matchesCommand } from '@/components/Dashboard/matches-command'
 import ErrorBoundary from '@/components/error-boundary'
 import { useUpdate } from '@/lib/hooks/use-update-setting'
 import { requireDashboardAccess } from '@/lib/server/dashboard-access'
@@ -23,94 +24,93 @@ const CommandsPage = () => {
 
   const [searchTerm, setSearchTerm] = useState('')
 
-  const filteredCommands = commandKeys
-    .filter((command) => {
-      const commandDetail = CommandDetail[command]
-      const isEnabled = getValueOrDefault(commandDetail.key, settings)
-      if (enabled === 'Enabled' && commandDetail.key) {
-        return isEnabled === true
-      }
-      if (enabled === 'Disabled') {
-        return isEnabled === false
-      }
-      return true
-    })
-    .filter((command) => {
-      const commandDetail = CommandDetail[command]
-      if (permission === 'Mods') {
-        return commandDetail.allowed === 'mods'
-      }
-      if (permission === 'Plebs') {
-        return commandDetail.allowed === 'all'
-      }
-      return true
-    })
-    .filter((command) => {
-      if (!searchTerm) {
-        return true
-      }
-
-      const searchableKeys = ['alias', 'title', 'description', 'cmd']
-      const commandDetail = CommandDetail[command]
-
-      for (const key of searchableKeys) {
-        const value = commandDetail[key as keyof typeof commandDetail] ?? ''
-
-        if (Array.isArray(value)) {
-          for (const alias of value) {
-            if (
-              alias.toLowerCase().includes(searchTerm) ||
-              `!${alias.toLowerCase()}`.includes(searchTerm)
-            ) {
-              return true
-            }
-          }
-        } else if (typeof value === 'string' && value.toLowerCase().includes(searchTerm)) {
-          return true
-        }
-      }
-
+  const filteredCommands = commandKeys.filter((key) => {
+    const command = CommandDetail[key]
+    const active = !command.key || getValueOrDefault(command.key, settings) === true
+    if (enabled === 'Enabled' && !active) {
       return false
-    })
+    }
+    if (enabled === 'Disabled' && active) {
+      return false
+    }
+    if (permission === 'Mods' && command.allowed !== 'mods') {
+      return false
+    }
+    if (permission === 'Everyone' && command.allowed !== 'all') {
+      return false
+    }
+    return matchesCommand(command, searchTerm)
+  })
+
+  const hasFilters = searchTerm.length > 0 || permission !== 'All' || enabled !== 'All'
 
   return (
     <>
       <Head>
         <title>Dotabod | Commands</title>
       </Head>
-      <Header title='Commands' />
-
-      <div className='flex max-w-full flex-wrap items-baseline gap-3 sm:gap-x-6'>
-        <Segmented
-          value={enabled}
-          onChange={(v) => {
-            setEnabled(v)
-          }}
-          options={['All', 'Enabled', 'Disabled']}
-        />
-        <Segmented
-          value={permission}
-          onChange={(v) => {
-            setPermission(v)
-          }}
-          options={['All', 'Mods', 'Plebs']}
-        />
-        <Input
-          placeholder='Search commands...'
-          value={searchTerm}
-          className='w-full sm:w-[300px]'
-          maxLength={200}
-          onChange={(e) => {
-            setSearchTerm(e.target.value?.toLowerCase())
-          }}
-        />
+      <Header
+        title='Commands'
+        subtitle='Choose which commands are active in chat. Open a command to see its reply and aliases.'
+      />
+      <div className='flex flex-wrap items-end gap-4'>
+        <div className='min-w-0 grow basis-64 space-y-2'>
+          <label className='block text-sm text-gray-300' htmlFor='command-search'>
+            Search
+          </label>
+          <Input
+            id='command-search'
+            allowClear
+            placeholder='Command, alias, or description'
+            value={searchTerm}
+            maxLength={200}
+            onChange={(e) => {
+              setSearchTerm(e.target.value)
+            }}
+          />
+        </div>
+        <div className='min-w-0 grow basis-64 space-y-2'>
+          <div className='text-sm text-gray-300'>Status</div>
+          <Segmented
+            block
+            aria-label='Status'
+            value={enabled}
+            onChange={setEnabled}
+            options={['All', 'Enabled', 'Disabled']}
+          />
+        </div>
+        <div className='min-w-0 grow basis-64 space-y-2'>
+          <div className='text-sm text-gray-300'>Audience</div>
+          <Segmented
+            block
+            aria-label='Audience'
+            value={permission}
+            onChange={setPermission}
+            options={['All', 'Mods', 'Everyone']}
+          />
+        </div>
       </div>
-      {filteredCommands.length === 0 && (
-        <Empty description='Could not find any matching commands.' imageStyle={{ height: 60 }} />
-      )}
-
+      <div className='flex items-center justify-between text-sm text-gray-300'>
+        <output>
+          {filteredCommands.length} of {commandKeys.length} commands
+        </output>
+        {hasFilters && (
+          <button
+            type='button'
+            className='text-purple-300 hover:underline'
+            onClick={() => {
+              setEnabled('All')
+              setPermission('All')
+              setSearchTerm('')
+            }}
+          >
+            Reset filters
+          </button>
+        )}
+      </div>
+      {filteredCommands.length === 0 && <Empty description='No matching commands' />}
       <ErrorBoundary>
-        <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3'>
+        <div className='divide-y divide-gray-800 rounded-lg bg-gray-900'>
           {filteredCommands.map((key) => (
             <CommandsCard key={key} id={key} command={CommandDetail[key]} />
           ))}

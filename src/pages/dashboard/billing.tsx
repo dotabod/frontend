@@ -97,10 +97,10 @@ const BillingPage = () => {
         />
       </div>
 
-      <section className='mt-12 scroll-mt-6' id='compare-plans'>
+      <section className='border-t border-gray-700 pt-6' id='compare-plans'>
         <h2 className='text-xl font-semibold text-gray-100'>Compare plans</h2>
         <p className='mt-1 mb-4 text-sm text-gray-400'>
-          Switch tiers or billing period. Changes take effect at checkout.
+          Choose a billing period to compare prices. Changes take effect at checkout.
         </p>
         <BillingPlans showTitle={false} />
       </section>

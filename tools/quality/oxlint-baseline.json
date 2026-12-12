@@ -5596,26 +5596,6 @@
         "severity": "error"
       }
     },
-    "0af842c9938001052b63d0b425ad1cbd37a9eb5044bf18a189d74002da0cc477": {
-      "count": 1,
-      "summary": {
-        "code": "react-doctor(react-compiler-no-manual-memoization)",
-        "file": "src/pages/dashboard/index.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "const nextStep = useCallback(() => {",
-              "next": "const next = active < maxStepIndex ? active + 1 : active",
-              "previous": ""
-            },
-            "span": "useCallback(() => {\n    const next = active < maxStepIndex ? active + 1 : active\n    updateStepInUrl(next)\n    track('setup/next_step', { from: active, to: next })\n  }, [active, updateStepInUrl, track])",
-            "text": ""
-          }
-        ],
-        "message": "React Compiler can cache this function automatically. Verify that removing `useCallback` preserves behavior before simplifying it.",
-        "severity": "error"
-      }
-    },
     "0af8df08c30de2fe4ee5ec1640903fb86dd05fd4e674532a5d01f2ff01df23aa": {
       "count": 1,
       "summary": {
@@ -6222,26 +6202,6 @@
           }
         ],
         "message": "Unexpected nullable string value in conditional. Please handle the nullish and empty string cases explicitly.",
-        "severity": "error"
-      }
-    },
-    "0bc29f5ad32e281080d30cec2cea2a87958c158225d9e3ae55d69e652431c12d": {
-      "count": 1,
-      "summary": {
-        "code": "typescript(no-deprecated)",
-        "file": "src/pages/dashboard/commands.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "<Empty description='Could not find any matching commands.' imageStyle={{ height: 60 }} />",
-              "next": ")}",
-              "previous": "{filteredCommands.length === 0 && ("
-            },
-            "span": "imageStyle",
-            "text": ""
-          }
-        ],
-        "message": "`imageStyle` is deprecated. Please use `styles={{ image: {} }}` instead",
         "severity": "error"
       }
     },
@@ -19122,26 +19082,6 @@
         "severity": "error"
       }
     },
-    "25d9262f6a999c4833908117f5304657622ef68b75b7205173d2cf1aa7c551ab": {
-      "count": 1,
-      "summary": {
-        "code": "typescript(strict-boolean-expressions)",
-        "file": "src/components/Dashboard/Features/commands-card.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "readonly && !(publicIsEnabled ?? isEnabled) ? ' opacity-50' : ''",
-              "next": "}`}",
-              "previous": "className={`rounded-lg! border border-transparent bg-gray-900 p-5 text-sm text-gray-300 shadow-lg transition-all hover:border hover:border-gray-600 hover:shadow-xs hover:shadow-gray-500${"
-            },
-            "span": "readonly",
-            "text": ""
-          }
-        ],
-        "message": "Unexpected nullable boolean value in conditional. Please handle the nullish case explicitly.",
-        "severity": "error"
-      }
-    },
     "25eaefa719cbc7fe9e3d6b7ddb1506b174bc3aee4da805f2c5f02857007403cb": {
       "count": 1,
       "summary": {
@@ -24886,26 +24826,6 @@
         "severity": "error"
       }
     },
-    "30ebafdb357449b62a8d25a3ddb5a8982c3c2249b2bca6c793859359b1c14e51": {
-      "count": 1,
-      "summary": {
-        "code": "react-doctor(react-compiler-no-manual-memoization)",
-        "file": "src/pages/dashboard/index.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "const active = useMemo(() => {",
-              "next": "const parsedStep = Math.trunc(Number(router.query.step))",
-              "previous": "const maxStepIndex = 3"
-            },
-            "span": "useMemo(() => {\n    const parsedStep = Math.trunc(Number(router.query.step))\n    return !Number.isNaN(parsedStep) && parsedStep > 0 ? Math.min(parsedStep - 1, maxStepIndex) : 0\n  }, [router.query.step])",
-            "text": ""
-          }
-        ],
-        "message": "React Compiler can cache this value automatically. Verify that removing `useMemo` preserves behavior before simplifying it.",
-        "severity": "error"
-      }
-    },
     "30fd921850dc7bf59653af3e7bd3b83cea3ac40cefd17bc85d7ff5ac71af3b42": {
       "count": 1,
       "summary": {
@@ -26415,26 +26335,6 @@
           }
         ],
         "message": "This type assertion has no `SAFETY:` justification. State the checked invariant immediately before the assertion or its containing statement.",
-        "severity": "error"
-      }
-    },
-    "33fe59a3ccf75c421c1d3236a274b92b298ca7e5321b093bb9c40f1a929e6b28": {
-      "count": 2,
-      "summary": {
-        "code": "vitest(require-mock-type-parameters)",
-        "file": "src/__tests__/pages/dashboard/index.test.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "success: vi.fn(),",
-              "next": "},",
-              "previous": "error: vi.fn(),"
-            },
-            "span": "fn",
-            "text": ""
-          }
-        ],
-        "message": "Missing type parameters on mock function call",
         "severity": "error"
       }
     },
@@ -31368,26 +31268,6 @@
         "severity": "error"
       }
     },
-    "3dcf2ee2843e15422c4fa8687bd264ee302df1a571fce85eea3dcdc9cb35c661": {
-      "count": 1,
-      "summary": {
-        "code": "anti-slop(no-module-mocking)",
-        "file": "src/__tests__/pages/dashboard/index.test.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "vi.mock('antd', () => ({",
-              "next": "Alert: ({ children }) => <div>{children}</div>,",
-              "previous": "// Mock App from antd"
-            },
-            "span": "vi.mock('antd', () => ({\n  Alert: ({ children }) => <div>{children}</div>,\n  App: {\n    useApp: () => ({\n      message: {\n        error: vi.fn(),\n        success: vi.fn(),\n      },\n      notification: {\n        error: vi.fn(),\n        success: vi.fn(),\n      },\n    }),\n  },\n  Button: ({ children }) => <button type='button'>{children}</button>,\n  Collapse: ({ children }) => <div>{children}</div>,\n  Progress: () => <div>Progress</div>,\n  Steps: ({ children }) => <div>{children}</div>,\n  Tag: ({ children, ...props }) => <span {...props}>{children}</span>,\n  Typography: {\n    Paragraph: ({ children }) => <p>{children}</p>,\n    Text: ({ children }) => <span>{children}</span>,\n    Title: ({ children }) => <h1>{children}</h1>,\n  },\n}))",
-            "text": ""
-          }
-        ],
-        "message": "Replace module mocking with dependency injection through a real interface, service layer, or faithful test implementation.",
-        "severity": "error"
-      }
-    },
     "3de1dcf57c1ef8ad8f4cce8027a5ad6b9f2ad03c0e944dfbcb00e9f00ffe9670": {
       "count": 1,
       "summary": {
@@ -33208,35 +33088,6 @@
           }
         ],
         "message": "Replace module mocking with dependency injection through a real interface, service layer, or faithful test implementation.",
-        "severity": "error"
-      }
-    },
-    "4110744bfe3f7ade7c2bd7f20730671aa21348ef58bcc389d061866645cad157": {
-      "count": 1,
-      "summary": {
-        "code": "react-hooks(exhaustive-deps)",
-        "file": "src/pages/dashboard/notable-players/index.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "void fetchNotablePlayers()",
-              "next": "}, [])",
-              "previous": "useEffect(() => {"
-            },
-            "span": "fetchNotablePlayers",
-            "text": "useEffect uses `fetchNotablePlayers` here"
-          },
-          {
-            "context": {
-              "current": "}, [])",
-              "next": "",
-              "previous": "void fetchNotablePlayers()"
-            },
-            "span": "[]",
-            "text": ""
-          }
-        ],
-        "message": "React Hook useEffect has a missing dependency: 'fetchNotablePlayers'",
         "severity": "error"
       }
     },
@@ -36843,26 +36694,6 @@
         "severity": "error"
       }
     },
-    "485eb4751e5054af44f549225c706c817516687f3d616b942e8db2e8c2320277": {
-      "count": 1,
-      "summary": {
-        "code": "vitest(require-mock-type-parameters)",
-        "file": "src/__tests__/pages/dashboard/index.test.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "error: vi.fn(),",
-              "next": "success: vi.fn(),",
-              "previous": "message: {"
-            },
-            "span": "fn",
-            "text": ""
-          }
-        ],
-        "message": "Missing type parameters on mock function call",
-        "severity": "error"
-      }
-    },
     "48629212df655347fc95a92eebc520ccc74ea8c76662a4e162ec0d2ecac8e699": {
       "count": 1,
       "summary": {
@@ -40199,26 +40030,6 @@
           }
         ],
         "message": "This type assertion has no `SAFETY:` justification. State the checked invariant immediately before the assertion or its containing statement.",
-        "severity": "error"
-      }
-    },
-    "4f62d30a892e63b75e08431a298e83075193206aa736158904e45b141ba5f866": {
-      "count": 1,
-      "summary": {
-        "code": "typescript(strict-boolean-expressions)",
-        "file": "src/components/Dashboard/Features/commands-card.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "(readonly ? (",
-              "next": "<span",
-              "previous": "{command.key &&"
-            },
-            "span": "readonly",
-            "text": ""
-          }
-        ],
-        "message": "Unexpected nullable boolean value in conditional. Please handle the nullish case explicitly.",
         "severity": "error"
       }
     },
@@ -43918,35 +43729,6 @@
           }
         ],
         "message": "Unsafe member access .statusCode on an `error` typed value.",
-        "severity": "error"
-      }
-    },
-    "576301a9d3ddba989ffbe44e97371743e3af3da2e1949de16e9714389591a19e": {
-      "count": 1,
-      "summary": {
-        "code": "next(no-img-element)",
-        "file": "src/components/Dashboard/Features/idea-card.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "<img",
-              "next": "className={clsx(",
-              "previous": "<div className='flex flex-col items-center space-y-4'>"
-            },
-            "span": "img",
-            "text": "Use `<Image />` from `next/image` instead."
-          },
-          {
-            "context": {
-              "current": "src='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAAXNSR0IArs4c6QAABDhJREFUWIWFl22S8zYMgx/Q7gXbk/T43Y2I9wdJWcnuTJPh+COJAIIg5ejvf/41GGfileR6kd/frO9v8uuL9fUf6/urYn2TfpFK8oK8A98X/uuG+8ZXR9ykAnORFitFLrEScsFadbQhEP0Sz/lxquPm/uTzHvjHnZ9rncc5vzUAAVhIQiGYEM+5BTkr6IPpJ4kPuM+vC2S4QwKpStBADhF9zChCCiHXYm4uSBg1cH+2r3/TTRScdz53XAGuC2O4AmfgCHSJuIJMoZxM+hjgeNTYpP4PnEdMC+5rCCQkBppACmeQt5CjynMS2MAN/lYGHbAFpCNCwjIOuK/rwq4LrSKAA/vCDsJBZJOglbAwxjHgj/z8KEET5yP7ELZLARvs+WHJcXlhB8pAdxAEImAdWs+Ks+iH6LTsdUsFHsaU4uZUwJBqBYjKPoO4SwW5TKgDzbsEFVvjg8Zpf7VaIz9mFDC2UBMwDe4B7yBAgbLptxccOrJ+B8VUa48XKPO62/npAifSBeRT+1Ghu0CnEfNIq7HLbOrbh1m9q4CHXtQkvK+IMpRjg19XkG/gRxnmfSzc1n6bTXpT4OmQp0B+5kCVILf8dg0iXZX5VuA6CGRNsiEzg0kdT6d+eqKtfk5Cq7oAhF3TL45QCF0QVoFa1XQ+uv2YU6cXf59N3mRu9R4wLSPRo5eOOo99Txs4XL2/l+CYU9IG0bjvafQygOA+N7uSj58RxxQLiN5G03W+h9HbkPRos7N+jt7XN/1l4ykqkn8nEaBsEsDV6/gRcZvvXXpP2m/gYO7agvzx4RHy3uNqs3yOk/UmcBT9NNwpvjFyrWvDbXqo1DymGvwhINyKnCQqJtOcxTXST9S8r1K4zzthdwmq/WoQfQY7HhVqLzdX8NzX01o7fU/GegA1wA+Ju8DcoOsX8EQkcs6UqHebzNoPU32vAVri4ZIH+Bl39tOhnaQXzg6vNxJVjiLhXkwNOuCzPXjenp8+fe8pcZf8znw1sSRzkXmQyAVekKVAqZC7Y3Rk/hwrs7S3ObM9NLI/isO9DgXcBN5JJHihXF2KKoMw2U82hDf49JRkMgd8HlPa5D4VWK9mljj7f0G+yNUKTBwKQG7H99NatVVna1xDqnc89efaHda+S3Ov9araNAHni1wvnE9UCRZqP4RG3sNwUdfVltUVST+C4UeBN9PDvfLFuMVOvF67FFuBwwcoj07zznyXYDqhDTjZv7l/k3grgRvwVSTWC59l6BLMcJpHcd5MWCWIzjlksuuvU/pJOEcB2B7gyHybsEtgaiY847Yy1tkBmj9P/Yw801GHCfGhQK5NgMzDeNmzYOaBjzH7FEHjhb0N16yvTUmH+48htVXoSTgt4a71Hj7pij2McoOe28u+1pE17BHN8f29K7q6Ze8Fk6V3jxag9sbhnfd+6XjQ7GNJ8qg0G9mD7s0Fwx9Qwh0RR8iNEAAAAABJRU5ErkJggg=='",
-              "next": "/>",
-              "previous": "alt='secret feature'"
-            },
-            "span": "'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAAXNSR0IArs4c6QAABDhJREFUWIWFl22S8zYMgx/Q7gXbk/T43Y2I9wdJWcnuTJPh+COJAIIg5ejvf/41GGfileR6kd/frO9v8uuL9fUf6/urYn2TfpFK8oK8A98X/uuG+8ZXR9ykAnORFitFLrEScsFadbQhEP0Sz/lxquPm/uTzHvjHnZ9rncc5vzUAAVhIQiGYEM+5BTkr6IPpJ4kPuM+vC2S4QwKpStBADhF9zChCCiHXYm4uSBg1cH+2r3/TTRScdz53XAGuC2O4AmfgCHSJuIJMoZxM+hjgeNTYpP4PnEdMC+5rCCQkBppACmeQt5CjynMS2MAN/lYGHbAFpCNCwjIOuK/rwq4LrSKAA/vCDsJBZJOglbAwxjHgj/z8KEET5yP7ELZLARvs+WHJcXlhB8pAdxAEImAdWs+Ks+iH6LTsdUsFHsaU4uZUwJBqBYjKPoO4SwW5TKgDzbsEFVvjg8Zpf7VaIz9mFDC2UBMwDe4B7yBAgbLptxccOrJ+B8VUa48XKPO62/npAifSBeRT+1Ghu0CnEfNIq7HLbOrbh1m9q4CHXtQkvK+IMpRjg19XkG/gRxnmfSzc1n6bTXpT4OmQp0B+5kCVILf8dg0iXZX5VuA6CGRNsiEzg0kdT6d+eqKtfk5Cq7oAhF3TL45QCF0QVoFa1XQ+uv2YU6cXf59N3mRu9R4wLSPRo5eOOo99Txs4XL2/l+CYU9IG0bjvafQygOA+N7uSj58RxxQLiN5G03W+h9HbkPRos7N+jt7XN/1l4ykqkn8nEaBsEsDV6/gRcZvvXXpP2m/gYO7agvzx4RHy3uNqs3yOk/UmcBT9NNwpvjFyrWvDbXqo1DymGvwhINyKnCQqJtOcxTXST9S8r1K4zzthdwmq/WoQfQY7HhVqLzdX8NzX01o7fU/GegA1wA+Ju8DcoOsX8EQkcs6UqHebzNoPU32vAVri4ZIH+Bl39tOhnaQXzg6vNxJVjiLhXkwNOuCzPXjenp8+fe8pcZf8znw1sSRzkXmQyAVekKVAqZC7Y3Rk/hwrs7S3ObM9NLI/isO9DgXcBN5JJHihXF2KKoMw2U82hDf49JRkMgd8HlPa5D4VWK9mljj7f0G+yNUKTBwKQG7H99NatVVna1xDqnc89efaHda+S3Ov9araNAHni1wvnE9UCRZqP4RG3sNwUdfVltUVST+C4UeBN9PDvfLFuMVOvF67FFuBwwcoj07zznyXYDqhDTjZv7l/k3grgRvwVSTWC59l6BLMcJpHcd5MWCWIzjlksuuvU/pJOEcB2B7gyHybsEtgaiY847Yy1tkBmj9P/Yw801GHCfGhQK5NgMzDeNmzYOaBjzH7FEHjhb0N16yvTUmH+48htVXoSTgt4a71Hj7pij2McoOe28u+1pE17BHN8f29K7q6Ze8Fk6V3jxag9sbhnfd+6XjQ7GNJ8qg0G9mD7s0Fwx9Qwh0RR8iNEAAAAABJRU5ErkJggg=='",
-            "text": "Use a static image import instead."
-          }
-        ],
-        "message": "Using `<img>` could result in slower LCP and higher bandwidth.",
         "severity": "error"
       }
     },
@@ -53022,26 +52804,6 @@
         "severity": "error"
       }
     },
-    "6abe1cb57eb506e039ee16d2d8b4a099128c624908513bee1d09981dd9aaab78": {
-      "count": 1,
-      "summary": {
-        "code": "vitest(prefer-import-in-mock)",
-        "file": "src/__tests__/pages/dashboard/index.test.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "vi.mock('@/components/Dashboard/header', () => ({",
-              "next": "default: () => <div data-testid='dashboard-header'>Dashboard Header</div>,",
-              "previous": ""
-            },
-            "span": "'@/components/Dashboard/header', () => ({\n  default: () => <div data-testid='dashboard-header'>Dashboard Header</div>,\n})",
-            "text": ""
-          }
-        ],
-        "message": "Mocked modules must be dynamic imported.",
-        "severity": "error"
-      }
-    },
     "6ac8cc9967249491ddf6413bec3dac9f7bc90027ecd51f7c68b30a4f9f443de2": {
       "count": 1,
       "summary": {
@@ -54867,26 +54629,6 @@
         "severity": "error"
       }
     },
-    "6ebda35c2be4f532b2469dea2f1e197a884fec97be3b2673586ae728a6e003e7": {
-      "count": 1,
-      "summary": {
-        "code": "typescript(strict-boolean-expressions)",
-        "file": "src/components/Dashboard/chat-bot.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "{user?.hasDotabodEmoteSet ? (",
-              "next": "<div>",
-              "previous": "<div>"
-            },
-            "span": "user?.hasDotabodEmoteSet",
-            "text": ""
-          }
-        ],
-        "message": "Unexpected nullable boolean value in conditional. Please handle the nullish case explicitly.",
-        "severity": "error"
-      }
-    },
     "6ebf4549f0dad41d4cf8ea7eda4f2ac091f3e2b6736cf73bcf0ef15ac490d330": {
       "count": 1,
       "summary": {
@@ -55013,26 +54755,6 @@
           }
         ],
         "message": "Avoid referencing unbound methods which may cause unintentional scoping of `this`.",
-        "severity": "error"
-      }
-    },
-    "6f0a269f06e4b3ee9b0e0b012f3bdf3e3637422bb90929d2dd84097d9f50cbb1": {
-      "count": 1,
-      "summary": {
-        "code": "react-doctor(react-compiler-no-manual-memoization)",
-        "file": "src/pages/dashboard/index.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "const updateStepInUrl = useCallback(",
-              "next": "(newActiveStep: number) => {",
-              "previous": ""
-            },
-            "span": "useCallback(\n    (newActiveStep: number) => {\n      // Update the URL without adding a new history entry\n      void router.replace(\n        {\n          pathname: router.pathname,\n          // +1 to make it 1-indexed for the URL\n          query: { ...router.query, step: newActiveStep + 1 },\n        },\n        undefined,\n        { shallow: true },\n        // `shallow: true` to not trigger data fetching methods again\n      )\n    },\n    [router],\n  )",
-            "text": ""
-          }
-        ],
-        "message": "React Compiler can cache this function automatically. Verify that removing `useCallback` preserves behavior before simplifying it.",
         "severity": "error"
       }
     },
@@ -58837,35 +58559,6 @@
         "severity": "error"
       }
     },
-    "7743e3aac83b1ad66d51c6642e80680074db5e04c004e87f064ed9bcc6534ff8": {
-      "count": 1,
-      "summary": {
-        "code": "react(set-state-in-effect)",
-        "file": "src/components/Dashboard/chat-bot.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "setActiveKeyMod(parsedMod)",
-              "next": "}",
-              "previous": "if (parsedMod === 'auto' || parsedMod === 'manual') {"
-            },
-            "span": "setActiveKeyMod",
-            "text": "Avoid calling setState() directly within an effect"
-          },
-          {
-            "context": {
-              "current": "useEffect(() => {",
-              "next": "const parsedMod = router.query.modType",
-              "previous": ""
-            },
-            "span": "useEffect",
-            "text": "This is the containing effect"
-          }
-        ],
-        "message": "Calling setState synchronously within an effect can trigger cascading renders",
-        "severity": "error"
-      }
-    },
     "774a1a13348cd4aef8ff8646f7944184ec75d89f5deb3c524ac22f1048da18e8": {
       "count": 1,
       "summary": {
@@ -62638,44 +62331,6 @@
           }
         ],
         "message": "Missing type parameters on mock function call",
-        "severity": "error"
-      }
-    },
-    "7e962c211fa77a2aad0d859e12a594b6e40f1c0defd27a7e8a68d1ff3b5d71d4": {
-      "count": 1,
-      "summary": {
-        "code": "react-hooks(exhaustive-deps)",
-        "file": "src/components/Dashboard/dashboard-shell.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "if (parentKey && !adminOpenKeys.includes(parentKey)) {",
-              "next": "setAdminOpenKeys((prev) => [...prev, parentKey])",
-              "previous": ""
-            },
-            "span": "adminOpenKeys",
-            "text": ""
-          },
-          {
-            "context": {
-              "current": "const { pathname } = router",
-              "next": "const { key, parentKey } = findBestMatchingMenuItem(pathname)",
-              "previous": "useEffect(() => {"
-            },
-            "span": "router",
-            "text": ""
-          },
-          {
-            "context": {
-              "current": "}, [router.pathname, router.asPath])",
-              "next": "",
-              "previous": "}"
-            },
-            "span": "[router.pathname, router.asPath]",
-            "text": ""
-          }
-        ],
-        "message": "React Hook useEffect has missing dependencies: 'adminOpenKeys', and 'router'",
         "severity": "error"
       }
     },
@@ -67573,26 +67228,6 @@
           }
         ],
         "message": "Unexpected nullable boolean value in conditional. Please handle the nullish case explicitly.",
-        "severity": "error"
-      }
-    },
-    "8866d8da13f49991a5e513d929a78bc34dece97c4c361a30897561b11cfea1bc": {
-      "count": 1,
-      "summary": {
-        "code": "react-doctor(react-compiler-no-manual-memoization)",
-        "file": "src/pages/dashboard/index.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "const prevStep = useCallback(() => {",
-              "next": "const prev = active > 0 ? active - 1 : active",
-              "previous": ""
-            },
-            "span": "useCallback(() => {\n    const prev = active > 0 ? active - 1 : active\n    updateStepInUrl(prev)\n    track('setup/prev_step', { from: active, to: prev })\n  }, [active, updateStepInUrl, track])",
-            "text": ""
-          }
-        ],
-        "message": "React Compiler can cache this function automatically. Verify that removing `useCallback` preserves behavior before simplifying it.",
         "severity": "error"
       }
     },
@@ -75452,26 +75087,6 @@
         "severity": "error"
       }
     },
-    "9898289dec7784f70a89d02a29a3a3b14c3262454f483a2f760ffaeeba75373e": {
-      "count": 1,
-      "summary": {
-        "code": "vitest(prefer-import-in-mock)",
-        "file": "src/__tests__/pages/dashboard/index.test.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "vi.mock('antd', () => ({",
-              "next": "Alert: ({ children }) => <div>{children}</div>,",
-              "previous": "// Mock App from antd"
-            },
-            "span": "'antd', () => ({\n  Alert: ({ children }) => <div>{children}</div>,\n  App: {\n    useApp: () => ({\n      message: {\n        error: vi.fn(),\n        success: vi.fn(),\n      },\n      notification: {\n        error: vi.fn(),\n        success: vi.fn(),\n      },\n    }),\n  },\n  Button: ({ children }) => <button type='button'>{children}</button>,\n  Collapse: ({ children }) => <div>{children}</div>,\n  Progress: () => <div>Progress</div>,\n  Steps: ({ children }) => <div>{children}</div>,\n  Tag: ({ children, ...props }) => <span {...props}>{children}</span>,\n  Typography: {\n    Paragraph: ({ children }) => <p>{children}</p>,\n    Text: ({ children }) => <span>{children}</span>,\n    Title: ({ children }) => <h1>{children}</h1>,\n  },\n})",
-            "text": ""
-          }
-        ],
-        "message": "Mocked modules must be dynamic imported.",
-        "severity": "error"
-      }
-    },
     "989a3b0b3543b573c4220a135d66e685d6480528c8f33c23f3492907f9efc6a3": {
       "count": 7,
       "summary": {
@@ -76527,26 +76142,6 @@
           }
         ],
         "message": "This dictionary's unknown value type gives callers no concrete value contract. Use an owner/schema-derived value type; parse external payloads before insertion.",
-        "severity": "error"
-      }
-    },
-    "9ae476fdf4c861bf4081db489987bd49f878142b005edcc2fac8e155fc963c5d": {
-      "count": 1,
-      "summary": {
-        "code": "anti-slop(no-runtime-typeof)",
-        "file": "src/pages/dashboard/commands.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "} else if (typeof value === 'string' && value.toLowerCase().includes(searchTerm)) {",
-              "next": "return true",
-              "previous": "}"
-            },
-            "span": "typeof value",
-            "text": ""
-          }
-        ],
-        "message": "A `typeof` check narrows a representation without establishing its contract. Parse input at its I/O boundary, then branch on the domain value.",
         "severity": "error"
       }
     },
@@ -86202,26 +85797,6 @@
         "severity": "error"
       }
     },
-    "af8df52268c875882dcac6d2d60354ad00d8f38f7269d678ae5f1eaad4059508": {
-      "count": 1,
-      "summary": {
-        "code": "typescript(no-deprecated)",
-        "file": "src/components/Dashboard/chat-bot.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "destroyInactiveTabPane",
-              "next": "onTabClick={(key) => {",
-              "previous": "activeKey={activeKey}"
-            },
-            "span": "destroyInactiveTabPane",
-            "text": ""
-          }
-        ],
-        "message": "`destroyInactiveTabPane` is deprecated. Please use `destroyOnHidden` instead",
-        "severity": "error"
-      }
-    },
     "afa2130ccd1715a571b003fac5f8a6eb41dd7b198b2408987acc67fe327a7502": {
       "count": 1,
       "summary": {
@@ -86548,26 +86123,6 @@
           }
         ],
         "message": "Unsafe assignment of an any value.",
-        "severity": "error"
-      }
-    },
-    "b070ca6b92415580d5b6722eafb623268caad60bb1543b1e9fadbfed07168644": {
-      "count": 1,
-      "summary": {
-        "code": "react-doctor(no-giant-component)",
-        "file": "src/pages/dashboard/index.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "const SetupPage = () => {",
-              "next": "const session = useSession()",
-              "previous": ""
-            },
-            "span": "SetupPage",
-            "text": ""
-          }
-        ],
-        "message": "Component \"SetupPage\" is over 300 lines long, which is hard to read & change. Split it into a few smaller components.",
         "severity": "error"
       }
     },
@@ -88487,26 +88042,6 @@
         "severity": "error"
       }
     },
-    "b42d5d4ea8069b19878da2a4f1069e321285b21749f57c6798fad66d453b129f": {
-      "count": 1,
-      "summary": {
-        "code": "typescript(strict-boolean-expressions)",
-        "file": "src/components/Dashboard/chat-bot.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "{ status: stepThreeComplete ? 'finish' : undefined },",
-              "next": "{",
-              "previous": "{ status: stepTwoComplete ? 'finish' : undefined },"
-            },
-            "span": "stepThreeComplete",
-            "text": ""
-          }
-        ],
-        "message": "Unexpected nullable boolean value in conditional. Please handle the nullish case explicitly.",
-        "severity": "error"
-      }
-    },
     "b42da194d39ede441aadc72825acee43c13af49826aa7ea236b7fd616d8a3ec6": {
       "count": 1,
       "summary": {
@@ -89394,26 +88929,6 @@
         "severity": "error"
       }
     },
-    "b6d6286e59cbf5a17a80948e12bc0ff21c6728f1648a390dc827d370c33fc947": {
-      "count": 1,
-      "summary": {
-        "code": "jsx-a11y(prefer-tag-over-role)",
-        "file": "src/ui/card.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "role='button'",
-              "next": "tabIndex={0}",
-              "previous": "<div"
-            },
-            "span": "role='button'",
-            "text": ""
-          }
-        ],
-        "message": "Prefer `button` over `role` attribute `button`.",
-        "severity": "error"
-      }
-    },
     "b6dc73dfb6ca65f3d3a06c8a91fb7ff598b3d570ace4044027a3793f027e485b": {
       "count": 1,
       "summary": {
@@ -89580,26 +89095,6 @@
           }
         ],
         "message": "Missing type parameters on mock function call",
-        "severity": "error"
-      }
-    },
-    "b768126c962a02f3eff9bee97f960fc06c25cb669bd8304afe073270bdce491f": {
-      "count": 1,
-      "summary": {
-        "code": "anti-slop(no-module-mocking)",
-        "file": "src/__tests__/pages/dashboard/index.test.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "vi.mock('@/components/Dashboard/header', () => ({",
-              "next": "default: () => <div data-testid='dashboard-header'>Dashboard Header</div>,",
-              "previous": ""
-            },
-            "span": "vi.mock('@/components/Dashboard/header', () => ({\n  default: () => <div data-testid='dashboard-header'>Dashboard Header</div>,\n}))",
-            "text": ""
-          }
-        ],
-        "message": "Replace module mocking with dependency injection through a real interface, service layer, or faithful test implementation.",
         "severity": "error"
       }
     },
@@ -100173,26 +99668,6 @@
         "severity": "error"
       }
     },
-    "cdf8e25afa2f4296fb69b70e6d5c78134c280b0338124573144b16fbfd560c00": {
-      "count": 1,
-      "summary": {
-        "code": "typescript(no-unsafe-type-assertion)",
-        "file": "src/pages/dashboard/commands.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "const value = commandDetail[key as keyof typeof commandDetail] ?? ''",
-              "next": "",
-              "previous": "for (const key of searchableKeys) {"
-            },
-            "span": "key as keyof typeof commandDetail",
-            "text": ""
-          }
-        ],
-        "message": "Unsafe type assertion: type '\"alias\" | \"allowed\" | \"cmd\" | \"description\" | \"key\" | \"response\" | \"title\"' is more narrow than the original type.",
-        "severity": "error"
-      }
-    },
     "cdfdaca3aaa9f42f4af44089f65add477b46f8d309c5753d61645369fa433e10": {
       "count": 1,
       "summary": {
@@ -100539,26 +100014,6 @@
           }
         ],
         "message": "Refactor this code to not use nested template literals.",
-        "severity": "error"
-      }
-    },
-    "ce8f514e1f8924833eeb3755cf4d0ae67325b74444526ee24b7850c4b291c3cc": {
-      "count": 1,
-      "summary": {
-        "code": "react-doctor(no-transition-all)",
-        "file": "src/components/Dashboard/dashboard-shell.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "<Content className='w-full flex-1 space-y-6 bg-gray-800 p-4 transition-all md:p-8'>",
-              "next": "<PastDueNotice pathname={router.pathname} subscription={subscription} />",
-              "previous": "<div className='flex min-h-full flex-col'>"
-            },
-            "span": "<Content className='w-full flex-1 space-y-6 bg-gray-800 p-4 transition-all md:p-8'>",
-            "text": ""
-          }
-        ],
-        "message": "Your users see janky animation because `transition-all` animates every property that changes, including expensive layout ones and instant ones like focus rings. Name the properties: `transition-colors`, `transition-opacity`, or `transition-transform`.",
         "severity": "error"
       }
     },
@@ -105141,26 +104596,6 @@
         "severity": "error"
       }
     },
-    "d7be6f6d983c8f991c70a4cf255bea8932461b17e34f7ed2cd34535835c78776": {
-      "count": 1,
-      "summary": {
-        "code": "react-doctor(js-combine-iterations)",
-        "file": "src/pages/dashboard/commands.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "const filteredCommands = commandKeys",
-              "next": ".filter((command) => {",
-              "previous": ""
-            },
-            "span": "commandKeys\n    .filter((command) => {\n      const commandDetail = CommandDetail[command]\n      const isEnabled = getValueOrDefault(commandDetail.key, settings)\n      if (enabled === 'Enabled' && commandDetail.key) {\n        return isEnabled === true\n      }\n      if (enabled === 'Disabled') {\n        return isEnabled === false\n      }\n      return true\n    })\n    .filter((command) => {\n      const commandDetail = CommandDetail[command]\n      if (permission === 'Mods') {\n        return commandDetail.allowed === 'mods'\n      }\n      if (permission === 'Plebs') {\n        return commandDetail.allowed === 'all'\n      }\n      return true\n    })\n    .filter((command) => {\n      if (!searchTerm) {\n        return true\n      }\n\n      const searchableKeys = ['alias', 'title', 'description', 'cmd']\n      const commandDetail = CommandDetail[command]\n\n      for (const key of searchableKeys) {\n        const value = commandDetail[key as keyof typeof commandDetail] ?? ''\n\n        if (Array.isArray(value)) {\n          for (const alias of value) {\n            if (\n              alias.toLowerCase().includes(searchTerm) ||\n              `!${alias.toLowerCase()}`.includes(searchTerm)\n            ) {\n              return true\n            }\n          }\n        } else if (typeof value === 'string' && value.toLowerCase().includes(searchTerm)) {\n          return true\n        }\n      }\n\n      return false\n    })",
-            "text": ""
-          }
-        ],
-        "message": "This loops over your list twice because .filter().filter() makes two passes, so do it in one pass with .reduce() or a for...of loop",
-        "severity": "error"
-      }
-    },
     "d7c104a21b4d791f34861eef1714211f1946ca83962ff655e414eb51b48c6c68": {
       "count": 1,
       "summary": {
@@ -107892,26 +107327,6 @@
           }
         ],
         "message": "Unsafe member access .statusCode on an `error` typed value.",
-        "severity": "error"
-      }
-    },
-    "dce16cdbaa5e9f0598a3ef1a8fe39a7c477b9f1202caa940221578167c53b9c1": {
-      "count": 1,
-      "summary": {
-        "code": "vitest(require-mock-type-parameters)",
-        "file": "src/__tests__/pages/dashboard/index.test.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "error: vi.fn(),",
-              "next": "success: vi.fn(),",
-              "previous": "notification: {"
-            },
-            "span": "fn",
-            "text": ""
-          }
-        ],
-        "message": "Missing type parameters on mock function call",
         "severity": "error"
       }
     },
@@ -116425,26 +115840,6 @@
         "severity": "error"
       }
     },
-    "ed7dfaef3c06e2fecb8e30793b3683d9539791b44a90e76c1500c2a756a069ff": {
-      "count": 1,
-      "summary": {
-        "code": "typescript(strict-boolean-expressions)",
-        "file": "src/components/Dashboard/disable-toggle.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "if (isLive) {",
-              "next": "notification.destroy('stream-offline')",
-              "previous": "useEffect(() => {"
-            },
-            "span": "isLive",
-            "text": ""
-          }
-        ],
-        "message": "Unexpected any value in conditional. Use a more specific type to ensure type safety.",
-        "severity": "error"
-      }
-    },
     "ed82155cf83fcaf96a5dfb94b8051b4a1c9341cc921bc2d9d096bad5c29e75c6": {
       "count": 1,
       "summary": {
@@ -117907,26 +117302,6 @@
           }
         ],
         "message": "Unsafe array destructuring of a tuple element with an error typed value.",
-        "severity": "error"
-      }
-    },
-    "f00817ff6b3d67a8b17610fefcdcbaa99a64f309b36af82c3a75769b4a3ce663": {
-      "count": 1,
-      "summary": {
-        "code": "typescript(no-deprecated)",
-        "file": "src/components/Dashboard/chat-bot.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "destroyInactiveTabPane",
-              "next": "onTabClick={(key) => {",
-              "previous": "activeKey={activeKeyMod}"
-            },
-            "span": "destroyInactiveTabPane",
-            "text": ""
-          }
-        ],
-        "message": "`destroyInactiveTabPane` is deprecated. Please use `destroyOnHidden` instead",
         "severity": "error"
       }
     },
@@ -121900,53 +121275,6 @@
         "severity": "error"
       }
     },
-    "f8d6f4551917d8787f1b3336cdfb5e662924fde21b74137464291cf5490ab3c2": {
-      "count": 1,
-      "summary": {
-        "code": "react(exhaustive-effect-dependencies)",
-        "file": "src/components/Dashboard/dashboard-shell.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "if (parentKey && !adminOpenKeys.includes(parentKey)) {",
-              "next": "setAdminOpenKeys((prev) => [...prev, parentKey])",
-              "previous": ""
-            },
-            "span": "adminOpenKeys",
-            "text": "Missing dependency `adminOpenKeys`"
-          },
-          {
-            "context": {
-              "current": "const { pathname } = router",
-              "next": "const { key, parentKey } = findBestMatchingMenuItem(pathname)",
-              "previous": "useEffect(() => {"
-            },
-            "span": "router",
-            "text": "Missing dependency `router`"
-          },
-          {
-            "context": {
-              "current": "}, [router.pathname, router.asPath])",
-              "next": "",
-              "previous": "}"
-            },
-            "span": "router.pathname",
-            "text": "Overly precise dependency `router.pathname`, use `router` instead"
-          },
-          {
-            "context": {
-              "current": "}, [router.pathname, router.asPath])",
-              "next": "",
-              "previous": "}"
-            },
-            "span": "router.asPath",
-            "text": "Overly precise dependency `router.asPath`, use `router` instead"
-          }
-        ],
-        "message": "Found missing/extra effect dependencies",
-        "severity": "error"
-      }
-    },
     "f8e05cfb1e34e805ecd3fb7943578100adaa8b7aa3b5010b858807427444a1f1": {
       "count": 1,
       "summary": {
@@ -122393,26 +121721,6 @@
           }
         ],
         "message": "Unexpected object value in conditional. An object is always truthy.",
-        "severity": "error"
-      }
-    },
-    "f9a71e9d9888b2d38ce2dc40bdc60895fad3ac18815665e5eccaeb800ec8892e": {
-      "count": 1,
-      "summary": {
-        "code": "anti-slop(require-safety-comment-for-type-assertion)",
-        "file": "src/pages/dashboard/commands.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "const value = commandDetail[key as keyof typeof commandDetail] ?? ''",
-              "next": "",
-              "previous": "for (const key of searchableKeys) {"
-            },
-            "span": "key as keyof typeof commandDetail",
-            "text": ""
-          }
-        ],
-        "message": "This type assertion has no `SAFETY:` justification. State the checked invariant immediately before the assertion or its containing statement.",
         "severity": "error"
       }
     },
@@ -123405,26 +122713,6 @@
         "severity": "error"
       }
     },
-    "fb78b63ac5924001b4b0e53d4db2ab994c06144682525fc43b64c3fada6cad86": {
-      "count": 1,
-      "summary": {
-        "code": "react(jsx-no-useless-fragment)",
-        "file": "src/components/Dashboard/chat-bot.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "<>",
-              "next": "<StepComponent",
-              "previous": "children: ("
-            },
-            "span": "<>",
-            "text": ""
-          }
-        ],
-        "message": "Fragments should contain more than one child.",
-        "severity": "error"
-      }
-    },
     "fb827a6ad13140ee49c976275c01c16ff563734a7cec546b23f3b01acf766c9b": {
       "count": 1,
       "summary": {
@@ -123442,26 +122730,6 @@
           }
         ],
         "message": "Unexpected nullable boolean value in conditional. Please handle the nullish case explicitly.",
-        "severity": "error"
-      }
-    },
-    "fb8faf98c1234f299b77f0a4b1f15c8d5e7551a5646c44936f55ed39dc1f9f7a": {
-      "count": 1,
-      "summary": {
-        "code": "typescript(strict-boolean-expressions)",
-        "file": "src/components/Dashboard/chat-bot.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "{ status: stepTwoComplete ? 'finish' : undefined },",
-              "next": "{ status: stepThreeComplete ? 'finish' : undefined },",
-              "previous": "stepProps={["
-            },
-            "span": "stepTwoComplete",
-            "text": ""
-          }
-        ],
-        "message": "Unexpected nullable string value in conditional. Please handle the nullish and empty string cases explicitly.",
         "severity": "error"
       }
     },

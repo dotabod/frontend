@@ -23,11 +23,10 @@ import { useRouter } from 'next/router'
 import { useEffect, useState } from 'react'
 
 import DashboardShell from '@/components/Dashboard/dashboard-shell'
+import Header from '@/components/Dashboard/header'
 import UserSelector from '@/components/Dashboard/user-selector'
 import { requireDashboardAccess } from '@/lib/server/dashboard-access'
 import { Card } from '@/ui/card'
-
-const { Title } = Typography
 
 interface FormValues {
   message: string
@@ -301,7 +300,7 @@ const AdminPage = () => {
         </Card>
       ),
       key: 'create',
-      label: 'Create Message',
+      label: 'Create message',
     },
     {
       children: (
@@ -372,7 +371,7 @@ const AdminPage = () => {
         </Card>
       ),
       key: 'history',
-      label: 'Message History',
+      label: 'Message history',
     },
   ]
 
@@ -381,10 +380,8 @@ const AdminPage = () => {
   }
 
   return (
-    <div className='mx-auto max-w-6xl'>
-      <Title level={2} style={{ marginBottom: 24 }}>
-        Admin Panel - Scheduled Messages
-      </Title>
+    <div className='space-y-5'>
+      <Header title='Scheduled messages' />
 
       <Tabs defaultActiveKey='create' items={items} />
     </div>

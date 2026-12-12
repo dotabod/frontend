@@ -1,6 +1,8 @@
 import { QuestionMarkCircleIcon } from '@heroicons/react/24/outline'
 import { Button, Popover } from 'antd'
+import { MessageCircle } from 'lucide-react'
 import Link from 'next/link'
+import { useRouter } from 'next/router'
 
 import { isExternalNavItem, navConfig } from './navigation'
 
@@ -14,8 +16,23 @@ interface HelpMenuProps {
 // "?" popover holding help + external resources. Replaces the five old sidebar
 // "Help" rows; everything stays one click away without bloating the rail.
 export const HelpMenu = ({ collapsed = false, onNavigate }: HelpMenuProps) => {
+  const router = useRouter()
   const content = (
     <div className='flex w-48 flex-col'>
+      <button
+        type='button'
+        className='flex items-center gap-2 rounded-md px-3 py-2 text-sm text-gray-200 hover:bg-gray-700'
+        onClick={() => {
+          onNavigate?.()
+          if (window.HubSpotConversations) {
+            window.HubSpotConversations.widget.open()
+          } else {
+            void router.push('/dashboard/help')
+          }
+        }}
+      >
+        <MessageCircle className='size-4' aria-hidden /> Chat with support
+      </button>
       {navConfig.help.map((item) => {
         const external = isExternalNavItem(item)
 
@@ -56,7 +73,7 @@ export const HelpMenu = ({ collapsed = false, onNavigate }: HelpMenuProps) => {
       <Button type='text' aria-label='Help and resources' className='text-gray-200!'>
         <span className='flex items-center gap-1.5'>
           <QuestionMarkCircleIcon className='h-5 w-5' aria-hidden={true} />
-          {!collapsed && <span>Help</span>}
+          {!collapsed && <span className='hidden sm:inline'>Help</span>}
         </span>
       </Button>
     </Popover>

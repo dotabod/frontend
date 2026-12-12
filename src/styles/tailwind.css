@@ -634,3 +634,49 @@ html,
   width: 100%;
   margin: 0;
 }
+
+/* Keep the support widget clear of the cookie choices on narrow screens. */
+@media (width < 48rem) {
+  body:has([aria-label='Cookie consent']) #hubspot-messages-iframe-container {
+    display: none !important;
+  }
+}
+
+/* The Help menu opens chat on demand, keeping the greeting clear of controls. */
+html:not(.hs-messages-widget-open):has(.dashboard-main) #hubspot-messages-iframe-container {
+  display: none !important;
+}
+
+.dashboard-nav .ant-menu .ant-menu-item-selected {
+  @apply bg-purple-500/15! text-purple-300!;
+}
+
+.dashboard-nav .ant-menu-item-selected a {
+  @apply font-semibold text-purple-200!;
+}
+
+.dashboard-main {
+  legend.sr-only {
+    width: 1px !important;
+  }
+
+  .dotabod-card {
+    @apply min-w-0 border-white/10 p-4 shadow-none transition-none sm:p-5;
+  }
+
+  .dotabod-card:hover {
+    @apply border-white/10 shadow-none;
+  }
+
+  .title h3 {
+    @apply m-0! text-base! font-semibold! text-gray-100;
+  }
+
+  .subtitle {
+    @apply border-gray-800 pb-3;
+  }
+
+  :where([id]) {
+    scroll-margin-top: 1.5rem;
+  }
+}

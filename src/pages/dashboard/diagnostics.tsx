@@ -169,7 +169,7 @@ const DiagnosticsPage = () => {
   ]
 
   return (
-    <div className='mx-auto max-w-4xl space-y-6'>
+    <div className='max-w-4xl space-y-5'>
       <div>
         <h1 className='mb-2 flex items-center gap-3 text-2xl font-semibold'>
           <Activity /> Connection diagnostics
@@ -198,10 +198,7 @@ const DiagnosticsPage = () => {
             const failed = index === 0 ? browserProbe === 'failed' : !row.value
             const Icon = pending ? LoaderCircle : failed ? CircleX : CircleCheck
             return (
-              <div
-                className='flex flex-wrap items-center justify-between gap-3 py-4'
-                key={row.label}
-              >
+              <div className='grid grid-cols-[1fr_auto] items-center gap-3 py-4' key={row.label}>
                 <div className='flex items-center gap-3'>
                   <Icon
                     className={
@@ -215,10 +212,12 @@ const DiagnosticsPage = () => {
                   />
                   <span>{row.label}</span>
                 </div>
-                <div className='text-end'>
-                  <Tag color={failed ? 'red' : pending ? 'blue' : 'green'}>{row.status}</Tag>
+                <div className='shrink-0 text-end'>
+                  <Tag className='m-0!' color={failed ? 'red' : pending ? 'blue' : 'green'}>
+                    {row.status}
+                  </Tag>
                   {index > 0 && (
-                    <div className='mt-1 text-xs text-gray-500'>{formatSeen(row.value)}</div>
+                    <div className='mt-1 text-xs text-gray-400'>{formatSeen(row.value)}</div>
                   )}
                 </div>
               </div>

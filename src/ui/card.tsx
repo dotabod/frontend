@@ -23,8 +23,7 @@ export const FeatureWrapper = ({ feature, children, className, ...props }: Featu
 
   return (
     <div
-      role='button'
-      tabIndex={0}
+      tabIndex={hasAccess ? undefined : 0}
       className={clsx('relative', className)}
       onMouseEnter={() => !hasAccess && setIsHovered(true)}
       onMouseLeave={() => {
@@ -63,7 +62,7 @@ export const Card = ({ className, feature, title, children, ...props }: CardProp
   <FeatureWrapper
     feature={feature}
     className={clsx(
-      'duration-200',
+      'dotabod-card duration-200',
       'min-w-0 rounded-lg border border-transparent bg-gray-900 p-5 text-sm text-gray-300 shadow-lg transition-all hover:border hover:border-gray-600 hover:shadow-gray-500/10',
       className,
     )}

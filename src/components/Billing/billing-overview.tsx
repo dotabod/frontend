@@ -73,7 +73,7 @@ export const BillingOverview = ({ isLoading, onOpenPortal }: BillingOverviewProp
         >
           Manage PayPal subscription
         </Button>
-        <p className='mt-2 max-w-xs text-xs leading-5 text-gray-500 sm:ms-auto'>
+        <p className='mt-2 max-w-xs text-xs leading-5 text-gray-400 sm:ms-auto'>
           You subscribed with PayPal. Update your payment method or cancel renewal from your PayPal
           account&apos;s automatic payments.
         </p>
@@ -90,14 +90,14 @@ export const BillingOverview = ({ isLoading, onOpenPortal }: BillingOverviewProp
         >
           {isLoading ? 'Opening Stripe…' : summary.portalButtonLabel}
         </Button>
-        <p className='mt-2 max-w-xs text-xs leading-5 text-gray-500 sm:ms-auto'>
+        <p className='mt-2 max-w-xs text-xs leading-5 text-gray-400 sm:ms-auto'>
           {summary.portalHelpText}
         </p>
       </div>
     )
   } else if (summary.portalHelpText) {
     billingAction = (
-      <p className='max-w-xs text-xs leading-5 text-gray-500 sm:text-end'>
+      <p className='max-w-xs text-xs leading-5 text-gray-400 sm:text-end'>
         {summary.portalHelpText}
       </p>
     )
@@ -106,9 +106,7 @@ export const BillingOverview = ({ isLoading, onOpenPortal }: BillingOverviewProp
   return (
     <Card className='space-y-5'>
       <div className='flex flex-wrap items-center gap-2'>
-        <span className='text-xs font-medium tracking-[0.2em] text-gray-500 uppercase'>
-          Current plan
-        </span>
+        <span className='text-sm font-medium text-gray-300'>Current plan</span>
         <span
           className={clsx(
             'rounded-full border px-3 py-1 text-xs font-medium',
@@ -117,7 +115,9 @@ export const BillingOverview = ({ isLoading, onOpenPortal }: BillingOverviewProp
         >
           {summary.planLabel}
         </span>
-        <span className='text-sm text-gray-400'>{summary.statusLabel}</span>
+        {summary.statusLabel !== summary.planLabel && (
+          <span className='text-sm text-gray-400'>{summary.statusLabel}</span>
+        )}
       </div>
 
       <div>
@@ -127,9 +127,7 @@ export const BillingOverview = ({ isLoading, onOpenPortal }: BillingOverviewProp
 
       <div className='flex flex-col gap-4 border-t border-gray-800 pt-5 sm:flex-row sm:items-end sm:justify-between'>
         <div className='space-y-1'>
-          <div className='text-xs font-medium tracking-[0.2em] text-gray-500 uppercase'>
-            {summary.nextStepLabel}
-          </div>
+          <div className='text-sm font-medium text-gray-300'>{summary.nextStepLabel}</div>
           <div className='text-base font-medium text-gray-100'>{summary.nextStepValue}</div>
         </div>
 

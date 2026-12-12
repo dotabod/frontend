@@ -72,7 +72,7 @@ const LanguageCard = () => {
       <div className='title'>
         <h3>Language</h3>
       </div>
-      <div className='subtitle mb-2'>The @dotabod Twitch chat bot will speak in this language.</div>
+      <div className='subtitle mb-2'>Choose the language Dotabod uses in Twitch chat.</div>
       {languageProgress?.data ? (
         <div className='mt-4'>
           <div className='flex flex-col sm:flex-row sm:items-center sm:justify-between'>
@@ -130,7 +130,7 @@ const LanguageCard = () => {
           languageProgress?.data?.translationProgress !== undefined &&
           languageProgress.data.translationProgress < 100
             ? 'Help complete on Crowdin'
-            : 'Fix locale issues on Crowdin'}
+            : 'Suggest a translation on Crowdin'}
         </Button>
       </div>
     </Card>

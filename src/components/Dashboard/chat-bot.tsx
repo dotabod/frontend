@@ -1,10 +1,10 @@
+import { CopyButton } from '@mantine/core'
 import { Alert, Button, Divider, List, Spin, Tabs, Tooltip } from 'antd'
 import { clsx } from 'clsx'
 import { ExternalLinkIcon } from 'lucide-react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
-import { useEffect, useState } from 'react'
 import useSWR from 'swr'
 
 import { TierBadge } from '@/components/Dashboard/Features/tier-badge'
@@ -18,8 +18,6 @@ import {
   useUpdateSetting,
 } from '@/lib/hooks/use-update-setting'
 import { useTrack } from '@/lib/track'
-import { StepComponent } from '@/pages/dashboard/help'
-import { Card } from '@/ui/card'
 
 import MmrForm from './Features/mmr-form'
 import type { SevenTvEmote, SevenTvUser } from './use-seven-tv-setup'
@@ -84,7 +82,7 @@ const EmoteList: React.FC<{
                   height={60}
                   width={60}
                   src={SevenTVBaseEmoteURL(id)}
-                  alt={id}
+                  alt={label}
                 />
               </Link>
             </Tooltip>
@@ -144,184 +142,103 @@ const SevenTvTabs = ({
   track,
   updateEmoteSetError,
   user,
-}: SevenTvTabsProps) => {
-  const stepTwoComplete = user?.id
-  const stepThreeComplete = user?.hasDotabodEditor
-  const stepFourComplete = user?.hasDotabodEmoteSet ?? false
-  const emoteStepErrorStatus = updateEmoteSetError === undefined ? undefined : 'error'
-  const initialStep = [stepTwoComplete, stepThreeComplete, stepFourComplete].filter(Boolean).length
+}: SevenTvTabsProps) => (
+  <Tabs
+    defaultActiveKey={activeKey}
+    activeKey={activeKey}
+    destroyOnHidden
+    onTabClick={(key) => {
+      track('chatbot/change_7tv_tab', { tab: key })
+    }}
+    onChange={(key) => {
+      if (key === 'auto' || key === 'manual') {
+        onChange(key)
+      }
+    }}
+    items={[
+      {
+        children: (
+          <div className='space-y-4 text-gray-300'>
+            <ol className='list-decimal space-y-3 pl-5 marker:text-gray-400'>
+              <li>
+                {loading ? <Spin size='small' /> : null}
+                {user ? (
+                  'Your 7TV account is linked to Twitch.'
+                ) : (
+                  <a
+                    href='https://7tv.app/'
+                    className='text-purple-300! hover:underline'
+                    target='_blank'
+                    rel='noreferrer'
+                    onClick={() => {
+                      track('7TV Register')
+                    }}
+                  >
+                    Sign in to 7TV with Twitch <ExternalLinkIcon className='inline' size={14} />
+                  </a>
+                )}
+              </li>
+              <li>
+                {user?.hasDotabodEditor ? (
+                  'Dotabod is an editor on your 7TV account.'
+                ) : (
+                  <>
+                    <a
+                      className='text-purple-300! hover:underline'
+                      href='https://7tv.app/settings/editors'
+                      target='_blank'
+                      rel='noreferrer'
+                      onClick={() => {
+                        track('7TV Add Editor')
+                      }}
+                    >
+                      Add Dotabod as a 7TV editor <ExternalLinkIcon className='inline' size={14} />
+                    </a>
+                    <p className='mt-1'>
+                      Give Dotabod admin access to emote sets so it can create and update them.
+                    </p>
+                  </>
+                )}
+              </li>
+              <li>
+                <EmoteSetupStatus
+                  error={updateEmoteSetError}
+                  hasEmoteSet={user?.hasDotabodEmoteSet ?? false}
+                />
+              </li>
+            </ol>
+            <EmoteList emotes={emotes} user={user} />
+          </div>
+        ),
+        key: 'auto',
+        label: (
+          <span>
+            Automatic <TierBadge feature='auto7TV' />
+          </span>
+        ),
+      },
+      {
+        children: (
+          <div>
+            <p className='mb-4 text-gray-300'>
+              Sign in to 7TV with Twitch. Open each emote below and choose “Add to…” to add it to
+              your channel.
+            </p>
+            <EmoteList emotes={emotes} user={user} />
+          </div>
+        ),
+        key: 'manual',
+        label: 'Manual',
+      },
+    ]}
+  />
+)
 
-  return (
-    <Tabs
-      defaultActiveKey={activeKey}
-      activeKey={activeKey}
-      destroyInactiveTabPane
-      onTabClick={(key) => {
-        track('chatbot/change_7tv_tab', { tab: key })
-      }}
-      onChange={(key) => {
-        if (key === 'auto' || key === 'manual') {
-          onChange(key)
-        }
-      }}
-      items={[
-        {
-          children: (
-            <StepComponent
-              initialStep={initialStep}
-              stepProps={[
-                { status: stepTwoComplete ? 'finish' : undefined },
-                { status: stepThreeComplete ? 'finish' : undefined },
-                {
-                  status: stepFourComplete ? 'finish' : emoteStepErrorStatus,
-                },
-              ]}
-              steps={[
-                <div key={1} className='flex flex-col gap-2'>
-                  <div className='flex flex-row flex-wrap items-center gap-2'>
-                    {loading && <Spin size='small' spinning={loading} />}
-                    {user ? (
-                      <div>You have a 7TV account connected to Twitch.</div>
-                    ) : (
-                      <>
-                        <div>
-                          You don&apos;t have a 7TV account setup yet! Dotabod uses 7TV to display
-                          emotes in your chat.{' '}
-                        </div>
-                        <div>
-                          <Button
-                            target='_blank'
-                            type='primary'
-                            href='https://7tv.app/'
-                            icon={<ExternalLinkIcon size={14} />}
-                            iconPosition='end'
-                            onClick={() => {
-                              track('7TV Register')
-                            }}
-                          >
-                            Login to 7TV
-                          </Button>
-                        </div>
-                      </>
-                    )}
-                  </div>
-                </div>,
-
-                <div key={2}>
-                  <div className='flex flex-row flex-wrap items-center gap-2'>
-                    {user?.hasDotabodEditor ? (
-                      <div>Dotabod is an editor on your 7TV account.</div>
-                    ) : (
-                      <div>
-                        {user?.hasDotabodEmoteSet ? (
-                          <div>
-                            <div>
-                              You already have all the required emotes, but you still need to add
-                              Dotabod as an editor to enable auto-updates.
-                            </div>
-                            <div>
-                              <Button
-                                className='ps-0!'
-                                target='_blank'
-                                type='link'
-                                href='https://7tv.app/settings/editors'
-                                icon={<ExternalLinkIcon size={14} />}
-                                iconPosition='end'
-                                onClick={() => {
-                                  track('7TV Add Editor')
-                                }}
-                              >
-                                Add Dotabod as editor on 7TV
-                              </Button>
-                            </div>
-                          </div>
-                        ) : (
-                          <div>
-                            <div>
-                              <span>You must add Dotabod as an editor </span>
-                              <Button
-                                className='ps-0!'
-                                target='_blank'
-                                type='link'
-                                href='https://7tv.app/settings/editors'
-                                icon={<ExternalLinkIcon size={14} />}
-                                iconPosition='end'
-                                onClick={() => {
-                                  track('7TV Add Editor')
-                                }}
-                              >
-                                on your 7TV account
-                              </Button>
-                              <span>with permissions:</span>
-                            </div>
-
-                            <div className='flex flex-row items-center gap-3'>
-                              <span>Emote sets: Admin</span>
-                            </div>
-
-                            <div className='flex flex-row flex-wrap items-center gap-3'>
-                              {loading && <Spin size='small' spinning={true} />}
-                              <span>Waiting for Dotabod to become an editor...</span>
-                              <span>Make sure you allow Dotabod to create emote sets on 7TV</span>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                </div>,
-                <div key={3}>
-                  <div className='mb-4 flex flex-row items-center gap-2'>
-                    <div className='flex flex-col'>
-                      <EmoteSetupStatus
-                        error={updateEmoteSetError}
-                        hasEmoteSet={stepFourComplete}
-                      />
-                    </div>
-                  </div>
-
-                  <EmoteList emotes={emotes} user={user} />
-                </div>,
-              ]}
-            />
-          ),
-          key: 'auto',
-          label: (
-            <span>
-              Automatic <TierBadge feature='auto7TV' />
-            </span>
-          ),
-        },
-        {
-          children: (
-            <div>
-              <p>To manually add the required emotes:</p>
-              <StepComponent
-                hideTitle={true}
-                steps={[
-                  <span key={1}>
-                    <div>
-                      Make sure you have a 7TV account and it&apos;s connected to your Twitch
-                    </div>
-                  </span>,
-                  <span key={2}>
-                    <div>Click each emote below to open it on 7TV</div>
-                  </span>,
-                  <span key={3}>
-                    <div>Click the &quot;Add to...&quot; button for each emote</div>
-                  </span>,
-                ]}
-              />
-
-              <EmoteList emotes={emotes} user={user} />
-            </div>
-          ),
-          key: 'manual',
-          label: 'Manual',
-        },
-      ]}
-    />
-  )
+const setupMethod = (query: string | string[] | undefined, canAutomate: boolean) => {
+  if (query === 'auto' || query === 'manual') {
+    return query
+  }
+  return canAutomate ? 'auto' : 'manual'
 }
 
 const ChatBot = () => {
@@ -334,21 +251,9 @@ const ChatBot = () => {
   useSWR(hasAutoModeratorAccess ? '/api/make-dotabod-mod' : null, fetcher, SETTINGS_SWR_OPTIONS)
   const { data: modStatus } = useSetupModStatus()
   const { emotes, loading, updateEmoteSetError, user } = useSevenTvSetup(emotesRequired)
-  const [activeKey7TV, setActiveKey7TV] = useState('auto')
-  const [activeKeyMod, setActiveKeyMod] = useState('auto')
   const router = useRouter()
-
-  useEffect(() => {
-    const parsedMod = router.query.modType
-    const parsed7TV = router.query.sevenTvType
-
-    if (parsedMod === 'auto' || parsedMod === 'manual') {
-      setActiveKeyMod(parsedMod)
-    }
-    if (parsed7TV === 'auto' || parsed7TV === 'manual') {
-      setActiveKey7TV(parsed7TV)
-    }
-  }, [router.query.modType, router.query.sevenTvType])
+  const { modType, sevenTvType } = router.query
+  const { hasAccess: canAddEmotes } = useFeatureAccess('auto7TV')
 
   const updateUrlWithModType = (newType: 'auto' | 'manual') => {
     void router.replace(
@@ -380,13 +285,40 @@ const ChatBot = () => {
     accountCount > 0 ? (accountsWithMmr?.filter((a) => a.mmr > 0).length ?? 0) > 0 : mmr
   const stepModComplete = Boolean(modStatus?.modded)
   return (
-    <Card>
-      <h1 className='text-xl font-bold'>Twitch</h1>
-      <div className='gap-4 pb-8 text-sm text-gray-300'>
+    <section
+      aria-label='Twitch setup'
+      className='rounded-lg bg-gray-900 p-4 text-sm text-gray-300 sm:p-6'
+    >
+      <h2 className='mb-2 text-lg font-semibold'>Matchmaking rating</h2>
+      {stepOneComplete ? (
+        <div className='flex flex-wrap items-center gap-3 text-sm text-gray-300'>
+          MMR saved
+          <Link
+            className='text-purple-300! hover:underline'
+            href='/dashboard/features'
+            onClick={() => {
+              track('chatbot/change_mmr')
+            }}
+          >
+            Change MMR
+          </Link>
+        </div>
+      ) : (
+        <>
+          <p className='mb-3 text-sm text-gray-300'>
+            Enter your current MMR. You can change it later.
+          </p>
+          <MmrForm hideText={true} />
+        </>
+      )}
+      <Divider />
+      <h2 className='text-lg font-semibold'>Twitch moderator access</h2>
+      {stepModComplete ? (
+        <p className='mt-2 text-sm text-emerald-300'>Dotabod is a moderator in your channel.</p>
+      ) : (
         <Tabs
-          defaultActiveKey={activeKeyMod}
-          activeKey={activeKeyMod}
-          destroyInactiveTabPane
+          activeKey={setupMethod(modType, hasAutoModeratorAccess)}
+          destroyOnHidden
           onTabClick={(key) => {
             track('chatbot/change_mod_tab', { tab: key })
           }}
@@ -398,60 +330,11 @@ const ChatBot = () => {
           items={[
             {
               children: (
-                <>
-                  <StepComponent
-                    hideTitle={true}
-                    stepProps={[
-                      { status: stepOneComplete ? 'finish' : undefined },
-                      { status: stepModComplete ? 'finish' : undefined },
-                    ]}
-                    steps={[
-                      <span className='flex flex-col gap-4' key={1}>
-                        {stepOneComplete ? (
-                          <div>
-                            <span>
-                              Dotabod knows your MMR.{' '}
-                              <Link
-                                href='/dashboard/features'
-                                onClick={() => {
-                                  track('chatbot/change_mmr')
-                                }}
-                              >
-                                <span className='text-purple-300'>Change it</span>
-                              </Link>
-                            </span>
-                          </div>
-                        ) : (
-                          <>
-                            <div>
-                              <span>
-                                Dotabod doesn&apos;t know your MMR right now, so let&apos;s tell it
-                              </span>
-                              <span className='text-xs text-gray-500'>
-                                {' '}
-                                (you can change it later)
-                              </span>
-                            </div>
-                            <MmrForm hideText={true} />
-                          </>
-                        )}
-                      </span>,
-                      <span className='flex flex-row items-center gap-2' key={1}>
-                        {stepModComplete ? (
-                          <div>Dotabod is a moderator in your Twitch channel.</div>
-                        ) : (
-                          <>
-                            <Spin size='small' spinning={loading} />
-                            <div>
-                              Dotabod needs to be a moderator in your Twitch channel to function
-                              properly.
-                            </div>
-                          </>
-                        )}
-                      </span>,
-                    ]}
-                  />
-                </>
+                <p className='text-sm text-gray-300'>
+                  {hasAutoModeratorAccess
+                    ? 'Dotabod is checking moderator access. You can also grant access manually.'
+                    : 'Pro adds Dotabod as a moderator automatically. Choose Manual to set it up for free.'}
+                </p>
               ),
               key: 'auto',
               label: (
@@ -462,76 +345,35 @@ const ChatBot = () => {
             },
             {
               children: (
-                <StepComponent
-                  stepProps={[
-                    { status: stepOneComplete ? 'finish' : undefined },
-                    { status: stepModComplete ? 'finish' : undefined },
-                    { status: stepModComplete ? 'finish' : undefined },
-                    { status: stepModComplete ? 'finish' : undefined },
-                  ]}
-                  hideTitle={true}
-                  steps={[
-                    <span className='flex flex-col gap-4' key={1}>
-                      {stepOneComplete ? (
-                        <div>
-                          <span>
-                            Dotabod knows your MMR.{' '}
-                            <Link
-                              href='/dashboard/features'
-                              onClick={() => {
-                                track('chatbot/change_mmr')
-                              }}
-                            >
-                              <span className='text-purple-300'>Change it</span>
-                            </Link>
-                          </span>
-                        </div>
-                      ) : (
-                        <>
-                          <div>
-                            <span>
-                              Dotabod doesn&apos;t know your MMR right now, so let&apos;s tell it
-                            </span>
-                            <span className='text-xs text-gray-500'>
-                              {' '}
-                              (you can change it later)
-                            </span>
-                          </div>
-                          <MmrForm hideText={true} />
-                        </>
-                      )}
-                    </span>,
-                    <span key={1}>Go to your Twitch chat</span>,
-                    <span key={2}>Type the command: /mod dotabod</span>,
-                    <span key={3}>
-                      {stepModComplete ? (
-                        <div>Dotabod is a moderator in your Twitch channel.</div>
-                      ) : (
-                        <>
-                          <Spin size='small' spinning={loading} />
-                          <div>
-                            Dotabod needs to be a moderator in your Twitch channel to function
-                            properly.
-                          </div>
-                        </>
-                      )}
-                    </span>,
-                  ]}
-                />
+                <div className='flex flex-wrap items-center justify-between gap-3'>
+                  <p className='text-sm text-gray-300'>
+                    Send this command in your Twitch chat to let Dotabod moderate.
+                  </p>
+                  <CopyButton value='/mod dotabod'>
+                    {({ copy, copied }) => (
+                      <Button size='large' onClick={copy}>
+                        <code className='font-mono text-sm text-purple-200'>/mod dotabod</code>
+                        <span className='border-l border-gray-600 pl-2 text-sm'>
+                          {copied ? 'Copied' : 'Copy'}
+                        </span>
+                      </Button>
+                    )}
+                  </CopyButton>
+                </div>
               ),
               key: 'manual',
               label: 'Manual',
             },
           ]}
         />
-      </div>
+      )}
       <Divider />
-      <div className='flex items-center gap-2'>
-        <h1 className='text-xl font-bold'>7TV</h1>
-      </div>
-      <div className='gap-4 pb-8 text-sm text-gray-300'>
+      <h2 className='text-lg font-semibold'>
+        7TV emotes <span className='ml-1 text-sm font-normal text-gray-400'>Optional</span>
+      </h2>
+      <div className='text-sm text-gray-300'>
         <SevenTvTabs
-          activeKey={activeKey7TV}
+          activeKey={setupMethod(sevenTvType, canAddEmotes)}
           emotes={emotes}
           loading={loading}
           onChange={updateUrlWith7TVType}
@@ -540,7 +382,7 @@ const ChatBot = () => {
           user={user}
         />
       </div>
-    </Card>
+    </section>
   )
 }
 

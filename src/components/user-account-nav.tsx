@@ -421,7 +421,7 @@ const UserButton = ({ user, className }: UserButtonProps) => {
               </div>
             </div>
 
-            <div className='ms-3 hidden flex-col sm:flex'>
+            <div className='ms-3 hidden flex-col sm:flex md:max-lg:in-[.dashboard-toolbar]:hidden'>
               {isSettingsLoading ? (
                 <>
                   <Skeleton.Input active size='small' style={{ height: 16, width: 100 }} />

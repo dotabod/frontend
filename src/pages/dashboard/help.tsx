@@ -526,12 +526,9 @@ const TroubleshootPage = () => {
       <Head>
         <title>Dotabod | Troubleshooting</title>
       </Head>
-      <Header
-        subtitle='Common fixes for setup, overlay, Steam, and chat issues. Search for your problem, or send us a message at the bottom if you’re still stuck.'
-        title='Troubleshooting'
-      />
+      <Header subtitle='Search for a fix or contact support below.' title='Help center' />
 
-      <div className='max-w-3xl space-y-8'>
+      <div className='max-w-4xl space-y-6'>
         {!isLive && (
           <Alert
             message="Your stream is offline. Some features (like first-time Steam detection) only run while you're live."
@@ -544,7 +541,7 @@ const TroubleshootPage = () => {
           allowClear
           size='large'
           prefix={<SearchOutlined className='text-gray-500' />}
-          placeholder='Search problems, e.g. overlay, steam, chat'
+          placeholder='Search setup, Steam, overlay, or chat'
           value={query}
           onChange={(event) => {
             handleSearch(event.target.value)
@@ -566,9 +563,7 @@ const TroubleshootPage = () => {
               const categoryIds = items.map((faq) => faq.id)
               return (
                 <section key={category.id} className='space-y-3'>
-                  <h2 className='text-xs font-medium tracking-[0.2em] text-gray-500 uppercase'>
-                    {category.label}
-                  </h2>
+                  <h2 className='text-base font-semibold text-gray-100'>{category.label}</h2>
                   <Collapse
                     activeKey={openKeys}
                     onChange={handleCollapseChange(categoryIds)}

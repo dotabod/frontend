@@ -1,11 +1,11 @@
-import { App, Button, Progress, Steps } from 'antd'
+import { App, Button } from 'antd'
 import confetti from 'canvas-confetti'
-import { Bitcoin } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Bitcoin, Check } from 'lucide-react'
 import { useSession } from 'next-auth/react'
 import Head from 'next/head'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
-import { useCallback, useEffect, useMemo } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 import type { ReactElement } from 'react'
 import useSWR from 'swr'
 
@@ -13,7 +13,6 @@ import ChatBot from '@/components/Dashboard/chat-bot'
 import ConnectSteam from '@/components/Dashboard/connect-steam'
 import DashboardShell from '@/components/Dashboard/dashboard-shell'
 import ExportCFG from '@/components/Dashboard/export-cfg'
-import Header from '@/components/Dashboard/header'
 import OBSOverlay from '@/components/Dashboard/obs-overlay'
 import { fetcher } from '@/lib/fetcher'
 import { useSetupModStatus } from '@/lib/hooks/use-setup-mod-status'
@@ -125,20 +124,24 @@ const SetupPage = () => {
   const gsiVerified = settingKeySet.has(SETUP_SIGNAL_KEYS.gsi)
   const overlayVerified = settingKeySet.has(SETUP_SIGNAL_KEYS.overlay)
 
-  const signals: { done: boolean; label: string }[] = [
-    { done: modVerified, label: 'Twitch mod' },
-    { done: gsiVerified, label: 'Game data' },
-    { done: overlayVerified, label: 'Overlay' },
-    { done: steamLinked, label: 'Steam' },
+  const steps = [
+    { content: <ChatBot />, task: 'Set up chat', title: 'Twitch', verified: modVerified },
+    { content: <ExportCFG />, task: 'Share game data', title: 'Dota 2', verified: gsiVerified },
+    { content: <OBSOverlay />, task: 'Add the overlay', title: 'OBS', verified: overlayVerified },
+    {
+      content: <ConnectSteam isLive={isLive} />,
+      task: data?.stream_online === false && !steamLinked ? 'Go live to link' : 'Link your account',
+      title: 'Steam',
+      verified: steamLinked,
+    },
   ]
-  const completedSignals = signals.filter((s) => s.done)
-
+  const verifiedCount = steps.filter((step) => step.verified).length
+  const navigation = useRef<HTMLElement>(null)
   const router = useRouter()
-  const maxStepIndex = 3
-  const active = useMemo(() => {
-    const parsedStep = Math.trunc(Number(router.query.step))
-    return !Number.isNaN(parsedStep) && parsedStep > 0 ? Math.min(parsedStep - 1, maxStepIndex) : 0
-  }, [router.query.step])
+  const maxStepIndex = steps.length - 1
+  const parsedStep = Math.trunc(Number(router.query.step))
+  const active =
+    !Number.isNaN(parsedStep) && parsedStep > 0 ? Math.min(parsedStep - 1, maxStepIndex) : 0
   const didJustPay = router.query.paid === 'true'
   // Check if payment was made with crypto
   const paidWithCrypto = router.query.crypto === 'true'
@@ -170,34 +173,34 @@ const SetupPage = () => {
   const hasGiftSubs = router.query.hasGifts === 'true'
   const giftCount = router.query.giftCount ? Math.trunc(Number(router.query.giftCount)) : 0
 
-  const updateStepInUrl = useCallback(
-    (newActiveStep: number) => {
-      // Update the URL without adding a new history entry
-      void router.replace(
-        {
-          pathname: router.pathname,
-          // +1 to make it 1-indexed for the URL
-          query: { ...router.query, step: newActiveStep + 1 },
-        },
-        undefined,
-        { shallow: true },
-        // `shallow: true` to not trigger data fetching methods again
-      )
-    },
-    [router],
-  )
+  const updateStepInUrl = (newActiveStep: number) => {
+    const nav = navigation.current
+    nav?.querySelectorAll('button')[newActiveStep]?.focus({ preventScroll: true })
+    nav?.scrollIntoView?.({ block: 'nearest' })
+    // Update the URL without adding a new history entry
+    void router.replace(
+      {
+        pathname: router.pathname,
+        // +1 to make it 1-indexed for the URL
+        query: { ...router.query, step: newActiveStep + 1 },
+      },
+      undefined,
+      { shallow: true },
+      // `shallow: true` to not trigger data fetching methods again
+    )
+  }
 
-  const nextStep = useCallback(() => {
+  const nextStep = () => {
     const next = active < maxStepIndex ? active + 1 : active
     updateStepInUrl(next)
     track('setup/next_step', { from: active, to: next })
-  }, [active, updateStepInUrl, track])
+  }
 
-  const prevStep = useCallback(() => {
+  const prevStep = () => {
     const prev = active > 0 ? active - 1 : active
     updateStepInUrl(prev)
     track('setup/prev_step', { from: active, to: prev })
-  }, [active, updateStepInUrl, track])
+  }
 
   // Standard confetti animation
   const triggerConfetti = useCallback(() => {
@@ -312,92 +315,83 @@ const SetupPage = () => {
     return null
   }
 
-  const steps = [
-    {
-      content: <ChatBot />,
-      description: 'Connect your stream',
-      status: modVerified ? ('finish' as const) : undefined,
-      title: 'Stream',
-    },
-    {
-      content: <ExportCFG />,
-      description: 'Configure game settings',
-      status: gsiVerified ? ('finish' as const) : undefined,
-      title: 'Dota 2',
-    },
-    {
-      content: <OBSOverlay />,
-      description: 'Set up your overlay',
-      status: overlayVerified ? ('finish' as const) : undefined,
-      title: 'OBS',
-    },
-    {
-      content: <ConnectSteam isLive={isLive} />,
-      description: 'Auto-connects when you play',
-      status: steamLinked ? ('finish' as const) : undefined,
-      title: 'Connect Steam',
-    },
-  ]
+  const next = steps[active + 1]
 
-  const NavigationButtons = (
-    <div className='mx-auto flex flex-wrap items-center justify-between gap-3'>
-      <div>
-        {active > 0 && (
-          <Button size='large' onClick={prevStep}>
-            <span className='me-1 inline-block rtl:rotate-180'>←</span> Back
-          </Button>
-        )}
-      </div>
-
-      <div>
-        {active === steps.length - 1 ? (
-          <Link href='/dashboard/features'>
-            <Button size='large' type='primary'>
-              View features <span className='ms-1 inline-block rtl:rotate-180'>→</span>
-            </Button>
-          </Link>
-        ) : (
-          <Button size='large' type='primary' onClick={nextStep}>
-            Next step <span className='ms-1 inline-block rtl:rotate-180'>→</span>
-          </Button>
-        )}
-      </div>
-    </div>
-  )
   return (
     <>
       <Head>
         <title>Dotabod | Setup</title>
       </Head>
-      <Header title='Setup' />
+      <nav ref={navigation} aria-label='Setup steps' className='@container scroll-mt-6'>
+        <div className='mb-5 flex items-center justify-between gap-3'>
+          <h1 className='text-2xl font-semibold tracking-tight'>Stream setup</h1>
+          <output className='shrink-0 text-sm text-gray-300 tabular-nums'>
+            {verifiedCount} of {steps.length} verified
+          </output>
+        </div>
+        <ol className='m-0 grid list-none grid-cols-2 gap-2 p-0 @2xl:grid-cols-4'>
+          {steps.map(({ title, task, verified }, index) => (
+            <li key={title}>
+              <button
+                type='button'
+                aria-current={active === index ? 'step' : undefined}
+                onClick={() => {
+                  updateStepInUrl(index)
+                  track('setup/change_step', { step: index })
+                }}
+                className={`group flex h-full w-full cursor-pointer items-center gap-2 rounded-lg border px-3 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-300 @2xl:gap-3 @2xl:p-4 ${
+                  active === index
+                    ? 'border-purple-400 bg-purple-500/10 text-purple-200'
+                    : 'border-gray-700 bg-gray-900 text-gray-200 hover:border-gray-500 hover:bg-gray-700'
+                }`}
+              >
+                <span
+                  className={`grid size-7 shrink-0 place-items-center rounded-full text-sm font-semibold ${
+                    verified
+                      ? 'bg-emerald-400/15 text-emerald-300'
+                      : 'bg-gray-700 text-gray-300 group-aria-[current=step]:bg-purple-300 group-aria-[current=step]:text-purple-950'
+                  }`}
+                >
+                  {verified ? (
+                    <>
+                      <Check aria-hidden size={16} strokeWidth={3} />
+                      <span className='sr-only'>Verified</span>
+                    </>
+                  ) : (
+                    <span aria-hidden>{index + 1}</span>
+                  )}
+                </span>
+                <span>
+                  <span className='block text-sm font-semibold'>{title}</span>
+                  <span className='mt-0.5 hidden text-xs text-gray-300 @sm:block'>{task}</span>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ol>
+      </nav>
 
-      <div className='mb-4'>
-        <Progress
-          percent={Math.round((completedSignals.length / signals.length) * 100)}
-          showInfo={false}
-        />
-        {completedSignals.length > 0 && (
-          <p className='mt-1 text-xs text-gray-500'>
-            {completedSignals.map((s) => `${s.label} verified`).join(', ')}
-          </p>
+      {steps[active].content}
+
+      <div className='flex items-center justify-between gap-3 border-t border-gray-700 pt-5 pb-16'>
+        {active > 0 && (
+          <Button size='large' onClick={prevStep}>
+            <ArrowLeft aria-hidden size={16} /> Back
+          </Button>
+        )}
+        {active < maxStepIndex ? (
+          <Button className='ml-auto' size='large' type='primary' onClick={nextStep}>
+            Next: {next.title} <ArrowRight aria-hidden size={16} />
+          </Button>
+        ) : (
+          <Link
+            href='/dashboard/features'
+            className='inline-flex min-h-10 items-center gap-2 rounded-lg bg-purple-700 px-4 font-medium text-white! hover:bg-purple-600'
+          >
+            View features <ArrowRight aria-hidden size={16} />
+          </Link>
         )}
       </div>
-
-      <Steps
-        current={active}
-        onChange={(newActiveStep) => {
-          updateStepInUrl(newActiveStep)
-          track('setup/change_step', { step: newActiveStep })
-        }}
-        items={steps}
-        className='mb-8! flex justify-center'
-      />
-
-      {NavigationButtons}
-
-      <div className='mb-10'>{steps[active].content}</div>
-
-      {NavigationButtons}
     </>
   )
 }

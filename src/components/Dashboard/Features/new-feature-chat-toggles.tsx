@@ -39,8 +39,8 @@ const MasterFollowingToggle = ({
 }
 
 const NewFeatureChatToggles = () => (
-  <Card title='New chat features'>
-    <div className='ms-4 flex flex-col space-y-4'>
+  <Card title='Chat alerts'>
+    <div className='grid gap-5 @4xl:grid-cols-2'>
       <MasterFollowingToggle
         settingKey={Settings.cosmeticsAnnounce}
         label='Cosmetic set announcements'

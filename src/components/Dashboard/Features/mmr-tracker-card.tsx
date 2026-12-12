@@ -10,7 +10,7 @@ import { TierSwitch } from './tier-switch'
 const MmrTrackerCard = () => (
   <Card title='MMR tracker'>
     <div className='subtitle'>
-      <p>Give or take 20/25 MMR after every ranked match.</p>
+      <p>Estimate MMR changes after ranked matches.</p>
     </div>
 
     <MmrForm />
