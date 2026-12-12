@@ -598,26 +598,6 @@
         "severity": "error"
       }
     },
-    "01342df9f58014d27fa92e1d77845902655445de8fe7d6e51c37b65ad62346aa": {
-      "count": 1,
-      "summary": {
-        "code": "eslint(complexity)",
-        "file": "src/components/Homepage/hero.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "export const Hero = () => {",
-              "next": "const session = useSession()",
-              "previous": ""
-            },
-            "span": "() => {\n  const session = useSession()\n  // Get users from api/featured-users\n  const { data: users, isLoading } = useSWR<{\n    topLive: { name: string; image: string }[]\n  }>('/api/featured-users', fetcher)\n  const track = useTrack()\n\n  // Check if the logged-in user is already in the top streamers list\n  const userInTopLive =\n    session.data?.user?.name &&\n    users?.topLive?.some(\n      (user) => user.name.toLowerCase() === session.data?.user?.name?.toLowerCase(),\n    )\n\n  return (\n    <div className='overflow-hidden py-4 sm:py-4 lg:pb-4 xl:pb-4'>\n      <Container>\n        <div className='items-center lg:grid lg:grid-cols-12 lg:gap-x-8 lg:gap-y-20'>\n          <div className='relative z-10 mx-auto max-w-2xl lg:col-span-7 lg:max-w-none lg:pt-6 xl:col-span-6'>\n            <div className='space-y-4'>\n              <h1 className='text-4xl font-bold tracking-tight text-gray-200 sm:text-5xl'>\n                The greatest tool for Dota 2 streamers\n              </h1>\n              <h2 className='flex items-center gap-2 text-2xl font-medium tracking-tight text-gray-200'>\n                Smart Predictions • MMR Tracking • Interactive Chat\n                <Image\n                  src='/images/emotes/peepoclap.webp'\n                  unoptimized\n                  width={38}\n                  height={38}\n                  alt='peepoclap'\n                  className='inline-block'\n                />\n              </h2>\n              <p className='text-lg text-gray-300'>\n                Join thousands of streamers using Dotabod to enhance their streams with automated\n                predictions, real-time stats, and dynamic overlays that keep viewers engaged and\n                coming back for more.\n              </p>\n            </div>\n            <div className='mt-8 flex flex-wrap gap-x-6 gap-y-4'>\n              <Link href='/dashboard' prefetch={false}>\n                <Button type='primary'>\n                  <div className='flex items-center space-x-2'>\n                    <LucideHome className='flex h-4 w-4' />\n                    {session?.status === 'authenticated' ? (\n                      <span>Go to dashboard</span>\n                    ) : (\n                      <span>Get started</span>\n                    )}\n                  </div>\n                </Button>\n              </Link>\n              <Link href='/arteezy'>\n                <Button className='space-x-2'>\n                  <div className='flex items-center space-x-2'>\n                    <LucideTerminalSquare className='flex h-4 w-4' />\n                    <span>View commands</span>\n                  </div>\n                </Button>\n              </Link>\n            </div>\n          </div>\n          <div className='relative row-span-1 lg:col-span-5 lg:row-span-2 xl:col-span-6'>\n            <BackgroundIllustration className='absolute top-4 left-1/2 h-[1026px] w-[1026px] -translate-x-1/3 [mask-image:linear-gradient(to_bottom,white_20%,transparent_75%)] stroke-gray-300/70 sm:top-16 sm:-translate-x-1/2 lg:-top-16 lg:ms-12 xl:-top-14 xl:ms-0' />\n            <div className='-mx-4 -mt-10 h-[180px] [mask-image:linear-gradient(to_bottom,white_60%,transparent)] px-9 sm:mx-0 lg:absolute lg:-inset-x-10 lg:-top-10 lg:-bottom-20 lg:mt-0 lg:h-auto lg:px-0 lg:pt-10 xl:-bottom-32'>\n              <PhoneFrame className='mx-auto max-w-[180px] lg:max-w-[366px]' priority>\n                <Image\n                  src={dotaLogo}\n                  width={240}\n                  height={240}\n                  alt='dota logo'\n                  className='pointer-events-none absolute inset-0 h-full w-full'\n                />\n              </PhoneFrame>\n            </div>\n\n            <div key='twitch-streamer-list'>\n              <div className='relative lg:col-span-7 xl:col-span-6'>\n                <div className='relative flex min-h-12 items-center justify-center px-10 text-center text-sm font-semibold text-gray-300 lg:min-h-0 lg:justify-start lg:gap-2 lg:px-0 lg:text-start'>\n                  <Image\n                    src={TwitchSvg}\n                    width={18}\n                    height={18}\n                    alt='twitch logo'\n                    className='absolute start-0 lg:static'\n                  />\n                  <span>\n                    Trusted by Over {new Intl.NumberFormat('en-US').format(30_000)} Twitch Streamers\n                    Including:\n                  </span>\n                  <span className='absolute end-0 lg:static'>\n                    <LiveIcon />\n                  </span>\n                </div>\n              </div>\n\n              <div className='relative lg:col-span-7 xl:col-span-6'>\n                {isLoading || !users?.topLive?.length ? (\n                  <ul className='mx-auto flex max-w-xl flex-wrap justify-center pt-4 lg:mx-0 lg:justify-start'>\n                    {[...Array(10)].map((_, i) => (\n                      <li key={`skeleton-${i}`} className='relative'>\n                        <div className='flex flex-col items-center space-y-2 px-4 py-2'>\n                          <Skeleton.Avatar\n                            active\n                            size={50}\n                            shape='square'\n                            style={{ borderRadius: 8 }}\n                          />\n                          <Skeleton.Input\n                            block={false}\n                            active\n                            size='small'\n                            style={{ height: 5, minWidth: 55, width: 55 }}\n                          />\n                        </div>\n                      </li>\n                    ))}\n                  </ul>\n                ) : users?.topLive?.length && users?.topLive?.length > 0 ? (\n                  <ul className='mx-auto flex max-w-xl flex-wrap justify-center lg:mx-0 lg:justify-start'>\n                    {users?.topLive?.map(({ name, image }) => (\n                      <TwitchUser\n                        key={name}\n                        last={false}\n                        name={name}\n                        image={image}\n                        onClick={() => {\n                          track('homepage - top live twitch profile')\n                        }}\n                      />\n                    ))}\n                    {!userInTopLive && (\n                      <TwitchUser\n                        key='You?'\n                        last={true}\n                        name='You?'\n                        onClick={() => {\n                          track('homepage - static twitch profile')\n                        }}\n                        image='/images/hero/default.png'\n                      />\n                    )}\n                  </ul>\n                ) : (\n                  <p className='text-center text-gray-300'>No top streamers found</p>\n                )}\n                <div className='mt-4 text-center lg:text-start'>\n                  <Link\n                    href='/streamers'\n                    onClick={() => {\n                      track('homepage - browse all streamers')\n                    }}\n                    className='text-sm font-medium text-purple-300 transition-colors hover:text-purple-200'\n                  >\n                    Browse all live streamers →\n                  </Link>\n                </div>\n              </div>\n            </div>\n          </div>\n        </div>\n      </Container>\n    </div>\n  )\n}",
-            "text": ""
-          }
-        ],
-        "message": "function has a complexity of 21. Maximum allowed is 20.",
-        "severity": "error"
-      }
-    },
     "013df29be3da3df34382468272b22adb221f190b4d1213fe0ac0bce2ea0fe13b": {
       "count": 1,
       "summary": {
@@ -3497,26 +3477,6 @@
         "severity": "error"
       }
     },
-    "07013baec5e6fb54120484da17d032774a68774df626e6b2619f919458b80004": {
-      "count": 1,
-      "summary": {
-        "code": "typescript(strict-boolean-expressions)",
-        "file": "src/components/Homepage/hero.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "{isLoading || !users?.topLive?.length ? (",
-              "next": "<ul className='mx-auto flex max-w-xl flex-wrap justify-center pt-4 lg:mx-0 lg:justify-start'>",
-              "previous": "<div className='relative lg:col-span-7 xl:col-span-6'>"
-            },
-            "span": "users?.topLive?.length",
-            "text": ""
-          }
-        ],
-        "message": "Unexpected nullable number value in conditional. Please handle the nullish and zero cases explicitly.",
-        "severity": "error"
-      }
-    },
     "07108ab5b9b88d8c3df7fc9f4037d06ad1df23fbcb04fe7894c92f7dead8445b": {
       "count": 1,
       "summary": {
@@ -5195,26 +5155,6 @@
           }
         ],
         "message": "Replace module mocking with dependency injection through a real interface, service layer, or faithful test implementation.",
-        "severity": "error"
-      }
-    },
-    "0a2d7badcc7447d79e8d682ee11be7e37fe57c15a5724a35fc24f3c2dd91338b": {
-      "count": 1,
-      "summary": {
-        "code": "anti-slop(require-safety-comment-for-type-assertion)",
-        "file": "src/components/Homepage/primary-features.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "setActiveIndex(slideRefs.current.indexOf(entry.target as HTMLDivElement))",
-              "next": "break",
-              "previous": "if (entry.isIntersecting) {"
-            },
-            "span": "entry.target as HTMLDivElement",
-            "text": ""
-          }
-        ],
-        "message": "This type assertion has no `SAFETY:` justification. State the checked invariant immediately before the assertion or its containing statement.",
         "severity": "error"
       }
     },
@@ -7947,26 +7887,6 @@
           }
         ],
         "message": "Object keys should be sorted",
-        "severity": "error"
-      }
-    },
-    "0ee8f6cccef059fb05e12b140c67169d6f52bedf2ec2f8fabdb13afa73686b94": {
-      "count": 1,
-      "summary": {
-        "code": "typescript(no-unsafe-assignment)",
-        "file": "src/components/Homepage/hero.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "src={dotaLogo}",
-              "next": "width={240}",
-              "previous": "<Image"
-            },
-            "span": "dotaLogo",
-            "text": ""
-          }
-        ],
-        "message": "Unsafe assignment of an any value.",
         "severity": "error"
       }
     },
@@ -13618,26 +13538,6 @@
         "severity": "error"
       }
     },
-    "1aa6624f1e3b072714909b690a667d39a9a1f9cdecdedad6d835a67d3f72bd48": {
-      "count": 1,
-      "summary": {
-        "code": "react(refs)",
-        "file": "src/components/Homepage/primary-features.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "return ref.current",
-              "next": "}",
-              "previous": ""
-            },
-            "span": "ref.current",
-            "text": "Cannot access ref value during render"
-          }
-        ],
-        "message": "Cannot access refs during render",
-        "severity": "error"
-      }
-    },
     "1aa6cbdf0889d4228a68b95eb596cbdec77aeaa44d808c095246f4c46d112991": {
       "count": 1,
       "summary": {
@@ -14044,26 +13944,6 @@
           }
         ],
         "message": "This type assertion has no `SAFETY:` justification. State the checked invariant immediately before the assertion or its containing statement.",
-        "severity": "error"
-      }
-    },
-    "1b9a8eb8af84b848b7f26852b6b7238ccc908d371eb91ada29f239bf6b037384": {
-      "count": 1,
-      "summary": {
-        "code": "react-doctor(js-hoist-intl)",
-        "file": "src/components/Homepage/hero.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "Trusted by Over {new Intl.NumberFormat('en-US').format(30_000)} Twitch Streamers",
-              "next": "Including:",
-              "previous": "<span>"
-            },
-            "span": "new Intl.NumberFormat('en-US')",
-            "text": ""
-          }
-        ],
-        "message": "This is slow because new Intl.NumberFormat() rebuilds on every call inside a function, so move it to the top of the file, or wrap it in useMemo",
         "severity": "error"
       }
     },
@@ -34875,26 +34755,6 @@
           }
         ],
         "message": "Unexpected nullable boolean value in conditional. Please handle the nullish case explicitly.",
-        "severity": "error"
-      }
-    },
-    "45699420dbe5dc5098daeac3f4d4bb2a37ca74791548daae8ec5cb55cf427213": {
-      "count": 1,
-      "summary": {
-        "code": "typescript(no-unsafe-assignment)",
-        "file": "src/components/Homepage/hero.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "src={TwitchSvg}",
-              "next": "width={18}",
-              "previous": "<Image"
-            },
-            "span": "TwitchSvg",
-            "text": ""
-          }
-        ],
-        "message": "Unsafe assignment of an any value.",
         "severity": "error"
       }
     },
@@ -58888,26 +58748,6 @@
         "severity": "error"
       }
     },
-    "7825a560b7ee32e6998870c861a0a1efda1d565f4fb9329524eb00d869474124": {
-      "count": 1,
-      "summary": {
-        "code": "react-doctor(no-array-index-as-key)",
-        "file": "src/components/Homepage/secondary-features.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "<BentoCard key={i} {...feature} />",
-              "next": "))}",
-              "previous": "{features.map((feature, i) => ("
-            },
-            "span": "key={i}",
-            "text": ""
-          }
-        ],
-        "message": "Your users can see & submit the wrong data when this list reorders or filters, so use a stable id like `key={item.id}`, not the array index \"i\".",
-        "severity": "error"
-      }
-    },
     "782f700d513f61bd10d8a0e40351126bb2891c894394bca03e90632d640893da": {
       "count": 1,
       "summary": {
@@ -60044,35 +59884,6 @@
         "severity": "error"
       }
     },
-    "7a8a3ce5cff97bc23ceca3ae14fcf8174c8618da8cc0dfd6c9fd5a84b57bef72": {
-      "count": 1,
-      "summary": {
-        "code": "eslint(no-shadow)",
-        "file": "src/components/Homepage/primary-features.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "setChangeCount((changeCount) => changeCount + 1)",
-              "next": "},",
-              "previous": "setSelectedIndex(selectedIndex)"
-            },
-            "span": "changeCount",
-            "text": "'changeCount' is declared here"
-          },
-          {
-            "context": {
-              "current": "const [changeCount, setChangeCount] = useState(0)",
-              "next": "const [selectedIndex, setSelectedIndex] = useState(0)",
-              "previous": "const FeaturesDesktop = () => {"
-            },
-            "span": "changeCount",
-            "text": "shadowed declaration is here"
-          }
-        ],
-        "message": "'changeCount' is already declared in the upper scope.",
-        "severity": "error"
-      }
-    },
     "7a967ed5d6426c577f241329d7bb57ef2a1920e51bc3c9ec113ebad6089ff1e3": {
       "count": 1,
       "summary": {
@@ -60279,26 +60090,6 @@
           }
         ],
         "message": "Prefer `return value` over `return Promise.resolve(value)`.",
-        "severity": "error"
-      }
-    },
-    "7acdc577dd5947f74c6c92477fb9ac41a49872bea9ad8569e2f3a64f253166bb": {
-      "count": 1,
-      "summary": {
-        "code": "react-doctor(use-lazy-motion)",
-        "file": "src/components/Homepage/primary-features.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "import { motion } from 'framer-motion'",
-              "next": "import Image from 'next/image'",
-              "previous": "import { clsx } from 'clsx'"
-            },
-            "span": "import { motion } from 'framer-motion'",
-            "text": ""
-          }
-        ],
-        "message": "Importing \"motion\" ships about 30 kb of extra code and slows page load. Use \"m\" with LazyMotion instead.",
         "severity": "error"
       }
     },
@@ -62514,26 +62305,6 @@
         "severity": "error"
       }
     },
-    "7f0c7b6fb32ab7a9ff7c9a069349f77b4e9cd035b195f8277ea0264d04c5b88b": {
-      "count": 1,
-      "summary": {
-        "code": "react-doctor(no-transition-all)",
-        "file": "src/components/Homepage/hero.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "<Link",
-              "next": "className='hover:bg-primary-100 flex flex-col items-center space-y-1 rounded-lg px-4 py-4 transition-all duration-300 ease-in-out hover:scale-105 hover:shadow-xl'",
-              "previous": "<li className='relative'>"
-            },
-            "span": "<Link\n        className='hover:bg-primary-100 flex flex-col items-center space-y-1 rounded-lg px-4 py-4 transition-all duration-300 ease-in-out hover:scale-105 hover:shadow-xl'\n        rel='noreferrer'\n        onClick={onClick}\n        href={`/${userName}`}\n      >",
-            "text": ""
-          }
-        ],
-        "message": "Your users see janky animation because `transition-all` animates every property that changes, including expensive layout ones and instant ones like focus rings. Name the properties: `transition-colors`, `transition-opacity`, or `transition-transform`.",
-        "severity": "error"
-      }
-    },
     "7f144a95a351808d92ec6a71ad79c4e35682f197b05058b2364a958b6b4c6439": {
       "count": 1,
       "summary": {
@@ -64218,26 +63989,6 @@
           }
         ],
         "message": "Unsafe type assertion: type 'never' is more narrow than the original type.",
-        "severity": "error"
-      }
-    },
-    "82a1a36714641f7a6feb5b95322f17428b61b161bdd28c12c549d49924901f79": {
-      "count": 1,
-      "summary": {
-        "code": "eslint(prefer-arrow-callback)",
-        "file": "src/components/Homepage/app-screen.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "AppScreen.Title = forwardRef<HTMLDivElement, { children: React.ReactNode }>(function Title(",
-              "next": "{ children },",
-              "previous": ""
-            },
-            "span": "function Title(\n  { children },\n  ref,\n) {\n  return (\n    <div ref={ref} className='text-2xl text-white'>\n      {children}\n    </div>\n  )\n}",
-            "text": ""
-          }
-        ],
-        "message": "Unexpected function expression.",
         "severity": "error"
       }
     },
@@ -66550,26 +66301,6 @@
           }
         ],
         "message": "Unexpected nullable string value in conditional. Please handle the nullish and empty string cases explicitly.",
-        "severity": "error"
-      }
-    },
-    "8734032a50ad5bff08329a282d60f7dfbde15bfc17921b65d6fbc2fe527765db": {
-      "count": 1,
-      "summary": {
-        "code": "typescript(no-unsafe-type-assertion)",
-        "file": "src/components/Homepage/primary-features.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "setActiveIndex(slideRefs.current.indexOf(entry.target as HTMLDivElement))",
-              "next": "break",
-              "previous": "if (entry.isIntersecting) {"
-            },
-            "span": "entry.target as HTMLDivElement",
-            "text": ""
-          }
-        ],
-        "message": "Unsafe type assertion: type 'HTMLDivElement' is more narrow than the original type.",
         "severity": "error"
       }
     },
@@ -71745,26 +71476,6 @@
           }
         ],
         "message": "Unsafe member access .json on an `any` value.",
-        "severity": "error"
-      }
-    },
-    "91b7500c5fd3cce1d6965f2a3b9d742f3773dc3e5a7d451a298c54ad522d3ac1": {
-      "count": 1,
-      "summary": {
-        "code": "eslint(prefer-arrow-callback)",
-        "file": "src/components/Homepage/app-screen.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "AppScreen.Header = forwardRef<HTMLDivElement, { children: React.ReactNode }>(function Header(",
-              "next": "{ children },",
-              "previous": ""
-            },
-            "span": "function Header(\n  { children },\n  ref,\n) {\n  return (\n    <div ref={ref} className='mt-6 px-4 text-white'>\n      {children}\n    </div>\n  )\n}",
-            "text": ""
-          }
-        ],
-        "message": "Unexpected function expression.",
         "severity": "error"
       }
     },
@@ -79977,26 +79688,6 @@
         "severity": "error"
       }
     },
-    "a27b76a430aa0a81cd3835d61d677cc929ce7cb87fb82aa0caccc1a011756207": {
-      "count": 1,
-      "summary": {
-        "code": "typescript(strict-boolean-expressions)",
-        "file": "src/components/Homepage/hero.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "session.data?.user?.name &&",
-              "next": "users?.topLive?.some(",
-              "previous": "const userInTopLive ="
-            },
-            "span": "session.data?.user?.name",
-            "text": ""
-          }
-        ],
-        "message": "Unexpected nullable string value in conditional. Please handle the nullish and empty string cases explicitly.",
-        "severity": "error"
-      }
-    },
     "a29596a82c971cba23c8e8fd5f81bc06fbaf90161a477e297c6866d9d2b1afa3": {
       "count": 1,
       "summary": {
@@ -82949,26 +82640,6 @@
           }
         ],
         "message": "Unexpected nullable number value in conditional. Please handle the nullish and zero cases explicitly.",
-        "severity": "error"
-      }
-    },
-    "a901a6766477250741e30d1a70269ddfe13a4d1bd9314074eb33ab9b2beae34e": {
-      "count": 1,
-      "summary": {
-        "code": "typescript(no-unsafe-argument)",
-        "file": "src/components/Homepage/primary-features.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "setSelectedIndex(selectedIndex)",
-              "next": "setChangeCount((changeCount) => changeCount + 1)",
-              "previous": "(selectedIndex) => {"
-            },
-            "span": "selectedIndex",
-            "text": ""
-          }
-        ],
-        "message": "Unsafe argument of type any assigned to a parameter of type SetStateAction<number>.",
         "severity": "error"
       }
     },
@@ -86166,26 +85837,6 @@
         "severity": "error"
       }
     },
-    "b08e431987a9d926415dc07499ea8defa7ea14a2bc4358f566797a9078bdc519": {
-      "count": 1,
-      "summary": {
-        "code": "eslint(prefer-arrow-callback)",
-        "file": "src/components/Homepage/app-screen.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "function Body({ children, className }, ref) {",
-              "next": "return (",
-              "previous": "AppScreen.Body = forwardRef<HTMLDivElement, { children: React.ReactNode; className: string }>("
-            },
-            "span": "function Body({ children, className }, ref) {\n    return (\n      <div ref={ref} className={clsx('mt-6 flex-auto rounded-t-2xl bg-transparent', className)}>\n        {children}\n      </div>\n    )\n  }",
-            "text": ""
-          }
-        ],
-        "message": "Unexpected function expression.",
-        "severity": "error"
-      }
-    },
     "b091097d5554999fd420143c6054b5224c269ce27d87c5f38da32cc980a07be8": {
       "count": 1,
       "summary": {
@@ -87962,26 +87613,6 @@
         "severity": "error"
       }
     },
-    "b40911376631f5669b8d557ff95f3072e0a0eb1df084bd8f7a0009527f26aaf5": {
-      "count": 1,
-      "summary": {
-        "code": "typescript(no-unsafe-assignment)",
-        "file": "src/components/Homepage/hero.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "{[...Array(10)].map((_, i) => (",
-              "next": "<li key={`skeleton-${i}`} className='relative'>",
-              "previous": "<ul className='mx-auto flex max-w-xl flex-wrap justify-center pt-4 lg:mx-0 lg:justify-start'>"
-            },
-            "span": "...Array(10)",
-            "text": ""
-          }
-        ],
-        "message": "Unsafe spread of an any value in an array.",
-        "severity": "error"
-      }
-    },
     "b40cc75eaa94063f2a8985ea6dbf8edabc6ebd6de54c4b5a159001d0ff5011e8": {
       "count": 1,
       "summary": {
@@ -89618,26 +89249,6 @@
         "severity": "error"
       }
     },
-    "b8e7e95657af0ea9327d68b419520c49113d3dc7baa02c77fb26cebb7bae1d7d": {
-      "count": 1,
-      "summary": {
-        "code": "eslint(no-nested-ternary)",
-        "file": "src/components/Homepage/hero.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "{isLoading || !users?.topLive?.length ? (",
-              "next": "<ul className='mx-auto flex max-w-xl flex-wrap justify-center pt-4 lg:mx-0 lg:justify-start'>",
-              "previous": "<div className='relative lg:col-span-7 xl:col-span-6'>"
-            },
-            "span": "isLoading || !users?.topLive?.length ? (\n                  <ul className='mx-auto flex max-w-xl flex-wrap justify-center pt-4 lg:mx-0 lg:justify-start'>\n                    {[...Array(10)].map((_, i) => (\n                      <li key={`skeleton-${i}`} className='relative'>\n                        <div className='flex flex-col items-center space-y-2 px-4 py-2'>\n                          <Skeleton.Avatar\n                            active\n                            size={50}\n                            shape='square'\n                            style={{ borderRadius: 8 }}\n                          />\n                          <Skeleton.Input\n                            block={false}\n                            active\n                            size='small'\n                            style={{ height: 5, minWidth: 55, width: 55 }}\n                          />\n                        </div>\n                      </li>\n                    ))}\n                  </ul>\n                ) : users?.topLive?.length && users?.topLive?.length > 0 ? (\n                  <ul className='mx-auto flex max-w-xl flex-wrap justify-center lg:mx-0 lg:justify-start'>\n                    {users?.topLive?.map(({ name, image }) => (\n                      <TwitchUser\n                        key={name}\n                        last={false}\n                        name={name}\n                        image={image}\n                        onClick={() => {\n                          track('homepage - top live twitch profile')\n                        }}\n                      />\n                    ))}\n                    {!userInTopLive && (\n                      <TwitchUser\n                        key='You?'\n                        last={true}\n                        name='You?'\n                        onClick={() => {\n                          track('homepage - static twitch profile')\n                        }}\n                        image='/images/hero/default.png'\n                      />\n                    )}\n                  </ul>\n                ) : (\n                  <p className='text-center text-gray-300'>No top streamers found</p>\n                )",
-            "text": ""
-          }
-        ],
-        "message": "Do not nest ternary expressions.",
-        "severity": "error"
-      }
-    },
     "b8e982950e1d68a04a0b03637bd7a18dcf15e0cae911d67b219e2c83833fd307": {
       "count": 1,
       "summary": {
@@ -90976,26 +90587,6 @@
         "severity": "error"
       }
     },
-    "bc48b22b7090b9d503facbaa7fc661ec372eee3010e5cf8c66a9de112ea82857": {
-      "count": 1,
-      "summary": {
-        "code": "unicorn(new-for-builtins)",
-        "file": "src/components/Homepage/hero.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "{[...Array(10)].map((_, i) => (",
-              "next": "<li key={`skeleton-${i}`} className='relative'>",
-              "previous": "<ul className='mx-auto flex max-w-xl flex-wrap justify-center pt-4 lg:mx-0 lg:justify-start'>"
-            },
-            "span": "Array(10)",
-            "text": ""
-          }
-        ],
-        "message": "Use `new Array()` instead of `Array()`",
-        "severity": "error"
-      }
-    },
     "bc499e35dc84d8e29db94e7f54a7235546844c1de6671482acdacd68ab0cc6f1": {
       "count": 1,
       "summary": {
@@ -92218,26 +91809,6 @@
           }
         ],
         "message": "Unsafe array destructuring of a tuple element with an any value.",
-        "severity": "error"
-      }
-    },
-    "bef88d5f035ef0514cc6fa8bddc759a0608c29f16c3c252c57d1fac15dae4a62": {
-      "count": 1,
-      "summary": {
-        "code": "sonarjs(expression-complexity)",
-        "file": "src/components/Homepage/hero.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "{isLoading || !users?.topLive?.length ? (",
-              "next": "<ul className='mx-auto flex max-w-xl flex-wrap justify-center pt-4 lg:mx-0 lg:justify-start'>",
-              "previous": "<div className='relative lg:col-span-7 xl:col-span-6'>"
-            },
-            "span": "isLoading || !users?.topLive?.length ? (\n                  <ul className='mx-auto flex max-w-xl flex-wrap justify-center pt-4 lg:mx-0 lg:justify-start'>\n                    {[...Array(10)].map((_, i) => (\n                      <li key={`skeleton-${i}`} className='relative'>\n                        <div className='flex flex-col items-center space-y-2 px-4 py-2'>\n                          <Skeleton.Avatar\n                            active\n                            size={50}\n                            shape='square'\n                            style={{ borderRadius: 8 }}\n                          />\n                          <Skeleton.Input\n                            block={false}\n                            active\n                            size='small'\n                            style={{ height: 5, minWidth: 55, width: 55 }}\n                          />\n                        </div>\n                      </li>\n                    ))}\n                  </ul>\n                ) : users?.topLive?.length && users?.topLive?.length > 0 ? (\n                  <ul className='mx-auto flex max-w-xl flex-wrap justify-center lg:mx-0 lg:justify-start'>\n                    {users?.topLive?.map(({ name, image }) => (\n                      <TwitchUser\n                        key={name}\n                        last={false}\n                        name={name}\n                        image={image}\n                        onClick={() => {\n                          track('homepage - top live twitch profile')\n                        }}\n                      />\n                    ))}\n                    {!userInTopLive && (\n                      <TwitchUser\n                        key='You?'\n                        last={true}\n                        name='You?'\n                        onClick={() => {\n                          track('homepage - static twitch profile')\n                        }}\n                        image='/images/hero/default.png'\n                      />\n                    )}\n                  </ul>\n                ) : (\n                  <p className='text-center text-gray-300'>No top streamers found</p>\n                )",
-            "text": ""
-          }
-        ],
-        "message": "Reduce the number of conditional operators (4) used in the expression (maximum allowed 3).",
         "severity": "error"
       }
     },
@@ -93550,26 +93121,6 @@
           }
         ],
         "message": "Cannot access refs during render",
-        "severity": "error"
-      }
-    },
-    "c1e8fec928c3f94cdc4ef2a8e77385484cccc8e2a3c24b564f6b357dc7552279": {
-      "count": 1,
-      "summary": {
-        "code": "anti-slop(no-shape-in-symbol-names)",
-        "file": "src/components/Homepage/hero.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "shape='square'",
-              "next": "style={{ borderRadius: 8 }}",
-              "previous": "size={50}"
-            },
-            "span": "shape",
-            "text": ""
-          }
-        ],
-        "message": "Rename symbol \"shape\" for its domain role; \"shape\" describes structure rather than ownership.",
         "severity": "error"
       }
     },
@@ -95886,26 +95437,6 @@
           }
         ],
         "message": "Missing type parameters on mock function call",
-        "severity": "error"
-      }
-    },
-    "c5deba693cde912b17e89f5203411530d9c1483871be8e8a3a190e1d78b7f164": {
-      "count": 1,
-      "summary": {
-        "code": "react-doctor(no-transition-all)",
-        "file": "src/components/Homepage/hero.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "<button",
-              "next": "type='button'",
-              "previous": ">"
-            },
-            "span": "<button\n            type='button'\n            className='hover:bg-primary-100 flex w-full cursor-pointer flex-col items-center space-y-1 rounded-lg px-4 py-4 transition-all duration-300 ease-in-out hover:scale-105 hover:shadow-xl'\n            onClick={() => {\n              onClick?.()\n              setOpen(true)\n            }}\n          >",
-            "text": ""
-          }
-        ],
-        "message": "Your users see janky animation because `transition-all` animates every property that changes, including expensive layout ones and instant ones like focus rings. Name the properties: `transition-colors`, `transition-opacity`, or `transition-transform`.",
         "severity": "error"
       }
     },
@@ -106503,35 +106034,6 @@
         "severity": "error"
       }
     },
-    "db42a52c2a029ecefc3a09e684dd5064c4ad16c9e3d8e4bfc4865ed3acd7b966": {
-      "count": 1,
-      "summary": {
-        "code": "eslint(no-shadow)",
-        "file": "src/components/Homepage/primary-features.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "(selectedIndex) => {",
-              "next": "setSelectedIndex(selectedIndex)",
-              "previous": "const onChange = useDebouncedCallback("
-            },
-            "span": "selectedIndex",
-            "text": "'selectedIndex' is declared here"
-          },
-          {
-            "context": {
-              "current": "const [selectedIndex, setSelectedIndex] = useState(0)",
-              "next": "const prevIndex = usePrevious(selectedIndex)",
-              "previous": "const [changeCount, setChangeCount] = useState(0)"
-            },
-            "span": "selectedIndex",
-            "text": "shadowed declaration is here"
-          }
-        ],
-        "message": "'selectedIndex' is already declared in the upper scope.",
-        "severity": "error"
-      }
-    },
     "db43f724efe9874937745cba3b28f89ee6bca6854a5ad46ca0afc54ba7c72ac8": {
       "count": 1,
       "summary": {
@@ -115442,26 +114944,6 @@
         "severity": "error"
       }
     },
-    "ec95a7fda79c5d1adcb5a61782128338ea935e67d2c63bacb0142faaf331d01f": {
-      "count": 1,
-      "summary": {
-        "code": "sonarjs(no-nested-conditional)",
-        "file": "src/components/Homepage/hero.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": ") : users?.topLive?.length && users?.topLive?.length > 0 ? (",
-              "next": "<ul className='mx-auto flex max-w-xl flex-wrap justify-center lg:mx-0 lg:justify-start'>",
-              "previous": "</ul>"
-            },
-            "span": "users?.topLive?.length && users?.topLive?.length > 0 ? (\n                  <ul className='mx-auto flex max-w-xl flex-wrap justify-center lg:mx-0 lg:justify-start'>\n                    {users?.topLive?.map(({ name, image }) => (\n                      <TwitchUser\n                        key={name}\n                        last={false}\n                        name={name}\n                        image={image}\n                        onClick={() => {\n                          track('homepage - top live twitch profile')\n                        }}\n                      />\n                    ))}\n                    {!userInTopLive && (\n                      <TwitchUser\n                        key='You?'\n                        last={true}\n                        name='You?'\n                        onClick={() => {\n                          track('homepage - static twitch profile')\n                        }}\n                        image='/images/hero/default.png'\n                      />\n                    )}\n                  </ul>\n                ) : (\n                  <p className='text-center text-gray-300'>No top streamers found</p>\n                )",
-            "text": ""
-          }
-        ],
-        "message": "Extract this nested ternary operation into an independent statement.",
-        "severity": "error"
-      }
-    },
     "ec95d9af0f0b7462c986b007722c2f579f81afe351ea2d48f4721c5214f2fc45": {
       "count": 1,
       "summary": {
@@ -115817,26 +115299,6 @@
           }
         ],
         "message": "Explicitly import the specific member needed.",
-        "severity": "error"
-      }
-    },
-    "ed41e02a0718a43c4cb57afb85319c3c9a16cb01f5e42bc1ee2d64d2ea5cd28e": {
-      "count": 1,
-      "summary": {
-        "code": "eslint(prefer-arrow-callback)",
-        "file": "src/components/Homepage/app-screen.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "AppScreen.Subtitle = forwardRef<HTMLDivElement, { children: React.ReactNode }>(function Subtitle(",
-              "next": "{ children },",
-              "previous": ""
-            },
-            "span": "function Subtitle(\n  { children },\n  ref,\n) {\n  return (\n    <div ref={ref} className='text-sm text-gray-500'>\n      {children}\n    </div>\n  )\n}",
-            "text": ""
-          }
-        ],
-        "message": "Unexpected function expression.",
         "severity": "error"
       }
     },
@@ -121704,26 +121166,6 @@
         "severity": "error"
       }
     },
-    "f9a5804ebc9c0dc114ec28c25688235e9e477740eeabc245e119f52b51b470fe": {
-      "count": 1,
-      "summary": {
-        "code": "typescript(strict-boolean-expressions)",
-        "file": "src/components/Homepage/primary-features.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "if (slide) {",
-              "next": "observer.observe(slide)",
-              "previous": "for (const slide of slideRefs.current) {"
-            },
-            "span": "slide",
-            "text": ""
-          }
-        ],
-        "message": "Unexpected object value in conditional. An object is always truthy.",
-        "severity": "error"
-      }
-    },
     "f9af827c471bb7830adee3991cb761df9c7af0a6669b6542cd0450e92d0fdf40": {
       "count": 1,
       "summary": {
@@ -121841,26 +121283,6 @@
           }
         ],
         "message": "Unsafe argument of type any assigned to a parameter of type NextApiRequest.",
-        "severity": "error"
-      }
-    },
-    "fa04f7827b61d5ed50153337b15cd67fe854ace1a965f3a0e5e1666197acabb0": {
-      "count": 1,
-      "summary": {
-        "code": "react-doctor(prefer-module-scope-static-value)",
-        "file": "src/components/Homepage/secondary-features.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "const features: BentoGridItemProps[] = [",
-              "next": "{",
-              "previous": "export const SecondaryFeatures = () => {"
-            },
-            "span": "features: BentoGridItemProps[] = [\n    {\n      background: (\n        <div className='flex flex-col items-center justify-center'>\n          {CommandDetail[Settings.commandWL].response({}, false)}\n        </div>\n      ),\n      className: 'lg:row-start-1 lg:row-end-3 lg:col-start-1 lg:col-end-2',\n      cta: (\n        <Popover\n          className='self-end'\n          content={\n            <Image\n              alt='wl overlay'\n              width={534}\n              height={82}\n              src='/images/dashboard/wl-overlay.png'\n            />\n          }\n        >\n          <button type='button' className='flex items-center space-x-1 text-purple-300'>\n            <SparklesIcon className='text-purple-200' height={22} />\n            <span>Preview</span>\n          </button>\n        </Popover>\n      ),\n      description:\n        'Instantly display your ranked or unranked win-loss record, current MMR, and progress to next rank on stream with one simple command.',\n      disableHover: false,\n      name: 'Real-Time Win/Loss Overlay',\n    },\n    {\n      background: (\n        <div className='flex flex-col items-center justify-center'>\n          {CommandDetail[Settings.commandMmr].response()}\n          <div className='mt-6 flex justify-center space-x-4'>\n            <MMRBadge image='55.png' rank={3860} className='self-center rounded-md!' />\n            <MMRBadge\n              image='92.png'\n              className='self-center rounded-md!'\n              leaderboard={1}\n              rank={13_150}\n            />\n          </div>\n        </div>\n      ),\n      className: 'lg:row-start-1 lg:row-end-3 lg:col-start-2 lg:col-end-3',\n      cta: (\n        <Popover\n          content={\n            <Image\n              alt='mmr tracker'\n              width={534}\n              height={82}\n              src='/images/dashboard/mmr-tracker.png'\n            />\n          }\n        >\n          <button type='button' className='flex items-center space-x-1 text-purple-300'>\n            <SparklesIcon className='text-purple-200' height={22} />\n            <span>Preview</span>\n          </button>\n        </Popover>\n      ),\n      description: 'Show off your current rank, or leaderboard standing on stream.',\n      disableHover: false,\n      name: 'MMR badge and tracking',\n    },\n    {\n      background: (\n        <div className='flex flex-col items-center justify-center'>\n          {CommandDetail[Settings.commandSmurfs].response()}\n        </div>\n      ),\n      className: 'lg:row-start-1 lg:row-end-2 lg:col-start-3 lg:col-end-4',\n      description:\n        'Immediately identify smurfs by displaying the lifetime matches of players in your current game.',\n      name: 'Instant Smurf Detection',\n    },\n    {\n      background: (\n        <div className='flex flex-col items-center justify-center'>\n          <TwitchChat\n            responses={[\n              chatterInfo.smoke.message,\n              chatterInfo.passiveDeath.message,\n              chatterInfo.pause.message,\n              chatterInfo.powerTreads.message,\n            ]}\n          />\n        </div>\n      ),\n      className: 'lg:row-start-2 lg:row-end-3 lg:col-start-3 lg:col-end-4',\n      description: 'But only when the game conditions meet the correct parameters.',\n      name: 'Dotabod has things to say',\n    },\n    {\n      background: (\n        <div className='flex flex-col items-center justify-center'>\n          <TwitchChat\n            responses={[\n              <React.Fragment key={1}>\n                <span>{chatterInfo.roshanKilled.message}</span>\n              </React.Fragment>,\n              <React.Fragment key={2}>\n                <span>{chatterInfo.roshPickup.message}</span>\n              </React.Fragment>,\n            ]}\n          />\n        </div>\n      ),\n      className: 'lg:row-start-3 lg:row-end-4 lg:col-start-1 lg:col-end-3',\n      cta: (\n        <Popover\n          content={\n            <div className='flex flex-col items-center space-y-4 text-white'>\n              <Image\n                alt='aegis timer'\n                width={372}\n                height={141}\n                src='/images/dashboard/just-aegis-timer.png'\n              />\n              <span>Aegis timer</span>\n              <Image\n                alt='rosh timer'\n                width={336}\n                height={249}\n                src='/images/dashboard/rosh-timer.png'\n              />\n              <span>Roshan timer</span>\n            </div>\n          }\n        >\n          <button type='button' className='flex items-center space-x-1 text-purple-300'>\n            <SparklesIcon className='text-purple-200' height={22} />\n            <span>Preview</span>\n          </button>\n        </Popover>\n      ),\n      description: 'Automatic timers clearly showing Roshan respawn windows and Aegis pickups.',\n      disableHover: false,\n      name: 'Roshan & Aegis Timers',\n    },\n    {\n      background: (\n        <div className='flex flex-col items-center justify-center'>\n          {CommandDetail[Settings.commandGM].response()}\n        </div>\n      ),\n      className: 'lg:row-start-3 lg:row-end-4 lg:col-start-3 lg:col-end-4',\n      description: CommandDetail[Settings.commandGM].description,\n      name: 'In-Game Medal Tracking',\n    },\n  ]",
-            "text": ""
-          }
-        ],
-        "message": "`features` inside `SecondaryFeatures` uses no local state but is rebuilt every render, so it looks new each time & breaks memoized children. Move it to the top of the file, outside the component.",
         "severity": "error"
       }
     },
@@ -123270,26 +122692,6 @@
           }
         ],
         "message": "Unexpected nullable boolean value in conditional. Please handle the nullish case explicitly.",
-        "severity": "error"
-      }
-    },
-    "fcfb2347c4181f1367c611ffcd6494134bbcb15d403367c62ace346e88f2d239": {
-      "count": 1,
-      "summary": {
-        "code": "typescript(strict-boolean-expressions)",
-        "file": "src/components/Homepage/hero.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "{!userInTopLive && (",
-              "next": "<TwitchUser",
-              "previous": "))}"
-            },
-            "span": "userInTopLive",
-            "text": ""
-          }
-        ],
-        "message": "Unexpected value in conditional. A union of different types has inconsistent truthiness.",
         "severity": "error"
       }
     },
@@ -125198,19 +124600,15 @@
           "src/components/Dashboard/windows-installer.tsx",
           "src/components/Gift/GiftSubscriptionForm/gift-preview.tsx",
           "src/components/Gift/GiftSubscriptionForm/gift-subscription-form.tsx",
-          "src/components/Homepage/app-screen.tsx",
           "src/components/Homepage/auth-form.tsx",
-          "src/components/Homepage/background-illustration.tsx",
           "src/components/Homepage/faqs.tsx",
           "src/components/Homepage/footer.tsx",
           "src/components/Homepage/header.tsx",
           "src/components/Homepage/hero.tsx",
           "src/components/Homepage/homepage-shell.tsx",
-          "src/components/Homepage/live-icon.tsx",
           "src/components/Homepage/login-button.tsx",
           "src/components/Homepage/menu-icon.tsx",
           "src/components/Homepage/mobile-nav-link.tsx",
-          "src/components/Homepage/phone-frame.tsx",
           "src/components/Homepage/primary-features.tsx",
           "src/components/Homepage/qr-code-border.tsx",
           "src/components/Homepage/secondary-features.tsx",
