@@ -31,13 +31,14 @@ const routes = [
   '/terms-of-service',
   '/cookies',
   '/blog',
-  ...posts
-    .filter(({ source }) => {
-      const draft = Boolean(matter(source).data.draft)
-      return !draft
-    })
-    .map(({ slug }) => `/blog/${encodeURIComponent(slug)}`),
 ]
+
+for (const { source, slug } of posts) {
+  const draft = Boolean(matter(source).data.draft)
+  if (!draft) {
+    routes.push(`/blog/${encodeURIComponent(slug)}`)
+  }
+}
 
 const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
