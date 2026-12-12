@@ -20,12 +20,15 @@ const TwitchChat = ({
   }
   return (
     <div
-      className={clsx(className, 'mt-2 max-w-xs rounded-sm border p-2 text-sm', 'border-gray-700')}
+      className={clsx(
+        className,
+        'twitch-chat mt-2 max-w-xs rounded-sm border border-gray-700 p-2 text-sm',
+      )}
     >
       {command && (
         <span>
           {modOnly && <ModImage />}
-          <span className='font-bold text-[#8a2be2]'>techleed</span>
+          <span className='chat-viewer font-bold text-[#8a2be2]'>techleed</span>
           <span className='me-1'>: </span>
           <span>{command}</span>
         </span>
@@ -34,7 +37,7 @@ const TwitchChat = ({
         {responses.map((response, responseIndex) => (
           <div key={`chat-response-${responseIndex}`}>
             <ModImage />
-            <span className='font-bold text-[#c90909]'>dotabod</span>
+            <span className='chat-bot font-bold text-[#c90909]'>dotabod</span>
             <span className=''>: </span>
             <span className='text-[#EFEFF1]'>{response}</span>
           </div>

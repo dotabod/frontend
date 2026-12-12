@@ -42,7 +42,7 @@ export const PriceDisplay = ({
     <div className='relative mt-5'>
       <p
         className={clsx(
-          'flex text-4xl font-bold tracking-tight',
+          'mb-0! flex text-4xl font-bold tracking-tight',
           featured ? 'text-white' : 'text-gray-100',
         )}
       >

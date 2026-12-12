@@ -821,7 +821,7 @@ const Plan = ({
             : 'bg-gray-900/40 ring-1 ring-gray-800',
         )}
       >
-        <h3 className='flex flex-wrap items-center gap-x-3 gap-y-2 text-sm font-semibold text-gray-100'>
+        <h3 className='flex flex-wrap items-center gap-x-3 gap-y-2 text-base font-semibold! text-gray-100'>
           {logo ? (
             activePeriod === 'lifetime' && tier === SUBSCRIPTION_TIERS.PRO ? (
               <Image
@@ -899,9 +899,9 @@ const Plan = ({
               size={featured ? 'large' : 'middle'}
               color={featured ? 'danger' : 'default'}
               className={clsx(
-                'mt-6 w-full',
+                'mt-6! w-full',
                 featured
-                  ? 'bg-purple-500 font-semibold text-gray-950 hover:bg-purple-400'
+                  ? 'enabled:border-transparent! enabled:bg-purple-700! enabled:font-semibold! enabled:text-white! enabled:hover:bg-purple-600!'
                   : 'border border-gray-700 bg-transparent text-gray-200 hover:border-gray-600 hover:bg-gray-800',
               )}
               aria-label={`${buttonText} (${name} plan)`}
@@ -917,9 +917,9 @@ const Plan = ({
             size={featured ? 'large' : 'middle'}
             color={featured ? 'danger' : 'default'}
             className={clsx(
-              'mt-6',
+              'mt-6!',
               featured
-                ? 'bg-purple-500 font-semibold text-gray-950 hover:bg-purple-400'
+                ? 'enabled:border-transparent! enabled:bg-purple-700! enabled:font-semibold! enabled:text-white! enabled:hover:bg-purple-600!'
                 : 'border border-gray-700 bg-transparent text-gray-200 hover:border-gray-600 hover:bg-gray-800',
             )}
             aria-label={`${buttonText} (${name} plan)`}

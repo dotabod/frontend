@@ -116,7 +116,7 @@ const HomepageShell = ({
       <Header />
       <HubSpot />
       <main
-        className='bg-gray-800'
+        className='bg-gray-800 has-[#homepage-hero]:bg-gray-950'
         style={{
           minHeight: 'calc(100dvh - 379px)',
         }}

@@ -1,82 +1,33 @@
-import { clsx } from 'clsx'
 import type { ReactNode } from 'react'
 
 import { MagicCard } from './magic-card'
 
-const BentoGrid = ({ children, className }: { children: ReactNode; className?: string }) => (
-  <div className={clsx('grid w-full auto-rows-[minmax(22rem,auto)] grid-cols-3 gap-4', className)}>
-    {children}
-  </div>
+const BentoGrid = ({ children }: { children: ReactNode }) => (
+  <div className='grid gap-5 md:grid-cols-2 xl:grid-cols-3'>{children}</div>
 )
 
 interface BentoGridItemProps {
   name: ReactNode
-  className: string
-  background?: ReactNode
-  Icon?: React.ComponentType<{ className?: string }>
+  background: ReactNode
   description: ReactNode
-  href?: string
   cta?: ReactNode
-  disableHover?: boolean
 }
 
-const BentoCard = ({
-  name,
-  className,
-  background,
-  Icon,
-  description,
-  cta,
-  disableHover = true,
-}: BentoGridItemProps) => (
-  <div
-    className={clsx(
-      'group relative col-span-3 flex flex-col justify-between overflow-hidden rounded-xl',
-      'transform-gpu bg-gray-950 [box-shadow:0_-20px_80px_-20px_#ffffff1f_inset] [border:1px_solid_rgba(255,255,255,.1)]',
-      className,
-    )}
-  >
-    <MagicCard gradientColor='#262626'>
-      {background && <div>{background}</div>}
-      <div
-        className={clsx('z-10 flex transform-gpu flex-col gap-1 p-6 transition-all duration-300', {
-          'group-hover:-translate-y-10': !disableHover,
-        })}
-      >
-        {Icon && (
-          <Icon
-            className={clsx(
-              'h-12 w-12 origin-left transform-gpu text-neutral-700 transition-all duration-300 ease-in-out',
-              {
-                'group-hover:scale-75': !disableHover,
-              },
-            )}
-          />
-        )}
-        <h3 className='pointer-events-auto text-xl font-semibold text-neutral-300'>{name}</h3>
-        <div className='max-w-lg text-neutral-400'>{description}</div>
-      </div>
-
-      {cta && (
-        <div
-          className={clsx(
-            'absolute bottom-0 flex w-full transform-gpu flex-row items-center p-4 transition-all duration-300',
-            {
-              'group-hover:translate-y-0 group-hover:opacity-100': !disableHover,
-              'translate-y-10 opacity-0': !disableHover,
-            },
-          )}
-        >
-          <div className='pointer-events-auto'>{cta}</div>
+const BentoCard = ({ name, background, description, cta }: BentoGridItemProps) => (
+  <article className='min-w-0 overflow-hidden rounded-2xl border border-white/10 bg-gray-900'>
+    <MagicCard gradientColor='var(--color-gray-800)'>
+      <div className='flex h-full flex-col gap-4 p-5 sm:p-6'>
+        <div className='flex min-h-9 items-center justify-between gap-2'>
+          <h3 className='m-0! text-lg leading-6 font-semibold! tracking-tight text-white'>
+            {name}
+          </h3>
+          {cta && <div className='pointer-events-auto shrink-0'>{cta}</div>}
         </div>
-      )}
-      <div
-        className={clsx('absolute inset-0 transform-gpu transition-all duration-300', {
-          'group-hover:bg-neutral-800/10': !disableHover,
-        })}
-      />
+        <div className='text-sm leading-relaxed text-pretty text-gray-300'>{description}</div>
+        <div className='mt-auto rounded-xl bg-gray-950/75 p-4 leading-5'>{background}</div>
+      </div>
     </MagicCard>
-  </div>
+  </article>
 )
 
 export { BentoCard, BentoGrid, type BentoGridItemProps }

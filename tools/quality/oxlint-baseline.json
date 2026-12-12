@@ -13478,26 +13478,6 @@
         "severity": "error"
       }
     },
-    "1a91fa4948b2f9b2109c3d8aa62621d875d6b0543838cba03b28562bc7c9888f": {
-      "count": 1,
-      "summary": {
-        "code": "typescript(no-empty-object-type)",
-        "file": "src/components/Homepage/mobile-nav-link.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "interface MobileNavLinkProps extends ComponentProps<typeof Link> {}",
-              "next": "",
-              "previous": ""
-            },
-            "span": "{}",
-            "text": ""
-          }
-        ],
-        "message": "Do not use an empty interface declaration.",
-        "severity": "error"
-      }
-    },
     "1a99e0714746b2fa5837a6d32e7be40ee6dad958195b94f3a6c9106e24733601": {
       "count": 1,
       "summary": {
@@ -25084,26 +25064,6 @@
         "severity": "error"
       }
     },
-    "31cad00aea01125761f674fae5b69fd0120ed64f1a5dbca4f83a84be2ef6e4ba": {
-      "count": 1,
-      "summary": {
-        "code": "unicorn(prefer-array-some)",
-        "file": "src/components/Dashboard/chat-bot.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "if (emotes.find((e) => e?.name === a.label)) {",
-              "next": "return 1",
-              "previous": "// If it's found in emotes, put it at the bottom"
-            },
-            "span": "find",
-            "text": ""
-          }
-        ],
-        "message": "Prefer `.some(…)` over `.find(…)` or `.findLast(…)`.",
-        "severity": "error"
-      }
-    },
     "31d3d9c39a18bfed89fc64f30e9cd3ba541b988e25ff47fdfa8b0dec44c82046": {
       "count": 1,
       "summary": {
@@ -26378,26 +26338,6 @@
         "severity": "error"
       }
     },
-    "345567a40fc96c92b829731a2516030dc6353a56f9684ecfcbd759f1609a26e9": {
-      "count": 1,
-      "summary": {
-        "code": "react-doctor(no-transition-all)",
-        "file": "src/components/Dashboard/subscription-badge.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "<Tag",
-              "next": "color={badgeDetails?.color ?? statusInfo?.badge}",
-              "previous": ") : ("
-            },
-            "span": "<Tag\n              color={badgeDetails?.color ?? statusInfo?.badge}\n              className='w-full rounded-md px-3 py-1.5 transition-all duration-200 hover:shadow-md'\n            >",
-            "text": ""
-          }
-        ],
-        "message": "Your users see janky animation because `transition-all` animates every property that changes, including expensive layout ones and instant ones like focus rings. Name the properties: `transition-colors`, `transition-opacity`, or `transition-transform`.",
-        "severity": "error"
-      }
-    },
     "346042673c24a561b88a8aabe5e877d904975462c6b1e862c4fa4bd2de45fb9d": {
       "count": 1,
       "summary": {
@@ -26744,26 +26684,6 @@
           }
         ],
         "message": "Unsafe array destructuring of a tuple element with an error typed value.",
-        "severity": "error"
-      }
-    },
-    "34f47283761613dc26314006739bea5fbc4ef8583b24be44138b4501f7cc5d27": {
-      "count": 1,
-      "summary": {
-        "code": "eslint(no-nested-ternary)",
-        "file": "src/components/Billing/billing-plans.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "{inGracePeriod && !hasActivePlan ? (",
-              "next": "<>",
-              "previous": ""
-            },
-            "span": "inGracePeriod && !hasActivePlan ? (\n            <>\n              <p className='mt-4 text-base font-medium text-amber-300'>\n                You have free access to every Pro feature until {gracePeriodPrettyDate}.\n              </p>\n              <p className='mt-1 text-base text-gray-400'>\n                Subscribe before then to keep Pro once the free window closes.\n              </p>\n            </>\n          ) : hasActivePlan ? (\n            <p className='mt-4 text-base text-purple-300'>\n              <SubscriptionStatus />\n            </p>\n          ) : (\n            <p className='mt-4 text-base text-pretty text-gray-400'>\n              Start on Free, no card needed. Move up to Pro when you want the full kit.\n            </p>\n          )",
-            "text": ""
-          }
-        ],
-        "message": "Do not nest ternary expressions.",
         "severity": "error"
       }
     },
@@ -31065,26 +30985,6 @@
           }
         ],
         "message": "Capture group should be named.",
-        "severity": "error"
-      }
-    },
-    "3d64451cce5688db49bfbe50cb23458ab2c4cdd73e0c69f6b478e9c5364f6947": {
-      "count": 1,
-      "summary": {
-        "code": "typescript(strict-boolean-expressions)",
-        "file": "src/components/Dashboard/chat-bot.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "!added && 'grayscale group-hover:grayscale-0',",
-              "next": "'rounded-sm border border-transparent p-2 transition-all group-hover:border group-hover:border-solid group-hover:border-purple-300',",
-              "previous": "className={clsx("
-            },
-            "span": "added",
-            "text": ""
-          }
-        ],
-        "message": "Unexpected value in conditional. A union of different types has inconsistent truthiness.",
         "severity": "error"
       }
     },
@@ -61887,26 +61787,6 @@
         "severity": "error"
       }
     },
-    "7e338c14f21b301824cb59256e2ba3cfc4175655d83dc6bb2beddb0fbe968724": {
-      "count": 1,
-      "summary": {
-        "code": "typescript(no-deprecated)",
-        "file": "src/components/Dashboard/export-cfg.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "destroyInactiveTabPane",
-              "next": "defaultActiveKey={activeKey}",
-              "previous": "}}"
-            },
-            "span": "destroyInactiveTabPane",
-            "text": ""
-          }
-        ],
-        "message": "`destroyInactiveTabPane` is deprecated. Please use `destroyOnHidden` instead",
-        "severity": "error"
-      }
-    },
     "7e34f153bc1edc4dcab8a98e71d36c77a598c521f942b28cb52f8ff5a0d339a6": {
       "count": 1,
       "summary": {
@@ -76745,26 +76625,6 @@
         "severity": "error"
       }
     },
-    "9c746bf4fa95fc3b7e0d212fa5ba5e90ba87fd00515acd3a0b9be4c64e28da0a": {
-      "count": 1,
-      "summary": {
-        "code": "unicorn(prefer-array-some)",
-        "file": "src/components/Dashboard/chat-bot.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "if (emotes.find((e) => e?.name === b.label)) {",
-              "next": "return -1",
-              "previous": "}"
-            },
-            "span": "find",
-            "text": ""
-          }
-        ],
-        "message": "Prefer `.some(…)` over `.find(…)` or `.findLast(…)`.",
-        "severity": "error"
-      }
-    },
     "9c784f128f1d0b777561ab0024033059c746bb9c8c9ec59c5a02a12423affc94": {
       "count": 1,
       "summary": {
@@ -85465,26 +85325,6 @@
           }
         ],
         "message": "Async function used in a context where a void function is expected.",
-        "severity": "error"
-      }
-    },
-    "afa2130ccd1715a571b003fac5f8a6eb41dd7b198b2408987acc67fe327a7502": {
-      "count": 1,
-      "summary": {
-        "code": "react-doctor(no-transition-all)",
-        "file": "src/components/Dashboard/subscription-badge.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "<Skeleton.Button",
-              "next": "active",
-              "previous": "{isLoading || !currentPlan ? ("
-            },
-            "span": "<Skeleton.Button\n              active\n              size='small'\n              shape='default'\n              block\n              className='w-full min-w-[130px] rounded-md px-3 py-1.5 transition-all duration-200'\n            />",
-            "text": ""
-          }
-        ],
-        "message": "Your users see janky animation because `transition-all` animates every property that changes, including expensive layout ones and instant ones like focus rings. Name the properties: `transition-colors`, `transition-opacity`, or `transition-transform`.",
         "severity": "error"
       }
     },
@@ -102051,26 +101891,6 @@
         "severity": "error"
       }
     },
-    "d342671bf47981018b32213dffdb731c7298f5797d2ffe61c16ffe016d5d8608": {
-      "count": 1,
-      "summary": {
-        "code": "typescript(strict-boolean-expressions)",
-        "file": "src/components/magicui/bento-grid.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "{background && <div>{background}</div>}",
-              "next": "<div",
-              "previous": "<MagicCard gradientColor='#262626'>"
-            },
-            "span": "background",
-            "text": ""
-          }
-        ],
-        "message": "Unexpected value in conditional. A union of different types has inconsistent truthiness.",
-        "severity": "error"
-      }
-    },
     "d347a0a49aa3bf5be7eeeb777dccc62b2e7b6c3fbac1aa1246f85ed02fa23b15": {
       "count": 1,
       "summary": {
@@ -108823,26 +108643,6 @@
           }
         ],
         "message": "Missing type parameters on mock function call",
-        "severity": "error"
-      }
-    },
-    "e0f98b87b47057e5c19b8e87fbb2c59ebbf650fc4ca29c2753447ee0e832eb89": {
-      "count": 1,
-      "summary": {
-        "code": "sonarjs(no-nested-conditional)",
-        "file": "src/components/Billing/billing-plans.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": ") : hasActivePlan ? (",
-              "next": "<p className='mt-4 text-base text-purple-300'>",
-              "previous": "</>"
-            },
-            "span": "hasActivePlan ? (\n            <p className='mt-4 text-base text-purple-300'>\n              <SubscriptionStatus />\n            </p>\n          ) : (\n            <p className='mt-4 text-base text-pretty text-gray-400'>\n              Start on Free, no card needed. Move up to Pro when you want the full kit.\n            </p>\n          )",
-            "text": ""
-          }
-        ],
-        "message": "Extract this nested ternary operation into an independent statement.",
         "severity": "error"
       }
     },
@@ -116787,26 +116587,6 @@
         "severity": "error"
       }
     },
-    "f010cf16d06d37964a901cd0a1a5d2bc842c71d41e04d31630c12f5850fffca9": {
-      "count": 1,
-      "summary": {
-        "code": "typescript(no-empty-interface)",
-        "file": "src/components/Homepage/mobile-nav-link.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "interface MobileNavLinkProps extends ComponentProps<typeof Link> {}",
-              "next": "",
-              "previous": ""
-            },
-            "span": "interface MobileNavLinkProps extends ComponentProps<typeof Link> {}",
-            "text": ""
-          }
-        ],
-        "message": "an interface declaring no members is equivalent to its supertype",
-        "severity": "error"
-      }
-    },
     "f014c5d02de6ca47377818ca87eda234fb1e0dcf97c0781aa780724563734c69": {
       "count": 1,
       "summary": {
@@ -124600,6 +124380,7 @@
           "src/components/Dashboard/windows-installer.tsx",
           "src/components/Gift/GiftSubscriptionForm/gift-preview.tsx",
           "src/components/Gift/GiftSubscriptionForm/gift-subscription-form.tsx",
+          "src/components/Homepage/__tests__/mobile-nav-link.test.tsx",
           "src/components/Homepage/auth-form.tsx",
           "src/components/Homepage/faqs.tsx",
           "src/components/Homepage/footer.tsx",

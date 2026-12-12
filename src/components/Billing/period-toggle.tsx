@@ -58,7 +58,7 @@ export const PeriodToggle = ({ activePeriod, onChange }: PeriodToggleProps) => {
                 )}
                 <span
                   className={clsx(
-                    'relative z-10 flex w-full cursor-pointer flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 rounded-md px-3 py-2 text-sm capitalize transition-colors sm:px-4 md:px-6',
+                    'relative z-10 flex h-full w-full cursor-pointer flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 rounded-md px-3 py-2 text-sm capitalize transition-colors sm:px-4 md:px-6',
                     'peer-focus-visible:ring-2 peer-focus-visible:ring-purple-500 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-gray-900 peer-focus-visible:outline-hidden',
                     selected ? 'font-semibold text-gray-950' : 'text-gray-300 hover:text-gray-100',
                   )}

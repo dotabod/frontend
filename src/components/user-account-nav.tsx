@@ -431,10 +431,10 @@ const UserButton = ({ user, className }: UserButtonProps) => {
                 </>
               ) : (
                 <>
-                  <p className='my-0! text-base font-medium text-white uppercase'>
+                  <p className='my-0! max-w-32 truncate text-sm leading-5 font-semibold text-white'>
                     {user?.name || 'TECHLEED'}
                   </p>
-                  <p className='my-0! text-sm text-gray-400'>
+                  <p className='my-0! text-xs leading-5 text-gray-400'>
                     {isLive ? 'Streaming now' : 'Offline'}
                   </p>
                 </>

@@ -1,3 +1,4 @@
+import { Plus } from 'lucide-react'
 import Image from 'next/image'
 import Link from 'next/link'
 import type { FC } from 'react'
@@ -68,34 +69,48 @@ const faqs = [
 ]
 
 export const Faqs: FC = () => (
-  <section id='faqs' aria-labelledby='faqs-title' className='border-t border-gray-500 py-20'>
-    <Container>
-      <div className='mx-auto max-w-2xl lg:mx-0'>
-        <h2 id='faqs-title' className='text-3xl font-medium tracking-tight text-gray-200'>
+  <section
+    id='faqs'
+    aria-labelledby='faqs-title'
+    className='border-t border-white/10 py-14 sm:py-20'
+  >
+    <Container className='grid gap-8 lg:grid-cols-[2fr_3fr] lg:gap-16'>
+      <div>
+        <h2
+          id='faqs-title'
+          className='mb-0! text-3xl leading-tight font-semibold! tracking-[-0.04em] text-balance text-white sm:text-4xl'
+        >
           Frequently asked questions
         </h2>
-        <p className='mt-2 text-lg text-gray-300'>
+        <p className='mt-4! max-w-sm text-base leading-relaxed text-gray-300'>
           If you have anything else you want to ask,{' '}
-          <Link href='/dashboard/help' prefetch={false} className='text-gray-200 underline'>
+          <Link
+            href='/dashboard/help'
+            prefetch={false}
+            className='text-purple-300! hover:underline'
+          >
             reach out to us through our help page
           </Link>
           .
         </p>
       </div>
-      <ul className='mx-auto mt-16 grid max-w-2xl grid-cols-1 gap-8 sm:mt-20 lg:max-w-none lg:grid-cols-3'>
-        {faqs.map((column, columnIndex) => (
-          <li key={columnIndex}>
-            <ul className='space-y-10'>
-              {column.map((faq, faqIndex) => (
-                <li key={faqIndex}>
-                  <h3 className='text-lg leading-6 font-semibold text-gray-200'>{faq.question}</h3>
-                  <div className='mt-4 text-sm text-gray-300'>{faq.answer}</div>
-                </li>
-              ))}
-            </ul>
-          </li>
+      <div className='divide-y divide-white/10 border-y border-white/10'>
+        {faqs.flat().map(({ question, answer }) => (
+          <details key={question} className='group'>
+            <summary className='flex! cursor-pointer list-none items-center justify-between gap-5 py-5 text-base font-medium text-gray-100 hover:text-purple-200 [&::-webkit-details-marker]:hidden'>
+              {question}
+              <Plus
+                size={18}
+                aria-hidden
+                className='shrink-0 text-purple-300 group-open:rotate-45'
+              />
+            </summary>
+            <div className='max-w-prose pe-6 pb-5 text-sm leading-relaxed text-gray-300 sm:text-base'>
+              {answer}
+            </div>
+          </details>
         ))}
-      </ul>
+      </div>
     </Container>
   </section>
 )

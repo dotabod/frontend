@@ -1,7 +1,7 @@
 import { CopyButton } from '@mantine/core'
-import { Alert, Button, Divider, List, Spin, Tabs, Tooltip } from 'antd'
+import { Alert, Button, Spin, Tabs, Tooltip } from 'antd'
 import { clsx } from 'clsx'
-import { ExternalLinkIcon } from 'lucide-react'
+import { ExternalLinkIcon, ShieldCheck, Smile, Trophy } from 'lucide-react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
@@ -18,6 +18,7 @@ import {
   useUpdateSetting,
 } from '@/lib/hooks/use-update-setting'
 import { useTrack } from '@/lib/track'
+import { Card } from '@/ui/card'
 
 import MmrForm from './Features/mmr-form'
 import type { SevenTvEmote, SevenTvUser } from './use-seven-tv-setup'
@@ -46,52 +47,41 @@ export const emotesRequired = [
 const EmoteList: React.FC<{
   emotes: SevenTvEmote[]
   user: SevenTvUser | null
-}> = ({ emotes, user }) => (
-  <List
-    grid={{
-      lg: 6,
-      md: 5,
-      sm: 4,
-      xl: 8,
-      xs: 3,
-      xxl: 10,
-    }}
-    dataSource={emotesRequired.toSorted((a, b) => {
-      // If it's found in emotes, put it at the bottom
-      if (emotes.find((e) => e?.name === a.label)) {
-        return 1
-      }
-      if (emotes.find((e) => e?.name === b.label)) {
-        return -1
-      }
-      return 0
-    })}
-    renderItem={({ id, label }) => {
-      const added = user?.hasDotabodEmoteSet ?? emotes.find((e) => e?.name === label)
-
-      return (
-        <List.Item key={label}>
-          <div className={clsx('flex items-center gap-1')}>
-            <Tooltip title={label}>
-              <Link href={`https://7tv.app/emotes/${id}`} target='_blank' rel='noreferrer'>
-                <Image
-                  className={clsx(
-                    !added && 'grayscale group-hover:grayscale-0',
-                    'rounded-sm border border-transparent p-2 transition-all group-hover:border group-hover:border-solid group-hover:border-purple-300',
-                  )}
-                  height={60}
-                  width={60}
-                  src={SevenTVBaseEmoteURL(id)}
-                  alt={label}
-                />
-              </Link>
-            </Tooltip>
-          </div>
-        </List.Item>
-      )
-    }}
-  />
-)
+}> = ({ emotes, user }) => {
+  const addedNames = new Set(emotes.map(({ name }) => name))
+  return (
+    <ul className='m-0! flex list-none flex-wrap gap-2 p-0!'>
+      {emotesRequired
+        .toSorted((a, b) => Number(addedNames.has(a.label)) - Number(addedNames.has(b.label)))
+        .map(({ id, label }) => {
+          const added = user?.hasDotabodEmoteSet ?? addedNames.has(label)
+          return (
+            <li key={id}>
+              <Tooltip title={label}>
+                <Link
+                  href={`https://7tv.app/emotes/${id}`}
+                  target='_blank'
+                  rel='noreferrer'
+                  className='group block rounded-lg border border-white/8 bg-gray-950/50 p-2 transition-colors hover:border-purple-400'
+                >
+                  <Image
+                    className={clsx(
+                      'size-9 object-contain',
+                      !added && 'grayscale group-hover:grayscale-0',
+                    )}
+                    height={60}
+                    width={60}
+                    src={SevenTVBaseEmoteURL(id)}
+                    alt={label}
+                  />
+                </Link>
+              </Tooltip>
+            </li>
+          )
+        })}
+    </ul>
+  )
+}
 
 const EmoteSetupStatus = ({
   error,
@@ -287,101 +277,113 @@ const ChatBot = () => {
   return (
     <section
       aria-label='Twitch setup'
-      className='rounded-lg bg-gray-900 p-4 text-sm text-gray-300 sm:p-6'
+      className='grid gap-4 @4xl:grid-cols-[2fr_3fr] [&_h2]:m-0! [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2.5 [&_h2]:text-lg [&_h2]:font-semibold! [&_h2]:tracking-tight [&_h2]:text-gray-100'
     >
-      <h2 className='mb-2 text-lg font-semibold'>Matchmaking rating</h2>
-      {stepOneComplete ? (
-        <div className='flex flex-wrap items-center gap-3 text-sm text-gray-300'>
-          MMR saved
-          <Link
-            className='text-purple-300! hover:underline'
-            href='/dashboard/features'
-            onClick={() => {
-              track('chatbot/change_mmr')
+      <Card>
+        <h2>
+          <Trophy aria-hidden size={19} className='text-purple-300' /> Matchmaking rating
+        </h2>
+        {stepOneComplete ? (
+          <div className='mt-4 flex flex-wrap items-center gap-3 text-sm text-gray-300'>
+            MMR saved
+            <Link
+              className='text-purple-300! hover:underline'
+              href='/dashboard/features'
+              onClick={() => {
+                track('chatbot/change_mmr')
+              }}
+            >
+              Change MMR
+            </Link>
+          </div>
+        ) : (
+          <>
+            <p className='mt-2! mb-0! text-sm text-gray-300'>You can change your MMR later.</p>
+            <MmrForm hideText={true} />
+          </>
+        )}
+      </Card>
+      <Card>
+        <h2>
+          <ShieldCheck aria-hidden size={20} className='text-purple-300' /> Twitch moderator access
+        </h2>
+        {stepModComplete ? (
+          <p className='mt-4! text-sm text-emerald-300'>Dotabod is a moderator in your channel.</p>
+        ) : (
+          <Tabs
+            activeKey={setupMethod(modType, hasAutoModeratorAccess)}
+            destroyOnHidden
+            onTabClick={(key) => {
+              track('chatbot/change_mod_tab', { tab: key })
             }}
-          >
-            Change MMR
-          </Link>
-        </div>
-      ) : (
-        <>
-          <p className='mb-3 text-sm text-gray-300'>
-            Enter your current MMR. You can change it later.
-          </p>
-          <MmrForm hideText={true} />
-        </>
-      )}
-      <Divider />
-      <h2 className='text-lg font-semibold'>Twitch moderator access</h2>
-      {stepModComplete ? (
-        <p className='mt-2 text-sm text-emerald-300'>Dotabod is a moderator in your channel.</p>
-      ) : (
-        <Tabs
-          activeKey={setupMethod(modType, hasAutoModeratorAccess)}
-          destroyOnHidden
-          onTabClick={(key) => {
-            track('chatbot/change_mod_tab', { tab: key })
-          }}
-          onChange={(key) => {
-            if (key === 'auto' || key === 'manual') {
-              updateUrlWithModType(key)
-            }
-          }}
-          items={[
-            {
-              children: (
-                <p className='text-sm text-gray-300'>
-                  {hasAutoModeratorAccess
-                    ? 'Dotabod is checking moderator access. You can also grant access manually.'
-                    : 'Pro adds Dotabod as a moderator automatically. Choose Manual to set it up for free.'}
-                </p>
-              ),
-              key: 'auto',
-              label: (
-                <span>
-                  Automatic <TierBadge feature='autoModerator' />
-                </span>
-              ),
-            },
-            {
-              children: (
-                <div className='flex flex-wrap items-center justify-between gap-3'>
+            onChange={(key) => {
+              if (key === 'auto' || key === 'manual') {
+                updateUrlWithModType(key)
+              }
+            }}
+            items={[
+              {
+                children: (
                   <p className='text-sm text-gray-300'>
-                    Send this command in your Twitch chat to let Dotabod moderate.
+                    {hasAutoModeratorAccess
+                      ? 'Dotabod is checking moderator access. You can also grant access manually.'
+                      : 'Pro adds Dotabod as a moderator automatically. Choose Manual to set it up for free.'}
                   </p>
-                  <CopyButton value='/mod dotabod'>
-                    {({ copy, copied }) => (
-                      <Button size='large' onClick={copy}>
-                        <code className='font-mono text-sm text-purple-200'>/mod dotabod</code>
-                        <span className='border-l border-gray-600 pl-2 text-sm'>
-                          {copied ? 'Copied' : 'Copy'}
-                        </span>
-                      </Button>
-                    )}
-                  </CopyButton>
-                </div>
-              ),
-              key: 'manual',
-              label: 'Manual',
-            },
-          ]}
-        />
-      )}
-      <Divider />
-      <h2 className='text-lg font-semibold'>
-        7TV emotes <span className='ml-1 text-sm font-normal text-gray-400'>Optional</span>
-      </h2>
-      <div className='text-sm text-gray-300'>
-        <SevenTvTabs
-          activeKey={setupMethod(sevenTvType, canAddEmotes)}
-          emotes={emotes}
-          loading={loading}
-          onChange={updateUrlWith7TVType}
-          track={track}
-          updateEmoteSetError={updateEmoteSetError}
-          user={user}
-        />
-      </div>
+                ),
+                key: 'auto',
+                label: (
+                  <span>
+                    Automatic <TierBadge feature='autoModerator' />
+                  </span>
+                ),
+              },
+              {
+                children: (
+                  <div className='flex flex-col items-start gap-3'>
+                    <p className='mb-0! text-sm text-gray-300'>
+                      Send this command in your Twitch chat to let Dotabod moderate.
+                    </p>
+                    <CopyButton value='/mod dotabod'>
+                      {({ copy, copied }) => (
+                        <Button
+                          size='large'
+                          className='w-full justify-between! border-white/10! bg-gray-950/60! hover:border-purple-400!'
+                          onClick={copy}
+                        >
+                          <code className='font-mono text-sm text-purple-200'>/mod dotabod</code>
+                          <span className='border-l border-gray-600 pl-2 text-sm'>
+                            {copied ? 'Copied' : 'Copy'}
+                          </span>
+                        </Button>
+                      )}
+                    </CopyButton>
+                  </div>
+                ),
+                key: 'manual',
+                label: 'Manual',
+              },
+            ]}
+          />
+        )}
+      </Card>
+      <Card className='@4xl:col-span-2'>
+        <h2>
+          <Smile aria-hidden size={20} className='text-purple-300' />
+          7TV emotes{' '}
+          <span className='text-sm font-normal tracking-normal text-gray-400'>Optional</span>
+        </h2>
+        <div className='text-sm text-gray-300'>
+          <SevenTvTabs
+            activeKey={setupMethod(sevenTvType, canAddEmotes)}
+            emotes={emotes}
+            loading={loading}
+            onChange={updateUrlWith7TVType}
+            track={track}
+            updateEmoteSetError={updateEmoteSetError}
+            user={user}
+          />
+        </div>
+      </Card>
     </section>
   )
 }

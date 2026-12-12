@@ -31,20 +31,11 @@ export const Logomark = (props: SVGProps<SVGSVGElement>) => (
   </svg>
 )
 
-export const Logo = (props: SVGProps<SVGSVGElement>) => (
-  <div className='flex h-full items-center space-x-2'>
-    <svg viewBox='0 0 45 40' aria-hidden='true' {...props}>
-      <Logomark width='40' height='40' />
-    </svg>
-    <span className='font-medium text-gray-200'>Dotabod</span>
-  </div>
-)
-
 export const DarkLogo = (props: SVGProps<SVGSVGElement>) => (
   <div className='flex h-full items-center space-x-2'>
     <svg viewBox='0 0 45 40' aria-hidden='true' {...props}>
       <Logomark width='40' height='40' />
     </svg>
-    <span className='text-2xl font-medium text-gray-200'>Dotabod</span>
+    <span className='text-xl font-bold tracking-[-0.045em] text-white'>Dotabod</span>
   </div>
 )

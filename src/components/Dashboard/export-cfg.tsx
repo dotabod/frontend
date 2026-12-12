@@ -72,7 +72,7 @@ const InstallPage = () => {
                 }}
                 className='h-auto! p-0! align-baseline!'
               >
-                switch to the Automatic tab
+                use Automatic
               </Button>{' '}
               for a one-line install. Both options are free.
             </span>
@@ -83,7 +83,7 @@ const InstallPage = () => {
         onTabClick={(key) => {
           track('install_type/click', { label: key })
         }}
-        destroyInactiveTabPane
+        destroyOnHidden
         defaultActiveKey={activeKey}
         activeKey={activeKey}
         onChange={(key) => {
@@ -96,7 +96,11 @@ const InstallPage = () => {
             children: <WindowsInstaller />,
             icon: <WindowsOutlined />,
             key: 'windows',
-            label: 'Automatic (Windows)',
+            label: (
+              <span>
+                Automatic <span className='sr-only @2xl:not-sr-only'>(Windows)</span>
+              </span>
+            ),
           },
           {
             children: <UnixInstaller />,
@@ -107,7 +111,12 @@ const InstallPage = () => {
               </>
             ),
             key: 'manual',
-            label: 'Manual (Mac, Linux, or Windows fallback)',
+            label: (
+              <span>
+                Manual{' '}
+                <span className='sr-only @2xl:not-sr-only'>(Mac, Linux, or Windows fallback)</span>
+              </span>
+            ),
           },
         ]}
       />

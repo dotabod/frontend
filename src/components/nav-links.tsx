@@ -52,7 +52,7 @@ export const NavLinks: FC<NavLinksProps> = ({ bottom = false }) => {
         <Link
           href={href}
           target={href.startsWith('http') ? '_blank' : undefined}
-          className='relative -mx-3 -my-2 flex items-center rounded-lg px-3 py-2 text-sm text-gray-300! transition-colors delay-150 hover:text-gray-500 hover:delay-[0ms]'
+          className='relative -mx-3 -my-2 flex items-center rounded-lg px-3 py-2 text-sm font-medium text-gray-300! transition-colors hover:text-white!'
           onMouseEnter={() => isMounted && setHoveredIndex(index)}
           onMouseLeave={() => isMounted && setHoveredIndex(null)}
         >
@@ -61,7 +61,7 @@ export const NavLinks: FC<NavLinksProps> = ({ bottom = false }) => {
               {hoveredIndex === index && (
                 <motion.span
                   key={uniqueKey}
-                  className='absolute inset-0 rounded-lg bg-gray-700'
+                  className='absolute inset-0 rounded-lg bg-white/8'
                   layoutId={`hoverBackground-${bottom ? 'bottom' : 'top'}`}
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1, transition: { duration: 0.15 } }}
