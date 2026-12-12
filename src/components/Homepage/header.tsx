@@ -13,7 +13,7 @@ import { MenuIcon } from './menu-icon'
 import { MobileNavLink } from './mobile-nav-link'
 
 export const Header: FC = () => (
-  <header className='border-b border-white/8 bg-gray-900 has-[~main_#homepage-hero]:bg-gray-950'>
+  <header className='site-header border-b border-white/8 bg-gray-950'>
     <nav>
       <Container className='relative z-50 flex min-h-16 items-center justify-between py-3 lg:min-h-19'>
         <div className='relative z-10 flex items-center gap-10 xl:gap-16'>
