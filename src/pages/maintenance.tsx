@@ -19,14 +19,10 @@ const Maintenance: NextPageWithLayout = () => (
 Maintenance.getLayout = function getLayout(page: ReactElement) {
   return (
     <HomepageShell
-      ogImage={{
-        subtitle: 'Dotabod is currently undergoing scheduled maintenance. Please check back later.',
-        title: 'Maintenance',
-      }}
       seo={{
-        canonicalUrl: 'https://dotabod.com/maintenance',
         description:
           'Dotabod is currently undergoing scheduled maintenance. Please check back later.',
+        noindex: true,
         title: 'Maintenance | Dotabod',
       }}
     >

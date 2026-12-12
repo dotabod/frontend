@@ -1,5 +1,4 @@
 import { Skeleton } from 'antd'
-import Head from 'next/head'
 import { useRouter } from 'next/router'
 import { useEffect } from 'react'
 import type { ReactElement } from 'react'
@@ -42,22 +41,12 @@ const GiftSubscriptionPage: NextPageWithLayout = () => {
   }
 
   return (
-    <>
-      <Head>
-        <title>{`Gift a subscription to ${!loading && profile?.displayName ? profile.displayName : username} - Dotabod`}</title>
-        <meta
-          name='description'
-          content={`Support ${!loading && profile?.displayName ? profile.displayName : username} by gifting them Dotabod Pro!`}
-        />
-        {username && <link rel='canonical' href={`https://dotabod.com/${username}/gift`} />}
-      </Head>
-      <GiftSubscriptionForm
-        recipientUsername={username || undefined}
-        recipientDisplayName={profile?.displayName}
-        canceled={canceled === 'true'}
-        loading={loading}
-      />
-    </>
+    <GiftSubscriptionForm
+      recipientUsername={username || undefined}
+      recipientDisplayName={profile?.displayName}
+      canceled={canceled === 'true'}
+      loading={loading}
+    />
   )
 }
 
@@ -70,8 +59,8 @@ GiftSubscriptionPage.getLayout = function getLayout(page: ReactElement) {
     <HomepageShell
       streamerPage
       seo={{
-        canonicalUrl: `https://dotabod.com/${username}/gift`,
         description: `Support ${username || 'streamers'} by gifting them Dotabod Pro!`,
+        noindex: true,
         title: `Gift a subscription to ${username || 'streamers'} - Dotabod`,
       }}
     >

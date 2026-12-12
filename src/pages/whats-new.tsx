@@ -51,7 +51,6 @@ const WhatsNewPublic: NextPageWithLayout = () => {
 WhatsNewPublic.getLayout = function getLayout(page: ReactElement) {
   return (
     <HomepageShell
-      ogImage={{ subtitle: pageDescription, title: "What's New" }}
       seo={{ canonicalUrl, description: pageDescription, ogType: 'website', title: pageTitle }}
     >
       {page}

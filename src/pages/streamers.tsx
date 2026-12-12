@@ -9,6 +9,7 @@ import HomepageShell from '@/components/Homepage/homepage-shell'
 import type { StreamerSummary } from '@/components/Streamers/streamer-card'
 import { StreamersDirectory } from '@/components/Streamers/streamers-directory'
 import prisma from '@/lib/db'
+import { serializeJsonLd } from '@/lib/json-ld'
 import { tierForRank } from '@/lib/ranks'
 import type { NextPageWithLayout } from '@/pages/_app'
 import { formatCount } from '@/utils/format-number'
@@ -128,10 +129,7 @@ const StreamersPage: NextPageWithLayout<StreamersPageProps> = ({ live, roster })
   return (
     <Container className='py-8 sm:py-10'>
       <Head>
-        <script
-          type='application/ld+json'
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-        />
+        <script type='application/ld+json'>{serializeJsonLd(jsonLd)}</script>
       </Head>
 
       <header className='mb-8 border-b border-white/10 pb-6'>
@@ -173,9 +171,6 @@ StreamersPage.getLayout = function getLayout(page: ReactElement) {
         description:
           'Browse Dota 2 streamers using Dotabod, grouped by rank from Herald to the Immortal leaderboard. See who is live on Twitch right now and find someone at your level to watch.',
         title: 'Dota 2 streamers using Dotabod',
-        // The dynamic OG image endpoint is disabled (returns 410), so point at a static asset
-        // that actually renders in social cards.
-        ogImage: '/images/welcome.png',
       }}
     >
       {page}

@@ -1,6 +1,5 @@
 import { ArrowUpRight } from 'lucide-react'
 import type { GetServerSideProps } from 'next'
-import Head from 'next/head'
 import Link from 'next/link'
 
 import { Container } from '@/components/container'
@@ -342,77 +341,99 @@ const MatchHistoryPage = ({
   const pageDescription = `${displayName}'s streamed Dota 2 record, hero win rates, and recent matches tracked by Dotabod.`
 
   return (
-    <>
-      <Head>
-        <title>{pageTitle}</title>
-        <meta name='description' content={pageDescription} />
-        <link rel='canonical' href={`https://dotabod.com/${username}/matches`} />
-        <meta name='robots' content='noindex, follow' />
-      </Head>
-      <HomepageShell
-        streamerPage
-        dontUseTitle
-        ogImage={{ subtitle: 'Streamed Dota 2 record and hero win rates.', title: displayName }}
-      >
-        <div data-testid='match-history-page' className='min-h-dvh font-sans text-gray-300'>
-          <ProfileSectionNav current='matches' username={username} />
-          <header className='border-b border-white/10 bg-linear-to-r from-[#101321] to-[#211936]'>
-            <Container className='py-6 sm:py-8'>
-              <div className='min-w-0'>
-                <Link
-                  href={`/${username}`}
-                  aria-label={`Back to ${displayName}'s profile`}
-                  className='group inline-flex items-center gap-3 rounded-md text-gray-300! focus-visible:outline-2! focus-visible:outline-offset-4 focus-visible:outline-purple-400'
-                >
-                  <img
-                    onError={(event) => {
-                      event.currentTarget.src = '/images/hero/default.png'
-                    }}
-                    src={image ?? '/images/hero/default.png'}
-                    alt=''
-                    aria-hidden
-                    width={36}
-                    height={36}
-                    className='h-9 w-9 rounded-full bg-gray-800 object-cover ring-1 ring-gray-700 transition-colors group-hover:ring-gray-600'
-                  />
-                  <span>
-                    <span className='block text-sm font-medium text-gray-200'>{displayName}</span>
-                    <span className='block text-xs text-gray-400'>Public profile</span>
-                  </span>
-                </Link>
-
-                <div className='mt-4 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between'>
-                  <div>
-                    <h1 className='text-3xl font-semibold tracking-tight text-gray-100 sm:text-4xl'>
-                      Match history
-                    </h1>
-                  </div>
-                  {oldestTrackedLabel && (
-                    <p className='text-xs text-gray-400 tabular-nums sm:pb-1'>
-                      Tracking since {oldestTrackedLabel}
-                    </p>
-                  )}
-                </div>
-              </div>
-            </Container>
-          </header>
-
+    <HomepageShell
+      streamerPage
+      seo={{
+        canonicalUrl: `https://dotabod.com/${username}/matches`,
+        description: pageDescription,
+        noindex: true,
+        title: pageTitle,
+      }}
+    >
+      <div data-testid='match-history-page' className='min-h-dvh font-sans text-gray-300'>
+        <ProfileSectionNav current='matches' username={username} />
+        <header className='border-b border-white/10 bg-linear-to-r from-[#101321] to-[#211936]'>
           <Container className='py-6 sm:py-8'>
             <div className='min-w-0'>
-              <div className='mb-5'>
-                <MatchSummary summary={summary} />
-              </div>
+              <Link
+                href={`/${username}`}
+                aria-label={`Back to ${displayName}'s profile`}
+                className='group inline-flex items-center gap-3 rounded-md text-gray-300! focus-visible:outline-2! focus-visible:outline-offset-4 focus-visible:outline-purple-400'
+              >
+                <img
+                  onError={(event) => {
+                    event.currentTarget.src = '/images/hero/default.png'
+                  }}
+                  src={image ?? '/images/hero/default.png'}
+                  alt=''
+                  aria-hidden
+                  width={36}
+                  height={36}
+                  className='h-9 w-9 rounded-full bg-gray-800 object-cover ring-1 ring-gray-700 transition-colors group-hover:ring-gray-600'
+                />
+                <span>
+                  <span className='block text-sm font-medium text-gray-200'>{displayName}</span>
+                  <span className='block text-xs text-gray-400'>Public profile</span>
+                </span>
+              </Link>
 
-              <div className='mb-6 flex flex-col gap-3 rounded-xl border border-white/10 bg-[#151927] px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-4'>
-                <nav aria-label='Match history view' className='flex min-w-0 gap-1 overflow-x-auto'>
-                  {VIEWS.map((option) => {
-                    const active = option.value === view
+              <div className='mt-4 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between'>
+                <div>
+                  <h1 className='text-3xl font-semibold tracking-tight text-gray-100 sm:text-4xl'>
+                    Match history
+                  </h1>
+                </div>
+                {oldestTrackedLabel && (
+                  <p className='text-xs text-gray-400 tabular-nums sm:pb-1'>
+                    Tracking since {oldestTrackedLabel}
+                  </p>
+                )}
+              </div>
+            </div>
+          </Container>
+        </header>
+
+        <Container className='py-6 sm:py-8'>
+          <div className='min-w-0'>
+            <div className='mb-5'>
+              <MatchSummary summary={summary} />
+            </div>
+
+            <div className='mb-6 flex flex-col gap-3 rounded-xl border border-white/10 bg-[#151927] px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-4'>
+              <nav aria-label='Match history view' className='flex min-w-0 gap-1 overflow-x-auto'>
+                {VIEWS.map((option) => {
+                  const active = option.value === view
+                  return (
+                    <Link
+                      key={option.value}
+                      href={matchHistoryHref(username, period, option.value)}
+                      aria-current={active ? 'page' : undefined}
+                      className={`rounded-md px-3 py-1.5 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-2! focus-visible:outline-offset-2 focus-visible:outline-purple-400 ${
+                        active
+                          ? 'bg-purple-400/20! text-purple-200!'
+                          : 'text-gray-400! hover:bg-gray-800! hover:text-gray-200!'
+                      }`}
+                    >
+                      {option.label}
+                    </Link>
+                  )
+                })}
+              </nav>
+
+              <div className='flex items-center gap-3 border-t border-gray-800 pt-3 sm:border-0 sm:pt-0'>
+                <span className='shrink-0 text-xs font-medium text-gray-400'>Period</span>
+                <nav
+                  aria-label='Match history period'
+                  className='flex min-w-0 flex-1 gap-1 overflow-x-auto sm:flex-none'
+                >
+                  {PERIODS.map((option) => {
+                    const active = option.value === period
                     return (
                       <Link
                         key={option.value}
-                        href={matchHistoryHref(username, period, option.value)}
+                        href={matchHistoryHref(username, option.value, view)}
                         aria-current={active ? 'page' : undefined}
-                        className={`rounded-md px-3 py-1.5 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-2! focus-visible:outline-offset-2 focus-visible:outline-purple-400 ${
+                        className={`rounded-md px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-2! focus-visible:outline-offset-2 focus-visible:outline-purple-400 ${
                           active
                             ? 'bg-purple-400/20! text-purple-200!'
                             : 'text-gray-400! hover:bg-gray-800! hover:text-gray-200!'
@@ -423,80 +444,54 @@ const MatchHistoryPage = ({
                     )
                   })}
                 </nav>
-
-                <div className='flex items-center gap-3 border-t border-gray-800 pt-3 sm:border-0 sm:pt-0'>
-                  <span className='shrink-0 text-xs font-medium text-gray-400'>Period</span>
-                  <nav
-                    aria-label='Match history period'
-                    className='flex min-w-0 flex-1 gap-1 overflow-x-auto sm:flex-none'
-                  >
-                    {PERIODS.map((option) => {
-                      const active = option.value === period
-                      return (
-                        <Link
-                          key={option.value}
-                          href={matchHistoryHref(username, option.value, view)}
-                          aria-current={active ? 'page' : undefined}
-                          className={`rounded-md px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-2! focus-visible:outline-offset-2 focus-visible:outline-purple-400 ${
-                            active
-                              ? 'bg-purple-400/20! text-purple-200!'
-                              : 'text-gray-400! hover:bg-gray-800! hover:text-gray-200!'
-                          }`}
-                        >
-                          {option.label}
-                        </Link>
-                      )
-                    })}
-                  </nav>
-                </div>
               </div>
-
-              {summary.matches === 0 ? (
-                <section className='rounded-xl border border-white/10 bg-[#151927] px-6 py-14 text-center'>
-                  <h2 className='text-lg font-semibold text-gray-100'>No matches in this period</h2>
-                  <p className='mx-auto mt-2 max-w-lg text-sm leading-6 text-gray-400'>
-                    Try a longer time range, or check back after {displayName}&apos;s next tracked
-                    match.
-                  </p>
-                </section>
-              ) : (
-                <div>
-                  {view === 'matches' ? (
-                    <section aria-labelledby='matches-heading'>
-                      <div className='mb-4 flex items-end justify-between gap-4'>
-                        <h2 id='matches-heading' className='text-lg font-semibold text-gray-100'>
-                          Matches
-                        </h2>
-                        <span className='text-xs text-gray-400'>Newest first</span>
-                      </div>
-                      <MatchList matches={matches} />
-                      {nextCursor && (
-                        <div className='mt-5 flex justify-center'>
-                          <Link
-                            href={{
-                              pathname: `/${username}/matches`,
-                              query: {
-                                cursor: nextCursor,
-                                ...(period === 'all' ? {} : { period }),
-                              },
-                            }}
-                            className='rounded-md border border-gray-700 bg-gray-900 px-4 py-2 text-sm font-medium text-gray-200! transition-colors hover:border-gray-600 hover:bg-gray-800 focus-visible:outline-2! focus-visible:outline-offset-2 focus-visible:outline-purple-400'
-                          >
-                            View older matches
-                          </Link>
-                        </div>
-                      )}
-                    </section>
-                  ) : (
-                    <HeroWinRatesTable heroes={heroPerformance} />
-                  )}
-                </div>
-              )}
             </div>
-          </Container>
-        </div>
-      </HomepageShell>
-    </>
+
+            {summary.matches === 0 ? (
+              <section className='rounded-xl border border-white/10 bg-[#151927] px-6 py-14 text-center'>
+                <h2 className='text-lg font-semibold text-gray-100'>No matches in this period</h2>
+                <p className='mx-auto mt-2 max-w-lg text-sm leading-6 text-gray-400'>
+                  Try a longer time range, or check back after {displayName}&apos;s next tracked
+                  match.
+                </p>
+              </section>
+            ) : (
+              <div>
+                {view === 'matches' ? (
+                  <section aria-labelledby='matches-heading'>
+                    <div className='mb-4 flex items-end justify-between gap-4'>
+                      <h2 id='matches-heading' className='text-lg font-semibold text-gray-100'>
+                        Matches
+                      </h2>
+                      <span className='text-xs text-gray-400'>Newest first</span>
+                    </div>
+                    <MatchList matches={matches} />
+                    {nextCursor && (
+                      <div className='mt-5 flex justify-center'>
+                        <Link
+                          href={{
+                            pathname: `/${username}/matches`,
+                            query: {
+                              cursor: nextCursor,
+                              ...(period === 'all' ? {} : { period }),
+                            },
+                          }}
+                          className='rounded-md border border-gray-700 bg-gray-900 px-4 py-2 text-sm font-medium text-gray-200! transition-colors hover:border-gray-600 hover:bg-gray-800 focus-visible:outline-2! focus-visible:outline-offset-2 focus-visible:outline-purple-400'
+                        >
+                          View older matches
+                        </Link>
+                      </div>
+                    )}
+                  </section>
+                ) : (
+                  <HeroWinRatesTable heroes={heroPerformance} />
+                )}
+              </div>
+            )}
+          </div>
+        </Container>
+      </div>
+    </HomepageShell>
   )
 }
 

@@ -272,11 +272,6 @@ const CookiePolicyPage: NextPageWithLayout = () => <CookiePolicy />
 CookiePolicyPage.getLayout = function getLayout(page: ReactElement) {
   return (
     <HomepageShell
-      ogImage={{
-        subtitle:
-          'Learn about how Dotabod uses cookies and other tracking technologies to enhance your experience on our website.',
-        title: 'Cookie Policy',
-      }}
       seo={{
         canonicalUrl: 'https://dotabod.com/cookies',
         description:

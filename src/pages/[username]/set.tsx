@@ -1,6 +1,5 @@
 import { ArrowUpRight, Sparkles } from 'lucide-react'
 import type { GetServerSideProps } from 'next'
-import Head from 'next/head'
 import Image from 'next/image'
 import Link from 'next/link'
 
@@ -110,147 +109,138 @@ const SetPage = ({ username, displayName, image, rosterSize, cards, tally }: Set
     : `${displayName}'s hero cosmetic collection on Dotabod.`
 
   return (
-    <>
-      <Head>
-        <title>{pageTitle}</title>
-        <meta name='description' content={pageDescription} />
-        <meta property='og:title' content={pageTitle} />
-        <meta property='og:description' content={pageDescription} />
-        <link rel='canonical' href={`https://dotabod.com/${username}/set`} />
-        <meta name='robots' content='noindex, follow' />
-      </Head>
-      <HomepageShell
-        streamerPage
-        dontUseTitle
-        ogImage={{ subtitle: pageDescription, title: `${displayName}'s collection` }}
-      >
-        <ProfileSectionNav current='collection' username={username} />
-        <header className='relative overflow-hidden border-b border-white/10 bg-[#101321]'>
-          <div
-            aria-hidden
-            className='absolute inset-0'
-            style={{
-              background: `radial-gradient(70% 110% at 80% 0%, ${hexA(topAccent, 0.18)}, transparent 60%)`,
-            }}
-          />
-          <Container className='relative grid items-center gap-6 py-7 sm:py-10 lg:grid-cols-2'>
-            <div>
-              <div className='flex items-center gap-2.5 text-sm text-gray-400'>
-                <img
-                  onError={(e) => {
-                    e.currentTarget.src = '/images/hero/default.png'
-                  }}
-                  src={image ?? '/images/hero/default.png'}
-                  alt={displayName}
-                  width={28}
-                  height={28}
-                  className='h-7 w-7 rounded-full ring-1 ring-gray-700'
-                />
-                <Link
-                  href={`/${username}`}
-                  className='font-medium text-gray-200! hover:text-white!'
-                >
-                  {displayName}
-                </Link>
-                <span className='text-gray-700'>·</span>
-                <Link
-                  href={`https://twitch.tv/${username}`}
-                  target='_blank'
-                  rel='noopener noreferrer'
-                  className='inline-flex items-center gap-0.5 text-purple-300 hover:text-purple-200'
-                >
-                  Watch on Twitch
-                  <ArrowUpRight size={14} />
-                </Link>
-              </div>
-
-              <h1 className='mt-4 text-3xl font-semibold tracking-tight text-white sm:text-4xl'>
-                Cosmetic collection
-              </h1>
-
-              {hasCards && (
-                <>
-                  <div className='mt-6'>
-                    <CompletionMeter collected={collected} roster={rosterSize} accent={topAccent} />
-                  </div>
-                  {tally.length > 0 && (
-                    <div className='mt-5 flex flex-wrap items-center gap-2'>
-                      {tally.map((c) => (
-                        <RarityChip key={c.rarity} rarity={c.rarity} count={c.count} />
-                      ))}
-                    </div>
-                  )}
-                </>
-              )}
-            </div>
-            {featured && (
-              <Link
-                href={`/${username}/set/${featured.heroId}`}
-                className='group flex min-w-0 items-center gap-4 rounded-2xl border border-white/15 bg-white/5! p-3 transition-colors hover:bg-white/10! focus-visible:outline-2! focus-visible:outline-purple-400 sm:gap-6 sm:p-4'
-              >
-                {featured.heroImg !== null && (
-                  <Image
-                    unoptimized
-                    width={144}
-                    height={160}
-                    src={featured.heroImg}
-                    alt=''
-                    className='h-28 w-24 shrink-0 rounded-xl object-cover sm:h-40 sm:w-36'
-                  />
-                )}
-                <div className='min-w-0'>
-                  <p className='text-xs font-medium text-purple-200'>Latest hero set</p>
-                  <h2 className='mt-1 text-xl font-semibold tracking-tight text-white sm:text-2xl'>
-                    {featured.heroName}
-                  </h2>
-                  <p className='mt-1 text-sm text-gray-300'>
-                    {featured.itemCount} equipped{' '}
-                    {featured.itemCount === 1 ? 'cosmetic' : 'cosmetics'}
-                  </p>
-                  {featured.updatedLabel && (
-                    <time className='block text-xs text-gray-400' dateTime={featured.updatedIso}>
-                      {featured.updatedLabel}
-                    </time>
-                  )}
-                  <span className='mt-3 inline-flex items-center gap-1 text-sm font-medium text-purple-300 group-hover:text-purple-200'>
-                    View the full set <ArrowUpRight size={14} aria-hidden />
-                  </span>
-                </div>
+    <HomepageShell
+      streamerPage
+      seo={{
+        canonicalUrl: `https://dotabod.com/${username}/set`,
+        description: pageDescription,
+        noindex: true,
+        title: pageTitle,
+      }}
+    >
+      <ProfileSectionNav current='collection' username={username} />
+      <header className='relative overflow-hidden border-b border-white/10 bg-[#101321]'>
+        <div
+          aria-hidden
+          className='absolute inset-0'
+          style={{
+            background: `radial-gradient(70% 110% at 80% 0%, ${hexA(topAccent, 0.18)}, transparent 60%)`,
+          }}
+        />
+        <Container className='relative grid items-center gap-6 py-7 sm:py-10 lg:grid-cols-2'>
+          <div>
+            <div className='flex items-center gap-2.5 text-sm text-gray-400'>
+              <img
+                onError={(e) => {
+                  e.currentTarget.src = '/images/hero/default.png'
+                }}
+                src={image ?? '/images/hero/default.png'}
+                alt={displayName}
+                width={28}
+                height={28}
+                className='h-7 w-7 rounded-full ring-1 ring-gray-700'
+              />
+              <Link href={`/${username}`} className='font-medium text-gray-200! hover:text-white!'>
+                {displayName}
               </Link>
-            )}
-          </Container>
-        </header>
+              <span className='text-gray-700'>·</span>
+              <Link
+                href={`https://twitch.tv/${username}`}
+                target='_blank'
+                rel='noopener noreferrer'
+                className='inline-flex items-center gap-0.5 text-purple-300 hover:text-purple-200'
+              >
+                Watch on Twitch
+                <ArrowUpRight size={14} />
+              </Link>
+            </div>
 
-        <Container className='py-7 sm:py-9'>
-          {hasCards ? (
-            <>
-              {rest.length > 0 && (
-                <section>
-                  <h2 className='mb-4 text-xl font-semibold tracking-tight text-gray-100'>
-                    Hero sets
-                  </h2>
-                  <div className='grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4 xl:grid-cols-5'>
-                    {rest.map((card) => (
-                      <HeroCard key={card.heroId} username={username} card={card} />
+            <h1 className='mt-4 text-3xl font-semibold tracking-tight text-white sm:text-4xl'>
+              Cosmetic collection
+            </h1>
+
+            {hasCards && (
+              <>
+                <div className='mt-6'>
+                  <CompletionMeter collected={collected} roster={rosterSize} accent={topAccent} />
+                </div>
+                {tally.length > 0 && (
+                  <div className='mt-5 flex flex-wrap items-center gap-2'>
+                    {tally.map((c) => (
+                      <RarityChip key={c.rarity} rarity={c.rarity} count={c.count} />
                     ))}
-                    {ghostCount > 0 &&
-                      Array.from({ length: ghostCount }).map((_, i) => <GhostSlot key={`g${i}`} />)}
                   </div>
-                </section>
+                )}
+              </>
+            )}
+          </div>
+          {featured && (
+            <Link
+              href={`/${username}/set/${featured.heroId}`}
+              className='group flex min-w-0 items-center gap-4 rounded-2xl border border-white/15 bg-white/5! p-3 transition-colors hover:bg-white/10! focus-visible:outline-2! focus-visible:outline-purple-400 sm:gap-6 sm:p-4'
+            >
+              {featured.heroImg !== null && (
+                <Image
+                  unoptimized
+                  width={144}
+                  height={160}
+                  src={featured.heroImg}
+                  alt=''
+                  className='h-28 w-24 shrink-0 rounded-xl object-cover sm:h-40 sm:w-36'
+                />
               )}
-
-              {remaining > 0 && (
-                <p className='mt-8 text-center text-xs text-gray-400'>
-                  {remaining} more {remaining === 1 ? 'hero' : 'heroes'} left to discover.
+              <div className='min-w-0'>
+                <p className='text-xs font-medium text-purple-200'>Latest hero set</p>
+                <h2 className='mt-1 text-xl font-semibold tracking-tight text-white sm:text-2xl'>
+                  {featured.heroName}
+                </h2>
+                <p className='mt-1 text-sm text-gray-300'>
+                  {featured.itemCount} equipped{' '}
+                  {featured.itemCount === 1 ? 'cosmetic' : 'cosmetics'}
                 </p>
-              )}
-            </>
-          ) : (
-            <EmptyBinder displayName={displayName} />
+                {featured.updatedLabel && (
+                  <time className='block text-xs text-gray-400' dateTime={featured.updatedIso}>
+                    {featured.updatedLabel}
+                  </time>
+                )}
+                <span className='mt-3 inline-flex items-center gap-1 text-sm font-medium text-purple-300 group-hover:text-purple-200'>
+                  View the full set <ArrowUpRight size={14} aria-hidden />
+                </span>
+              </div>
+            </Link>
           )}
         </Container>
-      </HomepageShell>
-    </>
+      </header>
+
+      <Container className='py-7 sm:py-9'>
+        {hasCards ? (
+          <>
+            {rest.length > 0 && (
+              <section>
+                <h2 className='mb-4 text-xl font-semibold tracking-tight text-gray-100'>
+                  Hero sets
+                </h2>
+                <div className='grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4 xl:grid-cols-5'>
+                  {rest.map((card) => (
+                    <HeroCard key={card.heroId} username={username} card={card} />
+                  ))}
+                  {ghostCount > 0 &&
+                    Array.from({ length: ghostCount }).map((_, i) => <GhostSlot key={`g${i}`} />)}
+                </div>
+              </section>
+            )}
+
+            {remaining > 0 && (
+              <p className='mt-8 text-center text-xs text-gray-400'>
+                {remaining} more {remaining === 1 ? 'hero' : 'heroes'} left to discover.
+              </p>
+            )}
+          </>
+        ) : (
+          <EmptyBinder displayName={displayName} />
+        )}
+      </Container>
+    </HomepageShell>
   )
 }
 

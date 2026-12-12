@@ -772,14 +772,10 @@ VerifyPage.getLayout = function getLayout(page: ReactElement) {
   return (
     <HomepageShell
       seo={{
-        canonicalUrl: 'https://dotabod.com/verify',
         description:
           'Verify your Twitch and Steam accounts to become Dotabod Verified and share your rank in chat!',
+        noindex: true,
         title: 'Get verified | Dotabod',
-      }}
-      ogImage={{
-        subtitle: 'Link your Steam account to become Dotabod Verified',
-        title: 'Get Dotabod Verified',
       }}
     >
       {page}

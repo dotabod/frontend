@@ -1,6 +1,5 @@
 import { ArrowLeft, ArrowRight, ArrowUpRight } from 'lucide-react'
 import type { GetServerSideProps } from 'next'
-import Head from 'next/head'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
 import { useEffect } from 'react'
@@ -100,154 +99,148 @@ const DetailPage = ({
   const pageDescription = `${heroName} loadout: ${items.length} equipped cosmetics, each linked to the Steam Community Market.`
 
   return (
-    <>
-      <Head>
-        <title>{pageTitle}</title>
-        <meta name='description' content={pageDescription} />
-        <meta property='og:title' content={pageTitle} />
-        <meta property='og:description' content={pageDescription} />
-        <link rel='canonical' href={`https://dotabod.com/${username}/set/${heroId}`} />
-        <meta name='robots' content='noindex, follow' />
-      </Head>
-      <HomepageShell
-        streamerPage
-        dontUseTitle
-        ogImage={{ subtitle: pageDescription, title: `${displayName}'s ${heroName}` }}
-      >
-        <ProfileSectionNav current='collection' username={username} />
-        <header className='relative overflow-hidden border-b border-white/10 bg-[#101321]'>
-          {heroImage && (
-            <img
-              aria-hidden
-              src={heroImage}
-              alt=''
-              className='absolute inset-y-0 end-0 h-full w-2/3 object-cover object-center opacity-50'
-            />
-          )}
-          <div
+    <HomepageShell
+      streamerPage
+      seo={{
+        canonicalUrl: `https://dotabod.com/${username}/set/${heroId}`,
+        description: pageDescription,
+        noindex: true,
+        title: pageTitle,
+      }}
+    >
+      <ProfileSectionNav current='collection' username={username} />
+      <header className='relative overflow-hidden border-b border-white/10 bg-[#101321]'>
+        {heroImage && (
+          <img
             aria-hidden
-            className='absolute inset-0'
-            style={{
-              background: `radial-gradient(80% 120% at 78% 30%, ${hexA(topAccent, 0.22)}, transparent 60%)`,
-            }}
+            src={heroImage}
+            alt=''
+            className='absolute inset-y-0 end-0 h-full w-2/3 object-cover object-center opacity-50'
           />
-          <div
-            aria-hidden
-            className='absolute inset-0 bg-gradient-to-r from-gray-950 via-gray-950/65 to-transparent rtl:bg-gradient-to-l'
-          />
+        )}
+        <div
+          aria-hidden
+          className='absolute inset-0'
+          style={{
+            background: `radial-gradient(80% 120% at 78% 30%, ${hexA(topAccent, 0.22)}, transparent 60%)`,
+          }}
+        />
+        <div
+          aria-hidden
+          className='absolute inset-0 bg-gradient-to-r from-gray-950 via-gray-950/65 to-transparent rtl:bg-gradient-to-l'
+        />
 
-          <Container className='relative py-7 sm:py-10'>
-            <div className='flex flex-wrap items-center gap-2 text-sm text-gray-400'>
-              <Link href={`/${username}`} className='font-medium text-gray-200! hover:text-white!'>
-                {displayName}
-              </Link>
-              <span className='text-gray-700'>/</span>
-              <Link href={`/${username}/set`} className='text-gray-300! hover:text-white!'>
-                Collection
-              </Link>
-              <span className='text-gray-700'>/</span>
-              <span className='text-gray-400'>{heroName}</span>
-            </div>
-
-            <h1 className='mt-4 text-3xl font-semibold tracking-tight text-white sm:text-4xl'>
-              {heroName}
-            </h1>
-
-            <div className='mt-4 flex flex-wrap items-center gap-x-3 gap-y-2'>
-              <span className='text-sm text-gray-300'>
-                {items.length} equipped {items.length === 1 ? 'cosmetic' : 'cosmetics'}
-              </span>
-              {summaryChips.length > 0 && (
-                <>
-                  <span className='text-gray-700'>·</span>
-                  {summaryChips.map((c) => (
-                    <RarityChip key={c.rarity} rarity={c.rarity} count={c.count} />
-                  ))}
-                </>
-              )}
-            </div>
-          </Container>
-        </header>
-
-        {/* Binder navigation: flip to the adjacent hero in the collection. */}
-        <div className='border-b border-gray-800 bg-gray-900/40'>
-          <Container className='flex items-center justify-between gap-3 py-4 text-sm'>
-            {prev ? (
-              <Link
-                href={`/${username}/set/${prev.heroId}`}
-                className='inline-flex min-w-0 items-center gap-1.5 text-gray-300! hover:text-white!'
-              >
-                <ArrowLeft size={16} className='flex-shrink-0 rtl:rotate-180' />
-                <span className='truncate'>{prev.heroName}</span>
-              </Link>
-            ) : (
-              <span />
-            )}
-            <Link
-              href={`/${username}/set`}
-              className='flex-shrink-0 rounded-lg bg-white/5 px-3 py-2 text-xs font-medium text-gray-300! tabular-nums hover:text-gray-300'
-            >
-              {position} of {total}
+        <Container className='relative py-7 sm:py-10'>
+          <div className='flex flex-wrap items-center gap-2 text-sm text-gray-400'>
+            <Link href={`/${username}`} className='font-medium text-gray-200! hover:text-white!'>
+              {displayName}
             </Link>
-            {next ? (
-              <Link
-                href={`/${username}/set/${next.heroId}`}
-                className='inline-flex min-w-0 items-center justify-end gap-1.5 text-gray-300! hover:text-white!'
-              >
-                <span className='truncate'>{next.heroName}</span>
-                <ArrowRight size={16} className='flex-shrink-0 rtl:rotate-180' />
-              </Link>
-            ) : (
-              <span />
-            )}
-          </Container>
-        </div>
+            <span className='text-gray-700'>/</span>
+            <Link href={`/${username}/set`} className='text-gray-300! hover:text-white!'>
+              Collection
+            </Link>
+            <span className='text-gray-700'>/</span>
+            <span className='text-gray-400'>{heroName}</span>
+          </div>
 
-        <Container className='py-7 sm:py-9'>
-          {featured.length > 0 && (
-            <section className='mb-12'>
-              <h2 className='mb-4 text-xl font-semibold tracking-tight text-gray-100'>Spotlight</h2>
-              <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3'>
-                {featured.map((item) => (
-                  <ItemTile key={item.defindex} item={item} featured />
+          <h1 className='mt-4 text-3xl font-semibold tracking-tight text-white sm:text-4xl'>
+            {heroName}
+          </h1>
+
+          <div className='mt-4 flex flex-wrap items-center gap-x-3 gap-y-2'>
+            <span className='text-sm text-gray-300'>
+              {items.length} equipped {items.length === 1 ? 'cosmetic' : 'cosmetics'}
+            </span>
+            {summaryChips.length > 0 && (
+              <>
+                <span className='text-gray-700'>·</span>
+                {summaryChips.map((c) => (
+                  <RarityChip key={c.rarity} rarity={c.rarity} count={c.count} />
                 ))}
-              </div>
-            </section>
-          )}
-
-          <section>
-            {featured.length > 0 && (
-              <h2 className='mb-4 text-xl font-semibold tracking-tight text-gray-100'>
-                Full loadout
-              </h2>
+              </>
             )}
-            <div className='grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4 xl:grid-cols-5'>
-              {sorted.map((item) => (
-                <ItemTile
-                  key={item.defindex}
-                  item={item}
-                  featured={featured.length === 0 && featuredKeys.has(item.defindex)}
-                />
+          </div>
+        </Container>
+      </header>
+
+      {/* Binder navigation: flip to the adjacent hero in the collection. */}
+      <div className='border-b border-gray-800 bg-gray-900/40'>
+        <Container className='flex items-center justify-between gap-3 py-4 text-sm'>
+          {prev ? (
+            <Link
+              href={`/${username}/set/${prev.heroId}`}
+              className='inline-flex min-w-0 items-center gap-1.5 text-gray-300! hover:text-white!'
+            >
+              <ArrowLeft size={16} className='flex-shrink-0 rtl:rotate-180' />
+              <span className='truncate'>{prev.heroName}</span>
+            </Link>
+          ) : (
+            <span />
+          )}
+          <Link
+            href={`/${username}/set`}
+            className='flex-shrink-0 rounded-lg bg-white/5 px-3 py-2 text-xs font-medium text-gray-300! tabular-nums hover:text-gray-300'
+          >
+            {position} of {total}
+          </Link>
+          {next ? (
+            <Link
+              href={`/${username}/set/${next.heroId}`}
+              className='inline-flex min-w-0 items-center justify-end gap-1.5 text-gray-300! hover:text-white!'
+            >
+              <span className='truncate'>{next.heroName}</span>
+              <ArrowRight size={16} className='flex-shrink-0 rtl:rotate-180' />
+            </Link>
+          ) : (
+            <span />
+          )}
+        </Container>
+      </div>
+
+      <Container className='py-7 sm:py-9'>
+        {featured.length > 0 && (
+          <section className='mb-12'>
+            <h2 className='mb-4 text-xl font-semibold tracking-tight text-gray-100'>Spotlight</h2>
+            <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3'>
+              {featured.map((item) => (
+                <ItemTile key={item.defindex} item={item} featured />
               ))}
             </div>
           </section>
+        )}
 
-          <div className='mt-12 flex flex-col items-center gap-2 text-center text-xs text-gray-400'>
-            <p>
-              Marketable items link to the Steam Community Market. Captured{' '}
-              <time dateTime={updatedIso}>{updatedLabel}</time>.
-            </p>
-            <Link
-              href={`/${username}/set`}
-              className='inline-flex items-center gap-1 text-purple-300 hover:text-purple-200'
-            >
-              Back to the collection
-              <ArrowUpRight size={14} />
-            </Link>
+        <section>
+          {featured.length > 0 && (
+            <h2 className='mb-4 text-xl font-semibold tracking-tight text-gray-100'>
+              Full loadout
+            </h2>
+          )}
+          <div className='grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4 xl:grid-cols-5'>
+            {sorted.map((item) => (
+              <ItemTile
+                key={item.defindex}
+                item={item}
+                featured={featured.length === 0 && featuredKeys.has(item.defindex)}
+              />
+            ))}
           </div>
-        </Container>
-      </HomepageShell>
-    </>
+        </section>
+
+        <div className='mt-12 flex flex-col items-center gap-2 text-center text-xs text-gray-400'>
+          <p>
+            Marketable items link to the Steam Community Market. Captured{' '}
+            <time dateTime={updatedIso}>{updatedLabel}</time>.
+          </p>
+          <Link
+            href={`/${username}/set`}
+            className='inline-flex items-center gap-1 text-purple-300 hover:text-purple-200'
+          >
+            Back to the collection
+            <ArrowUpRight size={14} />
+          </Link>
+        </div>
+      </Container>
+    </HomepageShell>
   )
 }
 

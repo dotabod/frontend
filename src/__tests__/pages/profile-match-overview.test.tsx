@@ -1,4 +1,6 @@
 import { act, render, screen, within } from '@testing-library/react'
+import type { GetServerSidePropsContext } from 'next'
+import { createMocks } from 'node-mocks-http'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import ProfilePage, { getServerSideProps } from '@/pages/[username]'
@@ -190,6 +192,26 @@ afterEach(() => {
 })
 
 describe('public profile match overview', () => {
+  it('distinguishes missing profiles from temporary lookup failures', async () => {
+    const { req, res } = createMocks<
+      GetServerSidePropsContext['req'],
+      GetServerSidePropsContext['res']
+    >()
+    const context = {
+      params: { username: 'Streamer' },
+      query: {},
+      req,
+      res,
+      resolvedUrl: '/Streamer',
+    }
+    prismaMocks.userFindFirst.mockResolvedValueOnce(null)
+    await expect(getServerSideProps(context)).resolves.toStrictEqual({ notFound: true })
+
+    prismaMocks.userFindFirst.mockRejectedValueOnce(new Error('Database unavailable'))
+    await expect(getServerSideProps(context)).rejects.toThrow('Database unavailable')
+    expect(res.getHeader('Cache-Control')).toBe('private, no-store')
+  })
+
   it('loads all-time hero performance and the five latest resolved matches', async () => {
     prismaMocks.userFindFirst.mockResolvedValue({
       Account: { providerAccountId: 'channel-1' },

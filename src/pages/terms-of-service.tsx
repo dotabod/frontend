@@ -1036,10 +1036,6 @@ const TermsOfService: NextPageWithLayout = () => (
 TermsOfService.getLayout = function getLayout(page: ReactElement) {
   return (
     <HomepageShell
-      ogImage={{
-        subtitle: 'Read the terms and conditions that govern your use of Dotabod services.',
-        title: 'Terms of Service',
-      }}
       seo={{
         canonicalUrl: 'https://dotabod.com/terms-of-service',
         description: 'Read the terms and conditions that govern your use of Dotabod services.',

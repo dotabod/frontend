@@ -22,15 +22,10 @@ Index.getLayout = function getLayout(page: ReactElement) {
   return (
     <HomepageShell
       seo={{
-        canonicalUrl: 'https://dotabod.com',
+        canonicalUrl: 'https://dotabod.com/',
         description:
-          'Dotabod provides Dota 2 streamers with a suite of tools, including automatic Twitch predictions, minimap & hero blocker, OBS scene switcher, chat commands, MMR tracking, live stats, and more to elevate your streaming experience!',
-        title: 'Enhance Your Dota 2 Streaming Experience',
-      }}
-      ogImage={{
-        subtitle:
-          'Dotabod provides Dota 2 streamers with a suite of tools, including automatic Twitch predictions, minimap & hero blocker, OBS scene switcher, chat commands, MMR tracking, live stats, and more to elevate your streaming experience!',
-        title: 'Enhance Your Dota 2 Streaming Experience',
+          'Automate Twitch predictions, show live MMR and match stats in OBS, and give viewers Dota 2 chat commands with Dotabod.',
+        title: 'Dotabod | Dota 2 Twitch Bot and OBS Overlays',
       }}
     >
       {page}

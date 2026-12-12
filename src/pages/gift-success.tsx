@@ -206,10 +206,6 @@ GiftSuccessPage.getLayout = function getLayout(page: ReactElement) {
   return (
     <HomepageShell
       streamerPage
-      ogImage={{
-        subtitle: 'Your gift has been sent successfully.',
-        title: 'Gift Sent Successfully',
-      }}
       seo={{
         canonicalUrl: 'https://dotabod.com/gift-success',
         description: 'Your gift has been sent successfully.',

@@ -423,22 +423,6 @@ const PageContent = ({
 
   return (
     <>
-      {/* oxlint-disable-next-line nextjs/no-duplicate-head -- conditional render path, only one Head per render */}
-      <Head>
-        <title>{`${finalLoading || !profile?.displayName ? '...' : profile.displayName}'s Dota 2 Commands — Dotabod`}</title>
-        <meta
-          name='description'
-          content={`Chat commands available in ${profile?.displayName ?? 'this streamer'}'s Twitch channel via Dotabod.`}
-        />
-        {username && typeof username === 'string' && (
-          <link rel='canonical' href={`https://dotabod.com/${username}`} />
-        )}
-        <meta
-          name='robots'
-          content={username === '[username]' ? 'noindex, nofollow' : 'index, follow'}
-        />
-      </Head>
-
       <ProfileSectionNav current='overview' username={login} />
       <div className='overflow-hidden border-b border-white/10 bg-[radial-gradient(ellipse_at_75%_25%,#332059,transparent_65%)]'>
         <Container className='py-7 sm:py-10'>
@@ -471,7 +455,7 @@ const PageContent = ({
             <div className='min-w-0 flex-1'>
               <div className='mb-1 flex flex-wrap items-center gap-2'>
                 <h1 className='text-2xl font-semibold tracking-tight wrap-anywhere text-white sm:text-4xl'>
-                  {finalLoading || !profile?.displayName ? 'Loading...' : profile.displayName}
+                  {profile.displayName ?? login}
                 </h1>
                 {!profile?.stream_online && (
                   <span className='rounded-md bg-gray-700 px-2 py-0.5 text-xs text-gray-400'>
@@ -754,7 +738,13 @@ const CommandsPage = ({
   // If no user data, show 404
   if (!userData) {
     return (
-      <HomepageShell>
+      <HomepageShell
+        seo={{
+          description: 'Streamer not found.',
+          noindex: true,
+          title: 'Profile not found | Dotabod',
+        }}
+      >
         <div className='p-6'>
           <Empty description='User not found' />
         </div>
@@ -762,18 +752,17 @@ const CommandsPage = ({
     )
   }
 
-  const pageTitle = `${userData.displayName ?? userData.name} - ${userData.mmr ?? 0} MMR | Dotabod`
-  const pageDescription = `View ${userData.displayName ?? userData.name}'s Dota 2 commands and stream stats on Dotabod. ${userData.stream_online ? 'Currently live streaming!' : 'Stream offline.'}`
-
+  const name = userData.displayName ?? userData.name
+  const canonicalUrl = `https://dotabod.com/${userData.name}`
   const profileJsonLd: ProfileJsonLd = {
     '@context': 'https://schema.org',
     '@type': 'ProfilePage',
     mainEntity: {
       '@type': 'Person',
-      name: userData.displayName ?? userData.name,
+      name,
       url: `https://twitch.tv/${userData.name}`,
     },
-    url: `https://dotabod.com/${username}`,
+    url: canonicalUrl,
   }
   if (userData.image !== null && userData.image !== '') {
     profileJsonLd.mainEntity.image = userData.image
@@ -783,25 +772,15 @@ const CommandsPage = ({
   return (
     <>
       <Head>
-        <title>{pageTitle}</title>
-        <meta name='description' content={pageDescription} />
-        <meta property='og:title' content={pageTitle} />
-        <meta property='og:description' content={pageDescription} />
-        <meta property='og:image' content={userData.image ?? '/images/hero/default.png'} />
-        <meta property='og:url' content={`https://dotabod.com/${username}`} />
-        <meta property='twitter:card' content='summary_large_image' />
-        <meta property='twitter:title' content={pageTitle} />
-        <meta property='twitter:description' content={pageDescription} />
-        <meta property='twitter:image' content={userData.image ?? '/images/hero/default.png'} />
-        <link rel='canonical' href={`https://dotabod.com/${username}`} />
         <script type='application/ld+json'>{profileJsonLdText}</script>
       </Head>
       <HomepageShell
         streamerPage
-        dontUseTitle
-        ogImage={{
-          subtitle: 'Commands and settings available for this streamer.',
-          title: userData.displayName ?? userData.name,
+        seo={{
+          canonicalUrl,
+          description: `Find Twitch chat commands for ${name}, browse recent Dota 2 matches, and see hero win rates and equipped cosmetics.`,
+          ogType: 'profile',
+          title: `${name}’s Dota 2 commands and stats | Dotabod`,
         }}
       >
         <PageContent
@@ -981,8 +960,8 @@ export const getServerSideProps: GetServerSideProps<UserProfileProps> = async ({
       },
     }
   } catch (error) {
-    console.error('Error fetching user data:', error)
-    return { notFound: true }
+    res.setHeader('Cache-Control', 'private, no-store')
+    throw error
   }
 }
 
