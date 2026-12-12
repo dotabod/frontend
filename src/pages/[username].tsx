@@ -1,5 +1,5 @@
 import { Button, Empty, Input, Segmented, Skeleton, Tag, Tooltip } from 'antd'
-import { BarChart3Icon, CrownIcon, ExternalLinkIcon, GiftIcon, SparklesIcon } from 'lucide-react'
+import { CrownIcon, ExternalLinkIcon, SparklesIcon } from 'lucide-react'
 import type { GetServerSideProps } from 'next'
 import Head from 'next/head'
 import Link from 'next/link'
@@ -22,6 +22,7 @@ import CommandDetail from '@/components/Dashboard/command-detail'
 import CommandsCard from '@/components/Dashboard/Features/commands-card'
 import HomepageShell from '@/components/Homepage/homepage-shell'
 import { ProfileMatchOverview } from '@/components/profile-match-overview'
+import { ProfileSectionNav } from '@/components/profile-section-nav'
 import { ProfileWinLossCounter } from '@/components/profile-win-loss-counter'
 import prisma from '@/lib/db'
 import { fetcher } from '@/lib/fetcher'
@@ -38,7 +39,6 @@ import type { HeroPerformance, MatchHistoryRow } from '@/lib/match-history'
 import { getValueOrDefault } from '@/lib/settings'
 import { formatMonthYear } from '@/utils/format-date'
 import { formatCount } from '@/utils/format-number'
-import { createGiftLink } from '@/utils/gift-links'
 import { getSubscription } from '@/utils/subscription'
 
 const commandKeys = Object.keys(CommandDetail) as (keyof typeof CommandDetail)[]
@@ -87,7 +87,7 @@ const FannedHand = ({
     <Link
       href={getProfileRoute(username, '/set')}
       aria-label={`${collection.count} heroes collected, open collection`}
-      className='group/fan block flex-shrink-0 self-center focus-visible:outline-none sm:basis-full lg:basis-auto'
+      className='group/fan mx-auto block w-full max-w-full self-center rounded-xl focus-visible:outline-2! focus-visible:outline-purple-400 lg:mx-0 lg:w-auto'
     >
       <div className='relative mx-auto h-36 w-[260px] [--k:1] group-hover/fan:[--k:1.32]'>
         {cards.map((c, i) => {
@@ -149,7 +149,7 @@ const CollectionTeaser = ({ username, name }: { username: string; name: string }
   <Link
     href={getProfileRoute(username, '/set')}
     aria-label='0 heroes collected, learn how the collection works'
-    className='group/fan block flex-shrink-0 self-center focus-visible:outline-none sm:basis-full lg:basis-auto'
+    className='group/fan mx-auto block w-full max-w-full self-center rounded-xl focus-visible:outline-2! focus-visible:outline-purple-400 lg:mx-0 lg:w-auto'
   >
     <div className='relative mx-auto h-36 w-[260px]'>
       {[0, 1, 2].map((i) => {
@@ -245,6 +245,7 @@ const PageContent = ({
   const [openCardKey, setOpenCardKey] = useState<string | null>(null)
   const router = useRouter()
   const { username } = router.query
+  const login = profileUsernameSchema.safeParse(ssrUsername ?? username).data ?? ''
   const { data, loading, error, notFound } = useGetSettingsByUsername()
 
   const shouldFetchSub = !ssrSubscriptionInfo && typeof username === 'string' && Boolean(username)
@@ -422,28 +423,12 @@ const PageContent = ({
 
   return (
     <>
-      {/* oxlint-disable-next-line nextjs/no-duplicate-head -- conditional render path, only one Head per render */}
-      <Head>
-        <title>{`${finalLoading || !profile?.displayName ? '...' : profile.displayName}'s Dota 2 Commands — Dotabod`}</title>
-        <meta
-          name='description'
-          content={`Chat commands available in ${profile?.displayName ?? 'this streamer'}'s Twitch channel via Dotabod.`}
-        />
-        {username && typeof username === 'string' && (
-          <link rel='canonical' href={`https://dotabod.com/${username}`} />
-        )}
-        <meta
-          name='robots'
-          content={username === '[username]' ? 'noindex, nofollow' : 'index, follow'}
-        />
-      </Head>
-
-      {/* Full-width hero */}
-      <div className='relative border-b border-gray-700/50 bg-gradient-to-br from-gray-950 to-gray-800'>
-        <Container className='py-10 sm:py-14'>
-          <div className='flex flex-col gap-6 sm:flex-row sm:flex-wrap sm:items-start sm:gap-10 lg:flex-nowrap'>
+      <ProfileSectionNav current='overview' username={login} />
+      <div className='overflow-hidden border-b border-white/10 bg-[radial-gradient(ellipse_at_75%_25%,#332059,transparent_65%)]'>
+        <Container className='py-7 sm:py-10'>
+          <div className='flex flex-wrap items-center gap-5 sm:gap-8 lg:flex-nowrap'>
             {/* Avatar with live ring */}
-            <div className='relative flex-shrink-0 self-start'>
+            <div className='relative shrink-0'>
               <div
                 className={`absolute -inset-1.5 rounded-full ${
                   profile?.stream_online ? 'animate-pulse bg-red-500/30' : 'bg-gray-600/10'
@@ -457,7 +442,7 @@ const PageContent = ({
                 alt='Profile'
                 width={100}
                 height={100}
-                className='relative rounded-full ring-2 ring-gray-700'
+                className='relative size-16 rounded-full object-cover ring-2 ring-white/20 sm:size-24'
               />
               {profile?.stream_online && (
                 <span className='absolute -bottom-1 left-1/2 -translate-x-1/2 rounded-full bg-red-600 px-2 py-px text-[10px] font-bold tracking-wide text-white uppercase'>
@@ -467,10 +452,10 @@ const PageContent = ({
             </div>
 
             {/* Identity, stats, CTAs */}
-            <div className='min-w-0 flex-grow'>
+            <div className='min-w-0 flex-1'>
               <div className='mb-1 flex flex-wrap items-center gap-2'>
-                <h1 className='text-3xl font-bold text-white sm:text-4xl'>
-                  {finalLoading || !profile?.displayName ? 'Loading...' : profile.displayName}
+                <h1 className='text-2xl font-semibold tracking-tight wrap-anywhere text-white sm:text-4xl'>
+                  {profile.displayName ?? login}
                 </h1>
                 {!profile?.stream_online && (
                   <span className='rounded-md bg-gray-700 px-2 py-0.5 text-xs text-gray-400'>
@@ -480,7 +465,7 @@ const PageContent = ({
                 {getSubscriptionBadge()}
               </div>
 
-              <div className='mb-6 flex flex-wrap gap-x-5 gap-y-1 text-sm text-gray-400'>
+              <div className='mb-4 flex flex-wrap gap-x-5 gap-y-1 text-sm text-gray-400'>
                 {profile?.mmr !== null && profile?.mmr !== undefined && profile.mmr > 0 && (
                   <span>⚔ {formatCount(profile.mmr)} MMR</span>
                 )}
@@ -497,61 +482,21 @@ const PageContent = ({
                 )}
               </div>
 
-              <div className='flex flex-wrap gap-3'>
-                <Link
-                  target='_blank'
-                  href={profile ? `https://twitch.tv/${profile.name}` : ''}
-                  passHref
-                >
-                  <Button
-                    size='large'
-                    icon={<ExternalLinkIcon size={16} />}
-                    className='flex items-center'
-                  >
-                    Watch on Twitch
-                  </Button>
-                </Link>
-                <Link
-                  href={createGiftLink(
-                    ssrUsername ?? (typeof username === 'string' ? username : ''),
-                  )}
-                  passHref
-                >
-                  <Button
-                    type='primary'
-                    size='large'
-                    icon={<GiftIcon size={16} />}
-                    className='flex items-center'
-                  >
-                    Gift Subscription
-                  </Button>
-                </Link>
-                <Link
-                  href={getProfileRoute(
-                    ssrUsername ?? (typeof username === 'string' ? username : undefined),
-                    '/matches',
-                  )}
-                  passHref
-                >
-                  <Button
-                    size='large'
-                    icon={<BarChart3Icon size={16} />}
-                    className='flex items-center'
-                  >
-                    Match history
-                  </Button>
-                </Link>
-              </div>
+              <Link
+                target='_blank'
+                rel='noopener noreferrer'
+                href={`https://twitch.tv/${login}`}
+                className='inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#7841de]! px-4 text-sm font-semibold text-white! transition-colors hover:bg-[#6832c9]!'
+              >
+                Watch on Twitch <ExternalLinkIcon size={16} aria-hidden />
+              </Link>
             </div>
 
             {collection && collection.count > 0 ? (
-              <FannedHand
-                username={ssrUsername ?? (typeof username === 'string' ? username : '')}
-                collection={collection}
-              />
+              <FannedHand username={login} collection={collection} />
             ) : (
               <CollectionTeaser
-                username={ssrUsername ?? (typeof username === 'string' ? username : '')}
+                username={login}
                 name={profile?.displayName ?? profile?.name ?? 'this streamer'}
               />
             )}
@@ -564,15 +509,13 @@ const PageContent = ({
         <ProfileMatchOverview
           heroPerformance={heroPerformance}
           recentMatches={recentMatches}
-          username={ssrUsername ?? (typeof username === 'string' ? username : '')}
+          username={login}
         />
 
         {/* Featured commands strip */}
         {!finalLoading && enabledFeaturedCommands.length > 0 && (
           <div className='mb-10'>
-            <p className='mb-3 text-xs font-semibold tracking-widest text-gray-500 uppercase'>
-              Popular commands
-            </p>
+            <p className='mb-3 text-lg font-semibold text-gray-100'>Popular commands</p>
             <div className='-mx-1 flex gap-3 overflow-x-auto px-1 pb-2'>
               {enabledFeaturedCommands.map((key) => (
                 <button
@@ -600,7 +543,7 @@ const PageContent = ({
           </div>
         )}
 
-        {/* Filter bar */}
+        <h2 className='mb-4 text-xl font-semibold text-white'>Chat commands</h2>
         <div className='mb-6 flex flex-wrap items-center gap-3'>
           <Segmented
             value={enabled}
@@ -620,13 +563,14 @@ const PageContent = ({
             placeholder='Search commands...'
             value={searchTerm}
             maxLength={200}
-            className='w-full sm:w-[260px]'
+            aria-label='Search commands'
+            className='w-full! sm:w-64!'
             onChange={(e) => {
               setSearchTerm(e.target.value.toLowerCase())
             }}
           />
           {!finalLoading && (
-            <span className='ms-auto text-sm text-gray-500'>
+            <span className='ms-auto text-sm text-gray-400'>
               {filteredCommands.length} of {Object.keys(CommandDetail).length} commands
             </span>
           )}
@@ -794,7 +738,13 @@ const CommandsPage = ({
   // If no user data, show 404
   if (!userData) {
     return (
-      <HomepageShell>
+      <HomepageShell
+        seo={{
+          description: 'Streamer not found.',
+          noindex: true,
+          title: 'Profile not found | Dotabod',
+        }}
+      >
         <div className='p-6'>
           <Empty description='User not found' />
         </div>
@@ -802,18 +752,17 @@ const CommandsPage = ({
     )
   }
 
-  const pageTitle = `${userData.displayName ?? userData.name} - ${userData.mmr ?? 0} MMR | Dotabod`
-  const pageDescription = `View ${userData.displayName ?? userData.name}'s Dota 2 commands and stream stats on Dotabod. ${userData.stream_online ? 'Currently live streaming!' : 'Stream offline.'}`
-
+  const name = userData.displayName ?? userData.name
+  const canonicalUrl = `https://dotabod.com/${userData.name}`
   const profileJsonLd: ProfileJsonLd = {
     '@context': 'https://schema.org',
     '@type': 'ProfilePage',
     mainEntity: {
       '@type': 'Person',
-      name: userData.displayName ?? userData.name,
+      name,
       url: `https://twitch.tv/${userData.name}`,
     },
-    url: `https://dotabod.com/${username}`,
+    url: canonicalUrl,
   }
   if (userData.image !== null && userData.image !== '') {
     profileJsonLd.mainEntity.image = userData.image
@@ -823,24 +772,15 @@ const CommandsPage = ({
   return (
     <>
       <Head>
-        <title>{pageTitle}</title>
-        <meta name='description' content={pageDescription} />
-        <meta property='og:title' content={pageTitle} />
-        <meta property='og:description' content={pageDescription} />
-        <meta property='og:image' content={userData.image ?? '/images/hero/default.png'} />
-        <meta property='og:url' content={`https://dotabod.com/${username}`} />
-        <meta property='twitter:card' content='summary_large_image' />
-        <meta property='twitter:title' content={pageTitle} />
-        <meta property='twitter:description' content={pageDescription} />
-        <meta property='twitter:image' content={userData.image ?? '/images/hero/default.png'} />
-        <link rel='canonical' href={`https://dotabod.com/${username}`} />
         <script type='application/ld+json'>{profileJsonLdText}</script>
       </Head>
       <HomepageShell
-        dontUseTitle
-        ogImage={{
-          subtitle: 'Commands and settings available for this streamer.',
-          title: userData.displayName ?? userData.name,
+        streamerPage
+        seo={{
+          canonicalUrl,
+          description: `Find Twitch chat commands for ${name}, browse recent Dota 2 matches, and see hero win rates and equipped cosmetics.`,
+          ogType: 'profile',
+          title: `${name}’s Dota 2 commands and stats | Dotabod`,
         }}
       >
         <PageContent
@@ -1020,8 +960,8 @@ export const getServerSideProps: GetServerSideProps<UserProfileProps> = async ({
       },
     }
   } catch (error) {
-    console.error('Error fetching user data:', error)
-    return { notFound: true }
+    res.setHeader('Cache-Control', 'private, no-store')
+    throw error
   }
 }
 

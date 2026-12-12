@@ -10,8 +10,13 @@ export interface ProfileJsonLd {
   url: string
 }
 
-export const serializeJsonLd = (profile: ProfileJsonLd): string =>
-  JSON.stringify(profile)
+export const serializeJsonLd = (data: {
+  '@context': string
+  '@type': string
+  mainEntity: unknown
+  url: string
+}): string =>
+  JSON.stringify(data)
     .replaceAll('&', '\\u0026')
     .replaceAll('<', '\\u003c')
     .replaceAll('>', '\\u003e')

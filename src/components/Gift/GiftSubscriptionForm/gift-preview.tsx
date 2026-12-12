@@ -27,11 +27,13 @@ export const GiftPreview = ({ senderName, giftMessage }: GiftPreviewProps) => {
   )
 
   return (
-    <Card className='h-full'>
-      <h2 className='text-lg font-medium text-gray-100'>How it lands in their chat</h2>
+    <Card className='rounded-2xl! border-white/10! bg-[#151927]! wrap-anywhere shadow-none!'>
+      <h2 className='text-lg font-semibold tracking-tight text-gray-100'>
+        How it lands in their chat
+      </h2>
 
       <div className='mt-5'>
-        <span className='mb-2 block text-xs font-medium tracking-[0.2em] text-gray-500 uppercase'>
+        <span className='mb-2 block text-xs font-medium tracking-[0.2em] text-gray-400 uppercase'>
           Twitch chat
         </span>
         <TwitchChat responses={[giftChatMessage]} />

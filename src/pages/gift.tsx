@@ -25,11 +25,9 @@ const GiftSubscriptionPage: NextPageWithLayout = () => {
 GiftSubscriptionPage.getLayout = function getLayout(page: ReactElement) {
   return (
     <HomepageShell
-      ogImage={{
-        subtitle: 'Gift Dotabod Pro to your favorite streamer',
-        title: 'Gift Dotabod Pro',
-      }}
+      streamerPage
       seo={{
+        canonicalUrl: 'https://dotabod.com/gift',
         description: 'Gift Dotabod Pro to your favorite streamer',
         title: 'Gift Dotabod Pro',
       }}

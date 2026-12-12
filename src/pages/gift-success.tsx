@@ -76,14 +76,14 @@ const GiftSuccessPage: NextPageWithLayout<GiftSuccessProps> = ({
 
   return (
     <div className='mx-auto w-full max-w-3xl px-4 pb-20 md:px-6'>
-      <motion.header {...fadeUp(0)} className='pt-16 text-center'>
+      <motion.header {...fadeUp(0)} className='pt-9 text-center sm:pt-12'>
         <div className='mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-purple-500/15 ring-1 ring-purple-500/30'>
           <CheckIcon className='h-8 w-8 text-purple-300' aria-hidden />
         </div>
-        <h1 className='mt-6 text-4xl font-semibold tracking-tight text-balance text-gray-100 sm:text-5xl'>
+        <h1 className='mt-5 text-3xl font-semibold tracking-tight text-balance wrap-anywhere text-white sm:text-4xl'>
           Your gift is on its way
         </h1>
-        <p className='mx-auto mt-4 max-w-lg text-lg text-pretty text-gray-400'>
+        <p className='mx-auto mt-4 max-w-lg text-base leading-6 text-pretty text-gray-300'>
           {recipient ? (
             <>
               You gifted <span className='font-medium text-gray-200'>{parsedQuantity}</span>{' '}
@@ -101,32 +101,34 @@ const GiftSuccessPage: NextPageWithLayout<GiftSuccessProps> = ({
       </motion.header>
 
       <motion.div {...fadeUp(0.08)} className='mt-10 grid grid-cols-1 gap-6 md:grid-cols-2'>
-        <Card>
+        <Card className='rounded-2xl! border-white/10! bg-[#151927]! shadow-none!'>
           <div className='flex items-center gap-2'>
             <GiftIcon className='h-5 w-5 text-purple-300' aria-hidden />
-            <h2 className='text-lg font-medium text-gray-100'>Gift details</h2>
+            <h2 className='text-lg font-semibold tracking-tight text-gray-100'>Gift details</h2>
           </div>
           <dl className='mt-4 space-y-3 text-sm'>
             <div className='flex justify-between gap-3'>
-              <dt className='shrink-0 text-gray-500'>Recipient</dt>
-              <dd className='min-w-0 text-end break-words text-gray-200'>
+              <dt className='shrink-0 text-gray-400'>Recipient</dt>
+              <dd className='min-w-0 text-end wrap-anywhere text-gray-200'>
                 {recipient || 'Not specified'}
               </dd>
             </div>
             <div className='flex justify-between gap-3'>
-              <dt className='shrink-0 text-gray-500'>From</dt>
-              <dd className='min-w-0 text-end break-words text-gray-200'>{formattedSenderName}</dd>
+              <dt className='shrink-0 text-gray-400'>From</dt>
+              <dd className='min-w-0 text-end wrap-anywhere text-gray-200'>
+                {formattedSenderName}
+              </dd>
             </div>
             <div className='flex justify-between gap-3'>
-              <dt className='shrink-0 text-gray-500'>Duration</dt>
+              <dt className='shrink-0 text-gray-400'>Duration</dt>
               <dd className='min-w-0 text-end text-gray-200'>
                 {parsedQuantity} {parsedQuantity === 1 ? 'month' : 'months'} of Pro
               </dd>
             </div>
             {formattedGiftMessage && (
               <div className='flex justify-between gap-3'>
-                <dt className='shrink-0 text-gray-500'>Message</dt>
-                <dd className='min-w-0 text-end break-words text-gray-300 italic'>
+                <dt className='shrink-0 text-gray-400'>Message</dt>
+                <dd className='min-w-0 text-end wrap-anywhere text-gray-300 italic'>
                   &quot;{formattedGiftMessage}&quot;
                 </dd>
               </div>
@@ -134,10 +136,10 @@ const GiftSuccessPage: NextPageWithLayout<GiftSuccessProps> = ({
           </dl>
         </Card>
 
-        <Card>
+        <Card className='rounded-2xl! border-white/10! bg-[#151927]! shadow-none!'>
           <div className='flex items-center gap-2'>
             <ClockIcon className='h-5 w-5 text-amber-300' aria-hidden />
-            <h2 className='text-lg font-medium text-gray-100'>Good to know</h2>
+            <h2 className='text-lg font-semibold tracking-tight text-gray-100'>Good to know</h2>
           </div>
           <div className='mt-4 space-y-3 text-sm text-gray-400'>
             <p>
@@ -151,10 +153,12 @@ const GiftSuccessPage: NextPageWithLayout<GiftSuccessProps> = ({
       </motion.div>
 
       <motion.div {...fadeUp(0.16)} className='mt-6'>
-        <Card>
-          <h2 className='text-lg font-medium text-gray-100'>How it&apos;ll appear</h2>
+        <Card className='rounded-2xl! border-white/10! bg-[#151927]! shadow-none!'>
+          <h2 className='text-lg font-semibold tracking-tight text-gray-100'>
+            How it&apos;ll appear
+          </h2>
           <div className='mt-4'>
-            <span className='mb-2 block text-xs font-medium tracking-[0.2em] text-gray-500 uppercase'>
+            <span className='mb-2 block text-xs font-medium tracking-[0.2em] text-gray-400 uppercase'>
               Twitch chat
             </span>
             <TwitchChat responses={[giftChatMessage]} />
@@ -163,8 +167,8 @@ const GiftSuccessPage: NextPageWithLayout<GiftSuccessProps> = ({
       </motion.div>
 
       <motion.div {...fadeUp(0.24)} className='mt-6'>
-        <Card>
-          <h2 className='text-lg font-medium text-gray-100'>How credits apply</h2>
+        <Card className='rounded-2xl! border-white/10! bg-[#151927]! shadow-none!'>
+          <h2 className='text-lg font-semibold tracking-tight text-gray-100'>How credits apply</h2>
           <ol className='mt-4 space-y-3'>
             {NEXT_STEPS.map((step, index) => (
               <li key={step} className='flex items-start gap-3 text-sm text-gray-300'>
@@ -181,14 +185,14 @@ const GiftSuccessPage: NextPageWithLayout<GiftSuccessProps> = ({
       <motion.div {...fadeUp(0.32)} className='mt-8 flex flex-col justify-center gap-3 sm:flex-row'>
         <Link
           href='/gift'
-          className='inline-flex items-center justify-center gap-2 rounded-md border border-gray-700 bg-gray-800 px-4 py-2 text-sm font-medium text-gray-200 transition-colors duration-200 hover:border-gray-600 hover:text-purple-300'
+          className='inline-flex items-center justify-center gap-2 rounded-xl border border-gray-700 bg-gray-800 px-4 py-2 text-sm font-medium text-gray-200 transition-colors duration-200 hover:border-gray-600 hover:text-purple-300'
         >
           <GiftIcon className='h-4 w-4' aria-hidden />
           Send another gift
         </Link>
         <Link
           href='/'
-          className='inline-flex items-center justify-center gap-2 rounded-md bg-purple-900 px-4 py-2 text-sm font-medium text-gray-100 transition-colors duration-200 hover:bg-purple-800'
+          className='inline-flex items-center justify-center gap-2 rounded-xl bg-[#7841de]! px-4 py-2 text-sm font-medium text-white! transition-colors duration-200 hover:bg-[#6832c9]!'
         >
           Back to Dotabod
           <ArrowRightIcon className='h-4 w-4' aria-hidden />
@@ -201,10 +205,7 @@ const GiftSuccessPage: NextPageWithLayout<GiftSuccessProps> = ({
 GiftSuccessPage.getLayout = function getLayout(page: ReactElement) {
   return (
     <HomepageShell
-      ogImage={{
-        subtitle: 'Your gift has been sent successfully.',
-        title: 'Gift Sent Successfully',
-      }}
+      streamerPage
       seo={{
         canonicalUrl: 'https://dotabod.com/gift-success',
         description: 'Your gift has been sent successfully.',

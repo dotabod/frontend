@@ -1,6 +1,6 @@
 import { ArrowUpRight, Sparkles } from 'lucide-react'
 import type { GetServerSideProps } from 'next'
-import Head from 'next/head'
+import Image from 'next/image'
 import Link from 'next/link'
 
 import { Container } from '@/components/container'
@@ -46,7 +46,7 @@ const CompletionMeter = ({
         <span className='font-medium text-gray-200'>
           {collected} of {roster} heroes collected
         </span>
-        <span className='text-gray-500'>{pct}%</span>
+        <span className='text-gray-400'>{pct}%</span>
       </div>
       <div className='mt-2 h-1.5 w-full overflow-hidden rounded-full bg-gray-800'>
         <div
@@ -72,7 +72,7 @@ const GhostSlot = () => (
 const EmptyBinder = ({ displayName }: { displayName: string }) => (
   <div className='py-6 sm:py-12'>
     <div className='mx-auto max-w-xl text-center'>
-      <h2 className='text-xl font-semibold text-white sm:text-2xl'>This binder is empty</h2>
+      <h2 className='text-xl font-semibold text-white sm:text-2xl'>No hero sets yet</h2>
       <p className='mx-auto mt-3 max-w-md text-sm leading-6 text-gray-400'>
         When {displayName} picks a hero on stream, its equipped set gets pulled into the collection.
         Anyone in chat can also type{' '}
@@ -109,28 +109,26 @@ const SetPage = ({ username, displayName, image, rosterSize, cards, tally }: Set
     : `${displayName}'s hero cosmetic collection on Dotabod.`
 
   return (
-    <>
-      <Head>
-        <title>{pageTitle}</title>
-        <meta name='description' content={pageDescription} />
-        <meta property='og:title' content={pageTitle} />
-        <meta property='og:description' content={pageDescription} />
-        <link rel='canonical' href={`https://dotabod.com/${username}/set`} />
-        <meta name='robots' content='noindex, follow' />
-      </Head>
-      <HomepageShell
-        dontUseTitle
-        ogImage={{ subtitle: pageDescription, title: `${displayName}'s collection` }}
-      >
-        <header className='relative overflow-hidden border-b border-gray-800 bg-gray-950'>
-          <div
-            aria-hidden
-            className='absolute inset-0'
-            style={{
-              background: `radial-gradient(70% 110% at 80% 0%, ${hexA(topAccent, 0.18)}, transparent 60%)`,
-            }}
-          />
-          <Container className='relative py-10 sm:py-14'>
+    <HomepageShell
+      streamerPage
+      seo={{
+        canonicalUrl: `https://dotabod.com/${username}/set`,
+        description: pageDescription,
+        noindex: true,
+        title: pageTitle,
+      }}
+    >
+      <ProfileSectionNav current='collection' username={username} />
+      <header className='relative overflow-hidden border-b border-white/10 bg-[#101321]'>
+        <div
+          aria-hidden
+          className='absolute inset-0'
+          style={{
+            background: `radial-gradient(70% 110% at 80% 0%, ${hexA(topAccent, 0.18)}, transparent 60%)`,
+          }}
+        />
+        <Container className='relative grid items-center gap-6 py-7 sm:py-10 lg:grid-cols-2'>
+          <div>
             <div className='flex items-center gap-2.5 text-sm text-gray-400'>
               <img
                 onError={(e) => {
@@ -142,7 +140,7 @@ const SetPage = ({ username, displayName, image, rosterSize, cards, tally }: Set
                 height={28}
                 className='h-7 w-7 rounded-full ring-1 ring-gray-700'
               />
-              <Link href={`/${username}`} className='font-medium text-gray-200 hover:text-white'>
+              <Link href={`/${username}`} className='font-medium text-gray-200! hover:text-white!'>
                 {displayName}
               </Link>
               <span className='text-gray-700'>·</span>
@@ -157,7 +155,7 @@ const SetPage = ({ username, displayName, image, rosterSize, cards, tally }: Set
               </Link>
             </div>
 
-            <h1 className='mt-4 text-3xl font-bold tracking-tight text-white sm:text-5xl'>
+            <h1 className='mt-4 text-3xl font-semibold tracking-tight text-white sm:text-4xl'>
               Cosmetic collection
             </h1>
 
@@ -175,77 +173,74 @@ const SetPage = ({ username, displayName, image, rosterSize, cards, tally }: Set
                 )}
               </>
             )}
-          </Container>
-        </header>
-
-        <ProfileSectionNav current='collection' username={username} />
-
-        <Container className='py-10'>
-          {hasCards ? (
-            <>
-              {featured && (
-                <section className='mb-12'>
-                  <h2 className='mb-4 text-xs font-semibold tracking-widest text-gray-500 uppercase'>
-                    {featured.justPlayed ? 'Newest pull' : 'Latest hero'}
-                  </h2>
-                  <div className='grid grid-cols-1 gap-6 sm:grid-cols-[minmax(0,235px)_1fr] sm:items-end'>
-                    <HeroCard
-                      username={username}
-                      card={featured}
-                      size='lg'
-                      className='mx-auto w-full max-w-[235px] sm:mx-0'
-                    />
-                    <div className='pb-1'>
-                      <p className='text-2xl font-bold text-white'>{featured.heroName}</p>
-                      <p className='mt-1 text-sm text-gray-400'>
-                        {featured.itemCount} equipped{' '}
-                        {featured.itemCount === 1 ? 'cosmetic' : 'cosmetics'}
-                        {featured.updatedLabel && (
-                          <>
-                            {' · captured '}
-                            <time dateTime={featured.updatedIso}>{featured.updatedLabel}</time>
-                          </>
-                        )}
-                      </p>
-                      <Link
-                        href={`/${username}/set/${featured.heroId}`}
-                        className='mt-4 inline-flex items-center gap-1 text-sm font-medium text-purple-300 hover:text-purple-200'
-                      >
-                        View the full set
-                        <ArrowUpRight size={14} />
-                      </Link>
-                    </div>
-                  </div>
-                </section>
+          </div>
+          {featured && (
+            <Link
+              href={`/${username}/set/${featured.heroId}`}
+              className='group flex min-w-0 items-center gap-4 rounded-2xl border border-white/15 bg-white/5! p-3 transition-colors hover:bg-white/10! focus-visible:outline-2! focus-visible:outline-purple-400 sm:gap-6 sm:p-4'
+            >
+              {featured.heroImg !== null && (
+                <Image
+                  unoptimized
+                  width={144}
+                  height={160}
+                  src={featured.heroImg}
+                  alt=''
+                  className='h-28 w-24 shrink-0 rounded-xl object-cover sm:h-40 sm:w-36'
+                />
               )}
-
-              {rest.length > 0 && (
-                <section>
-                  <h2 className='mb-4 text-xs font-semibold tracking-widest text-gray-500 uppercase'>
-                    The collection
-                  </h2>
-                  <div className='grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5'>
-                    {rest.map((card) => (
-                      <HeroCard key={card.heroId} username={username} card={card} />
-                    ))}
-                    {ghostCount > 0 &&
-                      Array.from({ length: ghostCount }).map((_, i) => <GhostSlot key={`g${i}`} />)}
-                  </div>
-                </section>
-              )}
-
-              {remaining > 0 && (
-                <p className='mt-8 text-center text-xs text-gray-600'>
-                  {remaining} more {remaining === 1 ? 'hero' : 'heroes'} left to discover.
+              <div className='min-w-0'>
+                <p className='text-xs font-medium text-purple-200'>Latest hero set</p>
+                <h2 className='mt-1 text-xl font-semibold tracking-tight text-white sm:text-2xl'>
+                  {featured.heroName}
+                </h2>
+                <p className='mt-1 text-sm text-gray-300'>
+                  {featured.itemCount} equipped{' '}
+                  {featured.itemCount === 1 ? 'cosmetic' : 'cosmetics'}
                 </p>
-              )}
-            </>
-          ) : (
-            <EmptyBinder displayName={displayName} />
+                {featured.updatedLabel && (
+                  <time className='block text-xs text-gray-400' dateTime={featured.updatedIso}>
+                    {featured.updatedLabel}
+                  </time>
+                )}
+                <span className='mt-3 inline-flex items-center gap-1 text-sm font-medium text-purple-300 group-hover:text-purple-200'>
+                  View the full set <ArrowUpRight size={14} aria-hidden />
+                </span>
+              </div>
+            </Link>
           )}
         </Container>
-      </HomepageShell>
-    </>
+      </header>
+
+      <Container className='py-7 sm:py-9'>
+        {hasCards ? (
+          <>
+            {rest.length > 0 && (
+              <section>
+                <h2 className='mb-4 text-xl font-semibold tracking-tight text-gray-100'>
+                  Hero sets
+                </h2>
+                <div className='grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4 xl:grid-cols-5'>
+                  {rest.map((card) => (
+                    <HeroCard key={card.heroId} username={username} card={card} />
+                  ))}
+                  {ghostCount > 0 &&
+                    Array.from({ length: ghostCount }).map((_, i) => <GhostSlot key={`g${i}`} />)}
+                </div>
+              </section>
+            )}
+
+            {remaining > 0 && (
+              <p className='mt-8 text-center text-xs text-gray-400'>
+                {remaining} more {remaining === 1 ? 'hero' : 'heroes'} left to discover.
+              </p>
+            )}
+          </>
+        ) : (
+          <EmptyBinder displayName={displayName} />
+        )}
+      </Container>
+    </HomepageShell>
   )
 }
 

@@ -1,6 +1,8 @@
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 
+import matter from 'gray-matter'
+
 const repositoryRoot = path.resolve(import.meta.dirname, '..')
 const postsDirectory = path.join(repositoryRoot, 'src/pages/blog')
 const outputPath = path.join(repositoryRoot, 'src/generated/blog-posts.json')
@@ -17,3 +19,30 @@ const posts = await Promise.all(
 
 await mkdir(path.dirname(outputPath), { recursive: true })
 await writeFile(outputPath, `${JSON.stringify(posts, null, 2)}\n`)
+
+// Profiles are discovered through the streamer directory, without enumerating accounts.
+const routes = [
+  '/',
+  '/streamers',
+  '/gift',
+  '/whats-new',
+  '/contact',
+  '/privacy-policy',
+  '/terms-of-service',
+  '/cookies',
+  '/blog',
+]
+
+for (const { source, slug } of posts) {
+  const draft = Boolean(matter(source).data.draft)
+  if (!draft) {
+    routes.push(`/blog/${encodeURIComponent(slug)}`)
+  }
+}
+
+const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${routes.map((route) => `  <url><loc>https://dotabod.com${route}</loc></url>`).join('\n')}
+</urlset>
+`
+await writeFile(path.join(repositoryRoot, 'public/sitemap.xml'), sitemap)

@@ -39,7 +39,7 @@ export const StreamerCard: FC<{ streamer: StreamerSummary }> = ({ streamer }) =>
   const label = displayName ?? name
 
   return (
-    <div className='group relative flex flex-col rounded-lg border border-transparent bg-gray-900 p-4 shadow-lg transition-colors duration-200 hover:border-gray-600 motion-safe:hover:shadow-gray-500/10'>
+    <div className='group relative flex flex-col rounded-2xl border border-white/10 bg-[#151927] p-4 transition-colors focus-within:border-purple-400 hover:border-purple-400/60'>
       <div className='flex items-start gap-3'>
         <div className='flex-shrink-0'>
           <img
@@ -73,12 +73,12 @@ export const StreamerCard: FC<{ streamer: StreamerSummary }> = ({ streamer }) =>
           </div>
           <p className='truncate text-xs text-gray-400'>@{name}</p>
           {!isLive && lastMatchLabel && (
-            <p className='truncate text-xs text-gray-500'>Last played {lastMatchLabel}</p>
+            <p className='truncate text-xs text-gray-400'>Last played {lastMatchLabel}</p>
           )}
         </div>
       </div>
 
-      <div className='mt-4 flex flex-wrap items-center justify-between gap-3'>
+      <div className='mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-3'>
         <div className='flex min-h-8 min-w-0 items-center gap-2'>
           {medal?.image ? (
             <Badge
@@ -99,7 +99,7 @@ export const StreamerCard: FC<{ streamer: StreamerSummary }> = ({ streamer }) =>
           href={`https://twitch.tv/${name}`}
           target='_blank'
           rel='noopener noreferrer'
-          className='relative z-10 flex min-h-11 flex-shrink-0 items-center rounded-md bg-purple-800 px-4 text-sm font-medium text-gray-100 transition-colors duration-200 hover:bg-purple-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-400 sm:min-h-0 sm:px-3 sm:py-1.5 sm:text-xs'
+          className='relative z-10 flex min-h-11 flex-shrink-0 items-center rounded-md bg-purple-400/15 px-4 text-sm font-medium text-purple-200! transition-colors duration-200 hover:bg-purple-400/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-400 sm:min-h-0 sm:px-3 sm:py-1.5 sm:text-xs'
         >
           Watch
         </a>

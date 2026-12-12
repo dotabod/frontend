@@ -80,10 +80,6 @@ BlogPost.getLayout = function getLayout(page: ReactElement) {
 
   return (
     <HomepageShell
-      ogImage={{
-        subtitle: meta.description,
-        title: meta.title,
-      }}
       seo={{
         canonicalUrl,
         description: meta.description,

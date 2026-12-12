@@ -1107,10 +1107,6 @@ const PrivacyPolicy: NextPageWithLayout = () => (
 PrivacyPolicy.getLayout = function getLayout(page: ReactElement) {
   return (
     <HomepageShell
-      ogImage={{
-        subtitle: 'Learn about how Dotabod collects, uses, and protects your personal information.',
-        title: 'Privacy Policy',
-      }}
       seo={{
         canonicalUrl: 'https://dotabod.com/privacy-policy',
         description:

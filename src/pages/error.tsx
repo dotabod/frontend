@@ -75,13 +75,9 @@ const AuthErrorPage: NextPageWithLayout = () => {
 AuthErrorPage.getLayout = function getLayout(page: ReactElement) {
   return (
     <HomepageShell
-      ogImage={{
-        subtitle: 'An error occurred while processing your request.',
-        title: 'Error',
-      }}
       seo={{
-        canonicalUrl: 'https://dotabod.com/error',
         description: 'An error occurred while processing your request.',
+        noindex: true,
         title: 'Error | Dotabod',
       }}
     >

@@ -170,15 +170,10 @@ const Login: NextPageWithLayout = () => {
 Login.getLayout = function getLayout(page: ReactElement) {
   return (
     <HomepageShell
-      ogImage={{
-        subtitle:
-          'Sign in to your Dotabod account to access your dashboard and manage your Dota 2 streaming tools.',
-        title: 'Sign In',
-      }}
       seo={{
-        canonicalUrl: 'https://dotabod.com/login',
         description:
           'Sign in to your Dotabod account to access your dashboard and manage your Dota 2 streaming tools.',
+        noindex: true,
         title: 'Sign In | Dotabod',
       }}
     >

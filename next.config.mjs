@@ -160,6 +160,13 @@ const nextConfig = {
   },
 }
 
+// oxlint-disable-next-line require-await -- Next requires a Promise for static header rules.
+nextConfig.headers = async () =>
+  ['/dashboard/:path*', '/overlay/:path*', '/api/:path*'].map((source) => ({
+    headers: [{ key: 'X-Robots-Tag', value: 'noindex' }],
+    source,
+  }))
+
 export default withSentryConfig(nextConfig, {
   // Annotate React components in breadcrumbs and session replay.
   // Turbopack equivalent of webpack.reactComponentAnnotation (Sentry >= 10.43.0).
