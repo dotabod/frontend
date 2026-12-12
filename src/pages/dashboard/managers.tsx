@@ -107,9 +107,9 @@ const ModeratorsPage = () => {
   return (
     <>
       <Head>
-        <title>Dotabod | Managers</title>
+        <title>Dotabod | Team access</title>
       </Head>
-      <Header title='Managers' />
+      <Header title='Team access' />
 
       {/* Show the mod card for mods who haven't selected a streamer yet */}
       {!session?.data?.user?.isImpersonating && (
@@ -117,14 +117,11 @@ const ModeratorsPage = () => {
           <Card
             title={
               <div className='flex items-center gap-2'>
-                Manage a streamer <Tag color='green'>For Mods</Tag>
+                Manage another channel <Tag>Moderator</Tag>
               </div>
             }
           >
-            <p>
-              Select a streamer to manage. Only streamers with an active Dotabod subscription can be
-              managed.
-            </p>
+            <p>Choose a streamer who has granted you access and has an active subscription.</p>
             <ModeratedChannels />
           </Card>
         </ErrorBoundary>
@@ -134,7 +131,7 @@ const ModeratorsPage = () => {
       {!session?.data?.user?.isImpersonating && (
         <ErrorBoundary>
           <Card
-            title={<div className='flex items-center gap-2'>Approve managers</div>}
+            title={<div className='flex items-center gap-2'>Channel managers</div>}
             feature='managers'
           >
             <div className='subtitle'>
@@ -151,6 +148,7 @@ const ModeratorsPage = () => {
                 loading={loadingModList || loadingApprovedMods}
                 mode='multiple'
                 style={{ width: '100%' }}
+                aria-label='Channel managers'
                 placeholder='Select moderators'
                 value={selectedModerators}
                 defaultValue={

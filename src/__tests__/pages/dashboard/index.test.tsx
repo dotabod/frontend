@@ -1,5 +1,5 @@
 // @ts-nocheck
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { useSession } from 'next-auth/react'
 import { useRouter } from 'next/router'
 import useSWR from 'swr'
@@ -10,6 +10,7 @@ import {
   createMockSession,
   createMockSWR,
 } from '@/__tests__/utils/mock-factories'
+import { SETUP_SIGNAL_KEYS } from '@/lib/setup-signal-keys'
 import SetupPage from '@/pages/dashboard/index'
 
 // Mock the dependencies
@@ -110,37 +111,6 @@ vi.mock('@/components/Dashboard/obs-overlay', () => ({
   default: () => <div data-testid='obs-overlay'>OBS Overlay</div>,
 }))
 
-vi.mock('@/components/Dashboard/header', () => ({
-  default: () => <div data-testid='dashboard-header'>Dashboard Header</div>,
-}))
-
-// Mock App from antd
-vi.mock('antd', () => ({
-  Alert: ({ children }) => <div>{children}</div>,
-  App: {
-    useApp: () => ({
-      message: {
-        error: vi.fn(),
-        success: vi.fn(),
-      },
-      notification: {
-        error: vi.fn(),
-        success: vi.fn(),
-      },
-    }),
-  },
-  Button: ({ children }) => <button type='button'>{children}</button>,
-  Collapse: ({ children }) => <div>{children}</div>,
-  Progress: () => <div>Progress</div>,
-  Steps: ({ children }) => <div>{children}</div>,
-  Tag: ({ children, ...props }) => <span {...props}>{children}</span>,
-  Typography: {
-    Paragraph: ({ children }) => <p>{children}</p>,
-    Text: ({ children }) => <span>{children}</span>,
-    Title: ({ children }) => <h1>{children}</h1>,
-  },
-}))
-
 // Mock canvas-confetti
 vi.mock('canvas-confetti', () => ({
   default: vi.fn(),
@@ -183,7 +153,35 @@ describe('Dashboard Index Page', () => {
 
   it('renders the dashboard page', () => {
     render(<SetupPage />)
-    expect(screen.getByTestId('dashboard-header')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Stream setup' })).toBeInTheDocument()
     expect(screen.getByTestId('chat-bot')).toBeInTheDocument()
+  })
+
+  it('keeps verification independent of the selected step', () => {
+    vi.mocked(useRouter).mockReturnValue(createMockRouter({ query: { step: '3' } }))
+    vi.mocked(useSWR).mockReturnValue({
+      ...createMockSWR(),
+      data: { settings: [{ key: SETUP_SIGNAL_KEYS.gsi }] },
+    })
+    render(<SetupPage />)
+    expect(screen.getByRole('status')).toHaveTextContent('1 of 4 verified')
+    expect(screen.getByRole('button', { name: /Verified Dota 2/u })).not.toHaveAttribute(
+      'aria-current',
+    )
+    expect(screen.getByRole('button', { current: 'step' })).toHaveAccessibleName(/OBS/u)
+    expect(screen.getByTestId('obs-overlay')).toBeInTheDocument()
+  })
+
+  it('moves focus to the next step and preserves other query parameters', () => {
+    const router = createMockRouter({ query: { type: 'manual' } })
+    vi.mocked(useRouter).mockReturnValue(router)
+    render(<SetupPage />)
+    fireEvent.click(screen.getByRole('button', { name: 'Next: Dota 2' }))
+    expect(screen.getByRole('button', { name: /^Dota 2/u })).toHaveFocus()
+    expect(router.replace).toHaveBeenCalledWith(
+      { pathname: '/dashboard', query: { step: 2, type: 'manual' } },
+      undefined,
+      { shallow: true },
+    )
   })
 })

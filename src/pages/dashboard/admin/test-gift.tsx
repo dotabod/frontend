@@ -1,15 +1,4 @@
-import {
-  Alert,
-  Button,
-  Card,
-  Input,
-  InputNumber,
-  Layout,
-  message,
-  Select,
-  Space,
-  Typography,
-} from 'antd'
+import { Alert, Button, Card, Input, InputNumber, message, Select, Space, Typography } from 'antd'
 import { useSession } from 'next-auth/react'
 import Head from 'next/head'
 import type React from 'react'
@@ -17,13 +6,13 @@ import { useEffect, useState } from 'react'
 import useSWR from 'swr'
 
 import DashboardShell from '@/components/Dashboard/dashboard-shell'
+import Header from '@/components/Dashboard/header'
 import { fetcher } from '@/lib/fetcher'
 import { SETTINGS_SWR_OPTIONS } from '@/lib/hooks/use-update-setting'
 import { requireDashboardAccess } from '@/lib/server/dashboard-access'
 import type { NextPageWithLayout } from '@/pages/_app'
 
-const { Content } = Layout
-const { Title, Text, Paragraph } = Typography
+const { Text, Paragraph } = Typography
 const { Option } = Select
 
 const TestGiftPage: NextPageWithLayout = () => {
@@ -117,91 +106,82 @@ const TestGiftPage: NextPageWithLayout = () => {
 
   const subscriptionStatus = getSubscriptionStatusMessage()
 
-  let cardContent: React.ReactNode
-  if (status === 'loading') {
-    cardContent = <Paragraph>Loading...</Paragraph>
-  } else if (status === 'unauthenticated') {
-    cardContent = <Paragraph>You must be logged in to use this page.</Paragraph>
-  } else {
-    cardContent = (
-      <Space direction='vertical' style={{ width: '100%' }}>
-        <Paragraph>
-          This page allows you to create a test gift notification for development purposes. The
-          notification will appear in your dashboard.
-        </Paragraph>
-
-        {subscriptionStatus && (
-          <Alert
-            type={subscriptionStatus.type as 'info' | 'warning'}
-            message={subscriptionStatus.message}
-            style={{ marginBottom: 16 }}
-          />
-        )}
-
-        <div className='mb-4 flex flex-wrap items-center gap-2'>
-          <Text strong>Gift Type:</Text>
-          <Select
-            className='w-full max-w-[200px]'
-            value={giftType}
-            onChange={(value) => {
-              setGiftType(value)
-            }}
-          >
-            <Option value='monthly'>Monthly</Option>
-            <Option value='annual'>Annual</Option>
-            <Option value='lifetime'>Lifetime</Option>
-          </Select>
-        </div>
-
-        {giftType !== 'lifetime' && (
-          <div className='mb-4 flex flex-wrap items-center gap-2'>
-            <Text strong>Quantity:</Text>
-            <InputNumber
-              style={{ width: 100 }}
-              min={1}
-              max={100}
-              value={giftQuantity}
-              onChange={(value) => {
-                setGiftQuantity(Number(value) || 1)
-              }}
-            />
-            <Text>{giftType === 'monthly' ? 'months' : 'years'}</Text>
-          </div>
-        )}
-
-        <div style={{ marginBottom: 16 }}>
-          <Text strong>Gift Message:</Text>
-          <Input.TextArea
-            rows={3}
-            value={giftMessage}
-            onChange={(e) => {
-              setGiftMessage(e.target.value)
-            }}
-            style={{ marginTop: 8 }}
-          />
-        </div>
-
-        <Button type='primary' onClick={createTestNotification} loading={loading}>
-          Create Test Notification
-        </Button>
-      </Space>
-    )
-  }
-
   return (
     <>
       {contextHolder}
       <Head>
         <title>Test Gift Notification | Dotabod</title>
       </Head>
-      <Layout>
-        <Content className='mx-auto w-full max-w-3xl'>
-          <Card>
-            <Title level={2}>Test Gift Notification</Title>
-            {cardContent}
-          </Card>
-        </Content>
-      </Layout>
+      <Header title='Test gift notification' />
+      <Card className='max-w-2xl'>
+        {status === 'loading' && <Paragraph>Loading...</Paragraph>}
+        {status === 'unauthenticated' && (
+          <Paragraph>You must be logged in to use this page.</Paragraph>
+        )}
+        {status === 'authenticated' && (
+          <Space direction='vertical' style={{ width: '100%' }}>
+            <Paragraph>Create a test notification in your dashboard.</Paragraph>
+
+            {subscriptionStatus && (
+              <Alert
+                type={subscriptionStatus.type as 'info' | 'warning'}
+                message={subscriptionStatus.message}
+                style={{ marginBottom: 16 }}
+              />
+            )}
+
+            <div style={{ marginBottom: 16 }}>
+              <Text strong>Gift Type:</Text>
+              <Select
+                aria-label='Gift type'
+                className='mt-2 w-full'
+                value={giftType}
+                onChange={(value) => {
+                  setGiftType(value)
+                }}
+              >
+                <Option value='monthly'>Monthly</Option>
+                <Option value='annual'>Annual</Option>
+                <Option value='lifetime'>Lifetime</Option>
+              </Select>
+            </div>
+
+            {giftType !== 'lifetime' && (
+              <div style={{ marginBottom: 16 }}>
+                <Text strong>Quantity:</Text>
+                <InputNumber
+                  aria-label='Quantity'
+                  style={{ marginLeft: 8, width: 100 }}
+                  min={1}
+                  max={100}
+                  value={giftQuantity}
+                  onChange={(value) => {
+                    setGiftQuantity(Number(value) || 1)
+                  }}
+                />
+                <Text style={{ marginLeft: 8 }}>{giftType === 'monthly' ? 'months' : 'years'}</Text>
+              </div>
+            )}
+
+            <div style={{ marginBottom: 16 }}>
+              <Text strong>Gift Message:</Text>
+              <Input.TextArea
+                aria-label='Gift message'
+                rows={3}
+                value={giftMessage}
+                onChange={(e) => {
+                  setGiftMessage(e.target.value)
+                }}
+                style={{ marginTop: 8 }}
+              />
+            </div>
+
+            <Button type='primary' onClick={createTestNotification} loading={loading}>
+              Create Test Notification
+            </Button>
+          </Space>
+        )}
+      </Card>
     </>
   )
 }

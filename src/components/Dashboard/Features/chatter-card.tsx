@@ -356,30 +356,31 @@ const ChatterCard = () => {
     <>
       <Card>
         <div className='title'>
-          <h3>Everything</h3>
+          <h3>Match announcements</h3>
         </div>
 
         <div className='flex items-center space-x-4'>
-          <TierSwitch settingKey={Settings.chatter} label='Turn off every chatter' />
+          <TierSwitch settingKey={Settings.chatter} label='Post match updates in Twitch chat' />
         </div>
       </Card>
 
       <div
         className={clsx(
-          !isEnabled && 'opacity-40 transition-all',
-          'grid grid-cols-1 gap-6 md:grid-cols-1 lg:grid-cols-2',
+          !isEnabled && 'opacity-70',
+          'mt-4 grid grid-cols-1 items-start gap-4 @4xl:grid-cols-2',
         )}
       >
         <DotabodChatter />
         {(Object.keys(groupedChatterInfo || {}) || []).map((categoryName) => (
           <Card key={categoryName} title={categoryName}>
-            <div className='ms-4 flex flex-col space-y-3'>
+            <div className='divide-y divide-gray-800 [&>div]:py-3'>
               {(groupedChatterInfo[categoryName] || []).map((value: GroupedChatterItem) => (
                 <div key={value.id}>
                   <Tooltip title={value?.tooltip} placement='left'>
-                    <div className='flex items-center space-x-3'>
+                    <div className='flex items-start gap-3 [overflow-wrap:anywhere]'>
                       <TierSwitch
                         settingKey={`chatters.${value.id}` as ChatterSettingKeys}
+                        accessibleName={value.tooltip || value.id}
                         disabled={!isEnabled}
                         checked={dbChatters[value.id]?.enabled}
                         onChange={(checked) => {

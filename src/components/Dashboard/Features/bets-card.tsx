@@ -33,7 +33,11 @@ const BetsCard = () => {
     <Card title='Twitch predictions' feature='bets'>
       <div>Viewers use Twitch channel points to predict whether you win or lose.</div>
       <div className='mt-5 flex items-center space-x-2'>
-        <TierSwitch hideTierBadge settingKey={Settings.bets} label='Enable auto gamba' />
+        <TierSwitch
+          hideTierBadge
+          settingKey={Settings.bets}
+          label='Start predictions automatically'
+        />
       </div>
 
       <div className={clsx(!isEnabled && 'opacity-40', 'mt-5')}>

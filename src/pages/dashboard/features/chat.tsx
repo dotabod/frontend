@@ -15,9 +15,12 @@ const FeaturesPage: NextPageWithLayout = () => (
       <title>Dotabod | Chat features</title>
     </Head>
 
-    <Header title='Chatter' />
+    <Header
+      title='Chat features'
+      subtitle='Choose which match events Dotabod announces in Twitch chat.'
+    />
 
-    <div id='new-features' className='mb-6'>
+    <div id='new-features'>
       <ErrorBoundary>
         <NewFeatureChatToggles />
       </ErrorBoundary>

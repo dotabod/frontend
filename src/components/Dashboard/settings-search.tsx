@@ -460,7 +460,8 @@ export const SettingsSearch = () => {
             setIsOpen(true)
           }}
           onKeyDown={handleInputKeyDown}
-          placeholder='Search or jump to… (⌘K)'
+          aria-label='Search settings'
+          placeholder='Search'
           size='large'
           style={{
             backgroundColor: '#1f2937',

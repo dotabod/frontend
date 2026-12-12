@@ -56,21 +56,6 @@ export const DisableToggle = () => {
   const { data: isDotabodDisabled } = useUpdateSetting(Settings.commandDisable)
 
   useEffect(() => {
-    if (isLive) {
-      notification.destroy('stream-offline')
-    } else {
-      notification.open({
-        description: 'Dotabod and Steam connection require your stream to be live.',
-        duration: 0,
-        key: 'stream-offline',
-        message: 'Your stream is offline',
-        placement: 'bottomLeft',
-        type: 'warning',
-      })
-    }
-  }, [isLive, notification])
-
-  useEffect(() => {
     if (isDotabodDisabled) {
       // Show enhanced notification with disable reason if available
       const disableReason = data?.disableReason
@@ -166,5 +151,12 @@ export const DisableToggle = () => {
     }
   }, [data?.banned, notification, user?.name])
 
-  return <Toggle />
+  return (
+    <div className='space-y-2'>
+      <Toggle />
+      {isLive === false && (
+        <p className='text-xs leading-5 text-gray-400'>Stream offline. Go live to connect Steam.</p>
+      )}
+    </div>
+  )
 }

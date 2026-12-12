@@ -1,12 +1,17 @@
 import DashboardShell from '@/components/Dashboard/dashboard-shell'
+import Header from '@/components/Dashboard/header'
 import ModeratedChannels from '@/components/Dashboard/moderated-channels'
 import { requireDashboardAccess } from '@/lib/server/dashboard-access'
 import { Card } from '@/ui/card'
 
 const ManageChannel = () => (
-  <Card title='Manage Channel'>
-    <ModeratedChannels />
-  </Card>
+  <>
+    {' '}
+    <Header title='Manage channel' subtitle='Select the channel you want to manage.' />{' '}
+    <Card className='max-w-2xl'>
+      <ModeratedChannels />
+    </Card>
+  </>
 )
 
 ManageChannel.getLayout = function getLayout(page: React.ReactElement) {

@@ -10,6 +10,7 @@ import { TierBadge } from './tier-badge'
 interface TierSwitchProps {
   settingKey: SettingKeys | ChatterSettingKeys
   label?: React.ReactNode
+  accessibleName?: string
   className?: string
   disabled?: boolean
   checked?: boolean
@@ -20,6 +21,7 @@ interface TierSwitchProps {
 export const TierSwitch = ({
   settingKey,
   label,
+  accessibleName,
   className,
   disabled: externalDisabled,
   checked: externalChecked,
@@ -40,6 +42,7 @@ export const TierSwitch = ({
     <div className={`flex items-center gap-2 ${className ?? ''}`}>
       <div className='flex flex-nowrap items-center gap-2'>
         <Switch
+          aria-label={accessibleName}
           aria-labelledby={label ? labelId : undefined}
           checked={isChecked}
           onChange={handleChange}

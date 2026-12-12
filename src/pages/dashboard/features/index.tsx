@@ -17,12 +17,15 @@ import type { NextPageWithLayout } from '@/pages/_app'
 const FeaturesPage: NextPageWithLayout = () => (
   <>
     <Head>
-      <title>Dotabod | Main features</title>
+      <title>Dotabod | Overview</title>
     </Head>
 
-    <Header title='Main features' />
+    <Header
+      title='Overview'
+      subtitle='Set your bot language, stream delay, predictions, and MMR tracking.'
+    />
 
-    <div className='grid grid-cols-1 gap-6 md:grid-cols-1 lg:grid-cols-2'>
+    <div className='grid grid-cols-1 gap-4 @4xl:grid-cols-2 [&>div]:min-w-0 [&>div>.dotabod-card]:h-full'>
       <div id='language'>
         <ErrorBoundary>
           <LanguageCard />
@@ -53,10 +56,8 @@ const FeaturesPage: NextPageWithLayout = () => (
           <NewFeaturesCard />
         </ErrorBoundary>
       </div>
-      <ErrorBoundary>
-        <IdeaCard />
-      </ErrorBoundary>
     </div>
+    <IdeaCard />
   </>
 )
 

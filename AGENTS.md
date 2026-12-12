@@ -25,9 +25,9 @@ This repository contains the Dotabod website, dashboard, and OBS overlay. It is 
 
 Install dependencies only when package or lockfile inputs changed, or when the installed environment is missing or inconsistent.
 
-## Production host
+## Verification environment
 
-This checkout shares a host with production services. Don't run `pnpm dev` or the frontend verification harness here.
+Run tests, builds, and browser checks locally with isolated fixtures and local services.
 
 For pre-merge verification, push a feature branch, dispatch `ci.yml` for that branch, and wait for a successful conclusion. Do not merge or push the change to `master` until remote CI passes.
 

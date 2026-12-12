@@ -3,6 +3,7 @@ import { CopyButton } from '@mantine/core'
 import { Button, Drawer, Layout, Menu, theme } from 'antd'
 import type { MenuProps } from 'antd'
 import { clsx } from 'clsx'
+import { Check, Copy } from 'lucide-react'
 import { useSession } from 'next-auth/react'
 import Head from 'next/head'
 import Link from 'next/link'
@@ -115,14 +116,14 @@ const DashboardShell = ({ children, seo }: { children: React.ReactElement; seo?:
   // <Link>, and relying on Menu.onClick bubbling to close it is unreliable on touch —
   // closing on the route change itself guarantees the new page isn't left hidden behind it.
   useEffect(() => {
-    const { pathname } = router
-    const { key, parentKey } = findBestMatchingMenuItem(pathname)
+    const [path] = router.asPath.split(/[?#]/u)
+    const { key, parentKey } = findBestMatchingMenuItem(path || router.pathname)
 
     setCurrent(key)
     setDrawerOpen(false)
 
-    if (parentKey && !adminOpenKeys.includes(parentKey)) {
-      setAdminOpenKeys((prev) => [...prev, parentKey])
+    if (parentKey) {
+      setAdminOpenKeys((prev) => (prev.includes(parentKey) ? prev : [...prev, parentKey]))
     }
   }, [router.pathname, router.asPath])
 
@@ -231,24 +232,26 @@ const DashboardShell = ({ children, seo }: { children: React.ReactElement; seo?:
     const menuStyle = { background: colorBgLayout, borderInlineEnd: 'none' as const }
 
     return (
-      <nav aria-label='Dashboard' className='flex h-full min-h-0 flex-col overflow-hidden'>
-        <div className='shrink-0'>
-          <div className='m-auto mb-4 flex h-12 w-full justify-center gap-2 px-4 pt-4'>
-            <Link href='/'>
-              <DarkLogo className='h-full w-auto' />
+      <nav
+        aria-label='Dashboard'
+        className='dashboard-nav flex h-full min-h-0 flex-col overflow-hidden'
+      >
+        <div className='shrink-0 border-b border-gray-800 px-5 py-4'>
+          <div className='mb-3 flex h-8 items-center'>
+            <Link href='/' aria-label='Dotabod home'>
+              <DarkLogo className='h-7 w-auto' />
             </Link>
           </div>
 
-          <SubscriptionBadge collapsed={false} />
-
-          <div className='flex justify-center py-2'>
+          <div className='flex flex-col items-start gap-3'>
+            <SubscriptionBadge collapsed={false} />
             <DisableToggle />
           </div>
         </div>
 
         <div
           data-testid='dashboard-primary-navigation'
-          className='min-h-0 flex-1 overflow-y-auto overscroll-contain'
+          className='min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 py-3'
         >
           <Menu
             onClick={onMenuClick}
@@ -262,7 +265,7 @@ const DashboardShell = ({ children, seo }: { children: React.ReactElement; seo?:
         {(utilityItems.length > 0 || adminItems.length > 0) && (
           <div
             data-testid='dashboard-utility-navigation'
-            className='shrink-0 border-t border-gray-700 pt-2 pb-[env(safe-area-inset-bottom)]'
+            className='max-h-[42%] shrink-0 overflow-y-auto border-t border-gray-800 px-2 pt-2 pb-[env(safe-area-inset-bottom)]'
           >
             {utilityItems.length > 0 && (
               <Menu
@@ -325,7 +328,7 @@ const DashboardShell = ({ children, seo }: { children: React.ReactElement; seo?:
               background: colorBgLayout,
             }}
             width={250}
-            className='h-dvh shrink-0 overflow-hidden border-e-transparent'
+            className='h-dvh shrink-0 overflow-hidden border-e border-gray-800'
             trigger={null}
             collapsible
             collapsed={broken}
@@ -365,7 +368,7 @@ const DashboardShell = ({ children, seo }: { children: React.ReactElement; seo?:
               <Banner whatsNewPath='/dashboard/whats-new' />
             </div>
 
-            <Header className='flex h-auto! shrink-0 items-center justify-between gap-3 bg-gray-900! p-4! leading-normal! md:gap-4 md:p-8!'>
+            <Header className='dashboard-toolbar flex h-auto! shrink-0 items-center justify-between gap-1 border-b border-gray-800 bg-gray-900! px-2! py-2! leading-normal! sm:gap-3 sm:px-4! md:gap-4 md:px-8!'>
               <div className='flex min-w-0 flex-1 items-center gap-2 md:gap-3'>
                 <Button
                   type='text'
@@ -381,17 +384,22 @@ const DashboardShell = ({ children, seo }: { children: React.ReactElement; seo?:
                 </div>
               </div>
 
-              <div className='flex w-fit shrink-0 items-center gap-2 py-1 md:gap-3 md:py-2'>
+              <div className='flex w-fit shrink-0 items-center gap-1 py-1 md:gap-3 md:py-2'>
                 <div className='hidden md:block'>
                   <CopyButton value={copyOverlayUrl}>
                     {({ copied, copy }) => (
                       <Button
-                        type='dashed'
-                        size='small'
+                        type='default'
+                        title={copied ? 'Overlay URL copied' : 'Copy Overlay URL'}
                         className={clsx(copied && 'border-green-600! text-green-600!')}
                         onClick={copy}
                       >
-                        {copied ? 'Overlay URL copied' : 'Copy Overlay URL'}
+                        <span className='lg:hidden' aria-hidden>
+                          {copied ? <Check size={16} /> : <Copy size={16} />}
+                        </span>
+                        <span className='sr-only lg:not-sr-only'>
+                          {copied ? 'Overlay URL copied' : 'Copy Overlay URL'}
+                        </span>
                       </Button>
                     )}
                   </CopyButton>
@@ -416,12 +424,12 @@ const DashboardShell = ({ children, seo }: { children: React.ReactElement; seo?:
               data-testid='dashboard-content-scroll'
               className='min-h-0 flex-1 overflow-y-auto overscroll-contain'
             >
-              <div className='flex min-h-full flex-col'>
-                <Content className='w-full flex-1 space-y-6 bg-gray-800 p-4 transition-all md:p-8'>
+              <div className='flex min-h-full flex-col bg-[#202020]'>
+                <Content className='dashboard-main @container mx-auto w-full max-w-7xl min-w-0 flex-1 space-y-5 px-4 pt-5 pb-24 sm:px-6 sm:pt-6 lg:px-8 lg:pt-8'>
                   <PastDueNotice pathname={router.pathname} subscription={subscription} />
                   {children}
                 </Content>
-                <footer className='shrink-0 border-t border-gray-700 bg-gray-900 px-4 pt-4 pb-[max(0.25rem,env(safe-area-inset-bottom))] text-center text-xs text-gray-400'>
+                <footer className='shrink-0 border-t border-gray-700 bg-gray-900 px-6 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-center text-xs text-gray-400'>
                   <p>
                     Dota 2 and the Dota 2 logo are registered trademarks of Valve Corporation. This
                     site is not affiliated with Valve Corporation.

@@ -16,7 +16,10 @@ const FeaturesPage: NextPageWithLayout = () => (
       <title>Dotabod | Advanced features</title>
     </Head>
 
-    <Header title='Advanced features' />
+    <Header
+      title='Advanced'
+      subtitle='Configure match detection, OBS scene switching, and automatic commands.'
+    />
 
     <ErrorBoundary>
       <ClippingCard />

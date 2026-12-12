@@ -48,6 +48,7 @@ type NotablePlayerFormValues = z.infer<typeof notablePlayerSchema>
 const NotablePlayersPage: NextPageWithLayout = () => {
   const { data: session } = useSession()
   const [isLoading, setIsLoading] = useState(true)
+  const [loadFailed, setLoadFailed] = useState(false)
   const [notablePlayers, setNotablePlayers] = useState<NotablePlayer[]>([])
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [isEditMode, setIsEditMode] = useState(false)
@@ -63,6 +64,7 @@ const NotablePlayersPage: NextPageWithLayout = () => {
 
   const fetchNotablePlayers = async () => {
     try {
+      setLoadFailed(false)
       setIsLoading(true)
       const response = await fetch('/api/notable-players')
       if (!response.ok) {
@@ -73,7 +75,7 @@ const NotablePlayersPage: NextPageWithLayout = () => {
       setNotablePlayers(data)
     } catch (error) {
       console.error('Error fetching notable players:', error)
-      messageApi.error('Failed to load notable players')
+      setLoadFailed(true)
     } finally {
       setIsLoading(false)
     }
@@ -255,34 +257,69 @@ const NotablePlayersPage: NextPageWithLayout = () => {
     <>
       {contextHolder}
       <Head>
-        <title>Dotabod | Notable Players Management</title>
+        <title>Dotabod | Notable players</title>
       </Head>
 
       <Header
-        title='Notable Players Management'
-        subtitle='Manage the notable players that appear on your stream overlay and in chat when responding to the !np command.'
+        title='Notable players'
+        subtitle='Choose who appears on your overlay and in replies to !np.'
       />
 
-      <p className='mb-6'>{CommandDetail.commandNP.response(null, false)}</p>
+      <details className='text-sm'>
+        <summary className='w-fit cursor-pointer text-purple-300'>
+          Preview the !np chat reply
+        </summary>
+        <div className='mt-3'>{CommandDetail.commandNP.response(null, false)}</div>
+      </details>
 
       <ErrorBoundary>
-        <Card title='Your Notable Players' className='mb-6'>
-          <div className='mb-6 flex items-center justify-between'>
-            <Button
-              type='primary'
-              icon={<Plus className='h-4 w-4' />}
-              onClick={handleOpenAddModal}
-              loading={isLoading}
-            >
-              Add Player
-            </Button>
+        <Card>
+          <div className='mb-4 flex flex-wrap items-center justify-between gap-3'>
+            <h2 className='text-base font-semibold text-gray-100'>Player list</h2>
+            {notablePlayers.length > 0 && (
+              <Button
+                type='primary'
+                icon={<Plus className='h-4 w-4' />}
+                onClick={handleOpenAddModal}
+                loading={isLoading}
+              >
+                Add player
+              </Button>
+            )}
           </div>
 
-          {isLoading && notablePlayers.length === 0 ? (
+          {loadFailed && (
+            <div
+              role='alert'
+              className='flex flex-wrap items-center justify-between gap-3 text-gray-300'
+            >
+              Couldn’t load the player list.
+              <Button
+                onClick={() => {
+                  void fetchNotablePlayers()
+                }}
+              >
+                Try again
+              </Button>
+            </div>
+          )}
+          {isLoading && notablePlayers.length === 0 && (
             <div className='flex items-center justify-center py-12'>
               <Spin size='large' />
             </div>
-          ) : (
+          )}
+          {!isLoading && !loadFailed && notablePlayers.length === 0 && (
+            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description='No players added yet'>
+              <Button
+                type='primary'
+                onClick={handleOpenAddModal}
+                icon={<Plus className='h-4 w-4' />}
+              >
+                Add your first player
+              </Button>
+            </Empty>
+          )}
+          {notablePlayers.length > 0 && (
             <Table
               columns={columns}
               dataSource={notablePlayers.map((player) => ({ ...player, key: player.id }))}
@@ -297,22 +334,6 @@ const NotablePlayersPage: NextPageWithLayout = () => {
                 showSizeChanger: true,
               }}
               bordered
-              locale={{
-                emptyText: (
-                  <Empty
-                    image={Empty.PRESENTED_IMAGE_SIMPLE}
-                    description='No notable players found'
-                  >
-                    <Button
-                      type='primary'
-                      onClick={handleOpenAddModal}
-                      icon={<Plus className='h-4 w-4' />}
-                    >
-                      Add Your First Player
-                    </Button>
-                  </Empty>
-                ),
-              }}
             />
           )}
         </Card>

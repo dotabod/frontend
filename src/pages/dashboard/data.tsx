@@ -119,11 +119,11 @@ const DataPage = () => {
       </Head>
       <Header title='Your data' />
 
-      <div className='grid grid-cols-1 gap-6 md:grid-cols-1 lg:grid-cols-2'>
-        <Card title={<span>Export your data</span>}>
+      <div className='max-w-3xl space-y-6'>
+        <Card title='Export your data'>
           <Space direction='vertical' className='w-full' size='large'>
             <Text>You&apos;ll get a JSON file with:</Text>
-            <ul className='list-disc ps-4'>
+            <ul className='grid list-disc gap-x-8 gap-y-1 ps-4 @xl:grid-cols-2'>
               <li>Account details</li>
               <li>Settings and preferences</li>
               <li>Connected Twitch account</li>
@@ -133,17 +133,18 @@ const DataPage = () => {
             </ul>
             <Button
               key='export'
+              type='primary'
               size='large'
               onClick={handleExportData}
               loading={loading === 'export'}
-              block
+              className='max-sm:w-full'
             >
               Download my data
             </Button>
           </Space>
         </Card>
 
-        <Card title={<span>Delete your account</span>}>
+        <Card title='Delete your account' className='border-red-400/30!'>
           <div className='subtitle'>
             Permanently removes everything we have about your account. You can&apos;t undo this.
           </div>
@@ -154,7 +155,7 @@ const DataPage = () => {
               size='large'
               onClick={handleDeleteAccount}
               loading={loading === 'delete'}
-              block
+              className='max-sm:w-full'
             >
               Delete my account
             </Button>
