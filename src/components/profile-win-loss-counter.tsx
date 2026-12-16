@@ -31,16 +31,16 @@ export const ProfileWinLossCounter = ({ twitchId }: { twitchId?: string | null }
       aria-live='polite'
       className='inline-flex flex-wrap items-center gap-2 tabular-nums'
     >
-      <span className='text-xs font-medium text-gray-500'>WL</span>
+      <span className='text-xs font-medium text-gray-400'>WL</span>
       {wl.records.map(({ lose, type, win }) => (
         <span key={type} className='whitespace-nowrap text-gray-200'>
           <span className='text-emerald-300'>{win || 0} W</span>{' '}
-          <span className='text-gray-600'>-</span>{' '}
+          <span className='text-gray-500'>-</span>{' '}
           <span className='text-red-300'>{lose || 0} L</span>
-          {wl.records.length > 1 && <span className='ms-1 text-xs text-gray-500'>{type}</span>}
+          {wl.records.length > 1 && <span className='ms-1 text-xs text-gray-400'>{type}</span>}
         </span>
       ))}
-      <span className='rounded-md border border-gray-700 bg-gray-900/60 px-2 py-0.5 text-xs text-gray-400'>
+      <span className='rounded-md border border-white/10 bg-[#151927] px-2 py-0.5 text-xs text-gray-300'>
         {getWindowLabel(wl.statsDays, wl.statsDaysTotal)}
       </span>
     </span>

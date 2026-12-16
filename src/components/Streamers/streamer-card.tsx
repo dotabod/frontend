@@ -6,16 +6,6 @@ import { getRankDetail, getRankImage } from '@/lib/ranks'
 import type { StreamerTier } from '@/lib/ranks'
 import { formatCount } from '@/utils/format-number'
 
-const RankLabel = ({ standing, mmr }: { standing?: number | null; mmr: number }) => {
-  if (standing) {
-    return <span className='text-sm font-medium text-gray-200'>Immortal #{standing}</span>
-  }
-  if (mmr > 0) {
-    return <span className='text-sm font-medium text-gray-200'>{formatCount(mmr)} MMR</span>
-  }
-  return <span className='text-sm text-gray-500'>Unranked</span>
-}
-
 export interface StreamerSummary {
   name: string
   displayName: string | null
@@ -31,6 +21,16 @@ export interface StreamerSummary {
 }
 
 const DEFAULT_AVATAR = '/images/hero/default.png'
+
+const RankLabel = ({ mmr, standing }: { mmr: number; standing: number | null }) => {
+  if (standing !== null && standing > 0) {
+    return <span className='text-sm font-medium text-gray-200'>Immortal #{standing}</span>
+  }
+  if (mmr > 0) {
+    return <span className='text-sm font-medium text-gray-200'>{formatCount(mmr)} MMR</span>
+  }
+  return <span className='text-sm text-gray-400'>Unranked</span>
+}
 
 export const StreamerCard: FC<{ streamer: StreamerSummary }> = ({ streamer }) => {
   const { name, displayName, image, mmr, standing, isLive, lastMatchLabel } = streamer
@@ -51,7 +51,7 @@ export const StreamerCard: FC<{ streamer: StreamerSummary }> = ({ streamer }) =>
             width={56}
             height={56}
             className={`h-14 w-14 rounded-full object-cover ring-2 ${
-              isLive ? 'ring-red-500/60' : 'ring-gray-700'
+              isLive ? 'ring-red-500/60' : 'ring-white/15'
             }`}
           />
         </div>
@@ -60,7 +60,7 @@ export const StreamerCard: FC<{ streamer: StreamerSummary }> = ({ streamer }) =>
           <div className='flex items-center gap-2'>
             <Link
               href={`/${name}`}
-              className='truncate font-medium text-gray-100! after:absolute after:inset-0 hover:text-gray-100'
+              className='truncate font-medium text-gray-100! after:absolute after:inset-0 hover:text-white!'
             >
               {label}
             </Link>
@@ -91,7 +91,7 @@ export const StreamerCard: FC<{ streamer: StreamerSummary }> = ({ streamer }) =>
             />
           ) : null}
           <div className='leading-tight'>
-            <RankLabel standing={standing} mmr={mmr} />
+            <RankLabel mmr={mmr} standing={standing} />
           </div>
         </div>
 

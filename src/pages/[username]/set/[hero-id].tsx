@@ -17,7 +17,7 @@ import {
 } from '@/components/CosmeticSet'
 import type { CosmeticItem } from '@/components/CosmeticSet'
 import HomepageShell from '@/components/Homepage/homepage-shell'
-import { ProfileSectionNav } from '@/components/profile-section-nav'
+import { ProfileIdentity, ProfileSectionNav } from '@/components/profile-section-nav'
 import prisma from '@/lib/db'
 
 interface Sibling {
@@ -28,6 +28,7 @@ interface Sibling {
 interface DetailPageProps {
   username: string
   displayName: string
+  image?: string | null
   heroId: number
   heroImage: string | null
   heroName: string
@@ -43,6 +44,7 @@ interface DetailPageProps {
 const DetailPage = ({
   username,
   displayName,
+  image = null,
   heroId,
   heroImage,
   heroName,
@@ -127,21 +129,17 @@ const DetailPage = ({
         />
         <div
           aria-hidden
-          className='absolute inset-0 bg-gradient-to-r from-gray-950 via-gray-950/65 to-transparent rtl:bg-gradient-to-l'
+          className='absolute inset-0 bg-gradient-to-r from-[#101321] via-[#101321]/75 to-transparent rtl:bg-gradient-to-l'
         />
 
         <Container className='relative py-7 sm:py-10'>
-          <div className='flex flex-wrap items-center gap-2 text-sm text-gray-400'>
-            <Link href={`/${username}`} className='font-medium text-gray-200! hover:text-white!'>
-              {displayName}
-            </Link>
-            <span className='text-gray-700'>/</span>
-            <Link href={`/${username}/set`} className='text-gray-300! hover:text-white!'>
-              Collection
-            </Link>
-            <span className='text-gray-700'>/</span>
-            <span className='text-gray-400'>{heroName}</span>
-          </div>
+          <ProfileIdentity
+            username={username}
+            displayName={displayName}
+            image={image}
+            showTwitchLink={false}
+            trail={[{ href: `/${username}/set`, label: 'Collection' }, { label: heroName }]}
+          />
 
           <h1 className='mt-4 text-3xl font-semibold tracking-tight text-white sm:text-4xl'>
             {heroName}
@@ -153,7 +151,9 @@ const DetailPage = ({
             </span>
             {summaryChips.length > 0 && (
               <>
-                <span className='text-gray-700'>·</span>
+                <span aria-hidden className='text-gray-500'>
+                  ·
+                </span>
                 {summaryChips.map((c) => (
                   <RarityChip key={c.rarity} rarity={c.rarity} count={c.count} />
                 ))}
@@ -164,12 +164,12 @@ const DetailPage = ({
       </header>
 
       {/* Binder navigation: flip to the adjacent hero in the collection. */}
-      <div className='border-b border-gray-800 bg-gray-900/40'>
-        <Container className='flex items-center justify-between gap-3 py-4 text-sm'>
+      <div className='border-b border-white/10 bg-[#101321]/70'>
+        <Container className='flex items-center justify-between gap-3 py-3.5 text-sm'>
           {prev ? (
             <Link
               href={`/${username}/set/${prev.heroId}`}
-              className='inline-flex min-w-0 items-center gap-1.5 text-gray-300! hover:text-white!'
+              className='inline-flex min-w-0 items-center gap-1.5 rounded-sm text-gray-300! transition-colors hover:text-white! focus-visible:outline-2! focus-visible:outline-offset-2 focus-visible:outline-purple-400'
             >
               <ArrowLeft size={16} className='flex-shrink-0 rtl:rotate-180' />
               <span className='truncate'>{prev.heroName}</span>
@@ -179,14 +179,14 @@ const DetailPage = ({
           )}
           <Link
             href={`/${username}/set`}
-            className='flex-shrink-0 rounded-lg bg-white/5 px-3 py-2 text-xs font-medium text-gray-300! tabular-nums hover:text-gray-300'
+            className='flex-shrink-0 rounded-lg border border-white/10 bg-[#151927] px-3 py-1.5 text-xs font-medium text-gray-300! tabular-nums transition-colors hover:border-white/20 hover:text-white! focus-visible:outline-2! focus-visible:outline-offset-2 focus-visible:outline-purple-400'
           >
             {position} of {total}
           </Link>
           {next ? (
             <Link
               href={`/${username}/set/${next.heroId}`}
-              className='inline-flex min-w-0 items-center justify-end gap-1.5 text-gray-300! hover:text-white!'
+              className='inline-flex min-w-0 items-center justify-end gap-1.5 rounded-sm text-gray-300! transition-colors hover:text-white! focus-visible:outline-2! focus-visible:outline-offset-2 focus-visible:outline-purple-400'
             >
               <span className='truncate'>{next.heroName}</span>
               <ArrowRight size={16} className='flex-shrink-0 rtl:rotate-180' />
@@ -233,10 +233,10 @@ const DetailPage = ({
           </p>
           <Link
             href={`/${username}/set`}
-            className='inline-flex items-center gap-1 text-purple-300 hover:text-purple-200'
+            className='inline-flex items-center gap-1 rounded-sm font-medium text-purple-300! transition-colors hover:text-purple-200! focus-visible:outline-2! focus-visible:outline-offset-2 focus-visible:outline-purple-400'
           >
             Back to the collection
-            <ArrowUpRight size={14} />
+            <ArrowUpRight size={14} aria-hidden />
           </Link>
         </div>
       </Container>
@@ -258,6 +258,7 @@ export const getServerSideProps: GetServerSideProps<DetailPageProps> = async ({ 
         select: { heroId: true, heroName: true, items: true, updatedAt: true },
       },
       displayName: true,
+      image: true,
       name: true,
     },
     where: { name: username },
@@ -299,6 +300,7 @@ export const getServerSideProps: GetServerSideProps<DetailPageProps> = async ({ 
       heroId: current.heroId,
       heroImage: heroImg ? `${STEAM_CDN}${heroImg}` : null,
       heroName: current.heroName,
+      image: user.image ?? null,
       items: current.items as unknown as CosmeticItem[],
       next: nextSib ? { heroId: nextSib.heroId, heroName: nextSib.heroName } : null,
       position: idx + 1,

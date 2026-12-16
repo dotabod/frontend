@@ -26,7 +26,7 @@ Preconditions:
 - The public fixture for `maxid1337` includes hero ID `2`, its item list, and at least one sibling loadout.
 
 - **Run.** Dispatch `gh workflow run verify-dotabod.yml --ref "$(git branch --show-current)"`. The adapter visits `/maxid1337/set/2` at desktop and mobile sizes.
-- **Check current state.** `nav[aria-label="Profile sections"]` exposes both profile routes and marks only `Cosmetic collection` with `aria-current="page"`.
+- **Check current state.** `nav[aria-label="Profile sections"]` exposes all four profile routes (`Overview`, `Match history`, `Cosmetic collection`, and `Gift Pro`) and marks only `Cosmetic collection` with `aria-current="page"`.
 - **Check sibling navigation.** The adapter finds at least one link whose href starts with `/maxid1337/set/` and ends in an integer hero ID. Inspect the screenshot to confirm the adjacent hero name and arrow are visible.
 - **Check collection return.** Inspect the breadcrumb `Collection`, the centered position link, and `Back to the collection`; each should resolve to `/maxid1337/set`.
 - **Inspect the loadout.** Confirm the screenshot shows the hero heading, equipped-cosmetic count, item grid, and any rarity summary or spotlight produced by the seeded loadout.

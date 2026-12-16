@@ -518,26 +518,6 @@
         "severity": "error"
       }
     },
-    "01177292bb806819512be2d4cd7dfaccd319bb7611b06ae7b81490583308dc24": {
-      "count": 1,
-      "summary": {
-        "code": "sonarjs(no-nested-conditional)",
-        "file": "src/components/CosmeticSet/item-tile.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "style={{ borderColor: accent ? hexA(accent, featured ? 0.55 : 0.3) : 'rgb(55 65 81)' }}",
-              "next": ">",
-              "previous": "}`}"
-            },
-            "span": "featured ? 0.55 : 0.3",
-            "text": ""
-          }
-        ],
-        "message": "Extract this nested ternary operation into an independent statement.",
-        "severity": "error"
-      }
-    },
     "01243c38e6c3cb23be59b1c552183c2393e9e43dd26f81f6841d1fa48925f07e": {
       "count": 1,
       "summary": {
@@ -1961,26 +1941,6 @@
         "severity": "error"
       }
     },
-    "03db94edf6a3145d1df3ce4c102e82849cb4bd9a05566c9f635f0e9ea4087fe6": {
-      "count": 1,
-      "summary": {
-        "code": "next(no-img-element)",
-        "file": "src/components/profile-match-overview.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "<img",
-              "next": "src={hero.heroImage}",
-              "previous": "{hero.heroImage ? ("
-            },
-            "span": "img",
-            "text": "Use `<Image />` from `next/image` instead."
-          }
-        ],
-        "message": "Using `<img>` could result in slower LCP and higher bandwidth.",
-        "severity": "error"
-      }
-    },
     "03e129fc1c18c780e9c1960ccb66b3cb331c0a8d8f8fa78a3e6510712739d90a": {
       "count": 1,
       "summary": {
@@ -2458,26 +2418,6 @@
           }
         ],
         "message": "Mocked modules must be dynamic imported.",
-        "severity": "error"
-      }
-    },
-    "04fe615e6d632e29df3014535b41fa14a51fe8d8d35bc4dea1fc142d0a6248a0": {
-      "count": 1,
-      "summary": {
-        "code": "typescript(strict-boolean-expressions)",
-        "file": "src/components/profile-match-overview.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "{match.heroImage ? (",
-              "next": "<img",
-              "previous": "<div className='flex min-w-0 items-center gap-3'>"
-            },
-            "span": "match.heroImage",
-            "text": ""
-          }
-        ],
-        "message": "Unexpected nullable string value in conditional. Please handle the nullish and empty string cases explicitly.",
         "severity": "error"
       }
     },
@@ -2959,26 +2899,6 @@
         "severity": "error"
       }
     },
-    "060371b627e9ca8400df9a713e600137a698286d87c3ef345e53988180dff619": {
-      "count": 1,
-      "summary": {
-        "code": "react-doctor(nextjs-no-img-element)",
-        "file": "src/pages/[username]/matches.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "<img",
-              "next": "onError={(event) => {",
-              "previous": ">"
-            },
-            "span": "<img\n                  onError={(event) => {\n                    event.currentTarget.src = '/images/hero/default.png'\n                  }}\n                  src={image ?? '/images/hero/default.png'}\n                  alt=''\n                  aria-hidden\n                  width={36}\n                  height={36}\n                  className='h-9 w-9 rounded-full bg-gray-800 object-cover ring-1 ring-gray-700 transition-colors group-hover:ring-gray-600'\n                />",
-            "text": ""
-          }
-        ],
-        "message": "Plain <img> ships unoptimized, oversized images.",
-        "severity": "error"
-      }
-    },
     "06062776a3855139234e6ece943e65a159bba9d84178468243854bbcfd368e5d": {
       "count": 1,
       "summary": {
@@ -2996,6 +2916,26 @@
           }
         ],
         "message": "Assignment (=) can be replaced with operator assignment (??=).",
+        "severity": "error"
+      }
+    },
+    "060a304019ab9ec4812ac30d0aa5054cc81fcb89c83fc0ee7289201e5b0ef88f": {
+      "count": 1,
+      "summary": {
+        "code": "next(no-img-element)",
+        "file": "src/components/Streamers/streamers-directory.tsx",
+        "labels": [
+          {
+            "context": {
+              "current": "<img",
+              "next": "src={`/images/ranks/${tierEmblem[group.tier]}`}",
+              "previous": "<div className='mb-5 flex items-center gap-3 border-b border-white/10 pb-3'>"
+            },
+            "span": "img",
+            "text": "Use `<Image />` from `next/image` instead."
+          }
+        ],
+        "message": "Using `<img>` could result in slower LCP and higher bandwidth.",
         "severity": "error"
       }
     },
@@ -4909,26 +4849,6 @@
         "severity": "error"
       }
     },
-    "09e05b4137615730dfa108aed0cbfc7d6b407e683188fed56a43c4d2a73b359b": {
-      "count": 1,
-      "summary": {
-        "code": "typescript(no-unsafe-type-assertion)",
-        "file": "src/pages/[username]/set/[hero-id].tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "items: current.items as unknown as CosmeticItem[],",
-              "next": "next: nextSib ? { heroId: nextSib.heroId, heroName: nextSib.heroName } : null,",
-              "previous": "heroName: current.heroName,"
-            },
-            "span": "current.items as unknown as CosmeticItem[]",
-            "text": ""
-          }
-        ],
-        "message": "Unsafe type assertion: type 'CosmeticItem[]' is more narrow than the original type.",
-        "severity": "error"
-      }
-    },
     "09eadc4cbceb11be380a0f5e80dd08276fcdab1542909d985a62ce8e6b9fe29c": {
       "count": 1,
       "summary": {
@@ -5936,6 +5856,26 @@
         "severity": "error"
       }
     },
+    "0b90b7e3067d07e6176adee5de98a7c575a7887f6e7d9b747186b4c76faf13d6": {
+      "count": 1,
+      "summary": {
+        "code": "typescript(strict-boolean-expressions)",
+        "file": "src/pages/[username]/matches.tsx",
+        "labels": [
+          {
+            "context": {
+              "current": "{hero.heroImage ? (",
+              "next": "<Image",
+              "previous": "<div className='flex min-w-0 items-center gap-3'>"
+            },
+            "span": "hero.heroImage",
+            "text": ""
+          }
+        ],
+        "message": "Unexpected nullable string value in conditional. Please handle the nullish and empty string cases explicitly.",
+        "severity": "error"
+      }
+    },
     "0b9bf43ecccb0c0bfb2252339e88b36ae21564b642c3c98935329d15505f376b": {
       "count": 1,
       "summary": {
@@ -6649,26 +6589,6 @@
           }
         ],
         "message": "Unexpected nullable string value in conditional. Please handle the nullish and empty string cases explicitly.",
-        "severity": "error"
-      }
-    },
-    "0ce8dbfd33896a90e02b78e24ea13ff1e5272040cb9cfcc25076c2718f3178d9": {
-      "count": 1,
-      "summary": {
-        "code": "unicorn(no-useless-promise-resolve-reject)",
-        "file": "src/components/Gift/GiftSubscriptionForm/gift-subscription-form.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "return Promise.reject('Please remove inappropriate language from your name')",
-              "next": "}",
-              "previous": "if (value && checkForProfanity(value)) {"
-            },
-            "span": "Promise.reject('Please remove inappropriate language from your name')",
-            "text": ""
-          }
-        ],
-        "message": "Prefer `throw error` over `return Promise.reject(error)`.",
         "severity": "error"
       }
     },
@@ -8685,26 +8605,6 @@
           }
         ],
         "message": "Unsafe call of a(n) `any` typed value.",
-        "severity": "error"
-      }
-    },
-    "10e02fbd9a195fa63f2d92ee03e9961286761798a043176a1379917b7ac0f3e5": {
-      "count": 1,
-      "summary": {
-        "code": "typescript(no-unsafe-argument)",
-        "file": "src/components/Gift/GiftSubscriptionForm/gift-subscription-form.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "if (value && checkForProfanity(value)) {",
-              "next": "return Promise.reject('Please remove inappropriate language from your name')",
-              "previous": "validator: async (_, value) => {"
-            },
-            "span": "value",
-            "text": ""
-          }
-        ],
-        "message": "Unsafe argument of type any assigned to a parameter of type string | undefined.",
         "severity": "error"
       }
     },
@@ -11244,26 +11144,6 @@
         "severity": "error"
       }
     },
-    "15d2123ed57570ba36a20c423c681c5f23dac7a7584ae7df3627e5b6b975ef15": {
-      "count": 2,
-      "summary": {
-        "code": "typescript(return-await)",
-        "file": "src/components/Gift/GiftSubscriptionForm/gift-subscription-form.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "return Promise.resolve()",
-              "next": "},",
-              "previous": "}"
-            },
-            "span": "Promise.resolve()",
-            "text": ""
-          }
-        ],
-        "message": "Returning an awaited promise is required in this context.",
-        "severity": "error"
-      }
-    },
     "15d2a2b60c2a7c24fec65eae9c57a96a5ab9850037024ce735c48410ddc4c294": {
       "count": 1,
       "summary": {
@@ -12420,6 +12300,26 @@
         "severity": "error"
       }
     },
+    "18601d78aaf65e73ab51c13060247674fb93e505bd5ee5ce13e6432d415f2e57": {
+      "count": 1,
+      "summary": {
+        "code": "typescript(strict-boolean-expressions)",
+        "file": "src/pages/[username]/matches.tsx",
+        "labels": [
+          {
+            "context": {
+              "current": "{match.heroImage ? (",
+              "next": "<Image",
+              "previous": "<div className='flex min-w-0 items-center gap-3'>"
+            },
+            "span": "match.heroImage",
+            "text": ""
+          }
+        ],
+        "message": "Unexpected nullable string value in conditional. Please handle the nullish and empty string cases explicitly.",
+        "severity": "error"
+      }
+    },
     "186ee163dc6a7f96008485ed67d10c4a6f837fd12e45642196b7b99773788b80": {
       "count": 1,
       "summary": {
@@ -13155,26 +13055,6 @@
           }
         ],
         "message": "This type assertion has no `SAFETY:` justification. State the checked invariant immediately before the assertion or its containing statement.",
-        "severity": "error"
-      }
-    },
-    "1a0d94b356edd709328f457d06d56cd3adfb12cf1399f54c062c48198c0eee15": {
-      "count": 1,
-      "summary": {
-        "code": "unicorn(no-useless-promise-resolve-reject)",
-        "file": "src/components/Gift/GiftSubscriptionForm/gift-subscription-form.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "return Promise.reject(",
-              "next": "'Please remove inappropriate language from your message',",
-              "previous": "if (value && checkForProfanity(value)) {"
-            },
-            "span": "Promise.reject(\n                          'Please remove inappropriate language from your message',\n                        )",
-            "text": ""
-          }
-        ],
-        "message": "Prefer `throw error` over `return Promise.reject(error)`.",
         "severity": "error"
       }
     },
@@ -14865,6 +14745,26 @@
         "severity": "error"
       }
     },
+    "1e935cade1603be5ad15dc41d9673f2e9ffed94cca3789bfaa9ef7b6b8d14a87": {
+      "count": 1,
+      "summary": {
+        "code": "anti-slop(no-chained-type-assertions)",
+        "file": "src/pages/[username]/set/[hero-id].tsx",
+        "labels": [
+          {
+            "context": {
+              "current": "items: current.items as unknown as CosmeticItem[],",
+              "next": "next: nextSib ? { heroId: nextSib.heroId, heroName: nextSib.heroName } : null,",
+              "previous": "image: user.image ?? null,"
+            },
+            "span": "current.items as unknown as CosmeticItem[]",
+            "text": ""
+          }
+        ],
+        "message": "This assertion chain discards type evidence. Keep the original precise type, or parse untrusted input at its boundary before narrowing it.",
+        "severity": "error"
+      }
+    },
     "1ea4a0ead4dc73e7a87c7881b7ea72460ef318fddb69645d76ab9bcfcfe50a07": {
       "count": 1,
       "summary": {
@@ -15540,26 +15440,6 @@
           }
         ],
         "message": "`useEffect(setState, [])` runs after the first paint, so users can see the initial state flash. Initialize from a render-safe value or use `useSyncExternalStore` for external values.",
-        "severity": "error"
-      }
-    },
-    "1ff0d75251acd3bf692872646d9fbeaf6fb5d6e32c307be6888847225b20b46d": {
-      "count": 1,
-      "summary": {
-        "code": "next(no-img-element)",
-        "file": "src/components/Streamers/streamers-directory.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "<img",
-              "next": "src={`/images/ranks/${tierEmblem[group.tier]}`}",
-              "previous": "<div className='mb-5 flex items-center gap-3 border-b border-gray-800 pb-3'>"
-            },
-            "span": "img",
-            "text": "Use `<Image />` from `next/image` instead."
-          }
-        ],
-        "message": "Using `<img>` could result in slower LCP and higher bandwidth.",
         "severity": "error"
       }
     },
@@ -18315,6 +18195,26 @@
         "severity": "error"
       }
     },
+    "25144b6175478dae839fdb951cc181540380a1877ad4efd0a67d8069a3c35558": {
+      "count": 1,
+      "summary": {
+        "code": "typescript(no-unsafe-assignment)",
+        "file": "src/lib/hooks/use-update-setting.tsx",
+        "labels": [
+          {
+            "context": {
+              "current": "return { data, error, isSaving, loading, mutate, saveSetting, updateSetting }",
+              "next": "}",
+              "previous": ""
+            },
+            "span": "error",
+            "text": ""
+          }
+        ],
+        "message": "Unsafe assignment of an any value.",
+        "severity": "error"
+      }
+    },
     "251babf173b464fbf1d97e41985538c9ee3ee64b33ede28288bd54d37e9e8223": {
       "count": 1,
       "summary": {
@@ -19275,26 +19175,6 @@
           }
         ],
         "message": "Mocked modules must be dynamic imported.",
-        "severity": "error"
-      }
-    },
-    "26f0dcd1dd21a96579bd6865b53a9e3f6b1759bb3b3f165014c585625c926968": {
-      "count": 1,
-      "summary": {
-        "code": "eslint(require-await)",
-        "file": "src/components/Gift/GiftSubscriptionForm/gift-subscription-form.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "validator: async (_, value) => {",
-              "next": "if (value && checkForProfanity(value)) {",
-              "previous": "{"
-            },
-            "span": "async (_, value) => {\n                      if (value && checkForProfanity(value)) {\n                        return Promise.reject('Please remove inappropriate language from your name')\n                      }\n                      return Promise.resolve()\n                    }",
-            "text": ""
-          }
-        ],
-        "message": "Async function has no `await` expression.",
         "severity": "error"
       }
     },
@@ -23099,6 +22979,26 @@
         "severity": "error"
       }
     },
+    "2dec36cab8a00061e071f8deaa50cee1634a2f2f6a46a4de34575b1c38110f63": {
+      "count": 1,
+      "summary": {
+        "code": "typescript(strict-boolean-expressions)",
+        "file": "src/components/CosmeticSet/hero-card.tsx",
+        "labels": [
+          {
+            "context": {
+              "current": "{card.justPlayed && (",
+              "next": "<span className='absolute start-2 top-2 rounded-full bg-[#0d101a]/90 px-2 py-0.5 text-[10px] font-semibold tracking-wider text-purple-200 uppercase ring-1 ring-purple-400/40'>",
+              "previous": ""
+            },
+            "span": "card.justPlayed",
+            "text": ""
+          }
+        ],
+        "message": "Unexpected nullable boolean value in conditional. Please handle the nullish case explicitly.",
+        "severity": "error"
+      }
+    },
     "2def7d1d46f429a06f80691f243fc0da1bdc0ae66ec6b14465786d83e8d4b146": {
       "count": 1,
       "summary": {
@@ -24483,26 +24383,6 @@
           }
         ],
         "message": "Avoid referencing unbound methods which may cause unintentional scoping of `this`.",
-        "severity": "error"
-      }
-    },
-    "3118b7ec8df940086696c6ac20c67b675dc355bbbd53e5320339254b81e7ead4": {
-      "count": 1,
-      "summary": {
-        "code": "typescript(return-await)",
-        "file": "src/components/Gift/GiftSubscriptionForm/gift-subscription-form.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "return Promise.reject(",
-              "next": "'Please remove inappropriate language from your message',",
-              "previous": "if (value && checkForProfanity(value)) {"
-            },
-            "span": "Promise.reject(\n                          'Please remove inappropriate language from your message',\n                        )",
-            "text": ""
-          }
-        ],
-        "message": "Returning an awaited promise is required in this context.",
         "severity": "error"
       }
     },
@@ -26678,26 +26558,6 @@
         "severity": "error"
       }
     },
-    "356b2cf3c0064b43f8dc5d7914dc62c62bbeaa511afde46a0ac3775328a327ba": {
-      "count": 1,
-      "summary": {
-        "code": "typescript(prefer-promise-reject-errors)",
-        "file": "src/components/Gift/GiftSubscriptionForm/gift-subscription-form.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "return Promise.reject('Please remove inappropriate language from your name')",
-              "next": "}",
-              "previous": "if (value && checkForProfanity(value)) {"
-            },
-            "span": "Promise.reject('Please remove inappropriate language from your name')",
-            "text": ""
-          }
-        ],
-        "message": "Expected the Promise rejection reason to be an Error.",
-        "severity": "error"
-      }
-    },
     "356bef72f5d4d27b2599be82ed8f71b595bf8744bf28a9a268ae452a0cb533b8": {
       "count": 1,
       "summary": {
@@ -26715,26 +26575,6 @@
           }
         ],
         "message": "This makes the for…of loop slow because each await runs one after another, so collect the independent calls & run them together with `await Promise.all(items.map(...))`",
-        "severity": "error"
-      }
-    },
-    "35713a20cda07b299ea70297a2320a82f5614f51cc82e2d58cf92dccbdb07dad": {
-      "count": 1,
-      "summary": {
-        "code": "next(no-img-element)",
-        "file": "src/pages/[username]/set.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "<img",
-              "next": "onError={(e) => {",
-              "previous": "<div className='flex items-center gap-2.5 text-sm text-gray-400'>"
-            },
-            "span": "img",
-            "text": "Use `<Image />` from `next/image` instead."
-          }
-        ],
-        "message": "Using `<img>` could result in slower LCP and higher bandwidth.",
         "severity": "error"
       }
     },
@@ -28073,26 +27913,6 @@
           }
         ],
         "message": "Unexpected nullable boolean value in conditional. Please handle the nullish case explicitly.",
-        "severity": "error"
-      }
-    },
-    "3893fd21c131bf28f5b9c1426934316e8a4c9b4feb5977151fb241f79e3a5102": {
-      "count": 1,
-      "summary": {
-        "code": "typescript(prefer-promise-reject-errors)",
-        "file": "src/components/Gift/GiftSubscriptionForm/gift-subscription-form.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "return Promise.reject(",
-              "next": "'Please remove inappropriate language from your message',",
-              "previous": "if (value && checkForProfanity(value)) {"
-            },
-            "span": "Promise.reject(\n                          'Please remove inappropriate language from your message',\n                        )",
-            "text": ""
-          }
-        ],
-        "message": "Expected the Promise rejection reason to be an Error.",
         "severity": "error"
       }
     },
@@ -30307,6 +30127,26 @@
           }
         ],
         "message": "Unexpected nullable boolean value in conditional. Please handle the nullish case explicitly.",
+        "severity": "error"
+      }
+    },
+    "3ce55558fcd734e83a9d7e127dee6d6d48de46dd0c0a7631ff7f3d16363d4a54": {
+      "count": 1,
+      "summary": {
+        "code": "eslint(complexity)",
+        "file": "src/components/CosmeticSet/hero-card.tsx",
+        "labels": [
+          {
+            "context": {
+              "current": "export const HeroCard = ({",
+              "next": "username,",
+              "previous": "// sheen follows the cursor — the holographic-card feel — unless reduced motion is set."
+            },
+            "span": "({\n  username,\n  card,\n  size = 'md',\n  className = '',\n}: {\n  username: string\n  card: HeroCardData\n  size?: Size\n  className?: string\n}) => {\n  const planeRef = useRef<HTMLDivElement>(null)\n  const reduced = useReducedMotion()\n  const interactive = !reduced\n\n  const meta = card.bestRarity ? RARITY_META[card.bestRarity] : undefined\n  const accent = meta?.color ?? '#9146ff'\n  const rank = meta?.rank ?? -1\n  const t = tier(rank)\n  const s = SIZE[size]\n\n  const onMove = (e: PointerEvent<HTMLAnchorElement>) => {\n    const el = planeRef.current\n    if (!el || !interactive) {\n      return\n    }\n    const r = e.currentTarget.getBoundingClientRect()\n    const px = (e.clientX - r.left) / r.width\n    const py = (e.clientY - r.top) / r.height\n    el.style.setProperty('--rx', `${(0.5 - py) * 10}deg`)\n    el.style.setProperty('--ry', `${(px - 0.5) * 10}deg`)\n    el.style.setProperty('--mx', `${px * 100}%`)\n    el.style.setProperty('--my', `${py * 100}%`)\n    el.style.setProperty('--sheen', '1')\n  }\n\n  const reset = () => {\n    const el = planeRef.current\n    if (!el) {\n      return\n    }\n    el.style.setProperty('--rx', '0deg')\n    el.style.setProperty('--ry', '0deg')\n    el.style.setProperty('--sheen', '0')\n  }\n\n  return (\n    <Link\n      href={`/${username}/set/${card.heroId}`}\n      onPointerMove={onMove}\n      onPointerLeave={reset}\n      className={`group/card block rounded-2xl focus-visible:ring-2 focus-visible:ring-purple-400 focus-visible:outline-none ${className}`}\n      style={{ perspective: interactive ? '900px' : undefined }}\n      aria-label={formatCardAriaLabel(card, meta?.label)}\n    >\n      <div\n        ref={planeRef}\n        className='relative aspect-[5/7] overflow-hidden rounded-2xl border bg-[#151927] transition-transform duration-200 ease-out group-hover/card:-translate-y-0.5'\n        style={{\n          borderColor: t === 'flat' ? hexA(accent, 0.3) : hexA(accent, 0.55),\n          boxShadow:\n            t === 'chase'\n              ? `0 0 0 1px ${hexA(accent, 0.8)}, 0 12px 40px ${hexA(accent, 0.28)}`\n              : t === 'foil'\n                ? `0 8px 30px ${hexA(accent, 0.16)}`\n                : '0 6px 20px rgba(0,0,0,0.35)',\n          transform: interactive ? 'rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg))' : undefined,\n        }}\n      >\n        {/* Hero splash as the card face. */}\n        {card.heroImg ? (\n          <img\n            src={card.heroImg}\n            alt={card.heroName}\n            loading='lazy'\n            className='absolute inset-0 h-full w-full object-cover object-center'\n          />\n        ) : (\n          <div\n            aria-hidden\n            className='absolute inset-0'\n            style={{\n              background: `radial-gradient(circle at 50% 35%, ${hexA(accent, 0.22)}, #0b0d12 70%)`,\n            }}\n          />\n        )}\n\n        {/* Rarity wash over the art so the card reads as its quality at a glance. */}\n        <div\n          aria-hidden\n          className='absolute inset-0'\n          style={{\n            background: `linear-gradient(180deg, ${hexA(accent, t === 'flat' ? 0.04 : 0.1)} 0%, transparent 35%, rgba(8,10,14,0.55) 72%, rgba(8,10,14,0.96) 100%)`,\n          }}\n        />\n\n        {/* Cursor-tracked sheen — the holographic sweep. Paint-only; off when reduced. */}\n        {interactive && (\n          <div\n            aria-hidden\n            className='pointer-events-none absolute inset-0 mix-blend-screen transition-opacity duration-200'\n            style={{\n              background: `radial-gradient(40% 30% at var(--mx,50%) var(--my,0%), ${hexA(accent, 0.5)}, transparent 70%)`,\n              opacity: 'var(--sheen,0)' as unknown as number,\n            }}\n          />\n        )}\n\n        {/* Chase-only corner flourishes. */}\n        {t === 'chase' && (\n          <>\n            <Corner pos='left-2 top-2' accent={accent} />\n            <Corner pos='right-2 top-2 rotate-90' accent={accent} />\n            <Corner pos='bottom-2 left-2 -rotate-90' accent={accent} />\n            <Corner pos='bottom-2 right-2 rotate-180' accent={accent} />\n          </>\n        )}\n\n        {card.justPlayed && (\n          <span className='absolute start-2 top-2 rounded-full bg-[#0d101a]/90 px-2 py-0.5 text-[10px] font-semibold tracking-wider text-purple-200 uppercase ring-1 ring-purple-400/40'>\n            Just played\n          </span>\n        )}\n\n        {/* Name / rarity / count strip. */}\n        <div className='absolute inset-x-0 bottom-0 p-3'>\n          <p className={`line-clamp-2 leading-tight font-bold text-white ${s.name}`}>\n            {card.heroName}\n          </p>\n          <div\n            className={`mt-1 flex flex-wrap items-center justify-between gap-1 font-semibold tracking-wide uppercase ${s.meta}`}\n          >\n            {meta && <span style={{ color: meta.color }}>{meta.label}</span>}\n            <span className='text-gray-400'>\n              {card.itemCount} {card.itemCount === 1 ? 'item' : 'items'}\n            </span>\n          </div>\n        </div>\n      </div>\n    </Link>\n  )\n}",
+            "text": ""
+          }
+        ],
+        "message": "function has a complexity of 21. Maximum allowed is 20.",
         "severity": "error"
       }
     },
@@ -33909,26 +33749,6 @@
         "severity": "error"
       }
     },
-    "44b3b0a3afdc3dcc961406f6b43bedc1546ab8e310e761a26074f1c78941bd50": {
-      "count": 1,
-      "summary": {
-        "code": "anti-slop(no-runtime-typeof)",
-        "file": "src/pages/[username]/gift.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "const username = typeof rawUsername === 'string' ? rawUsername : ''",
-              "next": "",
-              "previous": "const { username: rawUsername } = router.query"
-            },
-            "span": "typeof rawUsername",
-            "text": ""
-          }
-        ],
-        "message": "A `typeof` check narrows a representation without establishing its contract. Parse input at its I/O boundary, then branch on the domain value.",
-        "severity": "error"
-      }
-    },
     "44bff79041fa33541952bdd78d10e08b74dc20734aead5a896c46c1218d16380": {
       "count": 1,
       "summary": {
@@ -34566,6 +34386,26 @@
           }
         ],
         "message": "Unexpected nullable string value in conditional. Please handle the nullish and empty string cases explicitly.",
+        "severity": "error"
+      }
+    },
+    "45cf62e521fccce338fec250732a433e2cfab5486eca8e935da196b26eae419e": {
+      "count": 1,
+      "summary": {
+        "code": "react-doctor(nextjs-no-img-element)",
+        "file": "src/components/Streamers/streamers-directory.tsx",
+        "labels": [
+          {
+            "context": {
+              "current": "<img",
+              "next": "src={`/images/ranks/${tierEmblem[group.tier]}`}",
+              "previous": "<div className='mb-5 flex items-center gap-3 border-b border-white/10 pb-3'>"
+            },
+            "span": "<img\n          src={`/images/ranks/${tierEmblem[group.tier]}`}\n          alt=''\n          width={36}\n          height={36}\n          className='h-9 w-9 flex-shrink-0 object-contain'\n        />",
+            "text": ""
+          }
+        ],
+        "message": "Plain <img> ships unoptimized, oversized images.",
         "severity": "error"
       }
     },
@@ -36285,26 +36125,6 @@
         "severity": "error"
       }
     },
-    "4899287ed7f6aa002a8b8edfd897d491652df031d0cbdee577e3511a309a2467": {
-      "count": 1,
-      "summary": {
-        "code": "typescript(strict-boolean-expressions)",
-        "file": "src/pages/[username]/gift.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "if (username && !loading && (notFound || error)) {",
-              "next": "void router.push('/404')",
-              "previous": "useEffect(() => {"
-            },
-            "span": "error",
-            "text": ""
-          }
-        ],
-        "message": "Unexpected any value in conditional. Use a more specific type to ensure type safety.",
-        "severity": "error"
-      }
-    },
     "48a353526f01251ee883f605ad5458a83c174847eff656fb7295cd8296cf42f1": {
       "count": 1,
       "summary": {
@@ -36591,26 +36411,6 @@
           }
         ],
         "message": "Unsafe member access .disableReason on an `any` value.",
-        "severity": "error"
-      }
-    },
-    "494c9c35573c73ede60e946632f6ca6bb7060b7179d0f872b2bdfa36d3705b56": {
-      "count": 1,
-      "summary": {
-        "code": "next(no-img-element)",
-        "file": "src/pages/[username]/matches.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "<img",
-              "next": "onError={(event) => {",
-              "previous": ">"
-            },
-            "span": "img",
-            "text": "Use `<Image />` from `next/image` instead."
-          }
-        ],
-        "message": "Using `<img>` could result in slower LCP and higher bandwidth.",
         "severity": "error"
       }
     },
@@ -37650,26 +37450,6 @@
         "severity": "error"
       }
     },
-    "4b88aa6f750e6dac29ae2d67b19ff6bfe5eb464ef1d2e039c5fbcffc70e9f1d1": {
-      "count": 1,
-      "summary": {
-        "code": "typescript(strict-boolean-expressions)",
-        "file": "src/components/Gift/GiftSubscriptionForm/gift-subscription-form.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "if (value && checkForProfanity(value)) {",
-              "next": "return Promise.reject(",
-              "previous": "validator: async (_, value) => {"
-            },
-            "span": "value",
-            "text": ""
-          }
-        ],
-        "message": "Unexpected any value in conditional. Use a more specific type to ensure type safety.",
-        "severity": "error"
-      }
-    },
     "4b8fcee13a19af5b7ef81bd02d8b5e80e6c15576caa5fa9d2be3c6c3227f0df6": {
       "count": 1,
       "summary": {
@@ -38405,26 +38185,6 @@
           }
         ],
         "message": "Unsafe member access .statusCode on an `error` typed value.",
-        "severity": "error"
-      }
-    },
-    "4cce088a12542c1287425cb87d6123d9ff37bdf0156a13cb4487427f9a94c338": {
-      "count": 1,
-      "summary": {
-        "code": "typescript(strict-boolean-expressions)",
-        "file": "src/components/profile-match-overview.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "{hero.heroImage ? (",
-              "next": "<img",
-              "previous": "<div className='flex min-w-0 items-center gap-3'>"
-            },
-            "span": "hero.heroImage",
-            "text": ""
-          }
-        ],
-        "message": "Unexpected nullable string value in conditional. Please handle the nullish and empty string cases explicitly.",
         "severity": "error"
       }
     },
@@ -39421,26 +39181,6 @@
           }
         ],
         "message": "Avoid referencing unbound methods which may cause unintentional scoping of `this`.",
-        "severity": "error"
-      }
-    },
-    "4f5f95b2970fc1bd639439402dccaedfabe28c4de03d5f4472b1d2190caaba71": {
-      "count": 1,
-      "summary": {
-        "code": "anti-slop(require-safety-comment-for-type-assertion)",
-        "file": "src/pages/[username]/set/[hero-id].tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "items: current.items as unknown as CosmeticItem[],",
-              "next": "next: nextSib ? { heroId: nextSib.heroId, heroName: nextSib.heroName } : null,",
-              "previous": "heroName: current.heroName,"
-            },
-            "span": "current.items as unknown",
-            "text": ""
-          }
-        ],
-        "message": "This type assertion has no `SAFETY:` justification. State the checked invariant immediately before the assertion or its containing statement.",
         "severity": "error"
       }
     },
@@ -40668,26 +40408,6 @@
           }
         ],
         "message": "Unexpected nullable boolean value in conditional. Please handle the nullish case explicitly.",
-        "severity": "error"
-      }
-    },
-    "524dd656ca69147c36b7a4b1dbc44ee1565d7fa4220f287a30ece63ed2c1351c": {
-      "count": 1,
-      "summary": {
-        "code": "react-doctor(nextjs-no-img-element)",
-        "file": "src/components/Streamers/streamers-directory.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "<img",
-              "next": "src={`/images/ranks/${tierEmblem[group.tier]}`}",
-              "previous": "<div className='mb-5 flex items-center gap-3 border-b border-gray-800 pb-3'>"
-            },
-            "span": "<img\n          src={`/images/ranks/${tierEmblem[group.tier]}`}\n          alt=''\n          width={36}\n          height={36}\n          className='h-9 w-9 flex-shrink-0 object-contain'\n        />",
-            "text": ""
-          }
-        ],
-        "message": "Plain <img> ships unoptimized, oversized images.",
         "severity": "error"
       }
     },
@@ -43189,26 +42909,6 @@
           }
         ],
         "message": "Unsafe member access .statusCode on an `error` typed value.",
-        "severity": "error"
-      }
-    },
-    "579a807c3b2e5fc88f066561c7ce14329df56ff73a94bd2330bd6b0eaa7462b7": {
-      "count": 1,
-      "summary": {
-        "code": "anti-slop(require-safety-comment-for-type-assertion)",
-        "file": "src/pages/[username]/gift.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "const profile = data as { displayName?: string }",
-              "next": "",
-              "previous": "const { data, loading, error, notFound } = useGetSettingsByUsername()"
-            },
-            "span": "data as { displayName?: string }",
-            "text": ""
-          }
-        ],
-        "message": "This type assertion has no `SAFETY:` justification. State the checked invariant immediately before the assertion or its containing statement.",
         "severity": "error"
       }
     },
@@ -45895,6 +45595,26 @@
         "severity": "error"
       }
     },
+    "5e676c56efd517a8d542b58dcda9a2c5442a5aa9357ce888d0437d62cf15934e": {
+      "count": 1,
+      "summary": {
+        "code": "anti-slop(require-safety-comment-for-type-assertion)",
+        "file": "src/pages/[username]/set/[hero-id].tsx",
+        "labels": [
+          {
+            "context": {
+              "current": "items: current.items as unknown as CosmeticItem[],",
+              "next": "next: nextSib ? { heroId: nextSib.heroId, heroName: nextSib.heroName } : null,",
+              "previous": "image: user.image ?? null,"
+            },
+            "span": "current.items as unknown",
+            "text": ""
+          }
+        ],
+        "message": "This type assertion has no `SAFETY:` justification. State the checked invariant immediately before the assertion or its containing statement.",
+        "severity": "error"
+      }
+    },
     "5e69924e4ab81fa571475bcf25d7ac3a9bd9c6ff29eac3d9f3cb21966ab07f65": {
       "count": 2,
       "summary": {
@@ -47469,26 +47189,6 @@
         "severity": "error"
       }
     },
-    "61dc5c0762868666c4720b60b978125bbb6af87abf65d590a0340533e525e372": {
-      "count": 1,
-      "summary": {
-        "code": "typescript(strict-boolean-expressions)",
-        "file": "src/components/Gift/GiftSubscriptionForm/gift-subscription-form.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "if (value && checkForProfanity(value)) {",
-              "next": "return Promise.reject('Please remove inappropriate language from your name')",
-              "previous": "validator: async (_, value) => {"
-            },
-            "span": "value",
-            "text": ""
-          }
-        ],
-        "message": "Unexpected any value in conditional. Use a more specific type to ensure type safety.",
-        "severity": "error"
-      }
-    },
     "6208e374f7914731133b48dc4b06cd87aba82e8742b51cbd170e2a422c213311": {
       "count": 1,
       "summary": {
@@ -48965,6 +48665,26 @@
         "severity": "error"
       }
     },
+    "64f66f1bd7b9460dd98579f1107b7c2bbde71ecf837c4bc6f56b9fbeb78ef9bd": {
+      "count": 1,
+      "summary": {
+        "code": "react-doctor(nextjs-no-img-element)",
+        "file": "src/components/Streamers/streamer-card.tsx",
+        "labels": [
+          {
+            "context": {
+              "current": "<img",
+              "next": "src={image ?? DEFAULT_AVATAR}",
+              "previous": "<div className='flex-shrink-0'>"
+            },
+            "span": "<img\n            src={image ?? DEFAULT_AVATAR}\n            onError={(e) => {\n              e.currentTarget.src = DEFAULT_AVATAR\n            }}\n            alt=''\n            width={56}\n            height={56}\n            className={`h-14 w-14 rounded-full object-cover ring-2 ${\n              isLive ? 'ring-red-500/60' : 'ring-white/15'\n            }`}\n          />",
+            "text": ""
+          }
+        ],
+        "message": "Plain <img> ships unoptimized, oversized images.",
+        "severity": "error"
+      }
+    },
     "64fe3b05d0f6ec3f6ebc15f5aa4534cc2fe2e22727a27c79b6d8e9d299eb6719": {
       "count": 1,
       "summary": {
@@ -49949,26 +49669,6 @@
           }
         ],
         "message": "Missing type parameters on mock function call",
-        "severity": "error"
-      }
-    },
-    "67150c85f3b2437ef287d084ea9304c43a3a452c1218bbf2b8d94f38c780de31": {
-      "count": 1,
-      "summary": {
-        "code": "anti-slop(no-runtime-typeof)",
-        "file": "src/pages/[username]/gift.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "const username = typeof rawUsername === 'string' ? rawUsername : ''",
-              "next": "const { data, loading, error, notFound } = useGetSettingsByUsername()",
-              "previous": "const { username: rawUsername, canceled } = router.query"
-            },
-            "span": "typeof rawUsername",
-            "text": ""
-          }
-        ],
-        "message": "A `typeof` check narrows a representation without establishing its contract. Parse input at its I/O boundary, then branch on the domain value.",
         "severity": "error"
       }
     },
@@ -54367,26 +54067,6 @@
         "severity": "error"
       }
     },
-    "7014d7e28ee5fd20f7dbc09e57192deba09ab3723ee430872c18ea19adc325a0": {
-      "count": 1,
-      "summary": {
-        "code": "typescript(strict-boolean-expressions)",
-        "file": "src/pages/[username]/matches.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "{match.heroImage ? (",
-              "next": "<img",
-              "previous": "<div className='flex min-w-0 items-center gap-3'>"
-            },
-            "span": "match.heroImage",
-            "text": ""
-          }
-        ],
-        "message": "Unexpected nullable string value in conditional. Please handle the nullish and empty string cases explicitly.",
-        "severity": "error"
-      }
-    },
     "701a8292c2ad87b31c76847cf2d0e13edbe149c5cf9da9e224fc6feaf5fa8434": {
       "count": 1,
       "summary": {
@@ -54500,6 +54180,26 @@
               "previous": "vi.mocked(prisma.$transaction).mockImplementationOnce(async (callback) =>"
             },
             "span": "mockTx as unknown",
+            "text": ""
+          }
+        ],
+        "message": "This type assertion has no `SAFETY:` justification. State the checked invariant immediately before the assertion or its containing statement.",
+        "severity": "error"
+      }
+    },
+    "706d3bae8c9d21c365ae931d123d49df20043c5ce362791c30a7b74cc23d977a": {
+      "count": 1,
+      "summary": {
+        "code": "anti-slop(require-safety-comment-for-type-assertion)",
+        "file": "src/pages/[username]/set/[hero-id].tsx",
+        "labels": [
+          {
+            "context": {
+              "current": "items: current.items as unknown as CosmeticItem[],",
+              "next": "next: nextSib ? { heroId: nextSib.heroId, heroName: nextSib.heroName } : null,",
+              "previous": "image: user.image ?? null,"
+            },
+            "span": "current.items as unknown as CosmeticItem[]",
             "text": ""
           }
         ],
@@ -55840,26 +55540,6 @@
           }
         ],
         "message": "Unsafe type assertion: type 'string' is more narrow than the original type.",
-        "severity": "error"
-      }
-    },
-    "732b0b7490f23b6cc7773ff9729b401f2f5537c2907f1363428908c8653defbd": {
-      "count": 1,
-      "summary": {
-        "code": "react-doctor(no-permanent-will-change)",
-        "file": "src/components/CosmeticSet/hero-card.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "className='relative aspect-[5/7] overflow-hidden rounded-2xl border bg-gray-900 transition-transform duration-200 ease-out will-change-transform group-hover/card:-translate-y-0.5'",
-              "next": "style={{",
-              "previous": "ref={planeRef}"
-            },
-            "span": "className='relative aspect-[5/7] overflow-hidden rounded-2xl border bg-gray-900 transition-transform duration-200 ease-out will-change-transform group-hover/card:-translate-y-0.5'",
-            "text": ""
-          }
-        ],
-        "message": "This keeps will-change-transform active permanently, which can waste GPU memory. Apply the hint only immediately before the animation and remove it afterward.",
         "severity": "error"
       }
     },
@@ -59404,26 +59084,6 @@
         "severity": "error"
       }
     },
-    "7ac6df0287e88e973c1964667363a43c76e05956b49bf047f2a2766917946a33": {
-      "count": 2,
-      "summary": {
-        "code": "unicorn(no-useless-promise-resolve-reject)",
-        "file": "src/components/Gift/GiftSubscriptionForm/gift-subscription-form.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "return Promise.resolve()",
-              "next": "},",
-              "previous": "}"
-            },
-            "span": "Promise.resolve()",
-            "text": ""
-          }
-        ],
-        "message": "Prefer `return value` over `return Promise.resolve(value)`.",
-        "severity": "error"
-      }
-    },
     "7ad2441f26547520c5177717dd7a879672e3a31e8d6924e7e5de17f48f3aeba1": {
       "count": 1,
       "summary": {
@@ -59990,26 +59650,6 @@
           }
         ],
         "message": "Unsafe array destructuring of a tuple element with an any value.",
-        "severity": "error"
-      }
-    },
-    "7bee7b14a37fa35ccd5d713718ff5709505cb249487942fe164a5f6e7026291c": {
-      "count": 1,
-      "summary": {
-        "code": "react-doctor(nextjs-no-img-element)",
-        "file": "src/components/profile-match-overview.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "<img",
-              "next": "src={match.heroImage}",
-              "previous": "{match.heroImage ? ("
-            },
-            "span": "<img\n                            src={match.heroImage}\n                            alt=''\n                            aria-hidden\n                            width={40}\n                            height={40}\n                            className='h-10 w-10 rounded-md object-cover'\n                          />",
-            "text": ""
-          }
-        ],
-        "message": "Plain <img> ships unoptimized, oversized images.",
         "severity": "error"
       }
     },
@@ -61198,26 +60838,6 @@
         "severity": "error"
       }
     },
-    "7e34f153bc1edc4dcab8a98e71d36c77a598c521f942b28cb52f8ff5a0d339a6": {
-      "count": 1,
-      "summary": {
-        "code": "anti-slop(no-chained-type-assertions)",
-        "file": "src/pages/[username]/set/[hero-id].tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "items: current.items as unknown as CosmeticItem[],",
-              "next": "next: nextSib ? { heroId: nextSib.heroId, heroName: nextSib.heroName } : null,",
-              "previous": "heroName: current.heroName,"
-            },
-            "span": "current.items as unknown as CosmeticItem[]",
-            "text": ""
-          }
-        ],
-        "message": "This assertion chain discards type evidence. Keep the original precise type, or parse untrusted input at its boundary before narrowing it.",
-        "severity": "error"
-      }
-    },
     "7e4417b95dea8b71ca634d0fdc407f86458f99a86098103e3570f20a742ef6fc": {
       "count": 1,
       "summary": {
@@ -61356,26 +60976,6 @@
         "severity": "error"
       }
     },
-    "7e63c3d402c56b8756a8f97ab3fdf3c41289e67a0bf5c5087eaa0b7415264095": {
-      "count": 1,
-      "summary": {
-        "code": "next(no-img-element)",
-        "file": "src/pages/[username]/matches.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "<img",
-              "next": "src={hero.heroImage}",
-              "previous": "{hero.heroImage ? ("
-            },
-            "span": "img",
-            "text": "Use `<Image />` from `next/image` instead."
-          }
-        ],
-        "message": "Using `<img>` could result in slower LCP and higher bandwidth.",
-        "severity": "error"
-      }
-    },
     "7e6b9b61d501f7eecea1d72bee13c41e9a4272bfb08117255e5ca922ce98c15a": {
       "count": 1,
       "summary": {
@@ -61433,26 +61033,6 @@
           }
         ],
         "message": "Unsafe assignment of an any value.",
-        "severity": "error"
-      }
-    },
-    "7ed3be05fa8d4048de00183b64982c11f3fdeea0434a3018cd0b5b1328761496": {
-      "count": 1,
-      "summary": {
-        "code": "sonarjs(no-nested-template-literals)",
-        "file": "src/components/CosmeticSet/hero-card.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "aria-label={`${card.heroName} — ${card.itemCount} cosmetics${meta ? `, up to ${meta.label}` : ''}`}",
-              "next": ">",
-              "previous": "style={{ perspective: interactive ? '900px' : undefined }}"
-            },
-            "span": "`, up to ${meta.label}`",
-            "text": ""
-          }
-        ],
-        "message": "Refactor this code to not use nested template literals.",
         "severity": "error"
       }
     },
@@ -61922,26 +61502,6 @@
           }
         ],
         "message": "Unexpected nullable boolean value in conditional. Please handle the nullish case explicitly.",
-        "severity": "error"
-      }
-    },
-    "7fc8090dee135d57f51283173a0b896e24f2b3456e1f64c6475779d83b3dce72": {
-      "count": 1,
-      "summary": {
-        "code": "typescript(strict-boolean-expressions)",
-        "file": "src/pages/[username]/matches.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "{hero.heroImage ? (",
-              "next": "<img",
-              "previous": "<div className='flex min-w-0 items-center gap-3'>"
-            },
-            "span": "hero.heroImage",
-            "text": ""
-          }
-        ],
-        "message": "Unexpected nullable string value in conditional. Please handle the nullish and empty string cases explicitly.",
         "severity": "error"
       }
     },
@@ -65924,6 +65484,26 @@
         "severity": "error"
       }
     },
+    "87bde46e784eb010bfe315c8f9e314388c4329fed5a01a21cfedef16a6b5e7c8": {
+      "count": 1,
+      "summary": {
+        "code": "typescript(strict-boolean-expressions)",
+        "file": "src/components/profile-match-overview.tsx",
+        "labels": [
+          {
+            "context": {
+              "current": "{hero.heroImage ? (",
+              "next": "<Image",
+              "previous": "<div className='flex min-w-0 items-center gap-3'>"
+            },
+            "span": "hero.heroImage",
+            "text": ""
+          }
+        ],
+        "message": "Unexpected nullable string value in conditional. Please handle the nullish and empty string cases explicitly.",
+        "severity": "error"
+      }
+    },
     "87c017f3d8c535b14a93795c9ba190afea33a1e8ae7a087fb3d7481aed50bfa1": {
       "count": 1,
       "summary": {
@@ -66819,26 +66399,6 @@
           }
         ],
         "message": "Avoid referencing unbound methods which may cause unintentional scoping of `this`.",
-        "severity": "error"
-      }
-    },
-    "8a086effc6b1196b1d4c7681b92b3d87618823c56bff392b8ffc06d3404024ae": {
-      "count": 1,
-      "summary": {
-        "code": "typescript(no-unsafe-assignment)",
-        "file": "src/pages/[username]/gift.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "const { data, loading, error, notFound } = useGetSettingsByUsername()",
-              "next": "const profile = data as { displayName?: string }",
-              "previous": "const username = typeof rawUsername === 'string' ? rawUsername : ''"
-            },
-            "span": "notFound",
-            "text": ""
-          }
-        ],
-        "message": "Unsafe array destructuring of a tuple element with an any value.",
         "severity": "error"
       }
     },
@@ -70032,26 +69592,6 @@
         "severity": "error"
       }
     },
-    "90a9d046d61a2c0d9f6411feecadde27da0c295d18a345f80c1ec2071e491785": {
-      "count": 1,
-      "summary": {
-        "code": "typescript(strict-boolean-expressions)",
-        "file": "src/pages/[username]/gift.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "if (username && !loading && (notFound || error)) {",
-              "next": "void router.push('/404')",
-              "previous": "useEffect(() => {"
-            },
-            "span": "notFound",
-            "text": ""
-          }
-        ],
-        "message": "Unexpected any value in conditional. Use a more specific type to ensure type safety.",
-        "severity": "error"
-      }
-    },
     "90b0bcebcb26ddfd49c2f3925d6eb4de6d873e3dcd0b95731f832c73223917ef": {
       "count": 1,
       "summary": {
@@ -71414,26 +70954,6 @@
           }
         ],
         "message": "Unsafe argument of type error typed assigned to a parameter of type NextApiRequest.",
-        "severity": "error"
-      }
-    },
-    "9371a51abba40037b6c2dcfb708b1040860a8cb9236a8410ee59b47073ba56fe": {
-      "count": 1,
-      "summary": {
-        "code": "typescript(strict-boolean-expressions)",
-        "file": "src/pages/[username].tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "profile?.stream_online ? 'animate-pulse bg-red-500/30' : 'bg-gray-600/10'",
-              "next": "}`}",
-              "previous": "className={`absolute -inset-1.5 rounded-full ${"
-            },
-            "span": "profile?.stream_online",
-            "text": ""
-          }
-        ],
-        "message": "Unexpected nullable boolean value in conditional. Please handle the nullish case explicitly.",
         "severity": "error"
       }
     },
@@ -76265,26 +75785,6 @@
         "severity": "error"
       }
     },
-    "9d0b5e40f4e71395da185ef1d4f22274432922f979dc33f9af57c6c7af4c4019": {
-      "count": 1,
-      "summary": {
-        "code": "typescript(strict-boolean-expressions)",
-        "file": "src/components/CosmeticSet/item-tile.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "style={{ borderColor: accent ? hexA(accent, featured ? 0.55 : 0.3) : 'rgb(55 65 81)' }}",
-              "next": ">",
-              "previous": "}`}"
-            },
-            "span": "accent",
-            "text": ""
-          }
-        ],
-        "message": "Unexpected nullable string value in conditional. Please handle the nullish and empty string cases explicitly.",
-        "severity": "error"
-      }
-    },
     "9d1c98fc5e93f09bd95b666f750b74fffe9dbb83c5922c5e3121150844cc50c0": {
       "count": 1,
       "summary": {
@@ -77589,26 +77089,6 @@
           }
         ],
         "message": "Missing type parameters on mock function call",
-        "severity": "error"
-      }
-    },
-    "a00b197efddb4ec0f18d9b4bf84a3c84cce1856e2c793d98901eae29e12b2ed8": {
-      "count": 1,
-      "summary": {
-        "code": "eslint(prefer-promise-reject-errors)",
-        "file": "src/components/Gift/GiftSubscriptionForm/gift-subscription-form.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "return Promise.reject(",
-              "next": "'Please remove inappropriate language from your message',",
-              "previous": "if (value && checkForProfanity(value)) {"
-            },
-            "span": "Promise.reject(\n                          'Please remove inappropriate language from your message',\n                        )",
-            "text": ""
-          }
-        ],
-        "message": "Expected the Promise rejection reason to be an Error",
         "severity": "error"
       }
     },
@@ -79010,26 +78490,6 @@
               "current": "<img",
               "next": "title={data.name}",
               "previous": "{displayType === 'custom' && ("
-            },
-            "span": "img",
-            "text": "Use `<Image />` from `next/image` instead."
-          }
-        ],
-        "message": "Using `<img>` could result in slower LCP and higher bandwidth.",
-        "severity": "error"
-      }
-    },
-    "a31815478d7d38568479f4ac442b6afcf4bf7c0be67a517f0034f62b69594b92": {
-      "count": 1,
-      "summary": {
-        "code": "next(no-img-element)",
-        "file": "src/components/profile-match-overview.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "<img",
-              "next": "src={match.heroImage}",
-              "previous": "{match.heroImage ? ("
             },
             "span": "img",
             "text": "Use `<Image />` from `next/image` instead."
@@ -81089,26 +80549,6 @@
         "severity": "error"
       }
     },
-    "a7789b4dcd8982e8ee583d732a12442b7b240563378086d49147645d4c29bc5b": {
-      "count": 1,
-      "summary": {
-        "code": "typescript(strict-boolean-expressions)",
-        "file": "src/components/CosmeticSet/hero-card.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "{card.justPlayed && (",
-              "next": "<span className='absolute start-2 top-2 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-semibold tracking-wider text-purple-200 uppercase ring-1 ring-purple-400/40 backdrop-blur-sm'>",
-              "previous": ""
-            },
-            "span": "card.justPlayed",
-            "text": ""
-          }
-        ],
-        "message": "Unexpected nullable boolean value in conditional. Please handle the nullish case explicitly.",
-        "severity": "error"
-      }
-    },
     "a7809874eae0248330ba0984dc9371abdb583d3466992d104f093e63d920d901": {
       "count": 1,
       "summary": {
@@ -81822,26 +81262,6 @@
           }
         ],
         "message": "Unsafe argument of type any assigned to a parameter of type never[].",
-        "severity": "error"
-      }
-    },
-    "a924407d4429d4cd9b54af209ca09ce62dc14ae9711f0dc983a92b3c98f88c34": {
-      "count": 1,
-      "summary": {
-        "code": "next(no-img-element)",
-        "file": "src/pages/[username]/matches.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "<img",
-              "next": "src={match.heroImage}",
-              "previous": "{match.heroImage ? ("
-            },
-            "span": "img",
-            "text": "Use `<Image />` from `next/image` instead."
-          }
-        ],
-        "message": "Using `<img>` could result in slower LCP and higher bandwidth.",
         "severity": "error"
       }
     },
@@ -82909,26 +82329,6 @@
           }
         ],
         "message": "Missing type parameters on mock function call",
-        "severity": "error"
-      }
-    },
-    "abb31585d3085d328291cbdc2661721b0337c68906477eb5d590cceedf1c4917": {
-      "count": 1,
-      "summary": {
-        "code": "typescript(return-await)",
-        "file": "src/components/Gift/GiftSubscriptionForm/gift-subscription-form.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "return Promise.reject('Please remove inappropriate language from your name')",
-              "next": "}",
-              "previous": "if (value && checkForProfanity(value)) {"
-            },
-            "span": "Promise.reject('Please remove inappropriate language from your name')",
-            "text": ""
-          }
-        ],
-        "message": "Returning an awaited promise is required in this context.",
         "severity": "error"
       }
     },
@@ -84796,26 +84196,6 @@
           }
         ],
         "message": "Missing type parameters on mock function call",
-        "severity": "error"
-      }
-    },
-    "b06999f2941d284d49d0d5d26ddfbee405d93c5838682935e4f06e5c9233927e": {
-      "count": 1,
-      "summary": {
-        "code": "typescript(strict-boolean-expressions)",
-        "file": "src/pages/[username].tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "{!profile?.stream_online && (",
-              "next": "<span className='rounded-md bg-gray-700 px-2 py-0.5 text-xs text-gray-400'>",
-              "previous": "</h1>"
-            },
-            "span": "profile?.stream_online",
-            "text": ""
-          }
-        ],
-        "message": "Unexpected nullable boolean value in conditional. Please handle the nullish case explicitly.",
         "severity": "error"
       }
     },
@@ -87642,26 +87022,6 @@
         "severity": "error"
       }
     },
-    "b71d70af3026981db8b9a61b9dffcddbe51acde49de5cc529b742def978030d6": {
-      "count": 1,
-      "summary": {
-        "code": "react-doctor(nextjs-no-img-element)",
-        "file": "src/components/Streamers/streamer-card.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "<img",
-              "next": "src={image ?? DEFAULT_AVATAR}",
-              "previous": "<div className='flex-shrink-0'>"
-            },
-            "span": "<img\n            src={image ?? DEFAULT_AVATAR}\n            onError={(e) => {\n              e.currentTarget.src = DEFAULT_AVATAR\n            }}\n            alt=''\n            width={56}\n            height={56}\n            className={`h-14 w-14 rounded-full object-cover ring-2 ${\n              isLive ? 'ring-red-500/60' : 'ring-gray-700'\n            }`}\n          />",
-            "text": ""
-          }
-        ],
-        "message": "Plain <img> ships unoptimized, oversized images.",
-        "severity": "error"
-      }
-    },
     "b73e821a7cbec5c65636409c8545e7fa39e217a8a4d8798d52c1818271f03ec5": {
       "count": 11,
       "summary": {
@@ -88648,26 +88008,6 @@
           }
         ],
         "message": "Unexpected nullable boolean value in conditional. Please handle the nullish case explicitly.",
-        "severity": "error"
-      }
-    },
-    "ba27bb9d6189a73d4795cc4e8a98d605e29d242b43d5a4235af4255fe4cbf5d6": {
-      "count": 1,
-      "summary": {
-        "code": "typescript(strict-boolean-expressions)",
-        "file": "src/components/Streamers/streamer-card.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "if (standing) {",
-              "next": "return <span className='text-sm font-medium text-gray-200'>Immortal #{standing}</span>",
-              "previous": "const RankLabel = ({ standing, mmr }: { standing?: number | null; mmr: number }) => {"
-            },
-            "span": "standing",
-            "text": ""
-          }
-        ],
-        "message": "Unexpected nullable number value in conditional. Please handle the nullish and zero cases explicitly.",
         "severity": "error"
       }
     },
@@ -90135,26 +89475,6 @@
           }
         ],
         "message": "Unsafe member access .statusCode on an `error` typed value.",
-        "severity": "error"
-      }
-    },
-    "bd9e0654940dd1f890cfea609feb017033706276083f402f5ba0acd52a169aec": {
-      "count": 1,
-      "summary": {
-        "code": "anti-slop(require-safety-comment-for-type-assertion)",
-        "file": "src/pages/[username]/set/[hero-id].tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "items: current.items as unknown as CosmeticItem[],",
-              "next": "next: nextSib ? { heroId: nextSib.heroId, heroName: nextSib.heroName } : null,",
-              "previous": "heroName: current.heroName,"
-            },
-            "span": "current.items as unknown as CosmeticItem[]",
-            "text": ""
-          }
-        ],
-        "message": "This type assertion has no `SAFETY:` justification. State the checked invariant immediately before the assertion or its containing statement.",
         "severity": "error"
       }
     },
@@ -91945,26 +91265,6 @@
           }
         ],
         "message": "Mocked modules must be dynamic imported.",
-        "severity": "error"
-      }
-    },
-    "c1c544a1600e7463fb334755aa9d3ba94ba7e8d94f6bd3d144f953dabe0601e2": {
-      "count": 1,
-      "summary": {
-        "code": "eslint(require-await)",
-        "file": "src/components/Gift/GiftSubscriptionForm/gift-subscription-form.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "validator: async (_, value) => {",
-              "next": "if (value && checkForProfanity(value)) {",
-              "previous": "{"
-            },
-            "span": "async (_, value) => {\n                      if (value && checkForProfanity(value)) {\n                        return Promise.reject(\n                          'Please remove inappropriate language from your message',\n                        )\n                      }\n                      return Promise.resolve()\n                    }",
-            "text": ""
-          }
-        ],
-        "message": "Async function has no `await` expression.",
         "severity": "error"
       }
     },
@@ -98241,26 +97541,6 @@
         "severity": "error"
       }
     },
-    "ce3e54aee4f83d60ebb6ff3cc0d35d91338a6fe3676d4545a9cdb713a8ab7572": {
-      "count": 1,
-      "summary": {
-        "code": "react-doctor(nextjs-no-img-element)",
-        "file": "src/pages/[username]/matches.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "<img",
-              "next": "src={match.heroImage}",
-              "previous": "{match.heroImage ? ("
-            },
-            "span": "<img\n                      src={match.heroImage}\n                      alt=''\n                      aria-hidden\n                      width={40}\n                      height={40}\n                      className='h-10 w-10 rounded-md bg-gray-800 object-cover ring-1 ring-gray-700'\n                    />",
-            "text": ""
-          }
-        ],
-        "message": "Plain <img> ships unoptimized, oversized images.",
-        "severity": "error"
-      }
-    },
     "ce4101d1f5abe62549eed7de2b7a432d30c736b75faa63e729d903351d034d43": {
       "count": 1,
       "summary": {
@@ -98278,35 +97558,6 @@
           }
         ],
         "message": "Importing \"motion\" ships about 30 kb of extra code and slows page load. Use \"m\" with LazyMotion instead.",
-        "severity": "error"
-      }
-    },
-    "ce44f46be41045a763dbd07f3fe6e4eb54d810031f1d464b8fab8b056fac979c": {
-      "count": 1,
-      "summary": {
-        "code": "react-hooks(rules-of-hooks)",
-        "file": "src/pages/[username]/gift.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "const router = useRouter()",
-              "next": "const { username: rawUsername } = router.query",
-              "previous": "GiftSubscriptionPage.getLayout = function getLayout(page: ReactElement) {"
-            },
-            "span": "useRouter",
-            "text": "Hook is called here"
-          },
-          {
-            "context": {
-              "current": "GiftSubscriptionPage.getLayout = function getLayout(page: ReactElement) {",
-              "next": "const router = useRouter()",
-              "previous": ""
-            },
-            "span": "getLayout",
-            "text": "Outer function"
-          }
-        ],
-        "message": "React Hook \"useRouter\" is called in function \"getLayout\" that is neither a React function component nor a custom React Hook function. React component names must start with an uppercase letter. React Hook names must start with the word \"use\".",
         "severity": "error"
       }
     },
@@ -99677,26 +98928,6 @@
         "severity": "error"
       }
     },
-    "d09ed9ac60cb948cf0e5eee3615d77526b4ba682bbb5ab4e2eafead8feed297b": {
-      "count": 1,
-      "summary": {
-        "code": "typescript(strict-boolean-expressions)",
-        "file": "src/lib/hooks/use-update-setting.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "if (!targetPath) {",
-              "next": "return",
-              "previous": "const cachePath = path ?? targetPath"
-            },
-            "span": "targetPath",
-            "text": ""
-          }
-        ],
-        "message": "Unexpected nullable string value in conditional. Please handle the nullish and empty string cases explicitly.",
-        "severity": "error"
-      }
-    },
     "d0a4502c2ffaee2a256d42d9b54a6117d653195eec8bddb9acffdacb7b2f56ee": {
       "count": 1,
       "summary": {
@@ -100713,26 +99944,6 @@
         "severity": "error"
       }
     },
-    "d2dd671358fe5740e33f46690a6fa01ff83616ae4a013bb2582c4d6affb78eab": {
-      "count": 1,
-      "summary": {
-        "code": "react-doctor(nextjs-no-client-side-redirect)",
-        "file": "src/pages/[username]/gift.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "void router.push('/404')",
-              "next": "}",
-              "previous": "if (username && !loading && (notFound || error)) {"
-            },
-            "span": "router.push('/404')",
-            "text": ""
-          }
-        ],
-        "message": "router.push() in useEffect flashes the wrong page before redirecting.",
-        "severity": "error"
-      }
-    },
     "d3047cbb80483e13f3ae86740fa835621242963a6a223d93f761be36895a6fdb": {
       "count": 2,
       "summary": {
@@ -101228,26 +100439,6 @@
           }
         ],
         "message": "Unsafe return of a value of type `any`.",
-        "severity": "error"
-      }
-    },
-    "d4026bcf4f792a4e76ab5aed7f57410a965ab44a4088149a505a9f93743d739b": {
-      "count": 1,
-      "summary": {
-        "code": "react-doctor(nextjs-no-img-element)",
-        "file": "src/components/profile-match-overview.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "<img",
-              "next": "src={hero.heroImage}",
-              "previous": "{hero.heroImage ? ("
-            },
-            "span": "<img\n                          src={hero.heroImage}\n                          alt=''\n                          aria-hidden\n                          width={40}\n                          height={40}\n                          className='h-10 w-10 rounded-md object-cover'\n                        />",
-            "text": ""
-          }
-        ],
-        "message": "Plain <img> ships unoptimized, oversized images.",
         "severity": "error"
       }
     },
@@ -102580,6 +101771,26 @@
         "severity": "error"
       }
     },
+    "d6d7a29ad2853b8dd4f592f9accbd0a7fb32e3098f1c6cf23a8e1b14714cf41b": {
+      "count": 1,
+      "summary": {
+        "code": "eslint(complexity)",
+        "file": "src/pages/[username]/set.tsx",
+        "labels": [
+          {
+            "context": {
+              "current": "const SetPage = ({ username, displayName, image, rosterSize, cards, tally }: SetPageProps) => {",
+              "next": "const collected = cards.length",
+              "previous": ""
+            },
+            "span": "({ username, displayName, image, rosterSize, cards, tally }: SetPageProps) => {\n  const collected = cards.length\n  const hasCards = collected > 0\n  const featured = cards.find((c) => c.justPlayed) ?? cards[0]\n  const rest = featured ? cards.filter((c) => c.heroId !== featured.heroId) : cards\n  const remaining = Math.max(0, rosterSize - collected)\n  const ghostCount = Math.min(6, remaining)\n\n  const topAccent =\n    (featured?.bestRarity && RARITY_META[featured.bestRarity]?.color) ??\n    (cards[0]?.bestRarity && RARITY_META[cards[0].bestRarity]?.color) ??\n    '#9146ff'\n\n  const pageTitle = `${displayName}'s hero cosmetic collection | Dotabod`\n  const pageDescription = hasCards\n    ? `${collected} heroes collected, each with the cosmetic set ${displayName} equipped on stream.`\n    : `${displayName}'s hero cosmetic collection on Dotabod.`\n\n  return (\n    <HomepageShell\n      streamerPage\n      seo={{\n        canonicalUrl: `https://dotabod.com/${username}/set`,\n        description: pageDescription,\n        noindex: true,\n        title: pageTitle,\n      }}\n    >\n      <ProfileSectionNav current='collection' username={username} />\n      <header className='relative overflow-hidden border-b border-white/10 bg-[#101321]'>\n        <div\n          aria-hidden\n          className='absolute inset-0'\n          style={{\n            background: `radial-gradient(70% 110% at 80% 0%, ${hexA(topAccent, 0.18)}, transparent 60%)`,\n          }}\n        />\n        <Container className='relative grid items-center gap-6 py-7 sm:py-10 lg:grid-cols-2'>\n          <div>\n            <ProfileIdentity username={username} displayName={displayName} image={image} />\n\n            <h1 className='mt-4 text-3xl font-semibold tracking-tight text-white sm:text-4xl'>\n              Cosmetic collection\n            </h1>\n\n            {hasCards && (\n              <>\n                <div className='mt-6'>\n                  <CompletionMeter collected={collected} roster={rosterSize} accent={topAccent} />\n                </div>\n                {tally.length > 0 && (\n                  <div className='mt-5 flex flex-wrap items-center gap-2'>\n                    {tally.map((c) => (\n                      <RarityChip key={c.rarity} rarity={c.rarity} count={c.count} />\n                    ))}\n                  </div>\n                )}\n              </>\n            )}\n          </div>\n          {featured && (\n            <Link\n              href={`/${username}/set/${featured.heroId}`}\n              className='group flex min-w-0 items-center gap-4 rounded-2xl border border-white/15 bg-[#151927]! p-3 transition-colors hover:border-purple-400/50 hover:bg-[#1a1f31]! focus-visible:outline-2! focus-visible:outline-purple-400 sm:gap-6 sm:p-4'\n            >\n              {featured.heroImg !== null && (\n                <Image\n                  unoptimized\n                  width={144}\n                  height={160}\n                  src={featured.heroImg}\n                  alt=''\n                  className='h-28 w-24 shrink-0 rounded-xl object-cover sm:h-40 sm:w-36'\n                />\n              )}\n              <div className='min-w-0'>\n                <p className='text-xs font-medium text-purple-200'>Latest hero set</p>\n                <h2 className='mt-1 text-xl font-semibold tracking-tight text-white sm:text-2xl'>\n                  {featured.heroName}\n                </h2>\n                <p className='mt-1 text-sm text-gray-300'>\n                  {featured.itemCount} equipped{' '}\n                  {featured.itemCount === 1 ? 'cosmetic' : 'cosmetics'}\n                </p>\n                {featured.updatedLabel && (\n                  <time className='block text-xs text-gray-400' dateTime={featured.updatedIso}>\n                    {featured.updatedLabel}\n                  </time>\n                )}\n                <span className='mt-3 inline-flex items-center gap-1 text-sm font-medium text-purple-300 group-hover:text-purple-200'>\n                  View the full set <ArrowUpRight size={14} aria-hidden />\n                </span>\n              </div>\n            </Link>\n          )}\n        </Container>\n      </header>\n\n      <Container className='py-7 sm:py-9'>\n        {hasCards ? (\n          <>\n            {rest.length > 0 && (\n              <section>\n                <h2 className='mb-4 text-xl font-semibold tracking-tight text-gray-100'>\n                  Hero sets\n                </h2>\n                <div className='grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4 xl:grid-cols-5'>\n                  {rest.map((card) => (\n                    <HeroCard key={card.heroId} username={username} card={card} />\n                  ))}\n                  {ghostCount > 0 &&\n                    Array.from({ length: ghostCount }).map((_, i) => <GhostSlot key={`g${i}`} />)}\n                </div>\n              </section>\n            )}\n\n            {remaining > 0 && (\n              <p className='mt-8 text-center text-xs text-gray-400'>\n                {remaining} more {remaining === 1 ? 'hero' : 'heroes'} left to discover.\n              </p>\n            )}\n          </>\n        ) : (\n          <EmptyBinder displayName={displayName} />\n        )}\n      </Container>\n    </HomepageShell>\n  )\n}",
+            "text": ""
+          }
+        ],
+        "message": "function has a complexity of 23. Maximum allowed is 20.",
+        "severity": "error"
+      }
+    },
     "d6ee4f9550a0060c1da0054c0adc76e3358b4e4a15f88eb33e98c2e9ddc9bfa4": {
       "count": 1,
       "summary": {
@@ -102637,26 +101848,6 @@
           }
         ],
         "message": "Object keys should be sorted",
-        "severity": "error"
-      }
-    },
-    "d6fd1ad6aeb2b86a21bbf7d6fbede0efa03be575b013df7266d10654e44f313e": {
-      "count": 1,
-      "summary": {
-        "code": "typescript(no-unsafe-argument)",
-        "file": "src/components/Gift/GiftSubscriptionForm/gift-subscription-form.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "if (value && checkForProfanity(value)) {",
-              "next": "return Promise.reject(",
-              "previous": "validator: async (_, value) => {"
-            },
-            "span": "value",
-            "text": ""
-          }
-        ],
-        "message": "Unsafe argument of type any assigned to a parameter of type string | undefined.",
         "severity": "error"
       }
     },
@@ -104893,26 +104084,6 @@
           }
         ],
         "message": "Replace module mocking with dependency injection through a real interface, service layer, or faithful test implementation.",
-        "severity": "error"
-      }
-    },
-    "db295cce3ba30be6077ca5ed5dc80516a1276b305ae28313f8593655b6113c99": {
-      "count": 1,
-      "summary": {
-        "code": "eslint(complexity)",
-        "file": "src/components/CosmeticSet/hero-card.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "export const HeroCard = ({",
-              "next": "username,",
-              "previous": "// sheen follows the cursor — the holographic-card feel — unless reduced motion is set."
-            },
-            "span": "({\n  username,\n  card,\n  size = 'md',\n  className = '',\n}: {\n  username: string\n  card: HeroCardData\n  size?: Size\n  className?: string\n}) => {\n  const planeRef = useRef<HTMLDivElement>(null)\n  const reduced = useReducedMotion()\n  const interactive = !reduced\n\n  const meta = card.bestRarity ? RARITY_META[card.bestRarity] : undefined\n  const accent = meta?.color ?? '#9146ff'\n  const rank = meta?.rank ?? -1\n  const t = tier(rank)\n  const s = SIZE[size]\n\n  const onMove = (e: PointerEvent<HTMLAnchorElement>) => {\n    const el = planeRef.current\n    if (!el || !interactive) {\n      return\n    }\n    const r = e.currentTarget.getBoundingClientRect()\n    const px = (e.clientX - r.left) / r.width\n    const py = (e.clientY - r.top) / r.height\n    el.style.setProperty('--rx', `${(0.5 - py) * 10}deg`)\n    el.style.setProperty('--ry', `${(px - 0.5) * 10}deg`)\n    el.style.setProperty('--mx', `${px * 100}%`)\n    el.style.setProperty('--my', `${py * 100}%`)\n    el.style.setProperty('--sheen', '1')\n  }\n\n  const reset = () => {\n    const el = planeRef.current\n    if (!el) {\n      return\n    }\n    el.style.setProperty('--rx', '0deg')\n    el.style.setProperty('--ry', '0deg')\n    el.style.setProperty('--sheen', '0')\n  }\n\n  return (\n    <Link\n      href={`/${username}/set/${card.heroId}`}\n      onPointerMove={onMove}\n      onPointerLeave={reset}\n      className={`group/card block rounded-2xl focus-visible:ring-2 focus-visible:ring-purple-400 focus-visible:outline-none ${className}`}\n      style={{ perspective: interactive ? '900px' : undefined }}\n      aria-label={`${card.heroName} — ${card.itemCount} cosmetics${meta ? `, up to ${meta.label}` : ''}`}\n    >\n      <div\n        ref={planeRef}\n        className='relative aspect-[5/7] overflow-hidden rounded-2xl border bg-gray-900 transition-transform duration-200 ease-out will-change-transform group-hover/card:-translate-y-0.5'\n        style={{\n          borderColor: t === 'flat' ? hexA(accent, 0.3) : hexA(accent, 0.55),\n          boxShadow:\n            t === 'chase'\n              ? `0 0 0 1px ${hexA(accent, 0.8)}, 0 12px 40px ${hexA(accent, 0.28)}`\n              : t === 'foil'\n                ? `0 8px 30px ${hexA(accent, 0.16)}`\n                : '0 6px 20px rgba(0,0,0,0.35)',\n          transform: interactive ? 'rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg))' : undefined,\n        }}\n      >\n        {/* Hero splash as the card face. */}\n        {card.heroImg ? (\n          <img\n            src={card.heroImg}\n            alt={card.heroName}\n            loading='lazy'\n            className='absolute inset-0 h-full w-full object-cover object-center'\n          />\n        ) : (\n          <div\n            aria-hidden\n            className='absolute inset-0'\n            style={{\n              background: `radial-gradient(circle at 50% 35%, ${hexA(accent, 0.22)}, #0b0d12 70%)`,\n            }}\n          />\n        )}\n\n        {/* Rarity wash over the art so the card reads as its quality at a glance. */}\n        <div\n          aria-hidden\n          className='absolute inset-0'\n          style={{\n            background: `linear-gradient(180deg, ${hexA(accent, t === 'flat' ? 0.04 : 0.1)} 0%, transparent 35%, rgba(8,10,14,0.55) 72%, rgba(8,10,14,0.96) 100%)`,\n          }}\n        />\n\n        {/* Cursor-tracked sheen — the holographic sweep. Paint-only; off when reduced. */}\n        {interactive && (\n          <div\n            aria-hidden\n            className='pointer-events-none absolute inset-0 mix-blend-screen transition-opacity duration-200'\n            style={{\n              background: `radial-gradient(40% 30% at var(--mx,50%) var(--my,0%), ${hexA(accent, 0.5)}, transparent 70%)`,\n              opacity: 'var(--sheen,0)' as unknown as number,\n            }}\n          />\n        )}\n\n        {/* Chase-only corner flourishes. */}\n        {t === 'chase' && (\n          <>\n            <Corner pos='left-2 top-2' accent={accent} />\n            <Corner pos='right-2 top-2 rotate-90' accent={accent} />\n            <Corner pos='bottom-2 left-2 -rotate-90' accent={accent} />\n            <Corner pos='bottom-2 right-2 rotate-180' accent={accent} />\n          </>\n        )}\n\n        {card.justPlayed && (\n          <span className='absolute start-2 top-2 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-semibold tracking-wider text-purple-200 uppercase ring-1 ring-purple-400/40 backdrop-blur-sm'>\n            Just played\n          </span>\n        )}\n\n        {/* Name / rarity / count strip. */}\n        <div className='absolute inset-x-0 bottom-0 p-3'>\n          <p className={`line-clamp-2 leading-tight font-bold text-white ${s.name}`}>\n            {card.heroName}\n          </p>\n          <div\n            className={`mt-1 flex flex-wrap items-center justify-between gap-1 font-semibold tracking-wide uppercase ${s.meta}`}\n          >\n            {meta && <span style={{ color: meta.color }}>{meta.label}</span>}\n            <span className='text-gray-400'>\n              {card.itemCount} {card.itemCount === 1 ? 'item' : 'items'}\n            </span>\n          </div>\n        </div>\n      </div>\n    </Link>\n  )\n}",
-            "text": ""
-          }
-        ],
-        "message": "function has a complexity of 21. Maximum allowed is 20.",
         "severity": "error"
       }
     },
@@ -107788,26 +106959,6 @@
         "severity": "error"
       }
     },
-    "e1390a1c231a6e06b49034576c17594c33a81e830b5dbc399ee33c05110a96e4": {
-      "count": 1,
-      "summary": {
-        "code": "typescript(no-unsafe-assignment)",
-        "file": "src/pages/[username]/gift.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "const { data, loading, error, notFound } = useGetSettingsByUsername()",
-              "next": "const profile = data as { displayName?: string }",
-              "previous": "const username = typeof rawUsername === 'string' ? rawUsername : ''"
-            },
-            "span": "error",
-            "text": ""
-          }
-        ],
-        "message": "Unsafe array destructuring of a tuple element with an any value.",
-        "severity": "error"
-      }
-    },
     "e1406ec3af1b47944bcc6288f8a065361f4df33d00cfca8619e943e50ab42471": {
       "count": 1,
       "summary": {
@@ -109605,26 +108756,6 @@
         "severity": "error"
       }
     },
-    "e46d861ecb8948a3f5e674b46adb6a26ecdd1561ba7a7d78963828f58dca0895": {
-      "count": 1,
-      "summary": {
-        "code": "eslint(complexity)",
-        "file": "src/pages/[username].tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "const PageContent = ({",
-              "next": "userData: ssrUserData,",
-              "previous": ""
-            },
-            "span": "({\n  userData: ssrUserData,\n  subscriptionInfo: ssrSubscriptionInfo,\n  username: ssrUsername,\n  collection,\n  heroPerformance = [],\n  recentMatches = [],\n}: PageContentProps = {}) => {\n  const [permission, setPermission] = useState('All')\n  const [enabled, setEnabled] = useState('All')\n  const [searchTerm, setSearchTerm] = useState('')\n  const [openCardKey, setOpenCardKey] = useState<string | null>(null)\n  const router = useRouter()\n  const { username } = router.query\n  const login = profileUsernameSchema.safeParse(ssrUsername ?? username).data ?? ''\n  const { data, loading, error, notFound } = useGetSettingsByUsername()\n\n  const shouldFetchSub = !ssrSubscriptionInfo && typeof username === 'string' && Boolean(username)\n  const { data: subData, isLoading: subLoading } = useSWR<{\n    isPro?: boolean\n    isLifetime?: boolean\n    isGracePeriodPro?: boolean\n    inGracePeriod?: boolean\n  }>(shouldFetchSub ? `/api/subscription/by-username?username=${username}` : null, fetcher)\n\n  const subscriptionInfo = {\n    inGracePeriod: ssrSubscriptionInfo?.inGracePeriod ?? subData?.inGracePeriod ?? false,\n    isGracePeriodPro: ssrSubscriptionInfo?.isGracePeriodPro ?? subData?.isGracePeriodPro ?? false,\n    isLifetime: ssrSubscriptionInfo?.isLifetime ?? subData?.isLifetime ?? false,\n    isPro: ssrSubscriptionInfo?.isPro ?? subData?.isPro ?? false,\n    loading: shouldFetchSub ? subLoading : false,\n  }\n\n  // Use SSR data if available, otherwise fall back to client-side data\n  const finalUserData = ssrUserData ?? data\n  const finalLoading = ssrUserData ? false : loading\n  const profile = finalUserData as {\n    displayName?: string | null\n    name?: string\n    stream_online?: boolean\n    image?: string | null\n    createdAt?: string\n    mmr?: number\n    twitchId?: string | null\n    settings?: { key: string; value: unknown }[]\n    error?: unknown\n  }\n\n  useEffect(() => {\n    // Only redirect to 404 if username exists in query and we've finished loading (for client-side only)\n    if (!ssrUserData && username && !finalLoading && (notFound || profile?.error || error)) {\n      void router.push('/404')\n    }\n  }, [finalLoading, profile, router, notFound, error, username, ssrUserData])\n\n  if (finalLoading || error || !finalUserData) {\n    return (\n      <div className='p-6'>\n        <div className='mb-12 space-y-4'>\n          <div className='flex flex-row flex-wrap items-center gap-3'>\n            <Skeleton.Avatar active size={80} />\n            <div className='min-w-0 flex-grow'>\n              <div className='flex flex-row flex-wrap items-center gap-4'>\n                <Skeleton.Button active size='large' />\n                <Skeleton.Button active size='small' style={{ width: 60 }} />\n              </div>\n              <Skeleton.Input\n                active\n                size='small'\n                style={{ marginTop: 8, maxWidth: '100%', width: 200 }}\n              />\n            </div>\n            <div>\n              <div className='flex flex-wrap gap-2'>\n                <Skeleton.Button active size='default' style={{ width: 140 }} />\n                <Skeleton.Button active size='default' style={{ width: 160 }} />\n              </div>\n            </div>\n          </div>\n          <Skeleton active paragraph={{ rows: 1 }} />\n        </div>\n\n        <div className='mb-4 flex max-w-full flex-wrap items-baseline gap-2 sm:gap-6'>\n          <Skeleton.Button active size='default' shape='default' style={{ width: 200 }} />\n          <Skeleton.Button active size='default' shape='default' style={{ width: 200 }} />\n          <Skeleton.Input active size='default' style={{ width: 300 }} />\n        </div>\n\n        <div className='mb-10 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4'>\n          {['sk1', 'sk2', 'sk3', 'sk4', 'sk5', 'sk6', 'sk7', 'sk8'].map((key) => (\n            <div key={key} className='rounded-lg border border-gray-700 p-4'>\n              <Skeleton active paragraph={{ rows: 3 }} />\n            </div>\n          ))}\n        </div>\n      </div>\n    )\n  }\n\n  const commands = profile?.settings\n    ? commandKeys.map((command) => {\n        const commandDetail = CommandDetail[command]\n        const isEnabled = getValueOrDefault(commandDetail.key, profile.settings)\n        return { command, isEnabled: Boolean(isEnabled) }\n      })\n    : []\n\n  const filteredCommands = commandKeys\n    .filter((command) => {\n      const commandDetail = CommandDetail[command]\n      const isEnabled = getValueOrDefault(commandDetail.key, profile.settings)\n      if (enabled === 'Enabled') {\n        return isEnabled === true\n      }\n      if (enabled === 'Disabled') {\n        return isEnabled === false\n      }\n      return true\n    })\n    .filter((command) => {\n      const commandDetail = CommandDetail[command]\n      if (permission === 'Mods') {\n        return commandDetail.allowed === 'mods'\n      }\n      if (permission === 'Viewers') {\n        return commandDetail.allowed === 'all'\n      }\n      return true\n    })\n    .filter((command) => {\n      const keysToSearch = ['alias', 'title', 'description', 'cmd']\n      const commandDetail = CommandDetail[command]\n      return keysToSearch.some((key) => {\n        const value = commandDetail[key as keyof typeof commandDetail] ?? ''\n        if (Array.isArray(value)) {\n          return value.some(\n            (alias) =>\n              alias.toLowerCase().includes(searchTerm) ||\n              `!${alias.toLowerCase()}`.includes(searchTerm),\n          )\n        }\n        return typeof value === 'string' && value.toLowerCase().includes(searchTerm)\n      })\n    })\n\n  const enabledFeaturedCommands = FEATURED_COMMAND_KEYS.filter(\n    (key) => commands.find((c) => c.command === key)?.isEnabled,\n  )\n\n  // Determine what subscription badge to show\n  const getSubscriptionBadge = () => {\n    if (subscriptionInfo.loading) {\n      return null\n    }\n    if (subscriptionInfo.isPro) {\n      if (subscriptionInfo.isGracePeriodPro) {\n        return (\n          <Tooltip title='Using Pro features during free trial period'>\n            <Tag color='blue' className='flex! items-center gap-1 py-0.5'>\n              <CrownIcon size={14} className='inline-block flex-shrink-0' />\n              <span>Free Trial</span>\n            </Tag>\n          </Tooltip>\n        )\n      }\n\n      if (subscriptionInfo.isLifetime) {\n        return (\n          <Tooltip title='Lifetime Pro Subscriber'>\n            <Tag color='gold' className='flex! items-center gap-1 py-0.5'>\n              <CrownIcon size={14} className='inline-block flex-shrink-0' />\n              <span>Lifetime Pro</span>\n            </Tag>\n          </Tooltip>\n        )\n      }\n\n      return (\n        <Tooltip title='Pro Subscriber'>\n          <Tag color='gold' className='flex! items-center gap-1 py-0.5'>\n            <CrownIcon size={14} className='inline-block flex-shrink-0' />\n            <span>Pro</span>\n          </Tag>\n        </Tooltip>\n      )\n    }\n\n    return null\n  }\n\n  return (\n    <>\n      <ProfileSectionNav current='overview' username={login} />\n      <div className='overflow-hidden border-b border-white/10 bg-[radial-gradient(ellipse_at_75%_25%,#332059,transparent_65%)]'>\n        <Container className='py-7 sm:py-10'>\n          <div className='flex flex-wrap items-center gap-5 sm:gap-8 lg:flex-nowrap'>\n            {/* Avatar with live ring */}\n            <div className='relative shrink-0'>\n              <div\n                className={`absolute -inset-1.5 rounded-full ${\n                  profile?.stream_online ? 'animate-pulse bg-red-500/30' : 'bg-gray-600/10'\n                }`}\n              />\n              <img\n                onError={(e) => {\n                  e.currentTarget.src = '/images/hero/default.png'\n                }}\n                src={profile?.image ?? '/images/hero/default.png'}\n                alt='Profile'\n                width={100}\n                height={100}\n                className='relative size-16 rounded-full object-cover ring-2 ring-white/20 sm:size-24'\n              />\n              {profile?.stream_online && (\n                <span className='absolute -bottom-1 left-1/2 -translate-x-1/2 rounded-full bg-red-600 px-2 py-px text-[10px] font-bold tracking-wide text-white uppercase'>\n                  Live\n                </span>\n              )}\n            </div>\n\n            {/* Identity, stats, CTAs */}\n            <div className='min-w-0 flex-1'>\n              <div className='mb-1 flex flex-wrap items-center gap-2'>\n                <h1 className='text-2xl font-semibold tracking-tight wrap-anywhere text-white sm:text-4xl'>\n                  {profile.displayName ?? login}\n                </h1>\n                {!profile?.stream_online && (\n                  <span className='rounded-md bg-gray-700 px-2 py-0.5 text-xs text-gray-400'>\n                    Offline\n                  </span>\n                )}\n                {getSubscriptionBadge()}\n              </div>\n\n              <div className='mb-4 flex flex-wrap gap-x-5 gap-y-1 text-sm text-gray-400'>\n                {profile?.mmr !== null && profile?.mmr !== undefined && profile.mmr > 0 && (\n                  <span>⚔ {formatCount(profile.mmr)} MMR</span>\n                )}\n                <LiveProfileWinLossCounter\n                  isLive={profile.stream_online === true}\n                  twitchId={profile?.twitchId}\n                />\n                <span>\n                  Using Dotabod since{' '}\n                  {finalLoading || !profile?.createdAt ? '...' : formatMonthYear(profile.createdAt)}\n                </span>\n                {!finalLoading && commands.length > 0 && (\n                  <span>{commands.filter((c) => c.isEnabled).length} commands active</span>\n                )}\n              </div>\n\n              <Link\n                target='_blank'\n                rel='noopener noreferrer'\n                href={`https://twitch.tv/${login}`}\n                className='inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#7841de]! px-4 text-sm font-semibold text-white! transition-colors hover:bg-[#6832c9]!'\n              >\n                Watch on Twitch <ExternalLinkIcon size={16} aria-hidden />\n              </Link>\n            </div>\n\n            {collection && collection.count > 0 ? (\n              <FannedHand username={login} collection={collection} />\n            ) : (\n              <CollectionTeaser\n                username={login}\n                name={profile?.displayName ?? profile?.name ?? 'this streamer'}\n              />\n            )}\n          </div>\n        </Container>\n      </div>\n\n      {/* Page content */}\n      <Container className='py-8'>\n        <ProfileMatchOverview\n          heroPerformance={heroPerformance}\n          recentMatches={recentMatches}\n          username={login}\n        />\n\n        {/* Featured commands strip */}\n        {!finalLoading && enabledFeaturedCommands.length > 0 && (\n          <div className='mb-10'>\n            <p className='mb-3 text-lg font-semibold text-gray-100'>Popular commands</p>\n            <div className='-mx-1 flex gap-3 overflow-x-auto px-1 pb-2'>\n              {enabledFeaturedCommands.map((key) => (\n                <button\n                  key={key}\n                  type='button'\n                  onClick={() => {\n                    setOpenCardKey(key)\n                    setTimeout(() => {\n                      document\n                        .getElementById(`command-card-${key}`)\n                        ?.scrollIntoView({ behavior: 'smooth', block: 'center' })\n                    }, 50)\n                  }}\n                  className='w-48 flex-shrink-0 cursor-pointer rounded-lg border border-gray-700 bg-gray-900/80 px-4 py-3 text-start transition-colors hover:border-purple-500 hover:bg-gray-900'\n                >\n                  <div className='mb-1 font-mono text-sm font-semibold text-purple-400'>\n                    {CommandDetail[key].cmd}\n                  </div>\n                  <div className='line-clamp-2 text-xs text-gray-400'>\n                    {CommandDetail[key].description}\n                  </div>\n                </button>\n              ))}\n            </div>\n          </div>\n        )}\n\n        <h2 className='mb-4 text-xl font-semibold text-white'>Chat commands</h2>\n        <div className='mb-6 flex flex-wrap items-center gap-3'>\n          <Segmented\n            value={enabled}\n            onChange={(v) => {\n              setEnabled(v)\n            }}\n            options={['All', 'Enabled', 'Disabled']}\n          />\n          <Segmented\n            value={permission}\n            onChange={(v) => {\n              setPermission(v)\n            }}\n            options={['All', 'Mods', 'Viewers']}\n          />\n          <Input\n            placeholder='Search commands...'\n            value={searchTerm}\n            maxLength={200}\n            aria-label='Search commands'\n            className='w-full! sm:w-64!'\n            onChange={(e) => {\n              setSearchTerm(e.target.value.toLowerCase())\n            }}\n          />\n          {!finalLoading && (\n            <span className='ms-auto text-sm text-gray-400'>\n              {filteredCommands.length} of {Object.keys(CommandDetail).length} commands\n            </span>\n          )}\n        </div>\n\n        {filteredCommands.length === 0 && (\n          <Empty\n            description={\n              enabled === 'Enabled'\n                ? `${finalUserData?.displayName ?? 'This streamer'} has no enabled commands matching your search.`\n                : 'No matching commands found.'\n            }\n            imageStyle={{ height: 60 }}\n          />\n        )}\n\n        <div className='mb-16 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4'>\n          {filteredCommands.map((key) => (\n            <div id={`command-card-${key}`} key={key}>\n              <CommandsCard\n                readonly\n                id={key}\n                isOpen={openCardKey === key}\n                onClose={() => {\n                  setOpenCardKey(null)\n                }}\n                publicLoading={finalLoading}\n                publicIsEnabled={commands.find((c) => c.command === key)?.isEnabled}\n                command={CommandDetail[key]}\n              />\n            </div>\n          ))}\n        </div>\n\n        {/* Bottom conversion CTA */}\n        <div className='mb-10 rounded-xl border border-gray-700 bg-gray-900 p-8 text-center'>\n          <h2 className='mb-2 text-xl font-bold text-white'>\n            Want these commands for your stream?\n          </h2>\n          <p className='mx-auto mb-5 max-w-md text-sm text-gray-400'>\n            Dotabod adds real-time stats, automated predictions, and smart chat commands to your\n            Dota 2 stream — free to get started.\n          </p>\n          <Link href='/dashboard'>\n            <Button type='primary' size='large'>\n              Set up Dotabod for free\n            </Button>\n          </Link>\n          <p className='mt-4 text-sm'>\n            <Link\n              href='/streamers'\n              className='font-medium text-purple-300 transition-colors hover:text-purple-200'\n            >\n              Browse more Dota 2 streamers →\n            </Link>\n          </p>\n        </div>\n      </Container>\n    </>\n  )\n}",
-            "text": ""
-          }
-        ],
-        "message": "function has a complexity of 66. Maximum allowed is 20.",
-        "severity": "error"
-      }
-    },
     "e47c87087c3a6c8d6144c08ed9e0df2c80ea8f883eb1bc5016ded52f1979cf60": {
       "count": 3,
       "summary": {
@@ -110620,26 +109751,6 @@
           }
         ],
         "message": "Suggest using `jest.spyOn()` or `vi.spyOn()`.",
-        "severity": "error"
-      }
-    },
-    "e68c55f7acb41724e5cf7821465d7ac54c39119eec597c55d47abc7cf9e7b5e8": {
-      "count": 1,
-      "summary": {
-        "code": "typescript(no-unsafe-assignment)",
-        "file": "src/lib/hooks/use-update-setting.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "return { data, error, isSaving, loading, mutate, updateSetting }",
-              "next": "}",
-              "previous": ""
-            },
-            "span": "error",
-            "text": ""
-          }
-        ],
-        "message": "Unsafe assignment of an any value.",
         "severity": "error"
       }
     },
@@ -111749,26 +110860,6 @@
           }
         ],
         "message": "Unsafe member access .message on an `any` value.",
-        "severity": "error"
-      }
-    },
-    "e8cab4372499a2c97291ea03d13276121b6d2dfd7820883e627d1c5ac84646ea": {
-      "count": 1,
-      "summary": {
-        "code": "eslint(prefer-promise-reject-errors)",
-        "file": "src/components/Gift/GiftSubscriptionForm/gift-subscription-form.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "return Promise.reject('Please remove inappropriate language from your name')",
-              "next": "}",
-              "previous": "if (value && checkForProfanity(value)) {"
-            },
-            "span": "Promise.reject('Please remove inappropriate language from your name')",
-            "text": ""
-          }
-        ],
-        "message": "Expected the Promise rejection reason to be an Error",
         "severity": "error"
       }
     },
@@ -114493,6 +113584,26 @@
         "severity": "error"
       }
     },
+    "edeceaf4f3ae9d6ae03f8e094269c34a2baf7867c1bdee1ab82ace5678b8a6c0": {
+      "count": 1,
+      "summary": {
+        "code": "sonarjs(no-nested-conditional)",
+        "file": "src/components/CosmeticSet/item-tile.tsx",
+        "labels": [
+          {
+            "context": {
+              "current": "accent === undefined ? 'rgba(255, 255, 255, 0.1)' : hexA(accent, featured ? 0.55 : 0.3)",
+              "next": "",
+              "previous": "const borderColor ="
+            },
+            "span": "featured ? 0.55 : 0.3",
+            "text": ""
+          }
+        ],
+        "message": "Extract this nested ternary operation into an independent statement.",
+        "severity": "error"
+      }
+    },
     "eded487627f1dfb6e23240ce48d18def95c11a3a37d3b816fa6a8706002ff08c": {
       "count": 1,
       "summary": {
@@ -114908,6 +114019,26 @@
           }
         ],
         "message": "Replace module mocking with dependency injection through a real interface, service layer, or faithful test implementation.",
+        "severity": "error"
+      }
+    },
+    "eea3a64c6167a874903c178865e0c8e8e6f7e7809f1455b2155c97c60f6e1f45": {
+      "count": 1,
+      "summary": {
+        "code": "typescript(no-unsafe-type-assertion)",
+        "file": "src/pages/[username]/set/[hero-id].tsx",
+        "labels": [
+          {
+            "context": {
+              "current": "items: current.items as unknown as CosmeticItem[],",
+              "next": "next: nextSib ? { heroId: nextSib.heroId, heroName: nextSib.heroName } : null,",
+              "previous": "image: user.image ?? null,"
+            },
+            "span": "current.items as unknown as CosmeticItem[]",
+            "text": ""
+          }
+        ],
+        "message": "Unsafe type assertion: type 'CosmeticItem[]' is more narrow than the original type.",
         "severity": "error"
       }
     },
@@ -116198,26 +115329,6 @@
         "severity": "error"
       }
     },
-    "f1280c15116a4242ded537c0376d947b8f92c17e55de6ad64d25bc49a0a326ef": {
-      "count": 1,
-      "summary": {
-        "code": "eslint(complexity)",
-        "file": "src/pages/[username]/set.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "const SetPage = ({ username, displayName, image, rosterSize, cards, tally }: SetPageProps) => {",
-              "next": "const collected = cards.length",
-              "previous": ""
-            },
-            "span": "({ username, displayName, image, rosterSize, cards, tally }: SetPageProps) => {\n  const collected = cards.length\n  const hasCards = collected > 0\n  const featured = cards.find((c) => c.justPlayed) ?? cards[0]\n  const rest = featured ? cards.filter((c) => c.heroId !== featured.heroId) : cards\n  const remaining = Math.max(0, rosterSize - collected)\n  const ghostCount = Math.min(6, remaining)\n\n  const topAccent =\n    (featured?.bestRarity && RARITY_META[featured.bestRarity]?.color) ??\n    (cards[0]?.bestRarity && RARITY_META[cards[0].bestRarity]?.color) ??\n    '#9146ff'\n\n  const pageTitle = `${displayName}'s hero cosmetic collection | Dotabod`\n  const pageDescription = hasCards\n    ? `${collected} heroes collected, each with the cosmetic set ${displayName} equipped on stream.`\n    : `${displayName}'s hero cosmetic collection on Dotabod.`\n\n  return (\n    <HomepageShell\n      streamerPage\n      seo={{\n        canonicalUrl: `https://dotabod.com/${username}/set`,\n        description: pageDescription,\n        noindex: true,\n        title: pageTitle,\n      }}\n    >\n      <ProfileSectionNav current='collection' username={username} />\n      <header className='relative overflow-hidden border-b border-white/10 bg-[#101321]'>\n        <div\n          aria-hidden\n          className='absolute inset-0'\n          style={{\n            background: `radial-gradient(70% 110% at 80% 0%, ${hexA(topAccent, 0.18)}, transparent 60%)`,\n          }}\n        />\n        <Container className='relative grid items-center gap-6 py-7 sm:py-10 lg:grid-cols-2'>\n          <div>\n            <div className='flex items-center gap-2.5 text-sm text-gray-400'>\n              <img\n                onError={(e) => {\n                  e.currentTarget.src = '/images/hero/default.png'\n                }}\n                src={image ?? '/images/hero/default.png'}\n                alt={displayName}\n                width={28}\n                height={28}\n                className='h-7 w-7 rounded-full ring-1 ring-gray-700'\n              />\n              <Link href={`/${username}`} className='font-medium text-gray-200! hover:text-white!'>\n                {displayName}\n              </Link>\n              <span className='text-gray-700'>·</span>\n              <Link\n                href={`https://twitch.tv/${username}`}\n                target='_blank'\n                rel='noopener noreferrer'\n                className='inline-flex items-center gap-0.5 text-purple-300 hover:text-purple-200'\n              >\n                Watch on Twitch\n                <ArrowUpRight size={14} />\n              </Link>\n            </div>\n\n            <h1 className='mt-4 text-3xl font-semibold tracking-tight text-white sm:text-4xl'>\n              Cosmetic collection\n            </h1>\n\n            {hasCards && (\n              <>\n                <div className='mt-6'>\n                  <CompletionMeter collected={collected} roster={rosterSize} accent={topAccent} />\n                </div>\n                {tally.length > 0 && (\n                  <div className='mt-5 flex flex-wrap items-center gap-2'>\n                    {tally.map((c) => (\n                      <RarityChip key={c.rarity} rarity={c.rarity} count={c.count} />\n                    ))}\n                  </div>\n                )}\n              </>\n            )}\n          </div>\n          {featured && (\n            <Link\n              href={`/${username}/set/${featured.heroId}`}\n              className='group flex min-w-0 items-center gap-4 rounded-2xl border border-white/15 bg-white/5! p-3 transition-colors hover:bg-white/10! focus-visible:outline-2! focus-visible:outline-purple-400 sm:gap-6 sm:p-4'\n            >\n              {featured.heroImg !== null && (\n                <Image\n                  unoptimized\n                  width={144}\n                  height={160}\n                  src={featured.heroImg}\n                  alt=''\n                  className='h-28 w-24 shrink-0 rounded-xl object-cover sm:h-40 sm:w-36'\n                />\n              )}\n              <div className='min-w-0'>\n                <p className='text-xs font-medium text-purple-200'>Latest hero set</p>\n                <h2 className='mt-1 text-xl font-semibold tracking-tight text-white sm:text-2xl'>\n                  {featured.heroName}\n                </h2>\n                <p className='mt-1 text-sm text-gray-300'>\n                  {featured.itemCount} equipped{' '}\n                  {featured.itemCount === 1 ? 'cosmetic' : 'cosmetics'}\n                </p>\n                {featured.updatedLabel && (\n                  <time className='block text-xs text-gray-400' dateTime={featured.updatedIso}>\n                    {featured.updatedLabel}\n                  </time>\n                )}\n                <span className='mt-3 inline-flex items-center gap-1 text-sm font-medium text-purple-300 group-hover:text-purple-200'>\n                  View the full set <ArrowUpRight size={14} aria-hidden />\n                </span>\n              </div>\n            </Link>\n          )}\n        </Container>\n      </header>\n\n      <Container className='py-7 sm:py-9'>\n        {hasCards ? (\n          <>\n            {rest.length > 0 && (\n              <section>\n                <h2 className='mb-4 text-xl font-semibold tracking-tight text-gray-100'>\n                  Hero sets\n                </h2>\n                <div className='grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4 xl:grid-cols-5'>\n                  {rest.map((card) => (\n                    <HeroCard key={card.heroId} username={username} card={card} />\n                  ))}\n                  {ghostCount > 0 &&\n                    Array.from({ length: ghostCount }).map((_, i) => <GhostSlot key={`g${i}`} />)}\n                </div>\n              </section>\n            )}\n\n            {remaining > 0 && (\n              <p className='mt-8 text-center text-xs text-gray-400'>\n                {remaining} more {remaining === 1 ? 'hero' : 'heroes'} left to discover.\n              </p>\n            )}\n          </>\n        ) : (\n          <EmptyBinder displayName={displayName} />\n        )}\n      </Container>\n    </HomepageShell>\n  )\n}",
-            "text": ""
-          }
-        ],
-        "message": "function has a complexity of 24. Maximum allowed is 20.",
-        "severity": "error"
-      }
-    },
     "f12ed2b936ed8a4c9664be253600075517e4b5c441c47d9111358181722b81eb": {
       "count": 1,
       "summary": {
@@ -116864,6 +115975,26 @@
           }
         ],
         "message": "Function expected no return value.",
+        "severity": "error"
+      }
+    },
+    "f2ccf80ca39f6243c7e4e23dd740f69936b841890d13f18c388a1920e36676fc": {
+      "count": 1,
+      "summary": {
+        "code": "eslint(complexity)",
+        "file": "src/pages/[username].tsx",
+        "labels": [
+          {
+            "context": {
+              "current": "const PageContent = ({",
+              "next": "userData: ssrUserData,",
+              "previous": ""
+            },
+            "span": "({\n  userData: ssrUserData,\n  subscriptionInfo: ssrSubscriptionInfo,\n  username: ssrUsername,\n  collection,\n  heroPerformance = [],\n  recentMatches = [],\n}: PageContentProps = {}) => {\n  const [permission, setPermission] = useState('All')\n  const [enabled, setEnabled] = useState('All')\n  const [searchTerm, setSearchTerm] = useState('')\n  const [openCardKey, setOpenCardKey] = useState<string | null>(null)\n  const router = useRouter()\n  const { username } = router.query\n  const login = profileUsernameSchema.safeParse(ssrUsername ?? username).data ?? ''\n  const { data, loading, error, notFound } = useGetSettingsByUsername()\n\n  const shouldFetchSub = !ssrSubscriptionInfo && typeof username === 'string' && Boolean(username)\n  const { data: subData, isLoading: subLoading } = useSWR<{\n    isPro?: boolean\n    isLifetime?: boolean\n    isGracePeriodPro?: boolean\n    inGracePeriod?: boolean\n  }>(shouldFetchSub ? `/api/subscription/by-username?username=${username}` : null, fetcher)\n\n  const subscriptionInfo = {\n    inGracePeriod: ssrSubscriptionInfo?.inGracePeriod ?? subData?.inGracePeriod ?? false,\n    isGracePeriodPro: ssrSubscriptionInfo?.isGracePeriodPro ?? subData?.isGracePeriodPro ?? false,\n    isLifetime: ssrSubscriptionInfo?.isLifetime ?? subData?.isLifetime ?? false,\n    isPro: ssrSubscriptionInfo?.isPro ?? subData?.isPro ?? false,\n    loading: shouldFetchSub ? subLoading : false,\n  }\n\n  // Use SSR data if available, otherwise fall back to client-side data\n  const finalUserData = ssrUserData ?? data\n  const finalLoading = ssrUserData ? false : loading\n  const profile = finalUserData as {\n    displayName?: string | null\n    name?: string\n    stream_online?: boolean\n    image?: string | null\n    createdAt?: string\n    mmr?: number\n    twitchId?: string | null\n    settings?: { key: string; value: unknown }[]\n    error?: unknown\n  }\n\n  useEffect(() => {\n    // Only redirect to 404 if username exists in query and we've finished loading (for client-side only)\n    if (!ssrUserData && username && !finalLoading && (notFound || profile?.error || error)) {\n      void router.push('/404')\n    }\n  }, [finalLoading, profile, router, notFound, error, username, ssrUserData])\n\n  if (finalLoading || error || !finalUserData) {\n    return (\n      <Container className='py-8'>\n        <div className='mb-12 space-y-4'>\n          <div className='flex flex-row flex-wrap items-center gap-3'>\n            <Skeleton.Avatar active size={80} />\n            <div className='min-w-0 flex-grow'>\n              <div className='flex flex-row flex-wrap items-center gap-4'>\n                <Skeleton.Button active size='large' />\n                <Skeleton.Button active size='small' style={{ width: 60 }} />\n              </div>\n              <Skeleton.Input\n                active\n                size='small'\n                style={{ marginTop: 8, maxWidth: '100%', width: 200 }}\n              />\n            </div>\n            <div>\n              <div className='flex flex-wrap gap-2'>\n                <Skeleton.Button active size='default' style={{ width: 140 }} />\n                <Skeleton.Button active size='default' style={{ width: 160 }} />\n              </div>\n            </div>\n          </div>\n          <Skeleton active paragraph={{ rows: 1 }} />\n        </div>\n\n        <div className='mb-4 flex max-w-full flex-wrap items-baseline gap-2 sm:gap-6'>\n          <Skeleton.Button active size='default' shape='default' style={{ width: 200 }} />\n          <Skeleton.Button active size='default' shape='default' style={{ width: 200 }} />\n          <Skeleton.Input active size='default' style={{ width: 300 }} />\n        </div>\n\n        <div className='mb-10 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4'>\n          {['sk1', 'sk2', 'sk3', 'sk4', 'sk5', 'sk6', 'sk7', 'sk8'].map((key) => (\n            <div key={key} className='rounded-xl border border-white/10 bg-[#151927] p-4'>\n              <Skeleton active paragraph={{ rows: 3 }} />\n            </div>\n          ))}\n        </div>\n      </Container>\n    )\n  }\n\n  const commands = profile?.settings\n    ? commandKeys.map((command) => {\n        const commandDetail = CommandDetail[command]\n        const isEnabled = getValueOrDefault(commandDetail.key, profile.settings)\n        return { command, isEnabled: Boolean(isEnabled) }\n      })\n    : []\n\n  const filteredCommands = commandKeys\n    .filter((command) => {\n      const commandDetail = CommandDetail[command]\n      const isEnabled = getValueOrDefault(commandDetail.key, profile.settings)\n      if (enabled === 'Enabled') {\n        return isEnabled === true\n      }\n      if (enabled === 'Disabled') {\n        return isEnabled === false\n      }\n      return true\n    })\n    .filter((command) => {\n      const commandDetail = CommandDetail[command]\n      if (permission === 'Mods') {\n        return commandDetail.allowed === 'mods'\n      }\n      if (permission === 'Viewers') {\n        return commandDetail.allowed === 'all'\n      }\n      return true\n    })\n    .filter((command) => {\n      const keysToSearch = ['alias', 'title', 'description', 'cmd']\n      const commandDetail = CommandDetail[command]\n      return keysToSearch.some((key) => {\n        const value = commandDetail[key as keyof typeof commandDetail] ?? ''\n        if (Array.isArray(value)) {\n          return value.some(\n            (alias) =>\n              alias.toLowerCase().includes(searchTerm) ||\n              `!${alias.toLowerCase()}`.includes(searchTerm),\n          )\n        }\n        return typeof value === 'string' && value.toLowerCase().includes(searchTerm)\n      })\n    })\n\n  const enabledFeaturedCommands = FEATURED_COMMAND_KEYS.filter(\n    (key) => commands.find((c) => c.command === key)?.isEnabled,\n  )\n\n  // Determine what subscription badge to show\n  const getSubscriptionBadge = () => {\n    if (subscriptionInfo.loading) {\n      return null\n    }\n    if (subscriptionInfo.isPro) {\n      if (subscriptionInfo.isGracePeriodPro) {\n        return (\n          <Tooltip title='Using Pro features during free trial period'>\n            <Tag color='blue' className='flex! items-center gap-1 py-0.5'>\n              <CrownIcon size={14} className='inline-block flex-shrink-0' />\n              <span>Free Trial</span>\n            </Tag>\n          </Tooltip>\n        )\n      }\n\n      if (subscriptionInfo.isLifetime) {\n        return (\n          <Tooltip title='Lifetime Pro Subscriber'>\n            <Tag color='gold' className='flex! items-center gap-1 py-0.5'>\n              <CrownIcon size={14} className='inline-block flex-shrink-0' />\n              <span>Lifetime Pro</span>\n            </Tag>\n          </Tooltip>\n        )\n      }\n\n      return (\n        <Tooltip title='Pro Subscriber'>\n          <Tag color='gold' className='flex! items-center gap-1 py-0.5'>\n            <CrownIcon size={14} className='inline-block flex-shrink-0' />\n            <span>Pro</span>\n          </Tag>\n        </Tooltip>\n      )\n    }\n\n    return null\n  }\n\n  return (\n    <>\n      <ProfileSectionNav current='overview' username={login} />\n      <div className='overflow-hidden border-b border-white/10 bg-[#101321] bg-[radial-gradient(ellipse_at_75%_25%,#332059,transparent_65%)]'>\n        <Container className='py-7 sm:py-10'>\n          <div className='flex flex-wrap items-center gap-5 sm:gap-8 lg:flex-nowrap'>\n            {/* Avatar with live ring */}\n            <div className='relative shrink-0'>\n              <div\n                className={`absolute -inset-1.5 rounded-full ${\n                  profile?.stream_online === true\n                    ? 'bg-red-500/30 motion-safe:animate-pulse'\n                    : 'bg-white/5'\n                }`}\n              />\n              <img\n                onError={(e) => {\n                  e.currentTarget.src = '/images/hero/default.png'\n                }}\n                src={profile?.image ?? '/images/hero/default.png'}\n                alt='Profile'\n                width={100}\n                height={100}\n                className='relative size-16 rounded-full object-cover ring-2 ring-white/20 sm:size-24'\n              />\n              {profile?.stream_online && (\n                <span className='absolute -bottom-1 left-1/2 -translate-x-1/2 rounded-full bg-red-600 px-2 py-px text-[10px] font-bold tracking-wide text-white uppercase'>\n                  Live\n                </span>\n              )}\n            </div>\n\n            {/* Identity, stats, CTAs */}\n            <div className='min-w-0 flex-1'>\n              <div className='mb-1 flex flex-wrap items-center gap-2'>\n                <h1 className='text-2xl font-semibold tracking-tight wrap-anywhere text-white sm:text-4xl'>\n                  {profile.displayName ?? login}\n                </h1>\n                {profile?.stream_online !== true && (\n                  <span className='rounded-full border border-white/15 bg-white/5 px-2.5 py-0.5 text-xs font-medium text-gray-300'>\n                    Offline\n                  </span>\n                )}\n                {getSubscriptionBadge()}\n              </div>\n\n              <div className='mb-4 flex flex-wrap gap-x-5 gap-y-1 text-sm text-gray-400'>\n                {profile?.mmr !== null && profile?.mmr !== undefined && profile.mmr > 0 && (\n                  <span className='font-medium text-gray-200 tabular-nums'>\n                    {formatCount(profile.mmr)} MMR\n                  </span>\n                )}\n                <LiveProfileWinLossCounter\n                  isLive={profile.stream_online === true}\n                  twitchId={profile?.twitchId}\n                />\n                <span>\n                  Using Dotabod since{' '}\n                  {finalLoading || !profile?.createdAt ? '...' : formatMonthYear(profile.createdAt)}\n                </span>\n                {!finalLoading && commands.length > 0 && (\n                  <span>{commands.filter((c) => c.isEnabled).length} commands active</span>\n                )}\n              </div>\n\n              <Link\n                target='_blank'\n                rel='noopener noreferrer'\n                href={`https://twitch.tv/${login}`}\n                className='inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#7841de]! px-4 text-sm font-semibold text-white! transition-colors hover:bg-[#6832c9]!'\n              >\n                Watch on Twitch <ExternalLinkIcon size={16} aria-hidden />\n              </Link>\n            </div>\n\n            {collection && collection.count > 0 ? (\n              <FannedHand username={login} collection={collection} />\n            ) : (\n              <CollectionTeaser\n                username={login}\n                name={profile?.displayName ?? profile?.name ?? 'this streamer'}\n              />\n            )}\n          </div>\n        </Container>\n      </div>\n\n      {/* Page content */}\n      <Container className='py-8'>\n        <ProfileMatchOverview\n          heroPerformance={heroPerformance}\n          recentMatches={recentMatches}\n          username={login}\n        />\n\n        {/* Featured commands strip */}\n        {!finalLoading && enabledFeaturedCommands.length > 0 && (\n          <section aria-labelledby='popular-commands-heading' className='mb-10'>\n            <h2 id='popular-commands-heading' className='mb-3 text-xl font-semibold text-gray-100'>\n              Popular commands\n            </h2>\n            <div className='-mx-1 flex gap-3 overflow-x-auto px-1 pb-2'>\n              {enabledFeaturedCommands.map((key) => (\n                <button\n                  key={key}\n                  type='button'\n                  onClick={() => {\n                    setOpenCardKey(key)\n                    setTimeout(() => {\n                      document\n                        .getElementById(`command-card-${key}`)\n                        ?.scrollIntoView({ behavior: 'smooth', block: 'center' })\n                    }, 50)\n                  }}\n                  className='w-48 flex-shrink-0 cursor-pointer rounded-xl border border-white/10 bg-[#151927] px-4 py-3 text-start transition-colors hover:border-purple-400/60 hover:bg-[#1a1f31] focus-visible:outline-2! focus-visible:outline-offset-2 focus-visible:outline-purple-400'\n                >\n                  <div className='mb-1 font-mono text-sm font-semibold text-purple-300'>\n                    {CommandDetail[key].cmd}\n                  </div>\n                  <div className='line-clamp-2 text-xs text-gray-400'>\n                    {CommandDetail[key].description}\n                  </div>\n                </button>\n              ))}\n            </div>\n          </section>\n        )}\n\n        <h2 className='mb-4 text-xl font-semibold text-white'>Chat commands</h2>\n        <div className='mb-6 flex flex-wrap items-center gap-3 rounded-xl border border-white/10 bg-[#151927] p-3 sm:px-4'>\n          <Segmented\n            value={enabled}\n            onChange={(v) => {\n              setEnabled(v)\n            }}\n            options={['All', 'Enabled', 'Disabled']}\n          />\n          <Segmented\n            value={permission}\n            onChange={(v) => {\n              setPermission(v)\n            }}\n            options={['All', 'Mods', 'Viewers']}\n          />\n          <Input\n            placeholder='Search commands...'\n            value={searchTerm}\n            maxLength={200}\n            aria-label='Search commands'\n            className='w-full! sm:w-64!'\n            onChange={(e) => {\n              setSearchTerm(e.target.value.toLowerCase())\n            }}\n          />\n          {!finalLoading && (\n            <span className='ms-auto text-sm text-gray-400'>\n              {filteredCommands.length} of {Object.keys(CommandDetail).length} commands\n            </span>\n          )}\n        </div>\n\n        {filteredCommands.length === 0 && (\n          <Empty\n            description={\n              enabled === 'Enabled'\n                ? `${finalUserData?.displayName ?? 'This streamer'} has no enabled commands matching your search.`\n                : 'No matching commands found.'\n            }\n            imageStyle={{ height: 60 }}\n          />\n        )}\n\n        <div className='mb-16 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4'>\n          {filteredCommands.map((key) => (\n            <div id={`command-card-${key}`} key={key}>\n              <CommandsCard\n                readonly\n                id={key}\n                isOpen={openCardKey === key}\n                onClose={() => {\n                  setOpenCardKey(null)\n                }}\n                publicLoading={finalLoading}\n                publicIsEnabled={commands.find((c) => c.command === key)?.isEnabled}\n                command={CommandDetail[key]}\n              />\n            </div>\n          ))}\n        </div>\n\n        {/* Bottom conversion CTA */}\n        <div className='mb-10 rounded-2xl border border-white/10 bg-[#151927] p-7 text-center sm:p-8'>\n          <h2 className='mb-2 text-xl font-semibold tracking-tight text-white'>\n            Want these commands for your stream?\n          </h2>\n          <p className='mx-auto mb-5 max-w-md text-sm text-gray-400'>\n            Dotabod adds real-time stats, automated predictions, and smart chat commands to your\n            Dota 2 stream. Free to get started.\n          </p>\n          <Link\n            href='/dashboard'\n            prefetch={false}\n            className='inline-flex min-h-11 items-center justify-center rounded-xl bg-[#7841de]! px-5 text-sm font-semibold text-white! transition-colors hover:bg-[#6832c9]! focus-visible:outline-2! focus-visible:outline-offset-2 focus-visible:outline-purple-400'\n          >\n            Set up Dotabod for free\n          </Link>\n          <p className='mt-4 text-sm'>\n            <Link\n              href='/streamers'\n              className='font-medium text-purple-300! transition-colors hover:text-purple-200! focus-visible:outline-2! focus-visible:outline-offset-2 focus-visible:outline-purple-400'\n            >\n              Browse more Dota 2 streamers →\n            </Link>\n          </p>\n        </div>\n      </Container>\n    </>\n  )\n}",
+            "text": ""
+          }
+        ],
+        "message": "function has a complexity of 66. Maximum allowed is 20.",
         "severity": "error"
       }
     },
@@ -118652,6 +117783,26 @@
         "severity": "error"
       }
     },
+    "f6ec5fbfe452a6e3aa4359ead8ae58edaab7d71014bbb85262a4147eacd2a19c": {
+      "count": 1,
+      "summary": {
+        "code": "typescript(strict-boolean-expressions)",
+        "file": "src/components/profile-match-overview.tsx",
+        "labels": [
+          {
+            "context": {
+              "current": "{match.heroImage ? (",
+              "next": "<Image",
+              "previous": "<div className='flex min-w-0 items-center gap-3'>"
+            },
+            "span": "match.heroImage",
+            "text": ""
+          }
+        ],
+        "message": "Unexpected nullable string value in conditional. Please handle the nullish and empty string cases explicitly.",
+        "severity": "error"
+      }
+    },
     "f6f3063027f043a042f496bbae4d62268f5e033dfaaaa2bcedd35a68361a74b8": {
       "count": 1,
       "summary": {
@@ -119319,26 +118470,6 @@
         "severity": "error"
       }
     },
-    "f88747729be8ea91906cbbf35106f2ef421d1984b66d951b4c15dbd440623829": {
-      "count": 1,
-      "summary": {
-        "code": "react-doctor(nextjs-no-img-element)",
-        "file": "src/pages/[username]/set.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "<img",
-              "next": "onError={(e) => {",
-              "previous": "<div className='flex items-center gap-2.5 text-sm text-gray-400'>"
-            },
-            "span": "<img\n                onError={(e) => {\n                  e.currentTarget.src = '/images/hero/default.png'\n                }}\n                src={image ?? '/images/hero/default.png'}\n                alt={displayName}\n                width={28}\n                height={28}\n                className='h-7 w-7 rounded-full ring-1 ring-gray-700'\n              />",
-            "text": ""
-          }
-        ],
-        "message": "Plain <img> ships unoptimized, oversized images.",
-        "severity": "error"
-      }
-    },
     "f888b5f7e60613967f3e71de342809b07364d854cb10014ebc0dd1686d34e5ea": {
       "count": 1,
       "summary": {
@@ -119945,6 +119076,26 @@
           }
         ],
         "message": "Replace module mocking with dependency injection through a real interface, service layer, or faithful test implementation.",
+        "severity": "error"
+      }
+    },
+    "f9af66f36f5998ee9d161ccc9f47d4343bde6dccdcce8e7b0d4fb705d1084f9a": {
+      "count": 1,
+      "summary": {
+        "code": "typescript(strict-boolean-expressions)",
+        "file": "src/lib/hooks/use-update-setting.tsx",
+        "labels": [
+          {
+            "context": {
+              "current": "if (!targetPath) {",
+              "next": "return false",
+              "previous": "const cachePath = path ?? targetPath"
+            },
+            "span": "targetPath",
+            "text": ""
+          }
+        ],
+        "message": "Unexpected nullable string value in conditional. Please handle the nullish and empty string cases explicitly.",
         "severity": "error"
       }
     },
@@ -120614,26 +119765,6 @@
           }
         ],
         "message": "Replace module mocking with dependency injection through a real interface, service layer, or faithful test implementation.",
-        "severity": "error"
-      }
-    },
-    "fb08759e5fae119d2f2c83f9cf9d27039d4e6868f1758b4be25852a1dd430cd5": {
-      "count": 1,
-      "summary": {
-        "code": "typescript(no-unsafe-type-assertion)",
-        "file": "src/pages/[username]/gift.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "const profile = data as { displayName?: string }",
-              "next": "",
-              "previous": "const { data, loading, error, notFound } = useGetSettingsByUsername()"
-            },
-            "span": "data as { displayName?: string }",
-            "text": ""
-          }
-        ],
-        "message": "Unsafe type assertion: type '{ displayName?: string | undefined; }' is more narrow than the original type.",
         "severity": "error"
       }
     },
@@ -123004,26 +122135,6 @@
         "severity": "error"
       }
     },
-    "ffd33dffd290473d8431a7dd64328906592376814e1b25277ded120c953d421f": {
-      "count": 1,
-      "summary": {
-        "code": "react-doctor(nextjs-no-img-element)",
-        "file": "src/pages/[username]/matches.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "<img",
-              "next": "src={hero.heroImage}",
-              "previous": "{hero.heroImage ? ("
-            },
-            "span": "<img\n                        src={hero.heroImage}\n                        alt=''\n                        aria-hidden\n                        width={36}\n                        height={36}\n                        className='h-9 w-9 rounded-md bg-gray-800 object-cover ring-1 ring-gray-700'\n                      />",
-            "text": ""
-          }
-        ],
-        "message": "Plain <img> ships unoptimized, oversized images.",
-        "severity": "error"
-      }
-    },
     "ffd6a776826cb2fead64043f5faa24bcdd26fab4b9242892e90d5940e41451f0": {
       "count": 1,
       "summary": {
@@ -123162,6 +122273,7 @@
           "src/__tests__/components/input.test.tsx",
           "src/__tests__/components/new-features-card.test.tsx",
           "src/__tests__/components/profile-match-overview.test.tsx",
+          "src/__tests__/components/profile-section-nav.test.tsx",
           "src/__tests__/components/whats-new-feature-card.test.tsx",
           "src/__tests__/components/whats-new-feed.test.tsx",
           "src/__tests__/hooks/missing-app-shell.test.tsx",
@@ -123269,6 +122381,8 @@
           "src/components/CosmeticSet/index.ts",
           "src/components/CosmeticSet/item-tile.tsx",
           "src/components/CosmeticSet/rarity-chip.tsx",
+          "src/components/Dashboard/Features/__tests__/bets-card.test.tsx",
+          "src/components/Dashboard/Features/__tests__/prediction-editor.test.ts",
           "src/components/Dashboard/Features/auto-commands-card.tsx",
           "src/components/Dashboard/Features/auto-translate-card.tsx",
           "src/components/Dashboard/Features/bets-card.tsx",
@@ -123286,6 +122400,8 @@
           "src/components/Dashboard/Features/new-features-card.tsx",
           "src/components/Dashboard/Features/notable-players.tsx",
           "src/components/Dashboard/Features/picks-card.tsx",
+          "src/components/Dashboard/Features/prediction-editor.ts",
+          "src/components/Dashboard/Features/prediction-form.tsx",
           "src/components/Dashboard/Features/queue-card.tsx",
           "src/components/Dashboard/Features/rank-only-card.tsx",
           "src/components/Dashboard/Features/rosh-card.tsx",

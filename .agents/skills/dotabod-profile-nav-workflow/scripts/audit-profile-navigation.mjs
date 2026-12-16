@@ -128,6 +128,7 @@ const routes = [
     name: 'hero-detail',
     path: `/${username}/set/${heroId}`,
   },
+  { current: 'Gift Pro', name: 'gift', path: `/${username}/gift` },
 ]
 const viewports = [
   { height: 1000, name: 'desktop', width: 1440 },
@@ -161,6 +162,13 @@ for (const viewport of viewports) {
       label: link.getAttribute('aria-label') || link.textContent.trim(),
     }))
     const sections = document.querySelector('nav[aria-label="Profile sections"]')
+    const sectionLinks = sections
+      ? [...sections.querySelectorAll('a')].map((link) => ({
+          ariaCurrent: link.getAttribute('aria-current'),
+          href: link.getAttribute('href'),
+          label: link.textContent.trim(),
+        }))
+      : []
     const bounds = overview.getBoundingClientRect()
 
     return {
@@ -173,6 +181,7 @@ for (const viewport of viewports) {
       error: null,
       headings: [...overview.querySelectorAll('h2')].map((heading) => heading.textContent.trim()),
       heroRows: heroRows.length,
+      currentCount: sections?.querySelectorAll('[aria-current="page"]').length ?? 0,
       currentSection: sections?.querySelector('[aria-current="page"]')?.textContent.trim(),
       giftHref: sections?.querySelector('a[href$="/gift"]')?.getAttribute('href'),
       links,
@@ -182,6 +191,7 @@ for (const viewport of viewports) {
         document: document.documentElement.scrollWidth,
         viewport: window.innerWidth,
       },
+      sectionLinks,
       tables: [...overview.querySelectorAll('table')].map((table) => table.getAttribute('aria-label')),
     }
   })()`)
@@ -226,8 +236,13 @@ for (const viewport of viewports) {
   }
 
   assert(
-    profileDom.currentSection === 'Overview' && profileDom.giftHref === `/${username}/gift`,
-    `/${username} ${viewport.name}: missing overview state or streamer gift link`,
+    profileDom.currentCount === 1 &&
+      profileDom.currentSection === 'Overview' &&
+      profileDom.giftHref === `/${username}/gift` &&
+      [`/${username}`, `/${username}/matches`, `/${username}/set`, `/${username}/gift`].every(
+        (href) => profileDom.sectionLinks?.some((link) => link.href === href),
+      ),
+    `/${username} ${viewport.name}: missing expanded profile section navigation`,
     failures,
   )
   assert(!profileDom.error, `/${username} ${viewport.name}: ${profileDom.error}`, failures)
@@ -452,6 +467,11 @@ for (const route of routes) {
       failures,
     )
     assert(
+      dom.links?.some((link) => link.href === `/${username}`),
+      `${route.path} ${viewport.name}: missing overview link`,
+      failures,
+    )
+    assert(
       dom.links?.some((link) => link.href === `/${username}/matches`),
       `${route.path} ${viewport.name}: missing match-history link`,
       failures,
@@ -459,6 +479,11 @@ for (const route of routes) {
     assert(
       dom.links?.some((link) => link.href === `/${username}/set`),
       `${route.path} ${viewport.name}: missing collection link`,
+      failures,
+    )
+    assert(
+      dom.links?.some((link) => link.href === `/${username}/gift`),
+      `${route.path} ${viewport.name}: missing gift link`,
       failures,
     )
     assert(

@@ -1,4 +1,4 @@
-import { Button, Empty, Input, Segmented, Skeleton, Tag, Tooltip } from 'antd'
+import { Empty, Input, Segmented, Skeleton, Tag, Tooltip } from 'antd'
 import { CrownIcon, ExternalLinkIcon, SparklesIcon } from 'lucide-react'
 import type { GetServerSideProps } from 'next'
 import Head from 'next/head'
@@ -157,13 +157,13 @@ const CollectionTeaser = ({ username, name }: { username: string; name: string }
         return (
           <div
             key={i}
-            className='absolute top-1 left-1/2 flex h-32 w-[88px] items-center justify-center rounded-xl border border-dashed border-gray-700 bg-gray-900/40 transition-transform duration-300 ease-out [--k:1] group-hover/fan:[--k:1.15]'
+            className='absolute top-1 left-1/2 flex h-32 w-[88px] items-center justify-center rounded-xl border border-dashed border-white/15 bg-[#151927]/70 transition-transform duration-300 ease-out [--k:1] group-hover/fan:[--k:1.15]'
             style={{
               transform: `translateX(calc(-50% + ${offset * 26}px * var(--k))) rotate(calc(${offset * 7}deg * var(--k)))`,
               zIndex: i,
             }}
           >
-            <SparklesIcon size={20} className='text-gray-700' aria-hidden />
+            <SparklesIcon size={20} className='text-gray-500' aria-hidden />
           </div>
         )
       })}
@@ -288,7 +288,7 @@ const PageContent = ({
 
   if (finalLoading || error || !finalUserData) {
     return (
-      <div className='p-6'>
+      <Container className='py-8'>
         <div className='mb-12 space-y-4'>
           <div className='flex flex-row flex-wrap items-center gap-3'>
             <Skeleton.Avatar active size={80} />
@@ -321,12 +321,12 @@ const PageContent = ({
 
         <div className='mb-10 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4'>
           {['sk1', 'sk2', 'sk3', 'sk4', 'sk5', 'sk6', 'sk7', 'sk8'].map((key) => (
-            <div key={key} className='rounded-lg border border-gray-700 p-4'>
+            <div key={key} className='rounded-xl border border-white/10 bg-[#151927] p-4'>
               <Skeleton active paragraph={{ rows: 3 }} />
             </div>
           ))}
         </div>
-      </div>
+      </Container>
     )
   }
 
@@ -424,14 +424,16 @@ const PageContent = ({
   return (
     <>
       <ProfileSectionNav current='overview' username={login} />
-      <div className='overflow-hidden border-b border-white/10 bg-[radial-gradient(ellipse_at_75%_25%,#332059,transparent_65%)]'>
+      <div className='overflow-hidden border-b border-white/10 bg-[#101321] bg-[radial-gradient(ellipse_at_75%_25%,#332059,transparent_65%)]'>
         <Container className='py-7 sm:py-10'>
           <div className='flex flex-wrap items-center gap-5 sm:gap-8 lg:flex-nowrap'>
             {/* Avatar with live ring */}
             <div className='relative shrink-0'>
               <div
                 className={`absolute -inset-1.5 rounded-full ${
-                  profile?.stream_online ? 'animate-pulse bg-red-500/30' : 'bg-gray-600/10'
+                  profile?.stream_online === true
+                    ? 'bg-red-500/30 motion-safe:animate-pulse'
+                    : 'bg-white/5'
                 }`}
               />
               <img
@@ -457,8 +459,8 @@ const PageContent = ({
                 <h1 className='text-2xl font-semibold tracking-tight wrap-anywhere text-white sm:text-4xl'>
                   {profile.displayName ?? login}
                 </h1>
-                {!profile?.stream_online && (
-                  <span className='rounded-md bg-gray-700 px-2 py-0.5 text-xs text-gray-400'>
+                {profile?.stream_online !== true && (
+                  <span className='rounded-full border border-white/15 bg-white/5 px-2.5 py-0.5 text-xs font-medium text-gray-300'>
                     Offline
                   </span>
                 )}
@@ -467,7 +469,9 @@ const PageContent = ({
 
               <div className='mb-4 flex flex-wrap gap-x-5 gap-y-1 text-sm text-gray-400'>
                 {profile?.mmr !== null && profile?.mmr !== undefined && profile.mmr > 0 && (
-                  <span>⚔ {formatCount(profile.mmr)} MMR</span>
+                  <span className='font-medium text-gray-200 tabular-nums'>
+                    {formatCount(profile.mmr)} MMR
+                  </span>
                 )}
                 <LiveProfileWinLossCounter
                   isLive={profile.stream_online === true}
@@ -514,8 +518,10 @@ const PageContent = ({
 
         {/* Featured commands strip */}
         {!finalLoading && enabledFeaturedCommands.length > 0 && (
-          <div className='mb-10'>
-            <p className='mb-3 text-lg font-semibold text-gray-100'>Popular commands</p>
+          <section aria-labelledby='popular-commands-heading' className='mb-10'>
+            <h2 id='popular-commands-heading' className='mb-3 text-xl font-semibold text-gray-100'>
+              Popular commands
+            </h2>
             <div className='-mx-1 flex gap-3 overflow-x-auto px-1 pb-2'>
               {enabledFeaturedCommands.map((key) => (
                 <button
@@ -529,9 +535,9 @@ const PageContent = ({
                         ?.scrollIntoView({ behavior: 'smooth', block: 'center' })
                     }, 50)
                   }}
-                  className='w-48 flex-shrink-0 cursor-pointer rounded-lg border border-gray-700 bg-gray-900/80 px-4 py-3 text-start transition-colors hover:border-purple-500 hover:bg-gray-900'
+                  className='w-48 flex-shrink-0 cursor-pointer rounded-xl border border-white/10 bg-[#151927] px-4 py-3 text-start transition-colors hover:border-purple-400/60 hover:bg-[#1a1f31] focus-visible:outline-2! focus-visible:outline-offset-2 focus-visible:outline-purple-400'
                 >
-                  <div className='mb-1 font-mono text-sm font-semibold text-purple-400'>
+                  <div className='mb-1 font-mono text-sm font-semibold text-purple-300'>
                     {CommandDetail[key].cmd}
                   </div>
                   <div className='line-clamp-2 text-xs text-gray-400'>
@@ -540,11 +546,11 @@ const PageContent = ({
                 </button>
               ))}
             </div>
-          </div>
+          </section>
         )}
 
         <h2 className='mb-4 text-xl font-semibold text-white'>Chat commands</h2>
-        <div className='mb-6 flex flex-wrap items-center gap-3'>
+        <div className='mb-6 flex flex-wrap items-center gap-3 rounded-xl border border-white/10 bg-[#151927] p-3 sm:px-4'>
           <Segmented
             value={enabled}
             onChange={(v) => {
@@ -606,23 +612,25 @@ const PageContent = ({
         </div>
 
         {/* Bottom conversion CTA */}
-        <div className='mb-10 rounded-xl border border-gray-700 bg-gray-900 p-8 text-center'>
-          <h2 className='mb-2 text-xl font-bold text-white'>
+        <div className='mb-10 rounded-2xl border border-white/10 bg-[#151927] p-7 text-center sm:p-8'>
+          <h2 className='mb-2 text-xl font-semibold tracking-tight text-white'>
             Want these commands for your stream?
           </h2>
           <p className='mx-auto mb-5 max-w-md text-sm text-gray-400'>
             Dotabod adds real-time stats, automated predictions, and smart chat commands to your
-            Dota 2 stream — free to get started.
+            Dota 2 stream. Free to get started.
           </p>
-          <Link href='/dashboard'>
-            <Button type='primary' size='large'>
-              Set up Dotabod for free
-            </Button>
+          <Link
+            href='/dashboard'
+            prefetch={false}
+            className='inline-flex min-h-11 items-center justify-center rounded-xl bg-[#7841de]! px-5 text-sm font-semibold text-white! transition-colors hover:bg-[#6832c9]! focus-visible:outline-2! focus-visible:outline-offset-2 focus-visible:outline-purple-400'
+          >
+            Set up Dotabod for free
           </Link>
           <p className='mt-4 text-sm'>
             <Link
               href='/streamers'
-              className='font-medium text-purple-300 transition-colors hover:text-purple-200'
+              className='font-medium text-purple-300! transition-colors hover:text-purple-200! focus-visible:outline-2! focus-visible:outline-offset-2 focus-visible:outline-purple-400'
             >
               Browse more Dota 2 streamers →
             </Link>
@@ -739,6 +747,7 @@ const CommandsPage = ({
   if (!userData) {
     return (
       <HomepageShell
+        streamerPage
         seo={{
           description: 'Streamer not found.',
           noindex: true,

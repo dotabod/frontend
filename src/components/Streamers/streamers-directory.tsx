@@ -82,7 +82,7 @@ const TierGroupSection = ({
       style={{ scrollMarginTop: railHeight + 16 }}
       aria-labelledby={headingId}
     >
-      <div className='mb-5 flex items-center gap-3 border-b border-gray-800 pb-3'>
+      <div className='mb-5 flex items-center gap-3 border-b border-white/10 pb-3'>
         <img
           src={`/images/ranks/${tierEmblem[group.tier]}`}
           alt=''
@@ -213,7 +213,7 @@ export const StreamersDirectory = ({
           screens it becomes a bordered panel sharing a row with the sort control. */}
       <div
         ref={railRef}
-        className='sticky top-0 z-20 -mx-4 mb-8 border-b border-gray-800 bg-[#151927]/95 px-4 py-2 backdrop-blur-sm sm:mx-0 sm:mb-10 sm:rounded-xl sm:border sm:px-3 sm:py-3'
+        className='sticky top-0 z-20 -mx-4 mb-8 border-b border-white/10 bg-[#151927] px-4 py-2.5 sm:mx-0 sm:mb-10 sm:rounded-xl sm:border sm:border-white/10 sm:px-3.5 sm:py-3'
       >
         <div className='flex min-w-0 items-center gap-3'>
           {/* Pills wrap instead of scrolling so every rank stays visible on a phone;
@@ -232,10 +232,10 @@ export const StreamersDirectory = ({
                     jumpTo(tier)
                   }}
                   aria-current={active ? 'true' : undefined}
-                  className={`group flex min-h-9 flex-shrink-0 items-center gap-1.5 rounded-full border px-3 py-2 text-sm font-medium transition-colors duration-200 sm:min-h-0 sm:px-2.5 sm:py-1 sm:text-xs ${
+                  className={`group flex min-h-9 flex-shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 py-2 text-sm font-medium transition-colors duration-200 focus-visible:outline-2! focus-visible:outline-offset-2 focus-visible:outline-purple-400 sm:min-h-0 sm:px-2.5 sm:py-1 sm:text-xs ${
                     active
                       ? 'border-purple-500/60 bg-purple-500/15 text-purple-200'
-                      : 'border-transparent bg-gray-800 text-gray-300 hover:bg-gray-700 hover:text-gray-100'
+                      : 'border-white/10 bg-[#0d101a] text-gray-300 hover:border-white/20 hover:bg-white/5 hover:text-white'
                   }`}
                 >
                   <img
