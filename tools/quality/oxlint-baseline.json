@@ -98928,26 +98928,6 @@
         "severity": "error"
       }
     },
-    "d09ed9ac60cb948cf0e5eee3615d77526b4ba682bbb5ab4e2eafead8feed297b": {
-      "count": 1,
-      "summary": {
-        "code": "typescript(strict-boolean-expressions)",
-        "file": "src/lib/hooks/use-update-setting.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "if (!targetPath) {",
-              "next": "return",
-              "previous": "const cachePath = path ?? targetPath"
-            },
-            "span": "targetPath",
-            "text": ""
-          }
-        ],
-        "message": "Unexpected nullable string value in conditional. Please handle the nullish and empty string cases explicitly.",
-        "severity": "error"
-      }
-    },
     "d0a4502c2ffaee2a256d42d9b54a6117d653195eec8bddb9acffdacb7b2f56ee": {
       "count": 1,
       "summary": {
@@ -109771,26 +109751,6 @@
           }
         ],
         "message": "Suggest using `jest.spyOn()` or `vi.spyOn()`.",
-        "severity": "error"
-      }
-    },
-    "e68c55f7acb41724e5cf7821465d7ac54c39119eec597c55d47abc7cf9e7b5e8": {
-      "count": 1,
-      "summary": {
-        "code": "typescript(no-unsafe-assignment)",
-        "file": "src/lib/hooks/use-update-setting.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "return { data, error, isSaving, loading, mutate, updateSetting }",
-              "next": "}",
-              "previous": ""
-            },
-            "span": "error",
-            "text": ""
-          }
-        ],
-        "message": "Unsafe assignment of an any value.",
         "severity": "error"
       }
     },
