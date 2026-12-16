@@ -42,6 +42,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     // User is on grace period Pro if we're in grace period and they don't have a paid plan
     const isGracePeriodPro = inGracePeriod && !hasPaidOrLifetime
 
+    // Public profile badges only. Account and entitlement checks always read live data.
+    if (req.method === 'GET') {
+      res.setHeader('Cache-Control', 'public, s-maxage=15')
+    }
     if (!subscription) {
       res.status(200).json({
         inGracePeriod,

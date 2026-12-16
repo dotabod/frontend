@@ -1,5 +1,7 @@
 import type { MinimapUnitProps } from '@/lib/redux/store'
 
+import { movingPosition } from './moving-position'
+
 const HeroUnit = ({ data, team }: MinimapUnitProps) => {
   const isEnemy = data.teamP !== team
   const unitType = data.unitname
@@ -15,14 +17,14 @@ const HeroUnit = ({ data, team }: MinimapUnitProps) => {
     return ''
   }
 
-  const rotation = isBrewling ? undefined : { transform: `rotate(${data.yaw * -1}deg)` }
+  const heading = isBrewling ? undefined : -data.yaw
 
   return (
     <div
       className={`container-hero-unit ${unitType} ${isEnemy ? 'enemy' : ''} ${
         isBrewling ? 'brewling' : ''
       }`}
-      style={{ bottom: data.yposP, left: data.xposP, ...rotation }}
+      style={movingPosition(data.xposP, data.yposP, heading)}
     >
       {isBrewling && (
         <img

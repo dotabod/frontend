@@ -1,7 +1,7 @@
 import { render, waitFor } from '@testing-library/react'
 import { useSession } from 'next-auth/react'
 import { useRouter } from 'next/router'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import HubSpot from '@/components/hub-spot'
 
@@ -27,13 +27,44 @@ const conversations = { clear: vi.fn(), widget }
 
 describe('HubSpot component', () => {
   beforeEach(() => {
+    vi.stubGlobal('location', new URL('https://example.com/dashboard'))
     vi.mocked(useRouter).mockReturnValue(anyVal({ pathname: '/dashboard' }))
     vi.mocked(useSession).mockReturnValue(anyVal({ data: null, status: 'unauthenticated' }))
     window._hsq = []
     window.hsConversationsOnReady = []
     window.hsConversationsSettings = undefined
     window.HubSpotConversations = anyVal(conversations)
-    global.fetch = vi.fn()
+    vi.stubGlobal('fetch', vi.fn())
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('skips the script and identity request over HTTP, even on localhost', () => {
+    vi.stubGlobal('location', new URL('http://localhost:3000/dashboard'))
+    vi.mocked(useSession).mockReturnValue({
+      data: {
+        expires: '1',
+        user: {
+          email: 'gamer@example.com',
+          id: 'test',
+          image: '',
+          isImpersonating: false,
+          locale: 'en',
+          name: 'Cool Gamer',
+          scope: '',
+          twitchId: '123',
+        },
+      },
+      status: 'authenticated',
+      update: vi.fn(),
+    })
+    const { container } = render(<HubSpot />)
+    expect(container).toBeEmptyDOMElement()
+    expect(window.hsConversationsSettings).toBeUndefined()
+    expect(widget.load).not.toHaveBeenCalled()
+    expect(global.fetch).not.toHaveBeenCalled()
   })
 
   it('renders nothing and never touches HubSpot on /overlay/[userId]', () => {
@@ -51,7 +82,11 @@ describe('HubSpot component', () => {
   })
 
   it('loads the widget without identification for anonymous visitors', () => {
-    render(<HubSpot />)
+    const { getByTestId } = render(<HubSpot />)
+    expect(getByTestId('hs-script')).toHaveAttribute(
+      'src',
+      'https://js-na1.hs-scripts.com/39771134.js',
+    )
     expect(widget.load).toHaveBeenCalledOnce()
     expect(window.hsConversationsSettings).toStrictEqual({ loadImmediately: false })
     expect(global.fetch).not.toHaveBeenCalled()

@@ -2,7 +2,7 @@ import { motion } from 'framer-motion'
 
 import { MMRBadge } from '@/components/Overlay/rank/mmr-badge'
 import { Settings } from '@/lib/default-settings'
-import { useUpdateSetting } from '@/lib/hooks/use-update-setting'
+import { useSettingEnabled } from '@/lib/hooks/use-setting-enabled'
 import { motionProps } from '@/ui/utils'
 
 export const AnimatedRankBadge = ({
@@ -18,9 +18,9 @@ export const AnimatedRankBadge = ({
   className?: string
   mainScreen?: boolean
 }) => {
-  const { data: showRankMmr } = useUpdateSetting(Settings.showRankMmr)
-  const { data: showRankImage } = useUpdateSetting(Settings.showRankImage)
-  const { data: showRankLeader } = useUpdateSetting(Settings.showRankLeader)
+  const showRankMmr = useSettingEnabled(Settings.showRankMmr)
+  const showRankImage = useSettingEnabled(Settings.showRankImage)
+  const showRankLeader = useSettingEnabled(Settings.showRankLeader)
 
   return (
     <motion.div

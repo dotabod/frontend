@@ -18,4 +18,21 @@ describe('auth configuration', () => {
 
     expect(authOptions.providers).toHaveLength(2)
   })
+
+  it('diagnoses a failed database connection without printing the Twitch profile', async () => {
+    const { authOptions } = await import('@/lib/auth')
+    const log = vi.spyOn(console, 'error').mockReturnValue()
+    try {
+      authOptions.logger?.error?.('OAUTH_PARSE_PROFILE_ERROR', {
+        OAuthProfile: { email: 'private@example.com' },
+        error: Object.assign(new Error('private-host'), { errorCode: 'P1001' }),
+      })
+      expect(log).toHaveBeenCalledExactlyOnceWith(
+        '[next-auth][error][OAUTH_PARSE_PROFILE_ERROR]',
+        'Twitch sign-in reached the profile step but could not connect to the database',
+      )
+    } finally {
+      log.mockRestore()
+    }
+  })
 })

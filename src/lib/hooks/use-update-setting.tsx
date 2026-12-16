@@ -465,11 +465,11 @@ export const useGetSettings = function useGetSettings() {
   return { data, loading }
 }
 
-export const useGetSettingsByUsername = function useGetSettingsByUsername() {
+export const useGetSettingsByUsername = function useGetSettingsByUsername(enabled = true) {
   const router = useRouter()
 
   const username = typeof router.query.username === 'string' ? router.query.username : ''
-  const url = `/api/settings${username ? `?username=${username}` : ''}`
+  const url = enabled && username ? `/api/settings?username=${username}` : null
   const { data, loading, error } = useUpdate<UserProfileData>({ path: url })
 
   // Return error information to make it easier to handle in the component

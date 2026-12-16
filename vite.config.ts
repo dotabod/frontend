@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto'
+
 import { cloudflare } from '@cloudflare/vite-plugin'
 import { sentryVitePlugin } from '@sentry/vite-plugin'
 import vinext from 'vinext'
@@ -9,6 +11,8 @@ export default defineConfig({
     // Stack frames by the debug ID the plugin below injects.
     sourcemap: 'hidden',
   },
+  // HTML references hashed assets, so a new build must never serve a prior build's HTML.
+  define: { 'process.env.DOTABOD_PAGE_CACHE_VERSION': JSON.stringify(randomUUID()) },
   legacy: {
     inconsistentCjsInterop: true,
   },

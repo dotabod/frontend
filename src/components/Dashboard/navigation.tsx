@@ -134,6 +134,7 @@ export const navItemToMenuItem = function navItemToMenuItem(
   const label = item.href ? (
     <Link
       {...props}
+      prefetch={false}
       href={item.href}
       className='flex w-full min-w-0 flex-row items-center gap-2 text-gray-200!'
       target={external ? '_blank' : '_self'}

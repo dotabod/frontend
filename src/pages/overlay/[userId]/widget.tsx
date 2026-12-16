@@ -1,7 +1,6 @@
 import { clsx } from 'clsx'
 import { useRouter } from 'next/router'
 import { useEffect, useState } from 'react'
-import type { Socket } from 'socket.io-client'
 import { io } from 'socket.io-client'
 
 import { AnimatedRankBadge } from '@/components/Overlay/rank/animated-rank-badge'
@@ -17,8 +16,6 @@ import { getRankDetail, getRankImage } from '@/lib/ranks'
 import type { RankType } from '@/lib/ranks'
 
 const isMaintenanceMode = process.env.NEXT_PUBLIC_IS_IN_MAINTENANCE_MODE === 'true'
-
-let socket: Socket | null = null
 
 const WidgetPage = () => {
   const { mutate } = useUpdateSetting(Settings.commandWL)
@@ -52,9 +49,7 @@ const WidgetPage = () => {
       return
     }
 
-    console.log('Connecting to socket init...')
-
-    socket = io(process.env.NEXT_PUBLIC_GSI_WEBSOCKET_URL, {
+    const socket = io(process.env.NEXT_PUBLIC_GSI_WEBSOCKET_URL, {
       auth: { token: userId },
     })
 
@@ -88,19 +83,14 @@ const WidgetPage = () => {
         rank: rankDetails.rank,
       })
     })
-  }, [userId])
-
-  useEffect(() => {
-    if (isMaintenanceMode) {
-      return
-    }
 
     return () => {
-      socket?.off('update-wl')
-      socket?.off('refresh-settings')
-      socket?.off('update-medal')
+      socket.off('update-wl')
+      socket.off('refresh-settings')
+      socket.off('update-medal')
+      socket.disconnect()
     }
-  }, [])
+  }, [userId])
 
   useEffect(() => {
     if (isMaintenanceMode) {

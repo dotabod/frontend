@@ -14,9 +14,9 @@ import { Settings } from '@/lib/default-settings'
 import type { blockType } from '@/lib/dev-consts'
 import type { AegisState, RoshanState } from '@/lib/hooks/rosh'
 import { useOverlayPositions } from '@/lib/hooks/use-overlay-positions'
+import { useSettingEnabled } from '@/lib/hooks/use-setting-enabled'
 import type { RankImageDetails, wlType } from '@/lib/hooks/use-socket'
 import { useTransformRes } from '@/lib/hooks/use-transform-res'
-import { useUpdateSetting } from '@/lib/hooks/use-update-setting'
 
 import { MinimapBlocker } from './blocker/minimap-blocker'
 
@@ -45,7 +45,7 @@ export const InGameOverlays = ({
 }: InGameOverlaysProps) => {
   const res = useTransformRes()
   const { wlPosition } = useOverlayPositions()
-  const { data: isRight } = useUpdateSetting(Settings.minimapRight)
+  const isRight = useSettingEnabled(Settings.minimapRight)
 
   if (!['spectator', 'playing', 'arcade'].includes(block.type ?? '')) {
     return null

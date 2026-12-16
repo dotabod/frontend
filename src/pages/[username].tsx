@@ -19,7 +19,8 @@ import {
 } from '@/components/CosmeticSet'
 import type { CosmeticItem } from '@/components/CosmeticSet'
 import CommandDetail from '@/components/Dashboard/command-detail'
-import CommandsCard from '@/components/Dashboard/Features/commands-card'
+import PublicCommandCard from '@/components/Dashboard/Features/commands-card'
+import { matchesCommand } from '@/components/Dashboard/matches-command'
 import HomepageShell from '@/components/Homepage/homepage-shell'
 import { ProfileMatchOverview } from '@/components/profile-match-overview'
 import { ProfileSectionNav } from '@/components/profile-section-nav'
@@ -85,6 +86,7 @@ const FannedHand = ({
   const mid = (cards.length - 1) / 2
   return (
     <Link
+      prefetch={false}
       href={getProfileRoute(username, '/set')}
       aria-label={`${collection.count} heroes collected, open collection`}
       className='group/fan mx-auto block w-full max-w-full self-center rounded-xl focus-visible:outline-2! focus-visible:outline-purple-400 lg:mx-0 lg:w-auto'
@@ -147,6 +149,7 @@ const FannedHand = ({
 // streamers who have not collected anything yet, and links into the (empty) collection.
 const CollectionTeaser = ({ username, name }: { username: string; name: string }) => (
   <Link
+    prefetch={false}
     href={getProfileRoute(username, '/set')}
     aria-label='0 heroes collected, learn how the collection works'
     className='group/fan mx-auto block w-full max-w-full self-center rounded-xl focus-visible:outline-2! focus-visible:outline-purple-400 lg:mx-0 lg:w-auto'
@@ -246,7 +249,7 @@ const PageContent = ({
   const router = useRouter()
   const { username } = router.query
   const login = profileUsernameSchema.safeParse(ssrUsername ?? username).data ?? ''
-  const { data, loading, error, notFound } = useGetSettingsByUsername()
+  const { data, loading, error, notFound } = useGetSettingsByUsername(!ssrUserData)
 
   const shouldFetchSub = !ssrSubscriptionInfo && typeof username === 'string' && Boolean(username)
   const { data: subData, isLoading: subLoading } = useSWR<{
@@ -330,54 +333,30 @@ const PageContent = ({
     )
   }
 
-  const commands = profile?.settings
-    ? commandKeys.map((command) => {
-        const commandDetail = CommandDetail[command]
-        const isEnabled = getValueOrDefault(commandDetail.key, profile.settings)
-        return { command, isEnabled: Boolean(isEnabled) }
-      })
-    : []
+  const enabledByCommand = new Map(
+    commandKeys.map((key) => [key, getValueOrDefault(CommandDetail[key].key, profile.settings)]),
+  )
 
-  const filteredCommands = commandKeys
-    .filter((command) => {
-      const commandDetail = CommandDetail[command]
-      const isEnabled = getValueOrDefault(commandDetail.key, profile.settings)
-      if (enabled === 'Enabled') {
-        return isEnabled === true
-      }
-      if (enabled === 'Disabled') {
-        return isEnabled === false
-      }
-      return true
-    })
-    .filter((command) => {
-      const commandDetail = CommandDetail[command]
-      if (permission === 'Mods') {
-        return commandDetail.allowed === 'mods'
-      }
-      if (permission === 'Viewers') {
-        return commandDetail.allowed === 'all'
-      }
-      return true
-    })
-    .filter((command) => {
-      const keysToSearch = ['alias', 'title', 'description', 'cmd']
-      const commandDetail = CommandDetail[command]
-      return keysToSearch.some((key) => {
-        const value = commandDetail[key as keyof typeof commandDetail] ?? ''
-        if (Array.isArray(value)) {
-          return value.some(
-            (alias) =>
-              alias.toLowerCase().includes(searchTerm) ||
-              `!${alias.toLowerCase()}`.includes(searchTerm),
-          )
-        }
-        return typeof value === 'string' && value.toLowerCase().includes(searchTerm)
-      })
-    })
+  const filteredCommands = commandKeys.filter((key) => {
+    const active = enabledByCommand.get(key)
+    if (
+      (enabled === 'Enabled' && active !== true) ||
+      (enabled === 'Disabled' && active !== false)
+    ) {
+      return false
+    }
+    const command = CommandDetail[key]
+    if (permission === 'Mods' && command.allowed !== 'mods') {
+      return false
+    }
+    if (permission === 'Viewers' && command.allowed !== 'all') {
+      return false
+    }
+    return matchesCommand(command, searchTerm)
+  })
 
-  const enabledFeaturedCommands = FEATURED_COMMAND_KEYS.filter(
-    (key) => commands.find((c) => c.command === key)?.isEnabled,
+  const enabledFeaturedCommands = FEATURED_COMMAND_KEYS.filter((key) =>
+    Boolean(enabledByCommand.get(key)),
   )
 
   // Determine what subscription badge to show
@@ -481,8 +460,10 @@ const PageContent = ({
                   Using Dotabod since{' '}
                   {finalLoading || !profile?.createdAt ? '...' : formatMonthYear(profile.createdAt)}
                 </span>
-                {!finalLoading && commands.length > 0 && (
-                  <span>{commands.filter((c) => c.isEnabled).length} commands active</span>
+                {!finalLoading && profile.settings && enabledByCommand.size > 0 && (
+                  <span>
+                    {[...enabledByCommand.values()].filter(Boolean).length} commands active
+                  </span>
                 )}
               </div>
 
@@ -596,15 +577,12 @@ const PageContent = ({
         <div className='mb-16 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4'>
           {filteredCommands.map((key) => (
             <div id={`command-card-${key}`} key={key}>
-              <CommandsCard
-                readonly
-                id={key}
+              <PublicCommandCard
                 isOpen={openCardKey === key}
                 onClose={() => {
                   setOpenCardKey(null)
                 }}
-                publicLoading={finalLoading}
-                publicIsEnabled={commands.find((c) => c.command === key)?.isEnabled}
+                isEnabled={Boolean(enabledByCommand.get(key))}
                 command={CommandDetail[key]}
               />
             </div>
@@ -629,6 +607,7 @@ const PageContent = ({
           </Link>
           <p className='mt-4 text-sm'>
             <Link
+              prefetch={false}
               href='/streamers'
               className='font-medium text-purple-300! transition-colors hover:text-purple-200! focus-visible:outline-2! focus-visible:outline-offset-2 focus-visible:outline-purple-400'
             >

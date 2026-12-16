@@ -5,9 +5,12 @@ import { signIn, useSession } from 'next-auth/react'
 import { useSearchParams } from 'next/navigation'
 import { useRouter } from 'next/router'
 import type { ComponentProps } from 'react'
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 
-import { UserAccountNav } from '../user-account-nav'
+const UserAccountNav = lazy(async () => {
+  const account = await import('../user-account-nav')
+  return { default: account.UserAccountNav }
+})
 
 interface LoginButtonProps extends ComponentProps<typeof Button> {
   className?: string
@@ -20,7 +23,11 @@ export const LoginButton = ({ className, ...props }: LoginButtonProps) => {
   const router = useRouter()
 
   if (user) {
-    return <UserAccountNav className={className} />
+    return (
+      <Suspense fallback={<span aria-hidden className={clsx('block h-10 w-32', className)} />}>
+        <UserAccountNav className={className} />
+      </Suspense>
+    )
   }
 
   return (

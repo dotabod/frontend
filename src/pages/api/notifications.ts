@@ -30,11 +30,17 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
         const includeRead = req.query.includeRead === 'true'
 
         const rows = await prisma.notification.findMany({
-          include: {
-            giftSubscription: true,
-          },
           orderBy: {
             createdAt: 'desc',
+          },
+          select: {
+            createdAt: true,
+            giftSubscription: {
+              select: { giftMessage: true, giftQuantity: true, giftType: true, senderName: true },
+            },
+            id: true,
+            isRead: true,
+            type: true,
           },
           where: {
             type: { in: ['GIFT_SUBSCRIPTION', 'NEW_FEATURE'] },
@@ -45,8 +51,10 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
 
         // Gift aggregate still surfaced here (consumed by the gift toast + admin page).
         const activeSubscriptions = await prisma.subscription.findMany({
-          include: {
-            giftDetails: true,
+          select: {
+            giftDetails: { select: { giftType: true } },
+            tier: true,
+            transactionType: true,
           },
           where: {
             status: 'ACTIVE',

@@ -9,11 +9,15 @@ const HubSpot = () => {
   // Never load the support chat or sync contacts inside OBS overlay browser sources.
   // /overlay still renders the dashboard UI; only /overlay/[userId] is the OBS source.
   const isOverlay = router.pathname.startsWith('/overlay/[userId]')
+  // Conversations requires HTTPS, including on localhost. Don't request an
+  // identification token on a page where the widget cannot use it safely.
+  const enabled =
+    !isOverlay && typeof window !== 'undefined' && window.location.protocol === 'https:'
   // Tracks whether widget.load() has already run, so a later login re-identifies.
   const loadedRef = useRef(false)
 
   useEffect(() => {
-    if (isOverlay || status === 'loading') {
+    if (!enabled || status === 'loading') {
       return
     }
 
@@ -94,14 +98,18 @@ const HubSpot = () => {
     return () => {
       cancelled = true
     }
-  }, [isOverlay, status, data?.user?.email])
+  }, [enabled, status, data?.user?.email, data?.user?.name])
 
-  if (isOverlay) {
+  if (!enabled) {
     return null
   }
 
   return (
-    <Script id='hs-script' strategy='afterInteractive' src='//js-na1.hs-scripts.com/39771134.js' />
+    <Script
+      id='hs-script'
+      strategy='afterInteractive'
+      src='https://js-na1.hs-scripts.com/39771134.js'
+    />
   )
 }
 

@@ -10,7 +10,6 @@ import Link from 'next/link'
 import { useRouter } from 'next/router'
 import type React from 'react'
 import { useEffect, useState } from 'react'
-import useSWR from 'swr'
 
 import Banner from '@/components/banner'
 import CookieConsent from '@/components/cookie-consent'
@@ -22,10 +21,9 @@ import { DarkLogo } from '@/components/logo'
 import GiftNotification from '@/components/Subscription/gift-notification'
 import { UserAccountNav } from '@/components/user-account-nav'
 import { useFeatureAccess, useSubscription } from '@/hooks/use-subscription'
-import { fetcher } from '@/lib/fetcher'
 import { useBaseUrl } from '@/lib/hooks/use-base-url'
 import useMaybeSignout from '@/lib/hooks/use-maybe-signout'
-import { SETTINGS_SWR_OPTIONS } from '@/lib/hooks/use-update-setting'
+import { useNotifications } from '@/lib/hooks/use-notifications'
 
 import { HelpMenu } from './help-menu'
 import { filterNav, findBestMatchingMenuItem, navConfig, navItemToMenuItem } from './navigation'
@@ -51,6 +49,56 @@ const runInBackground = async function runInBackground(url: string): Promise<voi
   } catch (error: unknown) {
     console.error(error)
   }
+}
+
+const DashboardGift = () => {
+  const { data: notificationData, mutate: refreshGiftNotifications } = useNotifications()
+  const unreadGifts = notificationData?.notifications.filter(
+    (item) => item.type === 'GIFT_SUBSCRIPTION' && item.read !== true,
+  )
+  const giftDetails = unreadGifts?.[0]
+
+  const dismissGiftNotification = async () => {
+    if (giftDetails?.id) {
+      try {
+        // Call API to mark notification as read
+        const response = await fetch('/api/notifications', {
+          body: JSON.stringify({
+            notificationId: giftDetails.id,
+          }),
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          method: 'POST',
+        })
+
+        if (!response.ok) {
+          console.error('Notification update failed', response.status)
+          return
+        }
+
+        // Refresh notifications after marking as read
+        void refreshGiftNotifications()
+      } catch (error) {
+        console.error('Failed to mark notification as read:', error)
+      }
+    }
+  }
+
+  if (giftDetails?.type !== 'GIFT_SUBSCRIPTION') {
+    return null
+  }
+  return (
+    <GiftNotification
+      senderName={giftDetails.senderName}
+      giftMessage={giftDetails.giftMessage}
+      giftType={giftDetails.giftType}
+      giftQuantity={giftDetails.giftQuantity}
+      onDismiss={dismissGiftNotification}
+      hasLifetime={notificationData?.hasLifetime}
+      totalNotifications={unreadGifts?.length}
+    />
+  )
 }
 
 const DashboardShell = ({ children, seo }: { children: React.ReactElement; seo?: SEOProps }) => {
@@ -134,79 +182,6 @@ const DashboardShell = ({ children, seo }: { children: React.ReactElement; seo?:
     }
   }, [broken])
 
-  // Fetch notifications from the API (gift toast filters to gift type below)
-  const { data: giftNotificationData, mutate: refreshGiftNotifications } = useSWR(
-    status === 'authenticated' ? '/api/notifications' : null,
-    fetcher,
-    SETTINGS_SWR_OPTIONS,
-  )
-
-  const [hasGiftNotification, setHasGiftNotification] = useState(false)
-  const [giftDetails, setGiftDetails] = useState<{
-    id: string
-    senderName: string
-    giftMessage?: string
-    giftType: 'monthly' | 'annual' | 'lifetime'
-    giftQuantity?: number
-  } | null>(null)
-  const [hasLifetime, setHasLifetime] = useState(false)
-  const [totalNotifications, setTotalNotifications] = useState(0)
-
-  // Update notification state when data changes
-  useEffect(() => {
-    // This toast is gift-specific; the notifications endpoint now returns other types
-    // too (e.g. new-feature), so consider only unread GIFT_SUBSCRIPTION rows.
-    const unreadGifts = (giftNotificationData?.notifications ?? []).filter(
-      (n) => n?.type === 'GIFT_SUBSCRIPTION' && !n?.read,
-    )
-    const giftNotification = unreadGifts[0]
-    if (giftNotification) {
-      setGiftDetails({
-        giftMessage: giftNotification.giftMessage,
-        giftQuantity: giftNotification.giftQuantity ?? 1,
-        giftType: giftNotification.giftType,
-        id: giftNotification.id,
-        senderName: giftNotification.senderName,
-      })
-      setHasGiftNotification(true)
-    } else {
-      setHasGiftNotification(false)
-      setGiftDetails(null)
-    }
-
-    setHasLifetime(giftNotificationData?.hasLifetime ?? false)
-    // Gift-only count for the toast copy; the endpoint's totalNotifications mixes types.
-    setTotalNotifications(unreadGifts.length)
-  }, [giftNotificationData])
-
-  const dismissGiftNotification = async () => {
-    if (giftDetails?.id) {
-      try {
-        // Call API to mark notification as read
-        const response = await fetch('/api/notifications', {
-          body: JSON.stringify({
-            notificationId: giftDetails.id,
-          }),
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          method: 'POST',
-        })
-
-        if (!response.ok) {
-          const errorData = await response.json()
-          console.error('Failed to mark notification as read:', errorData)
-          throw new Error(errorData.message ?? 'Failed to mark notification as read')
-        }
-
-        // Refresh notifications after marking as read
-        void refreshGiftNotifications()
-      } catch (error) {
-        console.error('Failed to mark notification as read:', error)
-      }
-    }
-  }
-
   if (status !== 'authenticated') {
     return null
   }
@@ -237,7 +212,7 @@ const DashboardShell = ({ children, seo }: { children: React.ReactElement; seo?:
         className='dashboard-nav flex h-full min-h-0 flex-col overflow-hidden'
       >
         <div className='flex min-h-18 shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-white/8 px-5 py-4'>
-          <Link href='/' aria-label='Dotabod home'>
+          <Link href='/' aria-label='Dotabod home' prefetch={false}>
             <DarkLogo className='h-8 w-auto' />
           </Link>
           <SubscriptionBadge collapsed={false} />
@@ -403,17 +378,7 @@ const DashboardShell = ({ children, seo }: { children: React.ReactElement; seo?:
                 <UserAccountNav />
               </div>
             </Header>
-            {hasGiftNotification && giftDetails && (
-              <GiftNotification
-                senderName={giftDetails.senderName}
-                giftMessage={giftDetails.giftMessage}
-                giftType={giftDetails.giftType}
-                giftQuantity={giftDetails.giftQuantity}
-                onDismiss={dismissGiftNotification}
-                hasLifetime={hasLifetime}
-                totalNotifications={totalNotifications}
-              />
-            )}
+            <DashboardGift />
 
             <div
               data-testid='dashboard-content-scroll'

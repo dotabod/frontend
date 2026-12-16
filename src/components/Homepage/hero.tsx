@@ -9,6 +9,8 @@ import { Container } from '@/components/container'
 import { fetcher } from '@/lib/fetcher'
 import { useTrack } from '@/lib/track'
 
+const defaultAvatar = '/images/hero/default.png'
+
 const examples = [
   { command: '!mmr', reply: '2,720 MMR · Archon 3 · 2 wins to Archon 4' },
   { command: '!wl', reply: 'Ranked 4 W - 2 L | +60 MMR · This stream' },
@@ -63,12 +65,18 @@ const ChatPreview = () => {
 
 export const Hero = () => {
   const session = useSession()
-  const { data, isLoading } = useSWR<{ topLive: { name: string; image: string }[] }>(
+  const { data, error, isLoading } = useSWR<
+    { topLive: { name: string; image: string | null }[] },
+    Error
+  >(
     '/api/featured-users',
     fetcher,
+    // This list is optional. Back off during outages while keeping automatic recovery.
+    { errorRetryInterval: 30_000 },
   )
   const track = useTrack()
   const user = session.data?.user
+  const showSkeleton = isLoading && !error
   const streamers = data?.topLive ?? []
   const showProfile =
     user?.name !== undefined &&
@@ -102,6 +110,7 @@ export const Hero = () => {
               </Link>
               <Link
                 href='/arteezy'
+                prefetch={false}
                 className='inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5! px-3 font-medium text-white! transition-colors hover:bg-white/10! max-[370px]:w-full sm:px-5 sm:text-base'
               >
                 <Terminal size={18} aria-hidden='true' /> View commands
@@ -128,6 +137,7 @@ export const Hero = () => {
             </h2>
             <Link
               href='/streamers'
+              prefetch={false}
               onClick={() => {
                 track('homepage - browse all streamers')
               }}
@@ -138,10 +148,10 @@ export const Hero = () => {
           </div>
           <ul
             aria-label='Featured streamers'
-            aria-busy={isLoading}
+            aria-busy={showSkeleton}
             className='mt-3! mb-0! flex min-w-0 gap-3 overflow-x-auto py-1 ps-0! sm:mt-0! sm:flex-1 sm:justify-between'
           >
-            {isLoading
+            {showSkeleton
               ? Array.from({ length: 9 }, (_, i) => (
                   <li
                     key={i}
@@ -159,13 +169,15 @@ export const Hero = () => {
                       className='group flex w-19 flex-col items-center gap-2 text-xs font-medium text-gray-300! hover:text-white!'
                     >
                       <Image
-                        src={image}
+                        src={image === null || image === '' ? defaultAvatar : image}
                         alt=''
                         width={44}
                         height={44}
                         unoptimized
                         onError={(event) => {
-                          event.currentTarget.src = '/images/hero/default.png'
+                          if (event.currentTarget.getAttribute('src') !== defaultAvatar) {
+                            event.currentTarget.src = defaultAvatar
+                          }
                         }}
                         className='size-11 rounded-full object-cover ring-2 ring-purple-400/50 ring-offset-2 ring-offset-gray-950 transition-colors group-hover:ring-purple-300'
                       />
@@ -173,7 +185,7 @@ export const Hero = () => {
                     </Link>
                   </li>
                 ))}
-            {!isLoading && !streamers.length && (
+            {!showSkeleton && !streamers.length && (
               <li className='self-center text-sm text-gray-400'>
                 Browse streamer profiles and their chat commands.
               </li>
@@ -182,6 +194,7 @@ export const Hero = () => {
               <li className='self-center'>
                 <Link
                   href={`/${user.name}`}
+                  prefetch={false}
                   onClick={() => {
                     track('homepage - static twitch profile')
                   }}

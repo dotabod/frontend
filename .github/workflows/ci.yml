@@ -37,11 +37,17 @@ jobs:
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-      - name: Prepare webhook reliability database
+      - name: Prepare test database
         run: pnpm exec prisma db push --skip-generate
         env:
           DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/dotabod_test
           DIRECT_URL: postgresql://postgres:postgres@127.0.0.1:5432/dotabod_test
+      - name: Check overlay settings against PostgreSQL
+        run: pnpm exec vitest run src/lib/server/__tests__/overlay-settings.postgres.test.ts
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/dotabod_test
+          DIRECT_URL: postgresql://postgres:postgres@127.0.0.1:5432/dotabod_test
+          RUN_OVERLAY_POSTGRES_TESTS: 'true'
       - name: Prove webhook transaction reliability
         run: >-
           pnpm exec vitest run src/__tests__/pages/api/stripe/utils/idempotency.postgres.test.ts

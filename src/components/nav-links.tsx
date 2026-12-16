@@ -50,6 +50,7 @@ export const NavLinks: FC<NavLinksProps> = ({ bottom = false }) => {
     return (
       <Tooltip key={uniqueKey} title={tooltip} placement='top'>
         <Link
+          prefetch={false}
           href={href}
           target={href.startsWith('http') ? '_blank' : undefined}
           className='relative -mx-3 -my-2 flex items-center rounded-lg px-3 py-2 text-sm font-medium text-gray-300! transition-colors hover:text-white!'

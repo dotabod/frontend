@@ -3,14 +3,17 @@ import { useSelector } from 'react-redux'
 
 import { Settings } from '@/lib/default-settings'
 import type { blockType } from '@/lib/dev-consts'
+import { useSettingEnabled } from '@/lib/hooks/use-setting-enabled'
 import { useUpdateSetting } from '@/lib/hooks/use-update-setting'
 import {
   selectBuildings,
   selectCouriers,
   selectCreeps,
+  selectHasBrewlings,
   selectHeroes,
   selectHeroUnits,
   selectIsPreview,
+  selectMainHero,
   selectSettings,
 } from '@/lib/redux/store'
 
@@ -20,19 +23,112 @@ import Creep from './creep'
 import Hero from './hero'
 import HeroUnit from './hero-unit'
 
+type LayerProps = Pick<blockType, 'team'>
+
+// A full snapshot can repeat the same buildings even while every unit is moving.
+// Compare only the fields drawn by Building. Team and zoom are separate props.
+const sameBuildings = (
+  previous: ReturnType<typeof selectBuildings>,
+  next: ReturnType<typeof selectBuildings>,
+) =>
+  previous === next ||
+  (previous.length === next.length &&
+    previous.every((building, index) => {
+      const other = next[index]
+      if (building.xposP !== other.xposP || building.yposP !== other.yposP) {
+        return false
+      }
+      return (
+        building.image === other.image &&
+        building.teamP === other.teamP &&
+        building.unitname === other.unitname
+      )
+    }))
+
+// Older feeds supply anonymous dots. Reuse their drawing slots when there is no id.
+const dotKey = (entity: { id?: number }, slot: number) => entity.id ?? `slot-${slot}`
+
+// Each socket event replaces a single layer. Subscribe there so that moving a
+// creep never has to reconcile the buildings, couriers or hero icons.
+const Buildings = ({ team, isXL }: LayerProps & { isXL: boolean }) => {
+  const buildings = useSelector(selectBuildings, sameBuildings)
+  return (
+    <>
+      {buildings.map((building) => (
+        <Building
+          team={team}
+          isXL={isXL}
+          data={building}
+          key={`${building.image}-${building.xposP}-${building.yposP}-${building.unitname}`}
+        />
+      ))}
+    </>
+  )
+}
+
+const Creeps = ({ team }: LayerProps) => {
+  const creeps = useSelector(selectCreeps)
+  return (
+    <>
+      {creeps.map((creep, index) => (
+        <Creep team={team} data={creep} key={dotKey(creep, index)} />
+      ))}
+    </>
+  )
+}
+
+const Heroes = ({ team }: LayerProps) => {
+  const heroes = useSelector(selectHeroes)
+  const hasBrewlings = useSelector(selectHasBrewlings)
+  const mainHero = useSelector(selectMainHero)
+  const display = useSelector(selectSettings)?.hero_display
+  const displayType = display === 'custom' || display === 'default' ? display : 'icon'
+  return (
+    <>
+      {heroes.map((hero, index) => (
+        <Hero
+          team={team}
+          data={hero}
+          key={`${hero.name}-${index}`}
+          hasBrewlings={hasBrewlings}
+          mainHero={mainHero}
+          displayType={displayType}
+        />
+      ))}
+    </>
+  )
+}
+
+const HeroUnits = ({ team }: LayerProps) => {
+  const units = useSelector(selectHeroUnits)
+  return (
+    <>
+      {units.map((unit, index) => (
+        <HeroUnit team={team} data={unit} key={`${unit.unitname}-${index}`} />
+      ))}
+    </>
+  )
+}
+
+const Couriers = ({ team }: LayerProps) => {
+  const couriers = useSelector(selectCouriers)
+  return (
+    <>
+      {couriers.map((courier, index) => (
+        <Courier team={team} data={courier} key={dotKey(courier, index)} />
+      ))}
+    </>
+  )
+}
+
 const Minimap = ({ block }: { block: blockType }) => {
-  const { data: isSimple } = useUpdateSetting(Settings['minimap-simple'])
-  const { data: isXL } = useUpdateSetting(Settings['minimap-xl'])
-  const { data: isRight } = useUpdateSetting(Settings.minimapRight)
+  const isSimple = useSettingEnabled(Settings['minimap-simple'])
+  const isXL = useSettingEnabled(Settings['minimap-xl'])
+  const isRight = useSettingEnabled(Settings.minimapRight)
   const { data: fogOpacity } = useUpdateSetting<number>(Settings['minimap-opacity'])
 
   const isPreview = useSelector(selectIsPreview)
   const settings = useSelector(selectSettings)
-  const heroes = useSelector(selectHeroes)
-  const heroUnits = useSelector(selectHeroUnits)
-  const creeps = useSelector(selectCreeps)
-  const buildings = useSelector(selectBuildings)
-  const couriers = useSelector(selectCouriers)
 
   return (
     <div
@@ -52,21 +148,11 @@ const Minimap = ({ block }: { block: blockType }) => {
       >
         <div className={fog} style={{ '--minimap-opacity': fogOpacity } as CSSProperties} />
 
-        {buildings.map((building, index) => (
-          <Building team={block?.team} data={building} key={`minimap-building-${index}`} />
-        ))}
-        {creeps.map((creep, index) => (
-          <Creep team={block?.team} data={creep} key={`minimap-creep-${index}`} />
-        ))}
-        {heroes.map((hero, index) => (
-          <Hero team={block?.team} data={hero} key={`${hero.name}-${index}`} />
-        ))}
-        {heroUnits.map((unit, index) => (
-          <HeroUnit team={block?.team} data={unit} key={`${unit.unitname}-${index}`} />
-        ))}
-        {couriers.map((courier, index) => (
-          <Courier team={block?.team} data={courier} key={`courier-${index}`} />
-        ))}
+        <Buildings team={block.team} isXL={isXL} />
+        <Creeps team={block.team} />
+        <Heroes team={block.team} />
+        <HeroUnits team={block.team} />
+        <Couriers team={block.team} />
       </div>
     </div>
   )

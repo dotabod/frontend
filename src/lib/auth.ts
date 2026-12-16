@@ -7,6 +7,7 @@ import CredentialsProvider from 'next-auth/providers/credentials'
 import TwitchProvider from 'next-auth/providers/twitch'
 
 import prisma from '@/lib/db'
+import { isDatabaseUnavailable } from '@/lib/dropped-connection-retry'
 import { getTwitchTokens } from '@/lib/get-twitch-tokens'
 import { reconcileTwitchProfile } from '@/lib/reconcile-twitch-profile'
 import { releaseRecycledTwitchLogin } from '@/lib/release-recycled-twitch-login'
@@ -288,23 +289,24 @@ export const authOptions: NextAuthOptions = {
     },
     async session({ token, session }) {
       if (token) {
-        const encryptedId = await encode({
-          secret: process.env.NEXTAUTH_SECRET ?? '',
-          token: {
-            id: token.id,
-            image: token.picture ?? token.image ?? '',
-            isImpersonating: token.isImpersonating,
-            locale: '',
-            name: '',
-            scope: '',
-            twitchId: '',
-          },
-        })
+        session.user.id = token.isImpersonating
+          ? await encode({
+              secret: process.env.NEXTAUTH_SECRET ?? '',
+              token: {
+                id: token.id,
+                image: token.picture ?? token.image ?? '',
+                isImpersonating: token.isImpersonating,
+                locale: '',
+                name: '',
+                scope: '',
+                twitchId: '',
+              },
+            })
+          : token.id
         session.user.isImpersonating = token.isImpersonating
         session.user.locale = token.locale
         session.user.twitchId = token.twitchId
         session.user.role = token.role
-        session.user.id = token?.isImpersonating ? encryptedId : token.id
         session.user.name = token.name
         session.user.email = token?.isImpersonating ? '' : token.email
         session.user.image = token.picture ?? token.image ?? ''
@@ -366,12 +368,23 @@ export const authOptions: NextAuthOptions = {
       if (code.startsWith('CLIENT_')) {
         return
       }
-      console.error(`[next-auth][error][${code}]`, metadata)
       const maybeError =
         metadata instanceof Error ? metadata : (metadata as { error?: unknown } | undefined)?.error
-      const error = maybeError instanceof Error ? maybeError : new Error(code)
+      // NextAuth includes the complete OAuth profile in this error's metadata.
+      // Report the failed dependency without logging identity or connection details.
+      const profileFailure = code === 'OAUTH_PARSE_PROFILE_ERROR'
+      const cause = maybeError instanceof Error ? maybeError : new Error(code)
+      const error =
+        profileFailure && isDatabaseUnavailable(cause)
+          ? new Error(
+              'Twitch sign-in reached the profile step but could not connect to the database',
+            )
+          : cause
+      const extra = profileFailure || metadata instanceof Error ? undefined : metadata
+      console.error(`[next-auth][error][${code}]`, profileFailure ? error.message : metadata)
       const known = KNOWN_NEXTAUTH_ERROR_CODES.has(code) ? code : 'unknown'
       captureException(error, {
+        extra,
         // Explicit fingerprint by code, otherwise the `new Error(code)`
         // fallback path collapses every distinct code into one issue
         // (same stacktrace top-frame) — defeats the whole point.
@@ -380,7 +393,6 @@ export const authOptions: NextAuthOptions = {
           source: 'next-auth',
           code: known === 'unknown' ? code.slice(0, 60) : code,
         },
-        extra: metadata instanceof Error ? undefined : metadata,
       })
     },
     warn(code) {

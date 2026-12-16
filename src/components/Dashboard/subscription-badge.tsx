@@ -141,7 +141,7 @@ export const SubscriptionBadge = ({ collapsed }: { collapsed: boolean }) => {
       className={`${commonClasses} mx-auto justify-center transition-opacity duration-200 hover:scale-110 hover:cursor-pointer hover:opacity-90`}
     >
       <Tooltip {...tooltipProps}>
-        <Link href='/dashboard/billing'>
+        <Link prefetch={false} href='/dashboard/billing'>
           <Badge status={getBadgeStatus()} dot>
             <div className={commonClasses}>{logo}</div>
           </Badge>
@@ -151,7 +151,7 @@ export const SubscriptionBadge = ({ collapsed }: { collapsed: boolean }) => {
   ) : (
     <div className={`${commonClasses} justify-center`}>
       <Tooltip title={badgeDetails?.tooltip ?? tooltipProps.title}>
-        <Link href='/dashboard/billing' className='no-underline'>
+        <Link prefetch={false} href='/dashboard/billing' className='no-underline'>
           {isLoading || !currentPlan ? (
             <Skeleton.Button
               active

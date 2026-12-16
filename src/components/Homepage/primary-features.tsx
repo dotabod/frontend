@@ -59,7 +59,7 @@ export const PrimaryFeatures = () => (
                     src='/images/emotes/peepoclap.webp'
                     alt='Clapping'
                     width={26}
-                    height={26}
+                    height={22}
                     unoptimized
                   />
                 </p>

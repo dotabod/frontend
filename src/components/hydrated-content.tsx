@@ -7,8 +7,17 @@ const subscribe = () => () => {
 const getClientSnapshot = () => true
 const getServerSnapshot = () => false
 
-export const HydratedContent = ({ children }: { children: ReactNode }) => {
+export const HydratedContent = ({
+  children,
+  clientOnly = false,
+}: {
+  children: ReactNode
+  clientOnly?: boolean
+}) => {
   const mounted = useSyncExternalStore(subscribe, getClientSnapshot, getServerSnapshot)
+  if (clientOnly && !mounted) {
+    return null
+  }
   return (
     <div style={{ display: 'contents', visibility: mounted ? undefined : 'hidden' }}>
       {children}

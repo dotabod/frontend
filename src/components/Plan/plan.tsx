@@ -35,6 +35,9 @@ import { PriceDisplay } from './price-display'
 import { resolvePaymentMethod, restoredPaymentMethod } from './resolve-payment-method'
 import { useCardsLikelyDeclined } from './use-cards-likely-declined'
 
+const cryptoInterestKey = (enabled: boolean, tier: SubscriptionTier) =>
+  !enabled && tier !== SUBSCRIPTION_TIERS.FREE ? '/api/get-total-crypto-interest' : null
+
 const Plan = ({
   name,
   tier,
@@ -77,12 +80,6 @@ const Plan = ({
     tier: SubscriptionTier
     transactionType: TransactionType
   }>(Settings.crypto_payment_interest)
-  const { data: cryptoInterestData, mutate: mutateCryptoInterestData } = useSWR(
-    '/api/get-total-crypto-interest',
-    fetcher,
-    SETTINGS_SWR_OPTIONS,
-  )
-
   const { message, modal, notification } = App.useApp()
   const { data: session } = useSession()
   const [redirectingToCheckout, setRedirectingToCheckout] = useState(false)
@@ -143,8 +140,14 @@ const Plan = ({
     return hasDistinctCryptoPrice
   }, [subscription?.metadata, subscription?.stripePriceId, tier])
 
-  // Check if crypto payments feature is enabled
   const isCryptoPaymentsEnabled = isFeatureEnabled('enableCryptoPayments')
+  const interestKey = cryptoInterestKey(isCryptoPaymentsEnabled, tier)
+  const { data: cryptoInterestData, mutate: mutateCryptoInterestData } = useSWR(
+    interestKey,
+    fetcher,
+    SETTINGS_SWR_OPTIONS,
+  )
+
   // Check if PayPal payments feature is enabled
   const isPaypalPaymentsEnabled = isFeatureEnabled('enablePaypalPayments')
 
@@ -929,7 +932,7 @@ const Plan = ({
         )}
 
         {/* Crypto interest button */}
-        {!isCryptoPaymentsEnabled && tier !== SUBSCRIPTION_TIERS.FREE && (
+        {interestKey && (
           <div className='mt-3 flex flex-col gap-2 text-center'>
             <Tooltip
               title={

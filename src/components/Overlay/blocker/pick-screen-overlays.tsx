@@ -8,9 +8,9 @@ import { AnimatedWL } from '@/components/Overlay/wl/animated-wl'
 import { RestrictFeature } from '@/components/restrict-feature'
 import { Settings } from '@/lib/default-settings'
 import type { blockType } from '@/lib/dev-consts'
+import { useSettingEnabled } from '@/lib/hooks/use-setting-enabled'
 import type { RankImageDetails, wlType } from '@/lib/hooks/use-socket'
 import { useTransformRes } from '@/lib/hooks/use-transform-res'
-import { useUpdateSetting } from '@/lib/hooks/use-update-setting'
 import { motionProps } from '@/ui/utils'
 
 interface PickScreenOverlaysProps {
@@ -25,8 +25,8 @@ export const PickScreenOverlays = ({
   block: { team, type },
 }: PickScreenOverlaysProps) => {
   const res = useTransformRes()
-  const { data: shouldBlock } = useUpdateSetting(Settings['picks-blocker'])
-  const { data: isRight } = useUpdateSetting(Settings.minimapRight)
+  const shouldBlock = useSettingEnabled(Settings['picks-blocker'])
+  const isRight = useSettingEnabled(Settings.minimapRight)
   const hasPickScreen = ['picks', 'strategy', 'strategy-2'].includes(type ?? '')
 
   if (!hasPickScreen) {

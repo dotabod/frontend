@@ -502,7 +502,8 @@ describe(useSocket, () => {
     expect(socketState.ioHandlers.get('ping')?.size).toBe(1)
   })
 
-  it('removes its ping listener when the overlay unmounts', () => {
+  it('releases the transport and ping listener when the overlay unmounts', () => {
+    socketState.socket.disconnect.mockClear()
     const socketProps = createSocketProps()
 
     const { unmount } = renderHook(() => {
@@ -514,6 +515,7 @@ describe(useSocket, () => {
     unmount()
 
     expect(socketState.ioHandlers.get('ping')?.size).toBe(0)
+    expect(socketState.socket.disconnect).toHaveBeenCalledOnce()
   })
 
   it('keeps the connection when a buffered auth_error is replayed after reconnecting', () => {

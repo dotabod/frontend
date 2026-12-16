@@ -7,6 +7,7 @@ import store, {
   selectBuildings,
   selectCouriers,
   selectCreeps,
+  selectHasBrewlings,
   selectHeroes,
   selectHeroUnits,
   setMinimapDataBuildings,
@@ -30,6 +31,17 @@ describe('minimap collection subscriptions', () => {
   })
 
   afterEach(cleanup)
+
+  it('hides Brewmaster only while at least three brewlings are present', () => {
+    const brewling = { unitname: 'npc_dota_brewmaster_fire_1' }
+    const pair = [brewling, brewling, { unitname: 'warlock_golem' }]
+    store.dispatch(setMinimapDataHeroUnits(pair))
+    expect(selectHasBrewlings(store.getState())).toBeFalsy()
+    store.dispatch(setMinimapDataHeroUnits([...pair, brewling]))
+    expect(selectHasBrewlings(store.getState())).toBeTruthy()
+    store.dispatch(setMinimapDataHeroUnits(null))
+    expect(selectHasBrewlings(store.getState())).toBeFalsy()
+  })
 
   it('ignores unrelated updates while collections are absent, then renders arriving entities', () => {
     let renders = 0

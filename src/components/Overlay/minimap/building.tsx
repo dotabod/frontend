@@ -1,12 +1,9 @@
 import { useState } from 'react'
 
-import { Settings } from '@/lib/default-settings'
-import { useUpdateSetting } from '@/lib/hooks/use-update-setting'
 import type { MinimapUnitProps } from '@/lib/redux/store'
 
-const Building = ({ data, team }: MinimapUnitProps) => {
+const Building = ({ data, team, isXL }: MinimapUnitProps & { isXL: boolean }) => {
   const [imageError, setImageError] = useState(false)
-  const { data: isXL } = useUpdateSetting(Settings['minimap-xl'])
   const isEnemy = data.teamP !== team
 
   if (!data.image || imageError) {
@@ -33,10 +30,7 @@ const Building = ({ data, team }: MinimapUnitProps) => {
       .replace('_', '')
   }
 
-  if (!data.image) {
-    return null
-  }
-
+  const type = buildingType()
   const image = data.image.replaceAll(/sword|shield/gu, 'miscbuilding')
 
   return (
@@ -45,13 +39,13 @@ const Building = ({ data, team }: MinimapUnitProps) => {
       style={{ bottom: data.yposP, left: data.xposP }}
     >
       <img
-        className={`icon ${buildingType()}`}
+        className={`icon ${type}`}
         src={`/images/overlay/minimap/blocker/icons/buildings/${
           isEnemy ? 'enemy_' : ''
         }${image}.png`}
-        alt={`${isEnemy ? 'Enemy' : 'Friendly'} ${buildingType()} building`}
+        alt={`${isEnemy ? 'Enemy' : 'Friendly'} ${type} building`}
         onError={handleImageError}
-        style={{ display: imageError ? 'none' : 'block' }}
+        style={{ display: 'block' }}
       />
     </div>
   )

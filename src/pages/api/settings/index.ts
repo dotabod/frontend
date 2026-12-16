@@ -8,6 +8,7 @@ import { getServerSession } from '@/lib/api/get-server-session'
 import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/db'
 import { Settings } from '@/lib/default-settings'
+import { readOverlaySettings } from '@/lib/server/overlay-settings'
 import { dynamicSettingSchema, settingKeySchema } from '@/lib/validations/setting'
 import {
   FEATURE_TIERS,
@@ -62,9 +63,9 @@ type SettingsSubscriptionRow = Prisma.SubscriptionGetPayload<{
   select: typeof subscriptionRelationQuery.select
 }>
 
-const getSettingsSubscription = function getSettingsSubscription(
-  subscriptions: SettingsSubscriptionRow[],
-) {
+const getSettingsSubscription = function getSettingsSubscription<
+  Row extends Pick<SettingsSubscriptionRow, 'status' | 'tier' | 'stripeSubscriptionId'>,
+>(subscriptions: Row[]) {
   const activeSubscription = subscriptions.find(
     (sub) => (sub.status === 'ACTIVE' || sub.status === 'TRIALING') && sub.stripeSubscriptionId,
   )
@@ -103,160 +104,180 @@ const getSettingsSubscription = function getSettingsSubscription(
   }
 }
 
-const handler = async function handler(req: NextApiRequest, res: NextApiResponse) {
-  const session = await getServerSession(req, res, authOptions)
+const userNotFound = 'User not found'
 
-  const userId = req.query.id as string | undefined
-  const username = req.query.username as string | undefined
-
-  if (username) {
-    if (req.method === 'GET') {
-      try {
-        res.setHeader('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=120')
-
-        // Use findFirst instead of findFirstOrThrow to handle not found cases gracefully
-        const data = await prisma.user.findFirst({
-          select: {
-            Account: {
-              select: {
-                providerAccountId: true,
-              },
-            },
-            createdAt: true,
-            displayName: true,
-            image: true,
-            name: true,
-            settings: {
-              select: {
-                key: true,
-                value: true,
-              },
-              where: {
-                key: {
-                  startsWith: 'command',
-                },
-              },
-            },
-            stream_online: true,
-            subscription: {
-              ...subscriptionRelationQuery,
-            },
+const sendProfile = async (username: string, res: NextApiResponse) => {
+  // Use findFirst instead of findFirstOrThrow to handle not found cases gracefully
+  const data = await prisma.user.findFirst({
+    select: {
+      Account: {
+        select: {
+          providerAccountId: true,
+        },
+      },
+      createdAt: true,
+      displayName: true,
+      image: true,
+      name: true,
+      settings: {
+        select: {
+          key: true,
+          value: true,
+        },
+        where: {
+          key: {
+            startsWith: 'command',
           },
-          where: {
-            name: username.toLowerCase(),
-          },
-        })
+        },
+      },
+      stream_online: true,
+      subscription: {
+        ...subscriptionRelationQuery,
+        select: { status: true, stripeSubscriptionId: true, tier: true },
+      },
+    },
+    where: {
+      name: username.toLowerCase(),
+    },
+  })
 
-        if (!data) {
-          res.json({})
-          return
-        }
-
-        const subscription = getSettingsSubscription(data.subscription)
-
-        const { Account, subscription: _subscriptionRows, ...userData } = data
-
-        res.json({
-          ...userData,
-          subscription,
-          twitchId: Account?.providerAccountId ?? null,
-        })
-        return
-      } catch (error) {
-        captureException(error)
-        console.error(error)
-        res.status(404).json({
-          error: 'User not found',
-        })
-        return
-      }
-    }
+  if (!data) {
+    res.json({})
+    return
   }
 
-  if (!userId && !session?.user?.id) {
+  const subscription = getSettingsSubscription(data.subscription)
+
+  const { Account, subscription: _subscriptionRows, ...userData } = data
+
+  // Never put billing identifiers, metadata or gift details in the shared profile cache.
+  res.setHeader('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=120')
+  res.json({
+    ...userData,
+    subscription: { status: subscription.status, tier: subscription.tier },
+    twitchId: Account?.providerAccountId ?? null,
+  })
+}
+
+const sendOverlay = async (userId: string, res: NextApiResponse) => {
+  const overlay = await readOverlaySettings(userId)
+  if (overlay === undefined) {
+    res.status(404).json({ message: userNotFound })
+    return
+  }
+  const { subscription: rows, ...settings } = overlay
+  const subscription = getSettingsSubscription(rows)
+  res.json({
+    ...settings,
+    subscription: {
+      status: subscription.status,
+      tier: subscription.tier,
+      transactionType: 'transactionType' in subscription ? subscription.transactionType : undefined,
+    },
+  })
+}
+
+const sendDashboard = async (id: string, impersonating: boolean, res: NextApiResponse) => {
+  const data = await prisma.user.findFirst({
+    select: {
+      Account: {
+        select: {
+          providerAccountId: true,
+        },
+      },
+      SteamAccount: {
+        select: {
+          leaderboard_rank: true,
+          mmr: true,
+          steam32Id: true,
+        },
+      },
+      beta_tester: true,
+      locale: true,
+      mmr: true,
+      settings: {
+        select: {
+          key: true,
+          value: true,
+        },
+      },
+      steam32Id: true,
+      stream_online: true,
+      subscription: {
+        ...subscriptionRelationQuery,
+      },
+    },
+    where: {
+      id,
+    },
+  })
+
+  if (!data) {
+    res.status(404).json({ message: userNotFound })
+    return
+  }
+
+  if (impersonating) {
+    // Filter out obsServerPassword
+    data.settings = data.settings.filter((setting) => setting.key !== Settings.obsServerPassword)
+  }
+
+  const subscription = getSettingsSubscription(data.subscription)
+
+  const { subscription: _subscriptionRows, ...userData } = data
+
+  res.json({
+    ...userData,
+    subscription,
+  })
+}
+
+const handler = async function handler(req: NextApiRequest, res: NextApiResponse) {
+  const { id, username } = req.query
+  if (Array.isArray(id) || Array.isArray(username)) {
+    res.status(400).json({ message: 'Expected one overlay id or username' })
+    return
+  }
+
+  // The two public reads do not depend on a viewer session or rotate a viewer cookie.
+  if (req.method === 'GET' && username !== undefined && username !== '') {
+    try {
+      await sendProfile(username, res)
+    } catch (error) {
+      captureException(error)
+      res.status(404).json({ error: userNotFound })
+    }
+    return
+  }
+  if (req.method === 'GET') {
+    res.setHeader('Cache-Control', 'private, no-store')
+    if (id !== undefined && id !== '') {
+      try {
+        await sendOverlay(id, res)
+      } catch (error) {
+        captureException(error)
+        res.status(500).end()
+      }
+      return
+    }
+  }
+  const session = await getServerSession(req, res, authOptions)
+  if (!session || session.user.id === '') {
     res.status(403).json({ message: 'Unauthorized' })
     return
   }
 
   if (req.method === 'GET') {
     try {
-      const resolvedUserId = userId ?? session?.user?.id
-      if (!resolvedUserId) {
-        res.status(403).json({ message: 'Unauthorized' })
-        return
-      }
-
-      const isPublicOverlayRequest = Boolean(userId)
-      res.setHeader('Cache-Control', 'private, no-store')
-
-      const data = await prisma.user.findFirst({
-        select: {
-          Account: {
-            select: {
-              providerAccountId: true,
-            },
-          },
-          SteamAccount: {
-            select: {
-              leaderboard_rank: true,
-              mmr: true,
-              steam32Id: true,
-            },
-          },
-          beta_tester: true,
-          locale: true,
-          mmr: true,
-          settings: {
-            select: {
-              key: true,
-              value: true,
-            },
-          },
-          steam32Id: true,
-          stream_online: true,
-          subscription: {
-            ...subscriptionRelationQuery,
-          },
-        },
-        where: {
-          id: resolvedUserId,
-        },
-      })
-
-      if (!data) {
-        res.status(404).json({ message: 'User not found' })
-        return
-      }
-
-      if (isPublicOverlayRequest || session?.user?.isImpersonating) {
-        // Filter out obsServerPassword
-        data.settings = data.settings.filter(
-          (setting) => setting.key !== Settings.obsServerPassword,
-        )
-      }
-
-      const subscription = getSettingsSubscription(data.subscription)
-
-      const { subscription: _subscriptionRows, ...userData } = data
-
-      res.json({
-        ...userData,
-        subscription,
-      })
-      return
+      await sendDashboard(session.user.id, session.user.isImpersonating, res)
     } catch (error) {
       captureException(error)
-      console.error('Error fetching user:', error)
-      return res.status(500).end()
+      res.status(500).end()
     }
+    return
   }
 
   if (req.method === 'POST') {
-    if (!session?.user?.id) {
-      res.status(403).json({ message: 'Unauthorized' })
-      return
-    }
-
     try {
       const parsedBody = JSON.parse(req.body)
 
@@ -321,7 +342,7 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
     } catch (error) {
       captureException(error)
       console.error('Error creating setting:', error)
-      return res.status(500).end()
+      res.status(500).end()
     }
   }
 }

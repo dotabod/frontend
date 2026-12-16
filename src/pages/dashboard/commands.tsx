@@ -4,7 +4,7 @@ import { useState } from 'react'
 import type { ReactElement } from 'react'
 
 import DashboardShell from '@/components/Dashboard/dashboard-shell'
-import CommandsCard from '@/components/Dashboard/Features/commands-card'
+import { CommandRow } from '@/components/Dashboard/Features/commands-card'
 import Header from '@/components/Dashboard/header'
 import { matchesCommand } from '@/components/Dashboard/matches-command'
 import ErrorBoundary from '@/components/error-boundary'
@@ -16,6 +16,10 @@ import CommandDetail from '../../components/Dashboard/command-detail'
 
 const commandKeys = Object.keys(CommandDetail) as (keyof typeof CommandDetail)[]
 
+// Filtering should not tear down switches, abort pending saves or rebuild the
+// same row subtrees. Settings and tier changes still flow through their hooks.
+const rows = commandKeys.map((key) => ({ key, row: <CommandRow command={CommandDetail[key]} /> }))
+
 const CommandsPage = () => {
   const [permission, setPermission] = useState('All')
   const [enabled, setEnabled] = useState('All')
@@ -24,23 +28,26 @@ const CommandsPage = () => {
 
   const [searchTerm, setSearchTerm] = useState('')
 
-  const filteredCommands = commandKeys.filter((key) => {
-    const command = CommandDetail[key]
-    const active = !command.key || getValueOrDefault(command.key, settings) === true
-    if (enabled === 'Enabled' && !active) {
-      return false
-    }
-    if (enabled === 'Disabled' && active) {
-      return false
-    }
-    if (permission === 'Mods' && command.allowed !== 'mods') {
-      return false
-    }
-    if (permission === 'Everyone' && command.allowed !== 'all') {
-      return false
-    }
-    return matchesCommand(command, searchTerm)
-  })
+  const filteredCommands = new Set(
+    commandKeys.filter((key) => {
+      const command = CommandDetail[key]
+      const active =
+        enabled === 'All' || !command.key || getValueOrDefault(command.key, settings) === true
+      if (enabled === 'Enabled' && !active) {
+        return false
+      }
+      if (enabled === 'Disabled' && active) {
+        return false
+      }
+      if (permission === 'Mods' && command.allowed !== 'mods') {
+        return false
+      }
+      if (permission === 'Everyone' && command.allowed !== 'all') {
+        return false
+      }
+      return matchesCommand(command, searchTerm)
+    }),
+  )
 
   const hasFilters = searchTerm.length > 0 || permission !== 'All' || enabled !== 'All'
 
@@ -92,7 +99,7 @@ const CommandsPage = () => {
       </div>
       <div className='flex items-center justify-between text-sm text-gray-300'>
         <output>
-          {filteredCommands.length} of {commandKeys.length} commands
+          {filteredCommands.size} of {commandKeys.length} commands
         </output>
         {hasFilters && (
           <button
@@ -108,11 +115,13 @@ const CommandsPage = () => {
           </button>
         )}
       </div>
-      {filteredCommands.length === 0 && <Empty description='No matching commands' />}
+      {filteredCommands.size === 0 && <Empty description='No matching commands' />}
       <ErrorBoundary>
         <div className='divide-y divide-white/8 rounded-xl border border-white/10 bg-gray-900'>
-          {filteredCommands.map((key) => (
-            <CommandsCard key={key} id={key} command={CommandDetail[key]} />
+          {rows.map(({ key, row }) => (
+            <div key={key} hidden={!filteredCommands.has(key)}>
+              {row}
+            </div>
           ))}
         </div>
       </ErrorBoundary>
