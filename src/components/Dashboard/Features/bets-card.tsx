@@ -1,33 +1,53 @@
-import { Button, Form, Spin, Tag } from 'antd'
+import { Button, Spin } from 'antd'
 import { clsx } from 'clsx'
 import Image from 'next/image'
-import { useEffect } from 'react'
 
-import { Settings } from '@/lib/default-settings'
-import { useUpdateSetting } from '@/lib/hooks/use-update-setting'
+import { useFeatureAccess } from '@/hooks/use-subscription'
+import { defaultSettings, Settings } from '@/lib/default-settings'
+import { useUpdate, useUpdateSetting } from '@/lib/hooks/use-update-setting'
 import { Card } from '@/ui/card'
 
-import { Input } from '../../input'
+import type { PredictionSettings } from './prediction-editor'
+import { PredictionForm } from './prediction-form'
 import { TierSwitch } from './tier-switch'
+
+type PredictionEntry = Record<'value', PredictionSettings>
+
+// Keep this editor on its own existing GET/PATCH key. A failed switch update
+// rolls back the entire /api/settings snapshot, including unrelated settings.
+const predictionPath = `/api/settings/${Settings.betsInfo}`
+
+export const PredictionSettingsForm = () => {
+  const { hasAccess } = useFeatureAccess(Settings.betsInfo)
+  const setting = useUpdate<PredictionEntry, PredictionEntry>({ path: predictionPath })
+  const disabled = setting.loading || !hasAccess
+
+  return (
+    <Spin spinning={setting.loading} tip='Loading'>
+      {Boolean(setting.error) && setting.data === undefined ? (
+        <div role='alert'>
+          Couldn’t load prediction settings.{' '}
+          <Button
+            onClick={() => {
+              void setting.mutate(predictionPath)
+            }}
+          >
+            Retry loading
+          </Button>
+        </div>
+      ) : (
+        <PredictionForm
+          settings={setting.data?.value ?? defaultSettings.betsInfo}
+          disabled={disabled}
+          save={async (value) => !disabled && (await setting.saveSetting({ value }))}
+        />
+      )}
+    </Spin>
+  )
+}
 
 const BetsCard = () => {
   const { data: isEnabled } = useUpdateSetting(Settings.bets)
-  const {
-    data: info,
-    loading,
-    updateSetting: updateInfo,
-  } = useUpdateSetting<{
-    title: string
-    yes: string
-    no: string
-    duration: number
-  }>(Settings.betsInfo)
-
-  const [form] = Form.useForm()
-
-  useEffect(() => {
-    form.resetFields()
-  }, [info])
 
   return (
     <Card title='Twitch predictions' feature='bets'>
@@ -53,69 +73,7 @@ const BetsCard = () => {
       </div>
 
       <div className={clsx(!isEnabled && 'opacity-40', 'mt-6')}>
-        <Spin spinning={loading} tip='Loading'>
-          <Form
-            form={form}
-            layout='vertical'
-            initialValues={info}
-            name='bets-form'
-            onFinish={(values) => {
-              const updatedValues = values
-              updatedValues.duration = `${values.duration}`
-              updateInfo(values)
-            }}
-          >
-            <Form.Item
-              colon={false}
-              label='Title'
-              name='title'
-              help={
-                <div className='my-2 flex flex-row items-center text-xs'>
-                  <Tag>[heroname]</Tag>
-                  <span>will be replaced with the hero name</span>
-                </div>
-              }
-            >
-              <Input placeholder='Title' maxLength={45} />
-            </Form.Item>
-            <div className='flex flex-col md:flex-row md:gap-4'>
-              <Form.Item colon={false} label='Yes' name='yes'>
-                <Input style={{ maxWidth: 108 }} maxLength={25} placeholder='Yes' />
-              </Form.Item>
-              <Form.Item colon={false} label='No' name='no'>
-                <Input style={{ maxWidth: 108 }} maxLength={25} placeholder='No' />
-              </Form.Item>
-              <Form.Item
-                colon={false}
-                label='Duration'
-                help='How long to keep bets open'
-                name='duration'
-              >
-                <Input
-                  style={{ maxWidth: 108 }}
-                  min={30}
-                  max={1800}
-                  placeholder='240'
-                  type='number'
-                />
-              </Form.Item>
-            </div>
-            <Form.Item colon={false} shouldUpdate>
-              {() => (
-                <Button
-                  type='primary'
-                  htmlType='submit'
-                  disabled={
-                    !form.isFieldsTouched() ||
-                    form.getFieldsError().filter(({ errors }) => errors.length).length > 0
-                  }
-                >
-                  Save
-                </Button>
-              )}
-            </Form.Item>
-          </Form>
-        </Spin>
+        <PredictionSettingsForm />
         <div className='flex flex-col items-center'>
           <Image
             alt='bets image'

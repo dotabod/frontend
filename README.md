@@ -81,7 +81,7 @@ For the searching state it also paints out the client's baked-in "Finding Match"
 
 ## Contributing 🤝
 
-We welcome contributions from the community! Whether you want to submit a bug report, suggest a new feature, or contribute code, we would love to hear from you. Please see our [Contributing Guidelines](CONTRIBUTING.md) for more information.
+For bug reports, include the steps to reproduce, the expected result, and what happened instead. Remove account details and stream keys from screenshots and logs. For code changes, describe how you tested the affected dashboard or overlay.
 
 ## License 📝
 
