@@ -82,7 +82,7 @@
     "clsx": "^2.1.1",
     "curse-filter": "^6.0.0",
     "dayjs": "^1.11.19",
-    "dotaconstants": "github:dotabod/dotaconstants#31f9c707e3ab5933a6d2385e33c76ca7f5e52b5a",
+    "dotaconstants": "github:dotabod/dotaconstants#bbe72dd57c1d422c088df74e2e8770c45d490bee",
     "focus-visible": "^5.2.1",
     "framer-motion": "^12.23.25",
     "graphql-request": "^7.3.5",
