@@ -143,11 +143,11 @@ export const useUpdate = <
   const loading = data === undefined && !error
   const isSaving = pendingCount > 0
 
-  const updateSetting = (newValue: TNewValue, customPath = '') => {
+  const saveSetting = async (newValue: TNewValue, customPath = '') => {
     const targetPath = customPath || path
     const cachePath = path ?? targetPath
     if (!targetPath) {
-      return
+      return false
     }
 
     const options: MutatorOptions = {
@@ -224,13 +224,21 @@ export const useUpdate = <
       }
     }
 
-    mutate(cachePath, updateFn(data), options).catch(() => {
-      // Failures are reported via Sentry + toast inside updateFn; swallow the
-      // re-thrown rejection here so it doesn't surface as an unhandled rejection.
-    })
+    // Wait for SWR's commit or rollback before a form starts its next save.
+    // updateFn already reports failures to Sentry and shows the status-aware toast.
+    try {
+      await mutate(cachePath, updateFn(data), options)
+      return !controller.signal.aborted
+    } catch {
+      return false
+    }
   }
 
-  return { data, error, isSaving, loading, mutate, updateSetting }
+  const updateSetting = (newValue: TNewValue, customPath?: string) => {
+    void saveSetting(newValue, customPath)
+  }
+
+  return { data, error, isSaving, loading, mutate, saveSetting, updateSetting }
 }
 
 export const useUpdateAccount = function useUpdateAccount() {

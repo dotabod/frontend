@@ -23928,26 +23928,6 @@
         "severity": "error"
       }
     },
-    "2fc9141ec0654f94ddf0694c52dadca83c0bb81ec7982703d3383224713de9e5": {
-      "count": 1,
-      "summary": {
-        "code": "typescript(no-unsafe-argument)",
-        "file": "src/components/Dashboard/Features/bets-card.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "updateInfo(values)",
-              "next": "}}",
-              "previous": "updatedValues.duration = `${values.duration}`"
-            },
-            "span": "values",
-            "text": ""
-          }
-        ],
-        "message": "Unsafe argument of type any assigned to a parameter of type { title: string; yes: string; no: string; duration: number; }.",
-        "severity": "error"
-      }
-    },
     "2fccdab4954c7aae67d22b38b9757e47dd15bdfc4b2f42b24334b2605eced78a": {
       "count": 1,
       "summary": {
@@ -31332,35 +31312,6 @@
           }
         ],
         "message": "Unsafe member access .statusCode on an `error` typed value.",
-        "severity": "error"
-      }
-    },
-    "3f2718fff9d38a86081cc4b4b36e11abc856d8bbe5182a052220be93782a9a10": {
-      "count": 1,
-      "summary": {
-        "code": "react(exhaustive-effect-dependencies)",
-        "file": "src/components/Dashboard/Features/bets-card.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "form.resetFields()",
-              "next": "}, [info])",
-              "previous": "useEffect(() => {"
-            },
-            "span": "form",
-            "text": "Missing dependency `form`"
-          },
-          {
-            "context": {
-              "current": "}, [info])",
-              "next": "",
-              "previous": "form.resetFields()"
-            },
-            "span": "info",
-            "text": "Unnecessary dependency `info`"
-          }
-        ],
-        "message": "Found missing/extra effect dependencies",
         "severity": "error"
       }
     },
@@ -45566,26 +45517,6 @@
         "severity": "error"
       }
     },
-    "5d4ce1da1638e3735bbbabb9a4a5d5be5a522d5b26be2004df1f7270e7d5ffc2": {
-      "count": 2,
-      "summary": {
-        "code": "typescript(no-unsafe-member-access)",
-        "file": "src/components/Dashboard/Features/bets-card.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "updatedValues.duration = `${values.duration}`",
-              "next": "updateInfo(values)",
-              "previous": "const updatedValues = values"
-            },
-            "span": "duration",
-            "text": ""
-          }
-        ],
-        "message": "Unsafe member access .duration on an `any` value.",
-        "severity": "error"
-      }
-    },
     "5d50d50b2b4ad10ca1dd04140fe3f5b180d651f0dff2436f5b2fa5c62960ffc4": {
       "count": 1,
       "summary": {
@@ -52539,26 +52470,6 @@
           }
         ],
         "message": "Avoid referencing unbound methods which may cause unintentional scoping of `this`.",
-        "severity": "error"
-      }
-    },
-    "6b87463987ab1182b5fb743f17b4b3943b24d2a3891ee78243ae795f399e3c76": {
-      "count": 1,
-      "summary": {
-        "code": "unicorn(prefer-array-some)",
-        "file": "src/components/Dashboard/Features/bets-card.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "form.getFieldsError().filter(({ errors }) => errors.length).length > 0",
-              "next": "}",
-              "previous": "!form.isFieldsTouched() ||"
-            },
-            "span": "filter",
-            "text": ""
-          }
-        ],
-        "message": "Prefer `.some(…)` over non-zero length check from `.filter(…)`.",
         "severity": "error"
       }
     },
@@ -66502,26 +66413,6 @@
         "severity": "error"
       }
     },
-    "88d3ad100199a51a62e7361bfe49ae93f7af4e3468856511fd31af943233ece4": {
-      "count": 1,
-      "summary": {
-        "code": "promise(prefer-await-to-then)",
-        "file": "src/lib/hooks/use-update-setting.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "mutate(cachePath, updateFn(data), options).catch(() => {",
-              "next": "// Failures are reported via Sentry + toast inside updateFn; swallow the",
-              "previous": ""
-            },
-            "span": "catch",
-            "text": ""
-          }
-        ],
-        "message": "Prefer await to then()/catch()/finally()",
-        "severity": "error"
-      }
-    },
     "88d63703624be1439b58a4fa134583f3b5dc3c74cb1439559c596242b5cda4c2": {
       "count": 1,
       "summary": {
@@ -71703,26 +71594,6 @@
           }
         ],
         "message": "Unexpected value in conditional. A union of different types has inconsistent truthiness.",
-        "severity": "error"
-      }
-    },
-    "93e061cc20d89e821db7891cbb8d92407e36ca43cecc8a0b768866fd922f8710": {
-      "count": 1,
-      "summary": {
-        "code": "typescript(no-unsafe-assignment)",
-        "file": "src/components/Dashboard/Features/bets-card.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "const updatedValues = values",
-              "next": "updatedValues.duration = `${values.duration}`",
-              "previous": "onFinish={(values) => {"
-            },
-            "span": "updatedValues = values",
-            "text": ""
-          }
-        ],
-        "message": "Unsafe assignment of an any value.",
         "severity": "error"
       }
     },
@@ -80490,35 +80361,6 @@
           }
         ],
         "message": "Unsafe member access ['openid.signed'] on an `any` value.",
-        "severity": "error"
-      }
-    },
-    "a5c3f3b95748529c0f87a98097da365392cd41dd35c8223e5e0ad40b77b04565": {
-      "count": 1,
-      "summary": {
-        "code": "react-hooks(exhaustive-deps)",
-        "file": "src/components/Dashboard/Features/bets-card.tsx",
-        "labels": [
-          {
-            "context": {
-              "current": "form.resetFields()",
-              "next": "}, [info])",
-              "previous": "useEffect(() => {"
-            },
-            "span": "form",
-            "text": "useEffect uses `form` here"
-          },
-          {
-            "context": {
-              "current": "}, [info])",
-              "next": "",
-              "previous": "form.resetFields()"
-            },
-            "span": "[info]",
-            "text": ""
-          }
-        ],
-        "message": "React Hook useEffect has a missing dependency: 'form'",
         "severity": "error"
       }
     },
