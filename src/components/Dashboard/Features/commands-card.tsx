@@ -1,15 +1,14 @@
-import { Collapse, Tag } from 'antd'
+import { Tag } from 'antd'
 import { ChevronDown } from 'lucide-react'
 import { useState } from 'react'
 
 import type CommandDetail from '@/components/Dashboard/command-detail'
-import { useUpdateSetting } from '@/lib/hooks/use-update-setting'
 
 import { TierSwitch } from './tier-switch'
 
 type Command = (typeof CommandDetail)[keyof typeof CommandDetail]
 
-const CommandRow = ({ command }: { command: Command }) => {
+export const CommandRow = ({ command }: { command: Command }) => {
   const [expanded, setExpanded] = useState(false)
 
   return (
@@ -63,99 +62,95 @@ const CommandRow = ({ command }: { command: Command }) => {
   )
 }
 
-const CommandsCard = ({
-  id,
+// The public list already knows the streamer's settings. Only mount a command's
+// response and aliases while its disclosure is open.
+const PublicCommandCard = ({
   command,
-  readonly = false,
-  publicIsEnabled,
+  isEnabled,
   isOpen,
   onClose,
 }: {
-  readonly?: boolean
-  id: string
   command: Command
-  publicIsEnabled?: boolean
-  publicLoading?: boolean
-  isOpen?: boolean
-  onClose?: () => void
-}): React.ReactNode => {
-  const { data: isEnabled } = useUpdateSetting(command.key)
-  if (!readonly) {
-    return <CommandRow command={command} />
-  }
-
+  isEnabled: boolean
+  isOpen: boolean
+  onClose: () => void
+}) => {
+  const [expanded, setExpanded] = useState(false)
+  const visible = isOpen || expanded
   return (
-    <Collapse
-      bordered={false}
-      className='bg-transparent'
-      activeKey={isOpen ? [id] : undefined}
-      onChange={(keys) => {
-        if (isOpen && !keys.includes(id)) {
-          onClose?.()
-        }
-      }}
+    <div
+      className={`rounded-lg! border border-transparent bg-gray-900 text-sm text-gray-300 shadow-lg transition-all hover:border hover:border-gray-600 hover:shadow-xs hover:shadow-gray-500${
+        isEnabled ? '' : ' opacity-50'
+      }`}
     >
-      <Collapse.Panel
-        className={`rounded-lg! border border-transparent bg-gray-900 p-5 text-sm text-gray-300 shadow-lg transition-all hover:border hover:border-gray-600 hover:shadow-xs hover:shadow-gray-500${
-          (publicIsEnabled ?? isEnabled) ? '' : ' opacity-50'
-        }`}
-        style={{ padding: 0 }}
-        header={
-          <div className='flex items-center justify-between gap-3'>
-            <div className='flex min-w-0 flex-1 flex-wrap items-center gap-2'>
-              <span>{command.title}</span>
-              <div>
-                {command.allowed === 'mods' && (
-                  <div className='flex flex-wrap gap-2'>
-                    <Tag color='green'>Mods</Tag>
-                    <Tag color='red'>Streamer</Tag>
-                  </div>
-                )}
-                {command.allowed === 'all' && <Tag>All</Tag>}
-              </div>
-            </div>
-            {command.key && (
-              <span
-                className={`inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap ${
-                  (publicIsEnabled ?? isEnabled)
-                    ? 'bg-green-950 text-green-400 ring-1 ring-green-800'
-                    : 'bg-gray-800 text-gray-600'
-                }`}
-              >
-                {(publicIsEnabled ?? isEnabled) ? 'Enabled' : 'Disabled'}
-              </span>
-            )}
-          </div>
-        }
-        key={id}
+      <button
+        type='button'
+        aria-expanded={visible}
+        onClick={() => {
+          setExpanded(!visible)
+          if (isOpen) {
+            onClose()
+          }
+        }}
+        className='group flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left'
       >
-        <div className='subtitle'>{command.description}</div>
-        {command.response && <command.response dark />}
-        {command.cmd && (
-          <div className='py-1'>
-            <p className='ms-1'>Command</p>
-            <div className='flex flex-wrap gap-2'>
-              <div>
-                <Tag>{command.cmd}</Tag>
+        <ChevronDown
+          aria-hidden
+          className='size-3 shrink-0 -rotate-90 transition-transform group-aria-expanded:rotate-0'
+        />
+        <span className='flex min-w-0 flex-1 flex-wrap items-center gap-2'>
+          <span>{command.title}</span>
+          {command.allowed === 'mods' ? (
+            <span className='flex flex-wrap gap-2'>
+              <Tag color='green'>Mods</Tag>
+              <Tag color='red'>Streamer</Tag>
+            </span>
+          ) : (
+            <Tag>All</Tag>
+          )}
+        </span>
+        {command.key && (
+          <span
+            className={`inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap ${
+              isEnabled
+                ? 'bg-green-950 text-green-400 ring-1 ring-green-800'
+                : 'bg-gray-800 text-gray-600'
+            }`}
+          >
+            {isEnabled ? 'Enabled' : 'Disabled'}
+          </span>
+        )}
+      </button>
+      {visible && (
+        <div className='px-4 pb-4'>
+          <div className='subtitle'>{command.description}</div>
+          {command.response && <command.response dark />}
+          {command.cmd && (
+            <div className='py-1'>
+              <p className='ms-1'>Command</p>
+              <div className='flex flex-wrap gap-2'>
+                <div>
+                  <Tag>{command.cmd}</Tag>
+                </div>
               </div>
             </div>
-          </div>
-        )}
-        {command.alias?.length ? (
-          <div className='py-1'>
-            <p className='ms-1'>Alias</p>
-            <div className='flex flex-wrap gap-2'>
-              {command.alias.map((alias) => (
-                <div key={alias}>
-                  <Tag>!{alias}</Tag>
-                </div>
-              ))}
+          )}
+          {command.alias?.length ? (
+            <div className='py-1'>
+              <p className='ms-1'>Alias</p>
+              <div className='flex flex-wrap gap-2'>
+                {command.alias.map((alias) => (
+                  <div key={alias}>
+                    <Tag>!{alias}</Tag>
+                  </div>
+                ))}
+              </div>
             </div>
-          </div>
-        ) : null}
-      </Collapse.Panel>
-    </Collapse>
+          ) : null}
+        </div>
+      )}
+    </div>
   )
 }
 
-export default CommandsCard
+export default PublicCommandCard

@@ -1,26 +1,17 @@
-import { useSelector } from 'react-redux'
-
-import { selectHeroUnits, selectMainHero, selectSettings } from '@/lib/redux/store'
 import type { MinimapUnitProps } from '@/lib/redux/store'
 
-const Hero = ({ data, team }: MinimapUnitProps) => {
-  const heroUnits = useSelector(selectHeroUnits)
-  // Default, custom, or icon
-  const rawDisplayType = useSelector(selectSettings)?.hero_display
-  const displayType: string = typeof rawDisplayType === 'string' ? rawDisplayType : 'icon'
-  const mainHero = useSelector(selectMainHero)
+import { movingPosition } from './moving-position'
 
-  const position = {
-    bottom: data.yposP,
-    left: data.xposP,
-  }
+interface HeroProps extends MinimapUnitProps {
+  hasBrewlings: boolean
+  mainHero: string
+  displayType: string
+}
 
+const Hero = ({ data, team, hasBrewlings, mainHero, displayType }: HeroProps) => {
   const isEnemy = data.teamP !== team
   const isIllusion = data.image === 'heroimage' || data.image === 'enemyimage'
   const isBrewmaster = data.name === 'brewmaster'
-
-  const brewlingCount = heroUnits.filter((unit) => unit.unitname.includes('brewmaster')).length
-  const hasBrewlings = brewlingCount >= 3
 
   const rotation = {
     transform: `rotate(${data.yaw * -1}deg)`,
@@ -44,7 +35,7 @@ const Hero = ({ data, team }: MinimapUnitProps) => {
   }
 
   return (
-    <div className={`container-hero ${displayType}`} style={position}>
+    <div className={`container-hero ${displayType}`} style={movingPosition(data.xposP, data.yposP)}>
       {!(isBrewmaster && hasBrewlings) && (
         <>
           {displayType === 'custom' && (

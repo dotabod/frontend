@@ -1,16 +1,19 @@
-import { createCache, StyleProvider } from '@ant-design/cssinjs'
+import { StyleProvider } from '@ant-design/cssinjs'
 import { MantineProvider } from '@mantine/core'
 import { GoogleAnalytics } from '@next/third-parties/google'
 import { App as AntProvider, ConfigProvider, unstableSetRender } from 'antd'
 import type { NextPage } from 'next'
 import type { Session } from 'next-auth'
 
+import '@/generated/antd.css'
 import '@/styles/tailwind.css'
 import '@/styles/crypto-animations.css'
 import { SessionProvider } from 'next-auth/react'
 import type { AppProps } from 'next/app'
 
-import '@mantine/core/styles.css'
+import '@mantine/core/styles/global.css'
+import '@mantine/core/styles/Center.css'
+import '@mantine/core/styles/Progress.css'
 import Head from 'next/head'
 import { useRouter } from 'next/router'
 import Script from 'next/script'
@@ -21,7 +24,6 @@ import 'focus-visible'
 import { useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
-import { Provider } from 'react-redux'
 
 import ErrorBoundary from '@/components/error-boundary'
 import { HydratedContent } from '@/components/hydrated-content'
@@ -29,7 +31,6 @@ import SentrySession from '@/components/sentry-session'
 import { SubscriptionProvider } from '@/contexts/subscription-context'
 import { SubscriptionProviderMain } from '@/hooks/subscription-provider'
 import { useCookiePreferences } from '@/lib/cookie-manager'
-import store from '@/lib/redux/store'
 import themeConfig from '@/lib/theme/theme-config'
 
 // Define a type for the container with _reactRoot property
@@ -58,9 +59,6 @@ type AppPropsWithLayout = AppProps & {
   Component: NextPageWithLayout
   session: Session
 }
-
-// Create a singleton cache for client-side
-const clientCache = createCache()
 
 // Use of the <SessionProvider> is mandatory to allow components that call
 // `useSession()` anywhere in your application to access the `session` object.
@@ -117,11 +115,9 @@ const App = ({ Component, pageProps: { session, ...pageProps } }: AppPropsWithLa
       )}
 
       <MantineProvider>
-        <Provider store={store}>
-          <AntProvider className='min-w-0'>
-            <ErrorBoundary>{getLayout(<Component {...pageProps} />)}</ErrorBoundary>
-          </AntProvider>
-        </Provider>
+        <AntProvider className='min-w-0'>
+          <ErrorBoundary>{getLayout(<Component {...pageProps} />)}</ErrorBoundary>
+        </AntProvider>
       </MantineProvider>
     </ConfigProvider>
   )
@@ -129,15 +125,19 @@ const App = ({ Component, pageProps: { session, ...pageProps } }: AppPropsWithLa
   const appContent = (
     <SubscriptionProviderMain>
       <SubscriptionProvider>
-        <StyleProvider cache={clientCache} hashPriority='high'>
-          <HydratedContent>{content}</HydratedContent>
+        {/* Match the build-time stylesheet. Other controls install their own rules
+            before HydratedContent reveals the page. */}
+        <StyleProvider hashPriority='high'>
+          {isPublicOverlayRoute ? content : <HydratedContent>{content}</HydratedContent>}
         </StyleProvider>
       </SubscriptionProvider>
     </SubscriptionProviderMain>
   )
 
   if (isPublicOverlayRoute) {
-    return appContent
+    // The overlay is socket-driven. Its UI providers and CSS-in-JS work can
+    // wait until the browser has a real viewport, settings and a transport.
+    return <HydratedContent clientOnly>{appContent}</HydratedContent>
   }
 
   return (

@@ -1,13 +1,14 @@
-import { Button, Checkbox, Collapse, Divider, Drawer, Space, Table, Tag, Typography } from 'antd'
+import { Button, Drawer, Space } from 'antd'
 import type { CheckboxChangeEvent } from 'antd/es/checkbox'
 import { Cookie } from 'lucide-react'
 import Link from 'next/link'
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 
 import { COOKIE_EVENTS, useCookiePreferences } from '@/lib/cookie-manager'
 import type { CookiePreferences } from '@/lib/cookie-manager'
 
-const { Title, Paragraph } = Typography
+// The banner needs only the three actions. Load the policy tables when the drawer opens.
+const CookieSettings = lazy(async () => await import('./cookie-settings'))
 
 // Define window with our custom properties
 declare global {
@@ -188,8 +189,6 @@ const CookieConsent = () => {
     setShowSettings(true)
   }
 
-  // Table columns for cookie details
-
   return (
     <>
       {visible && !showSettings && (
@@ -207,6 +206,7 @@ const CookieConsent = () => {
                 cookies if you allow them. See our{' '}
                 <Link
                   href='/cookies'
+                  prefetch={false}
                   className='text-purple-300 underline underline-offset-2 hover:text-purple-200'
                 >
                   Cookie Policy
@@ -265,88 +265,13 @@ const CookieConsent = () => {
           </Space>
         }
       >
-        <div style={{ margin: '0 auto', maxWidth: '1000px' }}>
-          <Paragraph>
-            Cookies are small data files that are placed on your computer or mobile device when you
-            visit a website. Cookies are widely used by website owners to make their websites work,
-            or to work more efficiently, as well as to provide reporting information.
-          </Paragraph>
-          <Paragraph>
-            <Link href='/cookies'>Read our full Cookie Policy</Link>
-          </Paragraph>
-
-          <Divider />
-
-          {/* Cookie categories */}
-          <div>
-            {Object.entries(cookieCategories).map(([key, category]) => (
-              <div key={key} style={{ marginBottom: '24px' }}>
-                <div style={{ alignItems: 'center', display: 'flex', marginBottom: '8px' }}>
-                  <Checkbox
-                    checked={preferences[key as keyof CookiePreferences]}
-                    onChange={handlePreferenceChange(key as keyof CookiePreferences)}
-                    // Necessary cookies can't be disabled
-                    disabled={key === 'necessary'}
-                  />
-                  <Title level={5} style={{ margin: 0, marginInlineStart: '8px' }}>
-                    {category.title} Cookies
-                  </Title>
-                </div>
-                <Paragraph style={{ marginInlineStart: '24px' }}>{category.description}</Paragraph>
-
-                {/* Cookie details collapsible panel */}
-                <Collapse
-                  style={{ marginBottom: '16px', marginInlineStart: '24px' }}
-                  items={[
-                    {
-                      children: (
-                        <Table
-                          dataSource={category.cookies}
-                          scroll={{ x: 'max-content' }}
-                          columns={[
-                            {
-                              dataIndex: 'name',
-                              key: 'name',
-                              render: (text, record) => (
-                                <span>
-                                  {text}{' '}
-                                  {'pattern' in record && record.pattern && (
-                                    <Tag color='blue'>Pattern</Tag>
-                                  )}
-                                </span>
-                              ),
-                              title: 'Name',
-                            },
-                            {
-                              dataIndex: 'domain',
-                              key: 'domain',
-                              render: (text) => (text === 'current' ? 'This website' : text),
-                              title: 'Domain',
-                            },
-                            {
-                              dataIndex: 'description',
-                              key: 'description',
-                              title: 'Description',
-                            },
-                            {
-                              dataIndex: 'expiry',
-                              key: 'expiry',
-                              title: 'Expiry',
-                            },
-                          ]}
-                          pagination={false}
-                          size='small'
-                        />
-                      ),
-                      key: `${key}-cookies`,
-                      label: `View ${category.cookies.length} cookie${category.cookies.length === 1 ? '' : 's'}`,
-                    },
-                  ]}
-                />
-              </div>
-            ))}
-          </div>
-        </div>
+        <Suspense fallback={<output>Loading cookie preferences…</output>}>
+          <CookieSettings
+            categories={cookieCategories}
+            preferences={preferences}
+            onChange={handlePreferenceChange}
+          />
+        </Suspense>
       </Drawer>
     </>
   )

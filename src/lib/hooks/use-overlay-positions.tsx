@@ -1,6 +1,6 @@
 import { Settings } from '@/lib/default-settings'
+import { useSettingEnabled } from '@/lib/hooks/use-setting-enabled'
 import { useTransformRes } from '@/lib/hooks/use-transform-res'
-import { useUpdateSetting } from '@/lib/hooks/use-update-setting'
 
 interface Position {
   bottom: number
@@ -33,10 +33,10 @@ export const usePlayerPositions = () => {
 export const useOverlayPositions = () => {
   const res = useTransformRes({ returnInput: false })
 
-  const { data: isSimple } = useUpdateSetting(Settings['minimap-simple'])
-  const { data: isXL } = useUpdateSetting(Settings['minimap-xl'])
-  const { data: isRight } = useUpdateSetting(Settings.minimapRight)
-  const { data: isBp } = useUpdateSetting(Settings.battlepass)
+  const isSimple = useSettingEnabled(Settings['minimap-simple'])
+  const isXL = useSettingEnabled(Settings['minimap-xl'])
+  const isRight = useSettingEnabled(Settings.minimapRight)
+  const isBp = useSettingEnabled(Settings.battlepass)
 
   const wlPosition: Position & { fontSize: number } = {
     bottom: 0,

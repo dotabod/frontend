@@ -3,12 +3,9 @@ import type { NextApiRequest, NextApiResponse } from 'next'
 
 import { withMethods } from '@/lib/api-middlewares/with-methods'
 import prisma from '@/lib/db'
+import { isDatabaseUnavailable } from '@/lib/dropped-connection-retry'
 
-const handler = async function handler(req: NextApiRequest, res: NextApiResponse) {
-  if (req.method !== 'GET') {
-    return res.status(500).end()
-  }
-
+const handler = async function handler(_req: NextApiRequest, res: NextApiResponse) {
   try {
     const topLive = await prisma.user.findMany({
       orderBy: {
@@ -35,14 +32,18 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
       },
     })
 
-    res.status(200).json({
-      topLive,
-    })
-    return
+    res.setHeader('Cache-Control', 'public, s-maxage=15')
+    res.status(200).json({ topLive })
   } catch (error) {
-    console.error('Failed to fetch featured users', error)
+    if (error instanceof Error && isDatabaseUnavailable(error)) {
+      const message = 'Featured streamers unavailable because the database connection failed'
+      console.warn(message)
+      captureException(new Error(message))
+      res.status(503).end()
+      return
+    }
     captureException(error)
-    return res.status(500).end()
+    res.status(500).end()
   }
 }
 

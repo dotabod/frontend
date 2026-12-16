@@ -68,3 +68,6 @@ artifacts/
 /.build/
 .vinext/
 .wrangler/
+
+# Built from the static theme before bundling
+/src/generated/antd.css

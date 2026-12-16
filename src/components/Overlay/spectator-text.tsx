@@ -3,8 +3,8 @@ import { motion } from 'framer-motion'
 import { Card } from '@/components/card'
 import { Settings } from '@/lib/default-settings'
 import type { blockType } from '@/lib/dev-consts'
+import { useSettingEnabled } from '@/lib/hooks/use-setting-enabled'
 import { useTransformRes } from '@/lib/hooks/use-transform-res'
-import { useUpdateSetting } from '@/lib/hooks/use-update-setting'
 import { motionProps } from '@/ui/utils'
 
 interface Position {
@@ -15,8 +15,8 @@ interface Position {
 
 export const SpectatorText = ({ block }: { block: blockType }) => {
   const res = useTransformRes({ returnInput: false })
-  const { data: isXL } = useUpdateSetting(Settings['minimap-xl'])
-  const { data: isRight } = useUpdateSetting(Settings.minimapRight)
+  const isXL = useSettingEnabled(Settings['minimap-xl'])
+  const isRight = useSettingEnabled(Settings.minimapRight)
 
   if (block?.type !== 'spectator') {
     return null

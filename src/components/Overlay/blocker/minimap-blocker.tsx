@@ -5,6 +5,7 @@ import { useSelector } from 'react-redux'
 import { Settings } from '@/lib/default-settings'
 import type { blockType } from '@/lib/dev-consts'
 import { useOverlayPositions } from '@/lib/hooks/use-overlay-positions'
+import { useSettingEnabled } from '@/lib/hooks/use-setting-enabled'
 import { useTransformRes } from '@/lib/hooks/use-transform-res'
 import { useUpdateSetting } from '@/lib/hooks/use-update-setting'
 import { selectStatus } from '@/lib/redux/store'
@@ -13,8 +14,8 @@ import { motionProps } from '@/ui/utils'
 import Minimap from '../minimap'
 
 const OriginalMinimapBlocker = ({ block: _block }: { block: blockType }) => {
-  const { data: isSimple } = useUpdateSetting(Settings['minimap-simple'])
-  const { data: isXL } = useUpdateSetting(Settings['minimap-xl'])
+  const isSimple = useSettingEnabled(Settings['minimap-simple'])
+  const isXL = useSettingEnabled(Settings['minimap-xl'])
   const { data: opacityLevel } = useUpdateSetting<number>(Settings['minimap-opacity'])
   const res = useTransformRes({ returnInput: false })
 
@@ -53,7 +54,7 @@ const OriginalMinimapBlocker = ({ block: _block }: { block: blockType }) => {
 }
 
 export const MinimapBlocker = ({ block }: { block: blockType }) => {
-  const { data: isEnabled } = useUpdateSetting(Settings['minimap-blocker'])
+  const isEnabled = useSettingEnabled(Settings['minimap-blocker'])
 
   const { minimapPosition } = useOverlayPositions()
   const { original } = useUpdateSetting()

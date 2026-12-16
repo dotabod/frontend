@@ -27,6 +27,7 @@ const profileMatchesLink = (username: string, view?: 'heroes'): string => {
 
 const SectionLink = ({ href, label }: { href: string; label: string }) => (
   <Link
+    prefetch={false}
     href={href}
     aria-label={label}
     className='inline-flex items-center gap-1 text-sm font-medium text-purple-300! transition-colors hover:text-purple-200! focus-visible:outline-2! focus-visible:outline-offset-2 focus-visible:outline-purple-400'

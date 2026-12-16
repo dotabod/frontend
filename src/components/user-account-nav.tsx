@@ -8,30 +8,13 @@ import { signOut, useSession } from 'next-auth/react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import useSWR from 'swr'
 
 import { filterNav, navConfig, navItemToMenuItem } from '@/components/Dashboard/navigation'
 import { fetcher } from '@/lib/fetcher'
+import { useNotifications } from '@/lib/hooks/use-notifications'
 import { SETTINGS_SWR_OPTIONS } from '@/lib/hooks/use-update-setting'
-
-// Notifications shown in the dashboard bell, discriminated by `type`.
-interface BaseNotification {
-  id: string
-  createdAt: string
-  read?: boolean
-}
-interface GiftNotification extends BaseNotification {
-  type?: 'GIFT_SUBSCRIPTION'
-  senderName: string
-  giftMessage?: string
-  giftType: 'monthly' | 'annual' | 'lifetime'
-  giftQuantity?: number
-}
-interface NewFeatureNotification extends BaseNotification {
-  type: 'NEW_FEATURE'
-}
-type AppNotification = GiftNotification | NewFeatureNotification
 
 interface UserButtonProps extends React.ComponentPropsWithoutRef<'button'> {
   user: Session['user']
@@ -41,7 +24,8 @@ interface UserButtonProps extends React.ComponentPropsWithoutRef<'button'> {
 
 const UserButton = ({ user, className }: UserButtonProps) => {
   const router = useRouter()
-  const [imageLoaded, setImageLoaded] = useState(false)
+  const [failedAvatar, setFailedAvatar] = useState<string>()
+  const avatar = user.image && user.image !== failedAvatar ? user.image : '/images/hero/default.png'
 
   const shouldFetchSettings = router.isReady && router.pathname.startsWith('/dashboard')
   const { data, isLoading: isSettingsLoading } = useSWR(
@@ -55,43 +39,9 @@ const UserButton = ({ user, className }: UserButtonProps) => {
     data: giftNotificationData,
     error: notificationError,
     mutate: refreshGiftNotifications,
-  } = useSWR('/api/notifications?includeRead=true', fetcher, {
-    ...SETTINGS_SWR_OPTIONS,
-    // Configuration to fetch only once on mount
-    // Keep error handling
-    // 8 seconds
-    loadingTimeout: 8000,
-    // 5 seconds
-    errorRetryInterval: 5000,
-    errorRetryCount: 3,
-    onErrorRetry: (_error, _key, _config, revalidate, { retryCount }) => {
-      // Only retry up to 3 times
-      if (retryCount >= 3) {
-        return
-      }
+  } = useNotifications()
 
-      // Retry after 5 seconds
-      setTimeout(() => revalidate({ retryCount }), 5000)
-    },
-  })
-
-  // Force image to load even if notifications fail
-  useEffect(() => {
-    // If there's an error with notifications or it's taking too long,
-    // Ensure the image is shown after a timeout
-    const timer = setTimeout(() => {
-      if (!imageLoaded) {
-        setImageLoaded(true)
-      }
-      // 3 seconds timeout
-    }, 3000)
-
-    return () => {
-      clearTimeout(timer)
-    }
-  }, [imageLoaded])
-
-  const notifications = (giftNotificationData?.notifications ?? []) as AppNotification[]
+  const notifications = giftNotificationData?.notifications ?? []
   const totalUnreadNotifications = notifications.filter((n) => !n.read).length
 
   // Pagination state
@@ -399,26 +349,17 @@ const UserButton = ({ user, className }: UserButtonProps) => {
                 </span>
               )}
 
-              {/* Show skeleton while loading, but only for a reasonable time */}
-              {(isSettingsLoading || !imageLoaded) && (
-                <div className='h-10 w-10'>
-                  <Skeleton.Avatar active size={40} shape='circle' />
-                </div>
-              )}
-
-              {/* Hidden until loaded, then shown */}
-              <div className={!imageLoaded || isSettingsLoading ? 'hidden' : 'block'}>
-                <Image
-                  width={40}
-                  height={40}
-                  alt='User Avatar'
-                  src={user?.image || '/images/hero/default.png'}
-                  className='rounded-full'
-                  onLoad={() => {
-                    setImageLoaded(true)
-                  }}
-                />
-              </div>
+              {/* A hidden lazy image cannot start loading until it gets a layout box. */}
+              <Image
+                width={40}
+                height={40}
+                alt='User Avatar'
+                src={avatar}
+                className='size-10 rounded-full bg-gray-800'
+                onError={() => {
+                  setFailedAvatar(user.image ?? undefined)
+                }}
+              />
             </div>
 
             <div className='ms-3 hidden flex-col sm:flex md:max-lg:in-[.dashboard-toolbar]:hidden'>

@@ -3,6 +3,8 @@ import { createContext, useMemo } from 'react'
 import useSWR from 'swr'
 
 import { fetcher } from '@/lib/fetcher'
+import { SettingsListContext } from '@/lib/hooks/use-setting-enabled'
+import type { SettingsList } from '@/lib/hooks/use-setting-enabled'
 import { SETTINGS_SWR_OPTIONS } from '@/lib/hooks/use-update-setting'
 import { isSubscriptionActive } from '@/utils/subscription'
 import type { SubscriptionRow } from '@/utils/subscription'
@@ -14,6 +16,7 @@ interface SubscriptionContextType {
 }
 
 interface SettingsSubscriptionResponse {
+  settings?: SettingsList
   subscription?: SubscriptionRow | null
 }
 
@@ -62,7 +65,7 @@ export const SubscriptionProviderMain = ({ children }: { children: React.ReactNo
         subscription,
       }}
     >
-      {children}
+      <SettingsListContext.Provider value={data?.settings}>{children}</SettingsListContext.Provider>
     </SubscriptionContext.Provider>
   )
 }

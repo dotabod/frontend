@@ -1,15 +1,16 @@
-import { configureStore, createSlice } from '@reduxjs/toolkit'
+import { configureStore, createSelector, createSlice } from '@reduxjs/toolkit'
 
 import type { blockType } from '@/lib/dev-consts'
 
 interface MinimapEntity {
+  id?: number
   teamP: string
   image: string
   unitname: string
   name: string
   yaw: number
-  xposP: number
-  yposP: number
+  xposP: string | number
+  yposP: string | number
 }
 
 export interface MinimapUnitProps {
@@ -95,6 +96,19 @@ const emptyEntities: readonly MinimapEntity[] = Object.freeze([])
 export const selectHeroes = (state: AppState) => state.heroes ?? emptyEntities
 
 export const selectHeroUnits = (state: AppState) => state.hero_units ?? emptyEntities
+
+export const selectHasBrewlings = createSelector([selectHeroUnits], (units) => {
+  let count = 0
+  for (const unit of units) {
+    if (unit.unitname.includes('brewmaster')) {
+      count += 1
+      if (count >= 3) {
+        return true
+      }
+    }
+  }
+  return false
+})
 
 export const selectBuildings = (state: AppState) => state.buildings ?? emptyEntities
 

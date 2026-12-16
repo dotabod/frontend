@@ -18,6 +18,7 @@ const READ_OPERATIONS = new Set([
   'findUnique',
   'findUniqueOrThrow',
   'groupBy',
+  'readOverlaySettings',
 ])
 
 // The Prisma pg adapter raises Hyperdrive's error as a DriverAdapterError with the same message,
@@ -30,6 +31,19 @@ export const isDroppedConnectionError = function isDroppedConnectionError(cause:
     DROPPED_CONNECTION_MESSAGES.some((message) => cause.message.includes(message)) ||
     isDroppedConnectionError(cause.cause)
   )
+}
+
+// Prisma can leave errorCode unset when the initial connection times out.
+// Distinguish this from a dropped connection: retrying immediately would
+// make the request wait through another full connection timeout.
+export const isDatabaseUnavailable = (error: Error): boolean => {
+  if ('code' in error && error.code === 'P1001') {
+    return true
+  }
+  if ('errorCode' in error && error.errorCode === 'P1001') {
+    return true
+  }
+  return error.message.includes("Can't reach database server") || isDroppedConnectionError(error)
 }
 
 export const retryReadOnDroppedConnection = async function retryReadOnDroppedConnection<T>(

@@ -64,11 +64,9 @@ const PaymentMethodPicker = ({
             const { label, Icon } = META[method]
             const selected = value === method
             return (
-              <motion.label
+              <label
                 key={method}
-                className='relative block'
-                whileTap={reduce ? undefined : { scale: 0.97 }}
-                transition={{ duration: 0.15, ease: EASE }}
+                className='relative block motion-safe:transition-transform motion-safe:duration-150 motion-safe:ease-out motion-safe:active:scale-97'
               >
                 <input
                   type='radio'
@@ -99,7 +97,7 @@ const PaymentMethodPicker = ({
                   <Icon size={14} aria-hidden />
                   <span>{label}</span>
                 </span>
-              </motion.label>
+              </label>
             )
           })}
         </fieldset>

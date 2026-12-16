@@ -55,6 +55,7 @@ export const ProfileSectionNav = ({ current, username }: ProfileSectionNavProps)
         >
           {PROFILE_SECTIONS.map((item) => (
             <Link
+              prefetch={false}
               key={item.section}
               href={login === null ? '/streamers' : `/${login}${item.path}`}
               aria-current={item.section === current ? 'page' : undefined}
@@ -94,6 +95,7 @@ export const ProfileIdentity = ({
   return (
     <div className='flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-sm text-gray-400'>
       <Link
+        prefetch={false}
         href={profileHref}
         className='group inline-flex min-w-0 items-center gap-2.5 rounded-md font-medium text-gray-100! transition-colors hover:text-white! focus-visible:outline-2! focus-visible:outline-offset-2 focus-visible:outline-purple-400'
       >
@@ -124,6 +126,7 @@ export const ProfileIdentity = ({
               <span className='text-gray-300'>{item.label}</span>
             ) : (
               <Link
+                prefetch={false}
                 href={item.href}
                 className='rounded-sm text-gray-300! transition-colors hover:text-white! focus-visible:outline-2! focus-visible:outline-offset-2 focus-visible:outline-purple-400'
               >

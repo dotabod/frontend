@@ -281,6 +281,7 @@
 }
 
 .wrapper-minimap {
+  contain: layout paint;
   position: absolute;
   left: 0;
   bottom: 0;
@@ -306,6 +307,9 @@
 }
 
 .container-minimap {
+  container-type: size;
+  isolation: isolate;
+  contain: layout;
   position: absolute;
   top: 0.3vw;
   left: -0.3vw;
@@ -470,10 +474,10 @@
 }
 
 .container-hero {
-  /* margin-top: -0.3vw; */
-  /* margin-left: 0.3vw; */
+  /* Reuse the filtered hero icon while its position animates over the map. */
+  will-change: transform;
   position: relative;
-  transition: all linear 1.1s;
+  transition: transform linear 1.1s;
 
   &.default {
     .icon {
@@ -535,9 +539,10 @@
 }
 
 .container-hero-unit {
+  will-change: transform;
   position: relative;
   transform: rotate(45deg);
-  transition: all linear 1.1s;
+  transition: transform linear 1.1s;
 
   &:not(.brewling) {
     margin-top: -0.15vw;
@@ -574,6 +579,13 @@
         filter: drop-shadow(0 0 0.2vw red);
       }
     }
+  }
+}
+
+@supports not (width: 1cqw) {
+  .container-hero,
+  .container-hero-unit {
+    transition-property: transform, left, bottom;
   }
 }
 

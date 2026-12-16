@@ -8,8 +8,7 @@ import { PrismaClient as PrismaMongo } from '.prisma-mongo/client'
 declare global {
   var prismaGlobal: PrismaClient | undefined
   var prismaMongoGlobal: PrismaMongo | undefined
-  var hyperdriveGlobal: DotabodHyperdriveBinding | undefined
-  var cloudflarePrismaAdapterFactory: ((connectionString: string) => PrismaAdapter) | undefined
+  var cloudflarePrisma: (() => ReturnType<typeof createCloudflarePrismaClient>) | undefined
 }
 
 type PrismaClientOptions = NonNullable<ConstructorParameters<typeof PrismaClient>[0]>
@@ -17,16 +16,8 @@ type PrismaAdapter = NonNullable<PrismaClientOptions['adapter']>
 
 const isCloudflareRuntime = process.env.DOTABOD_RUNTIME === 'cloudflare'
 
-const createCloudflarePrismaClient = () => {
-  const hyperdrive = globalThis.hyperdriveGlobal
-  const adapterFactory = globalThis.cloudflarePrismaAdapterFactory
-  if (!hyperdrive || !adapterFactory) {
-    throw new Error('Missing Cloudflare database binding')
-  }
-
-  const adapter = adapterFactory(hyperdrive.connectionString)
-
-  return new PrismaClient({ adapter }).$extends({
+export const createCloudflarePrismaClient = (adapter: PrismaAdapter) =>
+  new PrismaClient({ adapter }).$extends({
     name: 'retry-reads-on-dropped-connection',
     query: {
       $allModels: {
@@ -36,13 +27,15 @@ const createCloudflarePrismaClient = () => {
       },
     },
   })
-}
 
 const createCloudflarePrismaProxy = () =>
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- SAFETY: The Proxy forwards every requested member to a real per-request PrismaClient instance.
   new Proxy({} as PrismaClient, {
     get(_target, property) {
-      const client = createCloudflarePrismaClient()
+      const client = globalThis.cloudflarePrisma?.()
+      if (!client) {
+        throw new Error('Missing Cloudflare database binding')
+      }
       // oxlint-disable-next-line anti-slop/no-reflect-get, typescript/no-unsafe-assignment -- PrismaClient's generated members are only addressable here by the Proxy trap key.
       const value = Reflect.get(client, property, client)
 

@@ -1,5 +1,5 @@
 // @ts-nocheck
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { useSession } from 'next-auth/react'
 import { useRouter } from 'next/router'
 import useSWR from 'swr'
@@ -19,10 +19,6 @@ vi.mock('next/router', () => ({
 
 vi.mock('swr', () => ({
   default: vi.fn(),
-}))
-
-vi.mock('next/image', () => ({
-  default: ({ alt, src }) => <img alt={alt} src={typeof src === 'string' ? src : ''} />,
 }))
 
 vi.mock('next/link', () => ({
@@ -68,7 +64,7 @@ const sessionFor = ({ role, isImpersonating }: { role?: string; isImpersonating?
     user: {
       email: 'test@example.com',
       id: 'user-123',
-      image: 'https://example.com/avatar.png',
+      image: '/avatar.png',
       isImpersonating,
       name: 'Test User',
       role,
@@ -87,6 +83,17 @@ describe('UserAccountNav avatar dropdown', () => {
   beforeEach(() => {
     vi.mocked(useRouter).mockReturnValue(createMockRouter())
     vi.mocked(useSWR).mockReturnValue(createMockSWR())
+  })
+
+  it('lets the avatar load immediately and falls back if the image fails', () => {
+    renderFor({ role: 'user' })
+    const avatar = screen.getByRole('img', { name: 'User Avatar' })
+    expect(avatar.closest('.hidden')).toBeNull()
+    expect(avatar.getAttribute('src')).toContain('avatar.png')
+    fireEvent.error(avatar)
+    expect(avatar.getAttribute('src')).toContain('default.png')
+    fireEvent.error(avatar)
+    expect(avatar.getAttribute('src')).toContain('default.png')
   })
 
   it('always offers Dashboard, Gift Pro, and Logout', () => {

@@ -37,8 +37,6 @@ import {
   setMinimapStatus,
 } from '../redux/store'
 
-let socket: OverlaySocket | null = null
-
 // While the connection is down the game can move on without the overlay hearing about it. Two
 // blockers would then cover the match the streamer loads into: strategy-2, the last one in hero
 // selection, and the main menu's queue blocker. Past this grace period strategy-2 gives way to
@@ -270,42 +268,36 @@ export const useSocket = ({
       }
     }
 
-    console.log('Connecting to socket init...', { userId })
-
-    // Create socket connection only once per userId
-    if (!socket) {
-      socket = io(process.env.NEXT_PUBLIC_GSI_WEBSOCKET_URL, {
-        auth: { token: userId },
-        reconnection: true,
-        reconnectionAttempts: Number.POSITIVE_INFINITY,
-        reconnectionDelay: 1000,
-        reconnectionDelayMax: 5000,
-        timeout: 20_000,
-      })
-
-      console.log('Socket instance created:', Boolean(socket))
-    }
-    const activeSocket = socket
-    const handshakeGuard = createHandshakeGuard(activeSocket)
+    // The effect owns this transport. A subsequent overlay URL must connect
+    // with its own token, and leaving the overlay must stop reconnect attempts.
+    const socket: OverlaySocket = io(process.env.NEXT_PUBLIC_GSI_WEBSOCKET_URL, {
+      auth: { token: userId },
+      reconnection: true,
+      reconnectionAttempts: Number.POSITIVE_INFINITY,
+      reconnectionDelay: 1000,
+      reconnectionDelayMax: 5000,
+      timeout: 20_000,
+    })
+    const handshakeGuard = createHandshakeGuard(socket)
 
     // Use socket.io's built-in ping event to track connection health
     const handlePing = () => {
       lastReceivedTime = Date.now()
     }
-    activeSocket.io.on('ping', handlePing)
+    socket.io.on('ping', handlePing)
 
     // Monitor for stale connections
     const connectionMonitor = setInterval(() => {
       if (Date.now() - lastReceivedTime > 45_000 && !handshakeGuard.isBackingOff()) {
         // 45s = 3 missed pings
         console.log('Connection appears stale, reconnecting...')
-        socket?.disconnect()
-        socket?.connect()
+        socket.disconnect()
+        socket.connect()
       }
     }, 15_000)
 
     const diagnosticHeartbeat = setInterval(() => {
-      if (socket?.connected) {
+      if (socket.connected) {
         socket.emit('diagnostic-heartbeat')
       }
     }, 60_000)
@@ -319,8 +311,8 @@ export const useSocket = ({
       updateLastReceived()
       handshakeGuard.opened()
     }
-    activeSocket.io.on('open', handleTransportOpen)
-    activeSocket.io.on('close', handshakeGuard.closed)
+    socket.io.on('open', handleTransportOpen)
+    socket.io.on('close', handshakeGuard.closed)
 
     // Add handlers for all existing events
     socket.on('DATA_buildings', (data) => {
@@ -510,7 +502,7 @@ export const useSocket = ({
       refreshSettingsRef.current()
     })
 
-    activeSocket.on('diagnostic-overlay-probe', () => {
+    socket.on('diagnostic-overlay-probe', () => {
       updateLastReceived()
       handleOverlayDiagnosticProbe(userId)
     })
@@ -567,14 +559,15 @@ export const useSocket = ({
       if (blockTimeout !== null) {
         clearTimeout(blockTimeout)
       }
-      activeSocket.io.off('ping', handlePing)
-      activeSocket.io.off('open', handleTransportOpen)
-      activeSocket.io.off('close', handshakeGuard.closed)
+      socket.io.off('ping', handlePing)
+      socket.io.off('open', handleTransportOpen)
+      socket.io.off('close', handshakeGuard.closed)
       handshakeGuard.dispose()
 
       for (const eventName of socketEventNames) {
-        activeSocket.off(eventName)
+        socket.off(eventName)
       }
+      socket.disconnect()
     }
   }, [
     dispatch,

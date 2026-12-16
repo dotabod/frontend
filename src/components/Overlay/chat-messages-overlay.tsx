@@ -3,9 +3,9 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { Card } from '@/components/card'
 import { Settings } from '@/lib/default-settings'
 import { useIsDevMode } from '@/lib/hooks/use-is-dev-mode'
+import { useSettingEnabled } from '@/lib/hooks/use-setting-enabled'
 import type { ChatMessage } from '@/lib/hooks/use-socket'
 import { useTransformRes } from '@/lib/hooks/use-transform-res'
-import { useUpdateSetting } from '@/lib/hooks/use-update-setting'
 import { motionProps } from '@/ui/utils'
 
 interface Position {
@@ -17,8 +17,8 @@ interface Position {
 export const ChatMessagesOverlay = ({ chatMessages }: { chatMessages: ChatMessage[] }) => {
   const isDevMode = useIsDevMode()
   const res = useTransformRes({ returnInput: false })
-  const { data: isRight } = useUpdateSetting(Settings.minimapRight)
-  const { data: isEnabled } = useUpdateSetting(Settings.autoTranslate)
+  const isRight = useSettingEnabled(Settings.minimapRight)
+  const isEnabled = useSettingEnabled(Settings.autoTranslate)
 
   // Show messages if autoTranslate is enabled OR if we're in dev mode (for testing)
   if (chatMessages.length === 0 || (!isEnabled && !isDevMode)) {

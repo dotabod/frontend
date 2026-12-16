@@ -156,7 +156,7 @@ const Login: NextPageWithLayout = () => {
             <UserAuthForm />
             <Typography.Paragraph style={{ marginTop: '1rem', textAlign: 'center' }}>
               Only linking Steam for rank commands?{' '}
-              <Link href='/verify' prefetch={false}>
+              <Link href='/verify' prefetch={false} className='text-purple-300! hover:underline'>
                 Verify your account
               </Link>
             </Typography.Paragraph>

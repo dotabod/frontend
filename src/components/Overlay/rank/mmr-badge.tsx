@@ -109,7 +109,7 @@ export const MMRBadge = ({
       <Badge
         key='card-badge'
         width={res({ w: 82 })}
-        height={res({ h: 75 })}
+        height={res({ h: 82 })}
         image={image}
         id='rank-badge'
       />
