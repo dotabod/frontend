@@ -18,7 +18,7 @@ export const GiftPreview = ({ senderName, giftMessage }: GiftPreviewProps) => {
         <span className='space-x-1'>
           <span>
             A gift sub for Dotabod Pro was just gifted by{' '}
-            <span className='font-semibold text-purple-400'>{senderName}</span>!
+            <span className='font-semibold text-purple-300'>{senderName}</span>!
           </span>
           {giftMessage && <span>{giftMessage}</span>}
         </span>
@@ -36,7 +36,10 @@ export const GiftPreview = ({ senderName, giftMessage }: GiftPreviewProps) => {
         <span className='mb-2 block text-xs font-medium tracking-[0.2em] text-gray-400 uppercase'>
           Twitch chat
         </span>
-        <TwitchChat responses={[giftChatMessage]} />
+        <TwitchChat
+          className='max-w-none rounded-xl border-white/10! bg-[#0d101a] px-3.5 py-3'
+          responses={[giftChatMessage]}
+        />
       </div>
     </Card>
   )

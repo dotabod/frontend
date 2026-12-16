@@ -15,7 +15,7 @@ import {
 } from '@/components/CosmeticSet'
 import type { CosmeticItem, HeroCardData } from '@/components/CosmeticSet'
 import HomepageShell from '@/components/Homepage/homepage-shell'
-import { ProfileSectionNav } from '@/components/profile-section-nav'
+import { ProfileIdentity, ProfileSectionNav } from '@/components/profile-section-nav'
 import prisma from '@/lib/db'
 
 type Card = HeroCardData & { updatedIso: string }
@@ -48,7 +48,7 @@ const CompletionMeter = ({
         </span>
         <span className='text-gray-400'>{pct}%</span>
       </div>
-      <div className='mt-2 h-1.5 w-full overflow-hidden rounded-full bg-gray-800'>
+      <div className='mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/10'>
         <div
           className='h-full rounded-full transition-[width] duration-500 ease-out'
           style={{
@@ -64,8 +64,8 @@ const CompletionMeter = ({
 // Faint placeholders for heroes not yet played: empty slots in the binder, there to
 // be filled. Kept to a teaser count so a sparse collection still feels aspirational.
 const GhostSlot = () => (
-  <div className='flex aspect-[5/7] items-center justify-center rounded-2xl border border-dashed border-gray-800 bg-gray-900/40'>
-    <Sparkles size={20} className='text-gray-700' aria-hidden />
+  <div className='flex aspect-[5/7] items-center justify-center rounded-2xl border border-dashed border-white/10 bg-[#151927]/40'>
+    <Sparkles size={20} className='text-gray-600' aria-hidden />
   </div>
 )
 
@@ -76,7 +76,7 @@ const EmptyBinder = ({ displayName }: { displayName: string }) => (
       <p className='mx-auto mt-3 max-w-md text-sm leading-6 text-gray-400'>
         When {displayName} picks a hero on stream, its equipped set gets pulled into the collection.
         Anyone in chat can also type{' '}
-        <span className='rounded bg-gray-800 px-1.5 py-0.5 font-semibold text-purple-300'>
+        <span className='rounded border border-white/10 bg-[#151927] px-1.5 py-0.5 font-mono text-xs font-semibold text-purple-300'>
           !set
         </span>{' '}
         to capture the current hero.
@@ -129,31 +129,7 @@ const SetPage = ({ username, displayName, image, rosterSize, cards, tally }: Set
         />
         <Container className='relative grid items-center gap-6 py-7 sm:py-10 lg:grid-cols-2'>
           <div>
-            <div className='flex items-center gap-2.5 text-sm text-gray-400'>
-              <img
-                onError={(e) => {
-                  e.currentTarget.src = '/images/hero/default.png'
-                }}
-                src={image ?? '/images/hero/default.png'}
-                alt={displayName}
-                width={28}
-                height={28}
-                className='h-7 w-7 rounded-full ring-1 ring-gray-700'
-              />
-              <Link href={`/${username}`} className='font-medium text-gray-200! hover:text-white!'>
-                {displayName}
-              </Link>
-              <span className='text-gray-700'>·</span>
-              <Link
-                href={`https://twitch.tv/${username}`}
-                target='_blank'
-                rel='noopener noreferrer'
-                className='inline-flex items-center gap-0.5 text-purple-300 hover:text-purple-200'
-              >
-                Watch on Twitch
-                <ArrowUpRight size={14} />
-              </Link>
-            </div>
+            <ProfileIdentity username={username} displayName={displayName} image={image} />
 
             <h1 className='mt-4 text-3xl font-semibold tracking-tight text-white sm:text-4xl'>
               Cosmetic collection
@@ -177,7 +153,7 @@ const SetPage = ({ username, displayName, image, rosterSize, cards, tally }: Set
           {featured && (
             <Link
               href={`/${username}/set/${featured.heroId}`}
-              className='group flex min-w-0 items-center gap-4 rounded-2xl border border-white/15 bg-white/5! p-3 transition-colors hover:bg-white/10! focus-visible:outline-2! focus-visible:outline-purple-400 sm:gap-6 sm:p-4'
+              className='group flex min-w-0 items-center gap-4 rounded-2xl border border-white/15 bg-[#151927]! p-3 transition-colors hover:border-purple-400/50 hover:bg-[#1a1f31]! focus-visible:outline-2! focus-visible:outline-purple-400 sm:gap-6 sm:p-4'
             >
               {featured.heroImg !== null && (
                 <Image

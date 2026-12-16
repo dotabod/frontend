@@ -42,6 +42,12 @@ const useReducedMotion = function useReducedMotion() {
   return reduced
 }
 
+const formatCardAriaLabel = (card: HeroCardData, rarityLabel: string | undefined): string => {
+  const itemLabel = card.itemCount === 1 ? 'cosmetic' : 'cosmetics'
+  const raritySuffix = rarityLabel === undefined ? '' : `, up to ${rarityLabel}`
+  return `${card.heroName}, ${card.itemCount} ${itemLabel}${raritySuffix}`
+}
+
 // A hero in the collection, rendered as a trading card: 5:7 portrait, full-bleed
 // splash art, a bottom scrim with name + best rarity. On pointer-move it tilts and a
 // sheen follows the cursor — the holographic-card feel — unless reduced motion is set.
@@ -98,11 +104,11 @@ export const HeroCard = ({
       onPointerLeave={reset}
       className={`group/card block rounded-2xl focus-visible:ring-2 focus-visible:ring-purple-400 focus-visible:outline-none ${className}`}
       style={{ perspective: interactive ? '900px' : undefined }}
-      aria-label={`${card.heroName} — ${card.itemCount} cosmetics${meta ? `, up to ${meta.label}` : ''}`}
+      aria-label={formatCardAriaLabel(card, meta?.label)}
     >
       <div
         ref={planeRef}
-        className='relative aspect-[5/7] overflow-hidden rounded-2xl border bg-gray-900 transition-transform duration-200 ease-out will-change-transform group-hover/card:-translate-y-0.5'
+        className='relative aspect-[5/7] overflow-hidden rounded-2xl border bg-[#151927] transition-transform duration-200 ease-out group-hover/card:-translate-y-0.5'
         style={{
           borderColor: t === 'flat' ? hexA(accent, 0.3) : hexA(accent, 0.55),
           boxShadow:
@@ -164,7 +170,7 @@ export const HeroCard = ({
         )}
 
         {card.justPlayed && (
-          <span className='absolute start-2 top-2 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-semibold tracking-wider text-purple-200 uppercase ring-1 ring-purple-400/40 backdrop-blur-sm'>
+          <span className='absolute start-2 top-2 rounded-full bg-[#0d101a]/90 px-2 py-0.5 text-[10px] font-semibold tracking-wider text-purple-200 uppercase ring-1 ring-purple-400/40'>
             Just played
           </span>
         )}

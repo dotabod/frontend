@@ -27,7 +27,7 @@ Preconditions:
 
 - **Run.** Dispatch `gh workflow run verify-dotabod.yml --ref "$(git branch --show-current)"`. The adapter visits `/maxid1337/set` at desktop and mobile sizes.
 - **Check current state.** `nav[aria-label="Profile sections"]` has exactly one current link, labeled `Cosmetic collection`, with href `/maxid1337/set`.
-- **Check the rail.** Both section links use 14px Inter text with at least 4.5:1 contrast; only the current link has a visible bottom border. The rail is at most 56px tall and allows no vertical scrolling.
+- **Check the rail.** All four section links (`Overview`, `Match history`, `Cosmetic collection`, and `Gift Pro`) use 14px Inter text with at least 4.5:1 contrast; only the current link has a visible bottom border. The rail is at most 56px tall and allows no vertical scrolling.
 - **Check navigation.** The recorded journey clicks `Cosmetic collection` from match history and observes `/maxid1337/set` with the collection label current. It later clicks `Match history` and observes the inverse state.
 - **Inspect the collection.** Confirm the screenshot shows the `Cosmetic collection` heading, populated hero content, and an entry point into a full set. This visual inspection is required because the shared adapter's collection assertions focus on navigation and layout invariants.
 - **Proof.** Inspect `collection-desktop.png`, `collection-mobile.png`, the `/maxid1337/set` audit entries, and `navigationJourney.toCollection` in `profile-navigation-audit.json`.

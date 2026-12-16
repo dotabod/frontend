@@ -47,7 +47,7 @@ const HomepageShell = ({
           html,
           #__next,
           body {
-            background-color: #1f2937; /* bg-gray-800 */
+            background-color: ${streamerPage === true ? '#0d101a' : '#1f2937'};
           }
         `}</style>
       </Head>

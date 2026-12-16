@@ -1,73 +1,81 @@
-import { Skeleton } from 'antd'
-import { useRouter } from 'next/router'
-import { useEffect } from 'react'
-import type { ReactElement } from 'react'
+import type { GetServerSideProps } from 'next'
+import { z } from 'zod/v4'
 
 import { GiftSubscriptionForm } from '@/components/Gift/GiftSubscriptionForm/gift-subscription-form'
 import HomepageShell from '@/components/Homepage/homepage-shell'
 import { ProfileSectionNav } from '@/components/profile-section-nav'
-import { useGetSettingsByUsername } from '@/lib/hooks/use-update-setting'
-import type { NextPageWithLayout } from '@/pages/_app'
-import { Card } from '@/ui/card'
+import prisma from '@/lib/db'
 
-const GiftSubscriptionPage: NextPageWithLayout = () => {
-  const router = useRouter()
-  const { username: rawUsername, canceled } = router.query
-  const username = typeof rawUsername === 'string' ? rawUsername : ''
-  const { data, loading, error, notFound } = useGetSettingsByUsername()
-  const profile = data as { displayName?: string }
+const usernameParamSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(/^[a-z0-9_]{1,25}$/u)
 
-  // Redirect to 404 if user not found
-  useEffect(() => {
-    if (username && !loading && (notFound || error)) {
-      void router.push('/404')
-    }
-  }, [loading, router, notFound, error, username])
-
-  if (loading) {
-    return (
-      <div className='flex items-center justify-center'>
-        <Card className='w-full max-w-2xl'>
-          <Skeleton active avatar paragraph={{ rows: 4 }} />
-          <div className='mt-8'>
-            <Skeleton.Button active block size='large' />
-          </div>
-          <div className='mt-6'>
-            <Skeleton active paragraph={{ rows: 3 }} />
-          </div>
-        </Card>
-      </div>
-    )
-  }
-
-  return (
-    <GiftSubscriptionForm
-      recipientUsername={username || undefined}
-      recipientDisplayName={profile?.displayName}
-      canceled={canceled === 'true'}
-      loading={loading}
-    />
-  )
+interface StreamerGiftPageProps {
+  canceled: boolean
+  displayName: string
+  image: string | null
+  username: string
 }
 
-GiftSubscriptionPage.getLayout = function getLayout(page: ReactElement) {
-  const router = useRouter()
-  const { username: rawUsername } = router.query
-  const username = typeof rawUsername === 'string' ? rawUsername : ''
+const GiftSubscriptionPage = ({
+  canceled,
+  displayName,
+  image,
+  username,
+}: StreamerGiftPageProps) => (
+  <HomepageShell
+    streamerPage
+    seo={{
+      canonicalUrl: `https://dotabod.com/${username}/gift`,
+      description: `Support ${displayName} by gifting them Dotabod Pro.`,
+      noindex: true,
+      title: `Gift Dotabod Pro to ${displayName} | Dotabod`,
+    }}
+  >
+    <ProfileSectionNav current='gift' username={username} />
+    <GiftSubscriptionForm
+      recipientUsername={username}
+      recipientDisplayName={displayName}
+      recipientImage={image}
+      canceled={canceled}
+    />
+  </HomepageShell>
+)
 
-  return (
-    <HomepageShell
-      streamerPage
-      seo={{
-        description: `Support ${username || 'streamers'} by gifting them Dotabod Pro!`,
-        noindex: true,
-        title: `Gift a subscription to ${username || 'streamers'} - Dotabod`,
-      }}
-    >
-      {username && <ProfileSectionNav current='gift' username={username} />}
-      {page}
-    </HomepageShell>
+export const getServerSideProps: GetServerSideProps<StreamerGiftPageProps> = async ({
+  params,
+  query,
+  res,
+}) => {
+  const parsed = usernameParamSchema.safeParse(params?.username)
+  if (!parsed.success) {
+    return { notFound: true }
+  }
+
+  const user = await prisma.user.findFirst({
+    select: { displayName: true, image: true, name: true },
+    where: { name: parsed.data },
+  })
+  if (user === null) {
+    return { notFound: true }
+  }
+
+  const canceled = query.canceled === 'true'
+  res.setHeader(
+    'Cache-Control',
+    canceled ? 'private, no-store' : 'public, s-maxage=300, stale-while-revalidate=3600',
   )
+
+  return {
+    props: {
+      canceled,
+      displayName: user.displayName ?? user.name,
+      image: user.image,
+      username: user.name,
+    },
+  }
 }
 
 export default GiftSubscriptionPage

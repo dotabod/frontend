@@ -1,10 +1,11 @@
 import { ArrowUpRight } from 'lucide-react'
 import type { GetServerSideProps } from 'next'
+import Image from 'next/image'
 import Link from 'next/link'
 
 import { Container } from '@/components/container'
 import HomepageShell from '@/components/Homepage/homepage-shell'
-import { ProfileSectionNav } from '@/components/profile-section-nav'
+import { ProfileIdentity, ProfileSectionNav } from '@/components/profile-section-nav'
 import prisma from '@/lib/db'
 import {
   buildHeroPerformance,
@@ -88,7 +89,7 @@ const matchHistoryHref = function matchHistoryHref(
 
 const WinRateBar = ({ value }: { value: number }) => (
   <div className='flex items-center justify-end gap-3 sm:justify-start'>
-    <div className='h-1.5 w-16 overflow-hidden rounded-full bg-gray-700 sm:w-20' aria-hidden>
+    <div className='h-1.5 w-16 overflow-hidden rounded-full bg-white/10 sm:w-20' aria-hidden>
       <div className='h-full rounded-full bg-purple-500' style={{ width: `${value}%` }} />
     </div>
     <span className='w-10 text-end font-medium text-gray-200 tabular-nums'>{value}%</span>
@@ -116,8 +117,8 @@ const HeroWinRatesTable = ({ heroes }: { heroes: HeroPerformance[] }) => (
     ) : (
       <div className='overflow-hidden rounded-xl border border-white/10 bg-[#151927]'>
         <table aria-label='Hero win rates' className='w-full table-fixed'>
-          <thead className='hidden bg-gray-950/40 text-start text-xs text-gray-400 sm:table-header-group'>
-            <tr className='border-b border-gray-800'>
+          <thead className='hidden bg-[#101321]/60 text-start text-xs text-gray-400 sm:table-header-group'>
+            <tr className='border-b border-white/10'>
               <th scope='col' className='px-5 py-2.5 font-medium'>
                 Hero
               </th>
@@ -132,22 +133,23 @@ const HeroWinRatesTable = ({ heroes }: { heroes: HeroPerformance[] }) => (
               </th>
             </tr>
           </thead>
-          <tbody className='divide-y divide-gray-800/80'>
+          <tbody className='divide-y divide-white/10'>
             {heroes.map((hero) => (
               <tr
                 key={hero.heroKey}
-                className='grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 p-4 transition-colors hover:bg-gray-800/45 sm:table-row sm:p-0'
+                className='grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 p-4 transition-colors hover:bg-white/[0.03] sm:table-row sm:p-0'
               >
                 <td className='col-start-1 row-start-1 block min-w-0 sm:table-cell sm:px-5 sm:py-3 sm:align-middle'>
                   <div className='flex min-w-0 items-center gap-3'>
                     {hero.heroImage ? (
-                      <img
+                      <Image
+                        unoptimized
                         src={hero.heroImage}
                         alt=''
                         aria-hidden
                         width={36}
                         height={36}
-                        className='h-9 w-9 rounded-md bg-gray-800 object-cover ring-1 ring-gray-700'
+                        className='h-9 w-9 rounded-md bg-gray-800 object-cover ring-1 ring-white/10'
                       />
                     ) : (
                       <span className='h-9 w-9 rounded-md bg-gray-800' aria-hidden />
@@ -188,8 +190,8 @@ const MatchList = ({ matches }: { matches: MatchHistoryRow[] }) => {
   return (
     <div className='overflow-hidden rounded-xl border border-white/10 bg-[#151927]'>
       <table aria-label='Recent matches' className='w-full table-fixed'>
-        <thead className='hidden bg-gray-950/40 text-start text-xs text-gray-400 sm:table-header-group'>
-          <tr className='border-b border-gray-800'>
+        <thead className='hidden bg-[#101321]/60 text-start text-xs text-gray-400 sm:table-header-group'>
+          <tr className='border-b border-white/10'>
             <th scope='col' className='px-5 py-2.5 font-medium'>
               Hero
             </th>
@@ -207,22 +209,23 @@ const MatchList = ({ matches }: { matches: MatchHistoryRow[] }) => {
             </th>
           </tr>
         </thead>
-        <tbody className='divide-y divide-gray-800/80'>
+        <tbody className='divide-y divide-white/10'>
           {orderedMatches.map((match) => (
             <tr
               key={match.matchId}
-              className='grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-4 p-4 transition-colors hover:bg-gray-800/45 sm:table-row sm:p-0'
+              className='grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-4 p-4 transition-colors hover:bg-white/[0.03] sm:table-row sm:p-0'
             >
-              <td className='col-start-1 row-start-1 block min-w-0 sm:table-cell sm:px-3 sm:py-4 sm:align-middle'>
+              <td className='col-start-1 row-start-1 block min-w-0 sm:table-cell sm:px-5 sm:py-4 sm:align-middle'>
                 <div className='flex min-w-0 items-center gap-3'>
                   {match.heroImage ? (
-                    <img
+                    <Image
+                      unoptimized
                       src={match.heroImage}
                       alt=''
                       aria-hidden
                       width={40}
                       height={40}
-                      className='h-10 w-10 rounded-md bg-gray-800 object-cover ring-1 ring-gray-700'
+                      className='h-10 w-10 rounded-md bg-gray-800 object-cover ring-1 ring-white/10'
                     />
                   ) : (
                     <span className='h-10 w-10 rounded-md bg-gray-800' aria-hidden />
@@ -267,7 +270,7 @@ const MatchList = ({ matches }: { matches: MatchHistoryRow[] }) => {
                 <span className='tabular-nums'>{match.score ?? 'Not recorded'}</span>
               </td>
 
-              <td className='col-span-2 row-start-3 flex items-center justify-between gap-3 border-t border-gray-800 pt-3 sm:table-cell sm:border-0 sm:px-3 sm:py-4 sm:pe-5 sm:align-middle'>
+              <td className='col-span-2 row-start-3 flex items-center justify-between gap-3 border-t border-white/10 pt-3 sm:table-cell sm:border-0 sm:px-3 sm:py-4 sm:pe-5 sm:align-middle'>
                 <time className='text-xs text-gray-400'>{match.dateLabel}</time>
                 <a
                   href={`https://www.opendota.com/matches/${match.matchId}`}
@@ -352,34 +355,14 @@ const MatchHistoryPage = ({
     >
       <div data-testid='match-history-page' className='min-h-dvh font-sans text-gray-300'>
         <ProfileSectionNav current='matches' username={username} />
-        <header className='border-b border-white/10 bg-linear-to-r from-[#101321] to-[#211936]'>
+        <header className='border-b border-white/10 bg-[#101321] bg-[radial-gradient(ellipse_at_80%_20%,rgba(120,65,222,0.18),transparent_60%)]'>
           <Container className='py-6 sm:py-8'>
             <div className='min-w-0'>
-              <Link
-                href={`/${username}`}
-                aria-label={`Back to ${displayName}'s profile`}
-                className='group inline-flex items-center gap-3 rounded-md text-gray-300! focus-visible:outline-2! focus-visible:outline-offset-4 focus-visible:outline-purple-400'
-              >
-                <img
-                  onError={(event) => {
-                    event.currentTarget.src = '/images/hero/default.png'
-                  }}
-                  src={image ?? '/images/hero/default.png'}
-                  alt=''
-                  aria-hidden
-                  width={36}
-                  height={36}
-                  className='h-9 w-9 rounded-full bg-gray-800 object-cover ring-1 ring-gray-700 transition-colors group-hover:ring-gray-600'
-                />
-                <span>
-                  <span className='block text-sm font-medium text-gray-200'>{displayName}</span>
-                  <span className='block text-xs text-gray-400'>Public profile</span>
-                </span>
-              </Link>
+              <ProfileIdentity username={username} displayName={displayName} image={image} />
 
               <div className='mt-4 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between'>
                 <div>
-                  <h1 className='text-3xl font-semibold tracking-tight text-gray-100 sm:text-4xl'>
+                  <h1 className='text-3xl font-semibold tracking-tight text-white sm:text-4xl'>
                     Match history
                   </h1>
                 </div>
@@ -408,10 +391,10 @@ const MatchHistoryPage = ({
                       key={option.value}
                       href={matchHistoryHref(username, period, option.value)}
                       aria-current={active ? 'page' : undefined}
-                      className={`rounded-md px-3 py-1.5 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-2! focus-visible:outline-offset-2 focus-visible:outline-purple-400 ${
+                      className={`rounded-lg px-3 py-1.5 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-2! focus-visible:outline-offset-2 focus-visible:outline-purple-400 ${
                         active
-                          ? 'bg-purple-400/20! text-purple-200!'
-                          : 'text-gray-400! hover:bg-gray-800! hover:text-gray-200!'
+                          ? 'bg-purple-400/20! text-purple-200! ring-1 ring-purple-400/40'
+                          : 'text-gray-400! hover:bg-white/10! hover:text-gray-200!'
                       }`}
                     >
                       {option.label}
@@ -420,7 +403,7 @@ const MatchHistoryPage = ({
                 })}
               </nav>
 
-              <div className='flex items-center gap-3 border-t border-gray-800 pt-3 sm:border-0 sm:pt-0'>
+              <div className='flex items-center gap-3 border-t border-white/10 pt-3 sm:border-0 sm:pt-0'>
                 <span className='shrink-0 text-xs font-medium text-gray-400'>Period</span>
                 <nav
                   aria-label='Match history period'
@@ -433,10 +416,10 @@ const MatchHistoryPage = ({
                         key={option.value}
                         href={matchHistoryHref(username, option.value, view)}
                         aria-current={active ? 'page' : undefined}
-                        className={`rounded-md px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-2! focus-visible:outline-offset-2 focus-visible:outline-purple-400 ${
+                        className={`rounded-lg px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-2! focus-visible:outline-offset-2 focus-visible:outline-purple-400 ${
                           active
-                            ? 'bg-purple-400/20! text-purple-200!'
-                            : 'text-gray-400! hover:bg-gray-800! hover:text-gray-200!'
+                            ? 'bg-purple-400/20! text-purple-200! ring-1 ring-purple-400/40'
+                            : 'text-gray-400! hover:bg-white/10! hover:text-gray-200!'
                         }`}
                       >
                         {option.label}
@@ -476,7 +459,7 @@ const MatchHistoryPage = ({
                               ...(period === 'all' ? {} : { period }),
                             },
                           }}
-                          className='rounded-md border border-gray-700 bg-gray-900 px-4 py-2 text-sm font-medium text-gray-200! transition-colors hover:border-gray-600 hover:bg-gray-800 focus-visible:outline-2! focus-visible:outline-offset-2 focus-visible:outline-purple-400'
+                          className='rounded-xl border border-white/15 bg-[#151927] px-4 py-2.5 text-sm font-medium text-gray-200! transition-colors hover:border-purple-400/50 hover:bg-white/5 focus-visible:outline-2! focus-visible:outline-offset-2 focus-visible:outline-purple-400'
                         >
                           View older matches
                         </Link>

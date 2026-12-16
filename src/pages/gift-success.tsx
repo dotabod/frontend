@@ -6,6 +6,7 @@ import Link from 'next/link'
 import type { ReactElement } from 'react'
 import { useEffect, useState } from 'react'
 
+import { Container } from '@/components/container'
 import HomepageShell from '@/components/Homepage/homepage-shell'
 import TwitchChat from '@/components/twitch-chat'
 import { stripe } from '@/lib/stripe-server'
@@ -68,136 +69,154 @@ const GiftSuccessPage: NextPageWithLayout<GiftSuccessProps> = ({
       ) : (
         <span>
           A gift sub for Dotabod Pro was just gifted by{' '}
-          <span className='font-semibold text-purple-400'>{formattedSenderName}</span>!
+          <span className='font-semibold text-purple-300'>{formattedSenderName}</span>!
         </span>
       )}
     </>
   )
 
   return (
-    <div className='mx-auto w-full max-w-3xl px-4 pb-20 md:px-6'>
-      <motion.header {...fadeUp(0)} className='pt-9 text-center sm:pt-12'>
-        <div className='mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-purple-500/15 ring-1 ring-purple-500/30'>
-          <CheckIcon className='h-8 w-8 text-purple-300' aria-hidden />
-        </div>
-        <h1 className='mt-5 text-3xl font-semibold tracking-tight text-balance wrap-anywhere text-white sm:text-4xl'>
-          Your gift is on its way
-        </h1>
-        <p className='mx-auto mt-4 max-w-lg text-base leading-6 text-pretty text-gray-300'>
-          {recipient ? (
-            <>
-              You gifted <span className='font-medium text-gray-200'>{parsedQuantity}</span>{' '}
-              {parsedQuantity === 1 ? 'month' : 'months'} of Dotabod Pro to{' '}
-              <span className='font-medium text-gray-200'>{recipient}</span>. They&apos;ll be
-              notified shortly.
-            </>
-          ) : (
-            <>
-              You gifted {parsedQuantity} {parsedQuantity === 1 ? 'month' : 'months'} of Dotabod
-              Pro. The recipient will be notified shortly.
-            </>
-          )}
-        </p>
-      </motion.header>
-
-      <motion.div {...fadeUp(0.08)} className='mt-10 grid grid-cols-1 gap-6 md:grid-cols-2'>
-        <Card className='rounded-2xl! border-white/10! bg-[#151927]! shadow-none!'>
-          <div className='flex items-center gap-2'>
-            <GiftIcon className='h-5 w-5 text-purple-300' aria-hidden />
-            <h2 className='text-lg font-semibold tracking-tight text-gray-100'>Gift details</h2>
-          </div>
-          <dl className='mt-4 space-y-3 text-sm'>
-            <div className='flex justify-between gap-3'>
-              <dt className='shrink-0 text-gray-400'>Recipient</dt>
-              <dd className='min-w-0 text-end wrap-anywhere text-gray-200'>
-                {recipient || 'Not specified'}
-              </dd>
+    <div className='w-full pb-20'>
+      <header className='overflow-hidden border-b border-white/10 bg-[#101321] bg-[radial-gradient(ellipse_at_50%_0%,rgba(120,65,222,0.22),transparent_65%)]'>
+        <Container className='py-9 text-center sm:py-12'>
+          <motion.div {...fadeUp(0)}>
+            <div className='mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-purple-500/15 ring-1 ring-purple-500/30'>
+              <CheckIcon className='h-8 w-8 text-purple-300' aria-hidden />
             </div>
-            <div className='flex justify-between gap-3'>
-              <dt className='shrink-0 text-gray-400'>From</dt>
-              <dd className='min-w-0 text-end wrap-anywhere text-gray-200'>
-                {formattedSenderName}
-              </dd>
-            </div>
-            <div className='flex justify-between gap-3'>
-              <dt className='shrink-0 text-gray-400'>Duration</dt>
-              <dd className='min-w-0 text-end text-gray-200'>
-                {parsedQuantity} {parsedQuantity === 1 ? 'month' : 'months'} of Pro
-              </dd>
-            </div>
-            {formattedGiftMessage && (
-              <div className='flex justify-between gap-3'>
-                <dt className='shrink-0 text-gray-400'>Message</dt>
-                <dd className='min-w-0 text-end wrap-anywhere text-gray-300 italic'>
-                  &quot;{formattedGiftMessage}&quot;
-                </dd>
-              </div>
-            )}
-          </dl>
-        </Card>
-
-        <Card className='rounded-2xl! border-white/10! bg-[#151927]! shadow-none!'>
-          <div className='flex items-center gap-2'>
-            <ClockIcon className='h-5 w-5 text-amber-300' aria-hidden />
-            <h2 className='text-lg font-semibold tracking-tight text-gray-100'>Good to know</h2>
-          </div>
-          <div className='mt-4 space-y-3 text-sm text-gray-400'>
-            <p>
-              The notification can take{' '}
-              <span className='font-medium text-gray-200'>1 to 3 minutes</span> to reach the
-              recipient&apos;s Twitch chat.
+            <h1 className='mt-5 text-3xl font-semibold tracking-tight text-balance wrap-anywhere text-white sm:text-4xl'>
+              Your gift is on its way
+            </h1>
+            <p className='mx-auto mt-4 max-w-lg text-base leading-6 text-pretty text-gray-300'>
+              {recipient ? (
+                <>
+                  You gifted <span className='font-medium text-gray-100'>{parsedQuantity}</span>{' '}
+                  {parsedQuantity === 1 ? 'month' : 'months'} of Dotabod Pro to{' '}
+                  <span className='font-medium text-gray-100'>{recipient}</span>. They&apos;ll be
+                  notified shortly.
+                </>
+              ) : (
+                <>
+                  You gifted {parsedQuantity} {parsedQuantity === 1 ? 'month' : 'months'} of Dotabod
+                  Pro. The recipient will be notified shortly.
+                </>
+              )}
             </p>
-            <p>If they&apos;re live right now, it&apos;ll appear in their Twitch chat shortly.</p>
-          </div>
-        </Card>
-      </motion.div>
+          </motion.div>
+        </Container>
+      </header>
 
-      <motion.div {...fadeUp(0.16)} className='mt-6'>
-        <Card className='rounded-2xl! border-white/10! bg-[#151927]! shadow-none!'>
-          <h2 className='text-lg font-semibold tracking-tight text-gray-100'>
-            How it&apos;ll appear
-          </h2>
-          <div className='mt-4'>
-            <span className='mb-2 block text-xs font-medium tracking-[0.2em] text-gray-400 uppercase'>
-              Twitch chat
-            </span>
-            <TwitchChat responses={[giftChatMessage]} />
-          </div>
-        </Card>
-      </motion.div>
+      <Container className='pt-8 sm:pt-10'>
+        <div className='mx-auto max-w-3xl'>
+          <motion.div {...fadeUp(0.08)} className='grid grid-cols-1 gap-6 md:grid-cols-2'>
+            <Card className='rounded-2xl! border-white/10! bg-[#151927]! shadow-none!'>
+              <div className='flex items-center gap-2'>
+                <GiftIcon className='h-5 w-5 text-purple-300' aria-hidden />
+                <h2 className='text-lg font-semibold tracking-tight text-gray-100'>Gift details</h2>
+              </div>
+              <dl className='mt-4 space-y-3 text-sm'>
+                <div className='flex justify-between gap-3'>
+                  <dt className='shrink-0 text-gray-400'>Recipient</dt>
+                  <dd className='min-w-0 text-end wrap-anywhere text-gray-200'>
+                    {recipient || 'Not specified'}
+                  </dd>
+                </div>
+                <div className='flex justify-between gap-3'>
+                  <dt className='shrink-0 text-gray-400'>From</dt>
+                  <dd className='min-w-0 text-end wrap-anywhere text-gray-200'>
+                    {formattedSenderName}
+                  </dd>
+                </div>
+                <div className='flex justify-between gap-3'>
+                  <dt className='shrink-0 text-gray-400'>Duration</dt>
+                  <dd className='min-w-0 text-end wrap-anywhere text-gray-200'>
+                    {parsedQuantity} {parsedQuantity === 1 ? 'month' : 'months'} of Pro
+                  </dd>
+                </div>
+                {formattedGiftMessage && (
+                  <div className='flex justify-between gap-3'>
+                    <dt className='shrink-0 text-gray-400'>Message</dt>
+                    <dd className='min-w-0 text-end wrap-anywhere text-gray-300 italic'>
+                      &quot;{formattedGiftMessage}&quot;
+                    </dd>
+                  </div>
+                )}
+              </dl>
+            </Card>
 
-      <motion.div {...fadeUp(0.24)} className='mt-6'>
-        <Card className='rounded-2xl! border-white/10! bg-[#151927]! shadow-none!'>
-          <h2 className='text-lg font-semibold tracking-tight text-gray-100'>How credits apply</h2>
-          <ol className='mt-4 space-y-3'>
-            {NEXT_STEPS.map((step, index) => (
-              <li key={step} className='flex items-start gap-3 text-sm text-gray-300'>
-                <span className='mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-purple-500/15 text-xs font-semibold text-purple-200'>
-                  {index + 1}
+            <Card className='rounded-2xl! border-white/10! bg-[#151927]! shadow-none!'>
+              <div className='flex items-center gap-2'>
+                <ClockIcon className='h-5 w-5 text-amber-300' aria-hidden />
+                <h2 className='text-lg font-semibold tracking-tight text-gray-100'>Good to know</h2>
+              </div>
+              <div className='mt-4 space-y-3 text-sm text-gray-400'>
+                <p>
+                  The notification can take{' '}
+                  <span className='font-medium text-gray-200'>1 to 3 minutes</span> to reach the
+                  recipient&apos;s Twitch chat.
+                </p>
+                <p>
+                  If they&apos;re live right now, it&apos;ll appear in their Twitch chat shortly.
+                </p>
+              </div>
+            </Card>
+          </motion.div>
+
+          <motion.div {...fadeUp(0.16)} className='mt-6'>
+            <Card className='rounded-2xl! border-white/10! bg-[#151927]! shadow-none!'>
+              <h2 className='text-lg font-semibold tracking-tight text-gray-100'>
+                How it&apos;ll appear
+              </h2>
+              <div className='mt-4'>
+                <span className='mb-2 block text-xs font-medium tracking-[0.2em] text-gray-400 uppercase'>
+                  Twitch chat
                 </span>
-                <span className='text-gray-400'>{step}</span>
-              </li>
-            ))}
-          </ol>
-        </Card>
-      </motion.div>
+                <TwitchChat
+                  className='max-w-none rounded-xl border-white/10! bg-[#0d101a] px-3.5 py-3'
+                  responses={[giftChatMessage]}
+                />
+              </div>
+            </Card>
+          </motion.div>
 
-      <motion.div {...fadeUp(0.32)} className='mt-8 flex flex-col justify-center gap-3 sm:flex-row'>
-        <Link
-          href='/gift'
-          className='inline-flex items-center justify-center gap-2 rounded-xl border border-gray-700 bg-gray-800 px-4 py-2 text-sm font-medium text-gray-200 transition-colors duration-200 hover:border-gray-600 hover:text-purple-300'
-        >
-          <GiftIcon className='h-4 w-4' aria-hidden />
-          Send another gift
-        </Link>
-        <Link
-          href='/'
-          className='inline-flex items-center justify-center gap-2 rounded-xl bg-[#7841de]! px-4 py-2 text-sm font-medium text-white! transition-colors duration-200 hover:bg-[#6832c9]!'
-        >
-          Back to Dotabod
-          <ArrowRightIcon className='h-4 w-4' aria-hidden />
-        </Link>
-      </motion.div>
+          <motion.div {...fadeUp(0.24)} className='mt-6'>
+            <Card className='rounded-2xl! border-white/10! bg-[#151927]! shadow-none!'>
+              <h2 className='text-lg font-semibold tracking-tight text-gray-100'>
+                How credits apply
+              </h2>
+              <ol className='mt-4 space-y-3'>
+                {NEXT_STEPS.map((step, index) => (
+                  <li key={step} className='flex items-start gap-3 text-sm text-gray-300'>
+                    <span className='mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-purple-500/15 text-xs font-semibold text-purple-200'>
+                      {index + 1}
+                    </span>
+                    <span className='text-gray-400'>{step}</span>
+                  </li>
+                ))}
+              </ol>
+            </Card>
+          </motion.div>
+
+          <motion.div
+            {...fadeUp(0.32)}
+            className='mt-8 flex flex-col justify-center gap-3 sm:flex-row'
+          >
+            <Link
+              href='/gift'
+              className='inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-white/15 bg-[#151927] px-5 py-2.5 text-sm font-medium text-gray-200! transition-colors duration-200 hover:border-white/25 hover:bg-white/5 hover:text-white! focus-visible:outline-2! focus-visible:outline-offset-2 focus-visible:outline-purple-400'
+            >
+              <GiftIcon className='h-4 w-4' aria-hidden />
+              Send another gift
+            </Link>
+            <Link
+              href='/'
+              className='inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#7841de]! px-5 py-2.5 text-sm font-semibold text-white! transition-colors duration-200 hover:bg-[#6832c9]! focus-visible:outline-2! focus-visible:outline-offset-2 focus-visible:outline-purple-400'
+            >
+              Back to Dotabod
+              <ArrowRightIcon className='h-4 w-4' aria-hidden />
+            </Link>
+          </motion.div>
+        </div>
+      </Container>
     </div>
   )
 }

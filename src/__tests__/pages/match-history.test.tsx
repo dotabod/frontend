@@ -294,26 +294,45 @@ describe('public match history page', () => {
     ])
   })
 
-  it('links match history to the cosmetic collection', () => {
+  it('links match history to all streamer profile sections', () => {
     render(<MatchHistoryPage {...baseProps} />)
 
     const profileSections = screen.getByRole('navigation', { name: 'Profile sections' })
+    expect(within(profileSections).getByRole('link', { name: 'Overview' })).toHaveAttribute(
+      'href',
+      '/streamer',
+    )
+    expect(within(profileSections).getByRole('link', { name: 'Match history' })).toHaveAttribute(
+      'href',
+      '/streamer/matches',
+    )
     expect(
       within(profileSections).getByRole('link', { name: 'Cosmetic collection' }),
     ).toHaveAttribute('href', '/streamer/set')
+    expect(within(profileSections).getByRole('link', { name: 'Gift Pro' })).toHaveAttribute(
+      'href',
+      '/streamer/gift',
+    )
   })
 
-  it('marks match history as the current profile section', () => {
+  it('marks only match history as the current profile section', () => {
     render(<MatchHistoryPage {...baseProps} />)
 
     const profileSections = screen.getByRole('navigation', { name: 'Profile sections' })
+    expect(within(profileSections).getAllByRole('link', { current: 'page' })).toHaveLength(1)
     expect(within(profileSections).getByRole('link', { name: 'Match history' })).toHaveAttribute(
       'aria-current',
       'page',
     )
+    expect(within(profileSections).getByRole('link', { name: 'Overview' })).not.toHaveAttribute(
+      'aria-current',
+    )
     expect(
       within(profileSections).getByRole('link', { name: 'Cosmetic collection' }),
     ).not.toHaveAttribute('aria-current')
+    expect(within(profileSections).getByRole('link', { name: 'Gift Pro' })).not.toHaveAttribute(
+      'aria-current',
+    )
   })
 
   it('keeps the profile tab rail from scrolling vertically', () => {

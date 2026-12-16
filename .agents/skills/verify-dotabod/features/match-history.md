@@ -31,7 +31,7 @@ Preconditions:
 - **Inspect hero rates.** Choose `Hero win rates`. The URL becomes `/maxid1337/matches?view=heroes`, `Hero win rates` becomes current, `#hero-win-rates-heading` exists, and the recent-match table is absent.
 - **Return to matches.** Choose `Matches`. The query string clears, `Matches` becomes current, and the recent-match table returns.
 - **Check periods.** `nav[aria-label="Match history period"]` contains `7 days`, `30 days`, and `All time` in both views.
-- **Check section navigation.** `nav[aria-label="Profile sections"]` exposes `/maxid1337/matches` and `/maxid1337/set`; exactly one link has `aria-current="page"`. The adapter clicks both directions and records the resulting path and current label.
+- **Check section navigation.** `nav[aria-label="Profile sections"]` exposes `/maxid1337`, `/maxid1337/matches`, `/maxid1337/set`, and `/maxid1337/gift`; exactly one link has `aria-current="page"`. The adapter clicks between match history and cosmetic collection and records the resulting path and current label.
 - **Check keyboard focus.** On the mobile viewport, the adapter sends real Tab events until focus reaches `Profile sections`, then requires `:focus-visible` and an outline at least 2px wide.
 - **Proof.** Inspect `match-history-desktop.png`, `match-history-mobile.png`, `hero-win-rates-desktop.png`, `hero-win-rates-mobile.png`, and the matching `audits`, `keyboardFocus`, and `navigationJourney` values in `profile-navigation-audit.json`.
 

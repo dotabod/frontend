@@ -15,12 +15,15 @@ export const ItemTile = ({
   const r = rarityOf(item)
   const accent = r?.color
 
+  const borderColor =
+    accent === undefined ? 'rgba(255, 255, 255, 0.1)' : hexA(accent, featured ? 0.55 : 0.3)
+
   const inner = (
     <div
-      className={`group/tile relative flex h-full flex-col overflow-hidden rounded-xl border bg-[#151927] transition-transform duration-200 ease-out hover:-translate-y-0.5 ${
+      className={`group/tile relative flex h-full flex-col overflow-hidden rounded-xl border bg-[#151927] transition-[transform,border-color] duration-200 ease-out hover:-translate-y-0.5 ${
         featured ? 'p-4' : 'p-3'
       }`}
-      style={{ borderColor: accent ? hexA(accent, featured ? 0.55 : 0.3) : 'rgb(55 65 81)' }}
+      style={{ borderColor }}
     >
       {/* Rarity glow + crisp inner ring. Always on for featured tiles, on hover for the rest. */}
       {accent && (
@@ -74,7 +77,8 @@ export const ItemTile = ({
         {href && (
           <ArrowUpRight
             size={16}
-            className='mt-0.5 flex-shrink-0 text-gray-600 transition-colors group-hover/tile:text-purple-300'
+            aria-hidden
+            className='mt-0.5 flex-shrink-0 text-gray-400 transition-colors group-hover/tile:text-purple-300'
           />
         )}
       </div>

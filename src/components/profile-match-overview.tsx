@@ -1,4 +1,5 @@
 import { ArrowUpRight } from 'lucide-react'
+import Image from 'next/image'
 import Link from 'next/link'
 
 import type { HeroPerformance, MatchHistoryRow } from '@/lib/match-history'
@@ -61,8 +62,8 @@ const HeroOverview = ({ heroes, username }: { heroes: HeroPerformance[]; usernam
       ) : (
         <div className='overflow-hidden rounded-xl border border-white/10 bg-[#151927]'>
           <table aria-label='Most played heroes' className='w-full table-fixed'>
-            <thead className='hidden text-start text-xs font-medium text-gray-400 sm:table-header-group'>
-              <tr className='border-b border-gray-700'>
+            <thead className='hidden bg-[#101321]/60 text-start text-xs font-medium text-gray-400 sm:table-header-group'>
+              <tr className='border-b border-white/10'>
                 <th scope='col' className='px-5 py-3 font-medium'>
                   Hero
                 </th>
@@ -81,18 +82,19 @@ const HeroOverview = ({ heroes, username }: { heroes: HeroPerformance[]; usernam
               {visibleHeroes.map((hero) => (
                 <tr
                   key={hero.heroKey}
-                  className='grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 p-4 sm:table-row sm:p-0'
+                  className='grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 p-4 transition-colors hover:bg-white/[0.03] sm:table-row sm:p-0'
                 >
                   <td className='col-start-1 row-start-1 block min-w-0 sm:table-cell sm:px-5 sm:py-3 sm:align-middle'>
                     <div className='flex min-w-0 items-center gap-3'>
                       {hero.heroImage ? (
-                        <img
+                        <Image
+                          unoptimized
                           src={hero.heroImage}
                           alt=''
                           aria-hidden
                           width={40}
                           height={40}
-                          className='h-10 w-10 rounded-md object-cover'
+                          className='h-10 w-10 rounded-md bg-gray-800 object-cover ring-1 ring-white/10'
                         />
                       ) : (
                         <span className='h-10 w-10 rounded-md bg-gray-800' aria-hidden />
@@ -115,7 +117,7 @@ const HeroOverview = ({ heroes, username }: { heroes: HeroPerformance[]; usernam
                   >
                     <div className='flex items-center justify-end gap-3 sm:justify-start'>
                       <div
-                        className='hidden h-1.5 w-20 overflow-hidden rounded-full bg-gray-700 sm:block'
+                        className='hidden h-1.5 w-20 overflow-hidden rounded-full bg-white/10 sm:block'
                         aria-hidden
                       >
                         <div
@@ -162,8 +164,8 @@ const MatchOverview = ({ matches, username }: { matches: MatchHistoryRow[]; user
       ) : (
         <div className='overflow-hidden rounded-xl border border-white/10 bg-[#151927]'>
           <table aria-label='Latest matches' className='w-full table-fixed'>
-            <thead className='hidden text-start text-xs font-medium text-gray-400 md:table-header-group'>
-              <tr className='border-b border-gray-700'>
+            <thead className='hidden bg-[#101321]/60 text-start text-xs font-medium text-gray-400 md:table-header-group'>
+              <tr className='border-b border-white/10'>
                 <th scope='col' className='px-5 py-3 font-medium'>
                   Hero
                 </th>
@@ -190,18 +192,19 @@ const MatchOverview = ({ matches, username }: { matches: MatchHistoryRow[]; user
                 return (
                   <tr
                     key={match.matchId}
-                    className='grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-3 p-4 md:table-row md:p-0'
+                    className='grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-3 p-4 transition-colors hover:bg-white/[0.03] md:table-row md:p-0'
                   >
                     <td className='col-start-1 row-start-1 block min-w-0 md:table-cell md:px-5 md:py-4 md:align-middle'>
                       <div className='flex min-w-0 items-center gap-3'>
                         {match.heroImage ? (
-                          <img
+                          <Image
+                            unoptimized
                             src={match.heroImage}
                             alt=''
                             aria-hidden
                             width={40}
                             height={40}
-                            className='h-10 w-10 rounded-md object-cover'
+                            className='h-10 w-10 rounded-md bg-gray-800 object-cover ring-1 ring-white/10'
                           />
                         ) : (
                           <span

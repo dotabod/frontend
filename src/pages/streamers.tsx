@@ -127,38 +127,42 @@ const StreamersPage: NextPageWithLayout<StreamersPageProps> = ({ live, roster })
   }
 
   return (
-    <Container className='py-8 sm:py-10'>
+    <>
       <Head>
         <script type='application/ld+json'>{serializeJsonLd(jsonLd)}</script>
       </Head>
 
-      <header className='mb-8 border-b border-white/10 pb-6'>
-        <h1 className='text-3xl font-semibold tracking-tight text-white sm:text-4xl'>
-          Dota 2 streamers
-        </h1>
-        <p className='mt-2 text-sm text-gray-300'>
-          {liveCount === 0
-            ? 'No one is playing right now'
-            : `${formatCount(liveCount)} ${liveCount === 1 ? 'streamer' : 'streamers'} playing now`}
-          {trackedCount > 0
-            ? ` · ${formatCount(trackedCount)} ${trackedCount === 1 ? 'streamer' : 'streamers'} tracked`
-            : ''}
-        </p>
+      <header className='overflow-hidden border-b border-white/10 bg-[#101321] bg-[radial-gradient(ellipse_at_80%_20%,rgba(120,65,222,0.18),transparent_60%)]'>
+        <Container className='py-7 sm:py-10'>
+          <h1 className='text-3xl font-semibold tracking-tight text-white sm:text-4xl'>
+            Dota 2 streamers
+          </h1>
+          <p className='mt-2 text-sm text-gray-300'>
+            {liveCount === 0
+              ? 'No one is playing right now'
+              : `${formatCount(liveCount)} ${liveCount === 1 ? 'streamer' : 'streamers'} playing now`}
+            {trackedCount > 0
+              ? ` · ${formatCount(trackedCount)} ${trackedCount === 1 ? 'streamer' : 'streamers'} tracked`
+              : ''}
+          </p>
+        </Container>
       </header>
 
-      {trackedCount === 0 ? (
-        <div className='py-16'>
-          <Empty
-            image={Empty.PRESENTED_IMAGE_SIMPLE}
-            description={
-              <span className='text-gray-400'>No streamers to show yet. Check back soon.</span>
-            }
-          />
-        </div>
-      ) : (
-        <StreamersDirectory live={live} roster={roster} />
-      )}
-    </Container>
+      <Container className='py-7 pb-14 sm:py-9'>
+        {trackedCount === 0 ? (
+          <div className='py-16'>
+            <Empty
+              image={Empty.PRESENTED_IMAGE_SIMPLE}
+              description={
+                <span className='text-gray-400'>No streamers to show yet. Check back soon.</span>
+              }
+            />
+          </div>
+        ) : (
+          <StreamersDirectory live={live} roster={roster} />
+        )}
+      </Container>
+    </>
   )
 }
 
