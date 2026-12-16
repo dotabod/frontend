@@ -87,8 +87,8 @@ importers:
         specifier: ^1.11.19
         version: 1.11.20
       dotaconstants:
-        specifier: github:dotabod/dotaconstants#31f9c707e3ab5933a6d2385e33c76ca7f5e52b5a
-        version: https://codeload.github.com/dotabod/dotaconstants/tar.gz/31f9c707e3ab5933a6d2385e33c76ca7f5e52b5a
+        specifier: github:dotabod/dotaconstants#bbe72dd57c1d422c088df74e2e8770c45d490bee
+        version: https://codeload.github.com/dotabod/dotaconstants/tar.gz/bbe72dd57c1d422c088df74e2e8770c45d490bee
       focus-visible:
         specifier: ^5.2.1
         version: 5.2.1
@@ -3464,9 +3464,9 @@ packages:
   dom-accessibility-api@0.6.3:
     resolution: {integrity: sha512-7ZgogeTnjuHbo+ct10G9Ffp0mif17idi0IyWNVA/wcwcm7NPOD/WEHVP3n7n3MhXqxoIYm8d6MuZohYWIZ4T3w==}
 
-  dotaconstants@https://codeload.github.com/dotabod/dotaconstants/tar.gz/31f9c707e3ab5933a6d2385e33c76ca7f5e52b5a:
-    resolution: {gitHosted: true, integrity: sha512-taBDWk78Iyg+X6DYfn3bNuA5YCmzRJ+2mPsv3Nviq0E6kq90hvGcc5UfAcE+xUSxFWfMH376tTuqtI4lSiTdLQ==, tarball: https://codeload.github.com/dotabod/dotaconstants/tar.gz/31f9c707e3ab5933a6d2385e33c76ca7f5e52b5a}
-    version: 10.8.34
+  dotaconstants@https://codeload.github.com/dotabod/dotaconstants/tar.gz/bbe72dd57c1d422c088df74e2e8770c45d490bee:
+    resolution: {gitHosted: true, integrity: sha512-iJniqD9ncgYPkLheSYuImpuT1OE0GkUKLCTiNkeCtlKp4DjmVWMaGsIfnEHKFZ1PALqvaFKFtgg+ZOSl9HEZqQ==, tarball: https://codeload.github.com/dotabod/dotaconstants/tar.gz/bbe72dd57c1d422c088df74e2e8770c45d490bee}
+    version: 10.8.35
 
   dotenv@16.6.1:
     resolution: {integrity: sha512-uBq4egWHTcTt33a72vpSG0z3HnPuIl6NqYcTrKEg2azoEyl2hpW0zqlxysq2pK9HlDIHyHyakeYaYnSAwd8bow==}
@@ -8796,7 +8796,7 @@ snapshots:
 
   dom-accessibility-api@0.6.3: {}
 
-  dotaconstants@https://codeload.github.com/dotabod/dotaconstants/tar.gz/31f9c707e3ab5933a6d2385e33c76ca7f5e52b5a: {}
+  dotaconstants@https://codeload.github.com/dotabod/dotaconstants/tar.gz/bbe72dd57c1d422c088df74e2e8770c45d490bee: {}
 
   dotenv@16.6.1: {}
 
