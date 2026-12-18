@@ -2,7 +2,13 @@
 
 The harness owns the disposable production-like environment. Feature adapters own data and assertions.
 
-This harness requires a Linux environment with Bash, PostgreSQL tools, Chromium, and POSIX process groups. On Windows, use an available local Linux or WSL environment after checking prerequisites. If none is available, complete independent local checks and report browser verification as blocked. Do not substitute production services or weaken the local-database and cleanup safeguards.
+Use macOS or Linux with Bash, Chromium and POSIX process groups. Database-backed checks also require PostgreSQL tools. On Windows, use an available local Linux or WSL environment after checking prerequisites. If none is available, complete independent local checks and report browser verification as blocked. Do not substitute production services or weaken the local-database and cleanup safeguards.
+
+## Homepage
+
+Run `pnpm verify:homepage` from the repository root. For another pass against the same production build, use `pnpm verify:homepage --skip-build --skip-generate`. The [homepage audit](../scripts/audit-homepage.mjs) needs no fixture or PostgreSQL. An unavailable featured-streamers warning is expected with the database skipped.
+
+Inspect `artifacts/homepage/homepage-audit.json`, `frontend-verification-report.json` and the navigation and pricing screenshots for 1440, 390 and 320 pixels. Axe covers the header navigation and billing period fieldset. The mobile menu must dismiss when Pricing scrolls into view. The audit selects annual billing by keyboard and checks the yearly price without entering checkout.
 
 ## Standard run
 

@@ -13,6 +13,7 @@ This repository contains the Dotabod website, dashboard, and OBS overlay. It is 
 
 - Local production build: `pnpm build-local`
 - Targeted test: `pnpm exec vitest run <test file or pattern>`
+- Dashboard command search and row persistence: `pnpm exec vitest run src/__tests__/pages/dashboard/commands.test.tsx src/components/Dashboard/__tests__/matches-command.test.ts`
 - All tests: `pnpm test`
 - Lint ratchet: `pnpm lint`
 - Typecheck: `pnpm typecheck`

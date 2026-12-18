@@ -42,6 +42,12 @@ pnpm dev
 
 1. Undo the moderator scope changes and login with a normal twitch user that you want to stream on
 
+## Homepage verification
+
+Run `pnpm verify:homepage` after installing dependencies. This builds and serves the production homepage locally, then checks the header, footer, Pricing link and keyboard billing selection in Chromium at 1440, 390 and 320 pixels. It needs no database or login. Set `CHROMIUM_BIN` if Chrome or Chromium is installed outside the standard macOS or Linux locations.
+
+Inspect the six screenshots and `homepage-audit.json` in `artifacts/homepage/`. The accessibility checks cover the header navigation and billing period selector. See the [verification harness](.agents/skills/dotabod-frontend-verification/references/verification-harness.md) for port overrides and build reuse.
+
 ## Cloudflare Preview authentication
 
 ### Production and development
