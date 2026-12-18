@@ -32,6 +32,7 @@
     "knip": "knip",
     "overlay:finding-match": "node scripts/update-finding-match-overlay.mjs",
     "test": "npm run vitest",
+    "verify:homepage": "node .agents/skills/dotabod-frontend-verification/scripts/run-frontend-verification.mjs --skip-database --output-dir artifacts/homepage --verify-command 'node .agents/skills/dotabod-frontend-verification/scripts/audit-homepage.mjs'",
     "test:watch": "npm run vitest watch",
     "test:coverage": "NODE_OPTIONS='--max-old-space-size=4096' npm run vitest run --coverage",
     "vitest": "vitest run",

@@ -59,7 +59,7 @@ function parseArgs(argv) {
     skipBuild: false,
     skipDatabase: false,
     skipGenerate: false,
-    startCommand: 'pnpm exec next start -p "$FRONTEND_APP_PORT"',
+    startCommand: 'pnpm exec next start -H 127.0.0.1 -p "$FRONTEND_APP_PORT"',
     verifyCommand: null,
   }
 
@@ -254,9 +254,13 @@ async function findPostgresBin() {
 async function findChromium() {
   const candidates = [
     process.env.CHROMIUM_BIN,
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    '/Applications/Chromium.app/Contents/MacOS/Chromium',
     '/snap/bin/chromium',
     '/usr/bin/chromium',
     '/usr/bin/chromium-browser',
+    '/usr/bin/google-chrome-stable',
+    '/usr/bin/google-chrome',
   ].filter(Boolean)
   for (const candidate of candidates) {
     try {
