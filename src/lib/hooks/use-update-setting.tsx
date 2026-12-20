@@ -81,9 +81,10 @@ interface MutationValue {
 
 export type SettingsSteamAccount = Pick<
   SteamAccount,
-  'steam32Id' | 'mmr' | 'name' | 'leaderboard_rank' | 'connectedUserIds'
+  'steam32Id' | 'mmr' | 'name' | 'leaderboard_rank'
 > & {
   canEdit: boolean
+  connectedUserIds?: string[]
 }
 
 type AccountMutationValue = SettingsSteamAccount & {

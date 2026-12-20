@@ -177,7 +177,7 @@ const AccountEditor = ({
       {form.values.accounts.map((account, index) => {
         const rank = getRankDetail(account.mmr, account.leaderboard_rank)
         const player = players.get(String(account.steam32Id))
-        const [multiUsedBy] = account.connectedUserIds
+        const multiUsedBy = account.connectedUserIds?.[0]
         const removed = account.delete === true
         return (
           <div key={account.steam32Id}>

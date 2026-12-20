@@ -10,10 +10,9 @@ describe(MmrForm, () => {
     vi.unstubAllGlobals()
   })
 
-  it('submits only editable Steam accounts', async () => {
+  it('edits owned accounts without connectedUserIds and keeps linked accounts read-only', async () => {
     const owned = {
       canEdit: true,
-      connectedUserIds: [],
       leaderboard_rank: null,
       mmr: 5000,
       name: 'Owned account',
@@ -35,6 +34,7 @@ describe(MmrForm, () => {
         '/api/steam/111/222': { data: [] },
       },
     })
+    expect(screen.getByText('owner-name')).toHaveAttribute('href', 'https://twitch.tv/owner-name')
     expect(screen.getByDisplayValue('4000')).toBeDisabled()
     fireEvent.change(screen.getByDisplayValue('5000'), { target: { value: '6000' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save account' }))
