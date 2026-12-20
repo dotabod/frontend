@@ -1,6 +1,6 @@
 import { captureException } from '@sentry/nextjs'
 import type { NextApiRequest, NextApiResponse } from 'next'
-import * as z from 'zod'
+import { z } from 'zod'
 
 import { withMethods } from '@/lib/api-middlewares/with-methods'
 import { getServerSession } from '@/lib/api/get-server-session'
@@ -15,7 +15,7 @@ const steamVerifySchema = z.object({
 const handler = async function handler(req: NextApiRequest, res: NextApiResponse) {
   const session = await getServerSession(req, res, authOptions)
 
-  if (!session?.user?.id) {
+  if (!session?.user || !session.user.id) {
     res.status(401).json({ message: 'Unauthorized' })
     return
   }

@@ -14,483 +14,581 @@ import {
   Typography,
 } from 'antd'
 import { signIn, useSession } from 'next-auth/react'
+import Image from 'next/image'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
-import { useCallback, useEffect, useState } from 'react'
-import type { ReactElement, ReactNode } from 'react'
+import type { NextRouter } from 'next/router'
+import { useEffect, useEffectEvent, useRef, useState, useTransition } from 'react'
+import type { ReactElement } from 'react'
+import useSWR, { SWRConfig, useSWRConfig } from 'swr'
+import { z } from 'zod'
 
 import { Container } from '@/components/container'
 import HomepageShell from '@/components/Homepage/homepage-shell'
 import TwitchChat from '@/components/twitch-chat'
 import { chatVerifyScopes } from '@/lib/auth-scopes'
 import { getRankTitle } from '@/lib/ranks'
+import { SETTINGS_SWR_OPTIONS } from '@/lib/settings-swr'
 import { useTrack } from '@/lib/track'
 import type { NextPageWithLayout } from '@/pages/_app'
 import { Card } from '@/ui/card'
 
 const { Title, Text } = Typography
 
-const STEAM_OPEN_ID_URL = 'https://steamcommunity.com/openid/login'
+const linkedAccount = z.object({
+  isPrimary: z.boolean(),
+  name: z.string().nullable(),
+  steam32Id: z.string().regex(/^[1-9]\d*$/u),
+})
+type LinkedAccount = z.infer<typeof linkedAccount>
+const accountsResponse = z.discriminatedUnion('linked', [
+  z.object({ accounts: z.array(linkedAccount), linked: z.literal(true) }),
+  z.object({ linked: z.literal(false) }),
+])
 
-interface OpenDotaProfile {
-  profile: {
-    account_id: number
-    personaname: string
-    name: string | null
-    plus: boolean
-    cheese: number
-    steamid: string
-    avatar: string
-    avatarmedium: string
-    avatarfull: string
-    profileurl: string
-    last_login: string
-    loccountrycode: string
-    status: string | null
-    fh_unavailable: boolean
-    is_contributor: boolean
-    is_subscriber: boolean
+const profileResponse = z.object({
+  profile: z.object({
+    leaderboard_rank: z.number().nullish(),
+    profile: z
+      .object({ avatar: z.string().nullish(), personaname: z.string().nullish() })
+      .nullish(),
+    rank_tier: z.number().nullish(),
+  }),
+})
+type PlayerProfile = z.infer<typeof profileResponse>['profile']
+const verificationResponse = z.object({ steam32Id: linkedAccount.shape.steam32Id })
+
+const postSteam = async (path: string, data: NextRouter['query'] | { steam32Id: number }) => {
+  const response = await fetch(`/api/steam/${path}`, {
+    body: JSON.stringify(data),
+    headers: { 'Content-Type': 'application/json' },
+    method: 'POST',
+  })
+  if (!response.ok) {
+    throw new Error(`Steam ${path} failed (${response.status})`)
   }
-  rank_tier: number
-  leaderboard_rank: number | null
+  return response
 }
 
-interface LinkedAccount {
-  steam32Id: string
-  name: string | null
-  isPrimary: boolean
-  profile?: OpenDotaProfile | null
-  loading?: boolean
+const getLinkedAccounts = async (url: string) => {
+  const response = await fetch(url)
+  if (!response.ok) {
+    throw new Error('Failed to fetch linked Steam accounts')
+  }
+  const data = accountsResponse.parse(await response.json())
+  return data.linked ? data.accounts : []
 }
 
-const updatePlayerProfile = async function updatePlayerProfile(
-  steam32Id: string | number,
-): Promise<OpenDotaProfile | null> {
+const updatePlayerProfile = async (steam32Id: string) => {
+  const response = await postSteam('update-profile-data', { steam32Id: Number(steam32Id) })
+  return profileResponse.parse(await response.json()).profile
+}
+
+const validateSteam = async (query: NextRouter['query']) => {
+  // Steam may sign additional fields. Send the complete callback to the server.
+  const response = await postSteam('validate-auth', query)
+  return verificationResponse.parse(await response.json()).steam32Id
+}
+
+const signInForVerification = async () => {
   try {
-    const response = await fetch('/api/steam/update-profile-data', {
-      body: JSON.stringify({ steam32Id }),
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      method: 'POST',
-    })
-
-    if (!response.ok) {
-      throw new Error('Failed to update profile data')
-    }
-
-    const data = await response.json()
-    return data.profile as OpenDotaProfile
+    await signIn('twitch', { callbackUrl: '/verify', redirect: false }, { scope: chatVerifyScopes })
   } catch (error) {
-    console.error('Error updating profile data:', error)
-    return null
+    captureException(error)
+    console.error(error)
   }
+}
+
+const StreamerLogin = () => {
+  const [pending, startSignIn] = useTransition()
+  const login = () => {
+    startSignIn(async () => {
+      await signIn('twitch', { callbackUrl: '/dashboard', redirect: true })
+    })
+  }
+  return (
+    <span>
+      You don&apos;t have access to the Streamer dashboard.{' '}
+      <Button loading={pending} onClick={login}>
+        Click here to login
+      </Button>{' '}
+      if you want to login as a streamer.
+    </span>
+  )
+}
+
+interface SteamVerification {
+  userId: string
+  request: Promise<string>
+}
+
+const useSteamVerification = (router: NextRouter, userId: string | undefined) => {
+  const { notification } = App.useApp()
+  const track = useTrack()
+  const pending = useRef(new Map<string, SteamVerification>())
+  const [processed, setProcessed] = useState<ReadonlySet<string>>(() => new Set())
+  const signature =
+    router.isReady && Boolean(router.query['openid.ns'])
+      ? JSON.stringify(router.query['openid.sig'] ?? router.query['openid.response_nonce'] ?? '')
+      : null
+  const verifying = signature !== null && !processed.has(signature)
+
+  const verify = useEffectEvent(async () => await validateSteam(router.query))
+  const clearCallback = useEffectEvent(async () => {
+    try {
+      await router.replace('/verify', undefined, { shallow: true })
+    } catch (error) {
+      captureException(error)
+    }
+  })
+  const report = useEffectEvent((steam32Id: string | null) => {
+    if (steam32Id === null) {
+      notification.error({ message: 'Could not verify your Steam account. Try again.' })
+      track('steam_verification_error')
+    } else {
+      notification.success({ message: 'Steam account linked' })
+      track('steam_verification_success', { steam32Id })
+    }
+  })
+
+  useEffect(() => {
+    let active = true
+    const complete = async () => {
+      if (signature === null || !verifying || userId === undefined) {
+        return
+      }
+
+      // Validation links the account. Reuse the in-flight result across effect
+      // replays, but discard its UI work if the callback or session changes.
+      let attempt = pending.current.get(signature)
+      if (!attempt) {
+        attempt = { request: verify(), userId }
+        pending.current.set(signature, attempt)
+      }
+      let steam32Id: string | null = null
+      try {
+        if (attempt.userId === userId) {
+          steam32Id = await attempt.request
+        }
+      } catch (error) {
+        if (active) {
+          captureException(error)
+        }
+      }
+      if (active) {
+        // A canceled shallow navigation must not leave the page stuck or
+        // cause a second validation. The account list mounts just once.
+        pending.current.delete(signature)
+        setProcessed((previous) => new Set(previous).add(signature))
+        void clearCallback()
+        if (attempt.userId === userId) {
+          report(steam32Id)
+        }
+      }
+    }
+    void complete()
+    return () => {
+      active = false
+    }
+  }, [signature, userId, verifying])
+
+  return verifying
+}
+
+const STEAM_OPEN_ID_URL = 'https://steamcommunity.com/openid/login'
+// These are the exact OpenID 2.0 identifiers that Steam expects over HTTPS.
+const OPEN_ID_VERSION = '2.0'
+const OPEN_ID_NAMESPACE = `http://specs.openid.net/auth/${OPEN_ID_VERSION}`
+const OPEN_ID_SELECT = `${OPEN_ID_NAMESPACE}/identifier_select`
+
+const LinkSteam = ({ another, disabled }: { another: boolean; disabled: boolean }) => {
+  const track = useTrack()
+  const [redirecting, setRedirecting] = useState(false)
+  const login = () => {
+    setRedirecting(true)
+    track('steam_auth_started')
+    const params = new URLSearchParams({
+      'openid.claimed_id': OPEN_ID_SELECT,
+      'openid.identity': OPEN_ID_SELECT,
+      'openid.mode': 'checkid_setup',
+      'openid.ns': OPEN_ID_NAMESPACE,
+      'openid.realm': window.location.origin,
+      'openid.return_to': `${window.location.origin}/verify`,
+    })
+    window.location.href = `${STEAM_OPEN_ID_URL}?${params.toString()}`
+  }
+  return (
+    <Button
+      type={another ? 'default' : 'primary'}
+      size='large'
+      onClick={login}
+      icon={another ? <span className='me-1'>+</span> : undefined}
+      loading={redirecting}
+      disabled={disabled || redirecting}
+    >
+      {another ? 'Link Another Account' : 'Authenticate with Steam'}
+    </Button>
+  )
+}
+
+const AccountRank = ({ profile, loading }: { profile?: PlayerProfile; loading: boolean }) => {
+  if (loading) {
+    return <Skeleton.Avatar active size={56} />
+  }
+  const tier = profile?.rank_tier ?? 0
+  if (tier <= 0) {
+    return <Text type='secondary'>Uncalibrated</Text>
+  }
+  const rank = profile?.leaderboard_rank ?? 0
+  return (
+    <Space align='center'>
+      <Image
+        src={`/images/ranks/${Math.min(tier, 80)}.png`}
+        alt='Rank Medal'
+        width={48}
+        height={48}
+        unoptimized
+      />
+      <div className='flex flex-col gap-2'>
+        <Text strong>
+          {getRankTitle(tier)}
+          {rank > 0 && ` #${rank}`}
+        </Text>
+        {rank > 0 && <Tag color='gold'>Leaderboard</Tag>}
+      </div>
+    </Space>
+  )
+}
+
+const SET_PRIMARY = 'set-primary-account'
+const UNLINK = 'unlink-account'
+type SteamAction = typeof SET_PRIMARY | typeof UNLINK
+
+interface PendingAction {
+  action: SteamAction
+  steam32Id: string
+}
+
+interface AccountRowProps {
+  account: LinkedAccount
+  reportProfile: (profile: PlayerProfile) => void
+  pending: PendingAction | null
+  setPrimary: (id: string) => void
+  confirmUnlink: (account: LinkedAccount) => void
+}
+
+const AccountRow = ({
+  account,
+  pending,
+  setPrimary,
+  confirmUnlink,
+  reportProfile,
+}: AccountRowProps) => {
+  const { steam32Id, isPrimary } = account
+  const { data, isLoading } = useSWR(steam32Id, updatePlayerProfile, { onSuccess: reportProfile })
+  const active = pending?.steam32Id === steam32Id ? pending.action : null
+  return (
+    <List.Item
+      actions={[
+        !isPrimary && (
+          <Button
+            key='set-primary'
+            type='text'
+            icon={<StarOutlined />}
+            onClick={() => {
+              setPrimary(steam32Id)
+            }}
+            loading={active === SET_PRIMARY}
+            disabled={pending !== null}
+            title='Set as primary account'
+          >
+            Set as Primary
+          </Button>
+        ),
+        <Button
+          key='unlink'
+          type='text'
+          danger
+          icon={<DeleteOutlined />}
+          onClick={() => {
+            confirmUnlink(account)
+          }}
+          loading={active === UNLINK}
+          disabled={pending !== null}
+          title='Unlink this account'
+        >
+          Unlink
+        </Button>,
+      ]}
+    >
+      <List.Item.Meta
+        avatar={
+          <div className='flex items-center'>
+            {isPrimary && <StarFilled style={{ color: 'gold', marginInlineEnd: '8px' }} />}
+            <Avatar src={data?.profile?.avatar ?? undefined} size='large' />
+          </div>
+        }
+        title={
+          <div className='flex flex-wrap items-center gap-2'>
+            <Text strong>{account.name ?? data?.profile?.personaname ?? 'Unknown Player'}</Text>
+            {isPrimary && <Tag color='gold'>Primary</Tag>}
+            <Tag color='blue' icon={<CheckCircleOutlined />}>
+              Verified
+            </Tag>
+          </div>
+        }
+        description={<>Steam ID: {steam32Id}</>}
+      />
+      <AccountRank profile={data} loading={isLoading} />
+    </List.Item>
+  )
+}
+
+const RankPreview = ({
+  name,
+  steam32Id,
+  reportProfile,
+}: {
+  name: string
+  steam32Id?: string
+  reportProfile: (profile: PlayerProfile) => void
+}) => {
+  const { data } = useSWR(steam32Id ?? null, updatePlayerProfile, { onSuccess: reportProfile })
+  const response =
+    steam32Id === undefined
+      ? `@${name}'s rank is unknown. Become Dotabod verified to get your rank!`
+      : `@${name} is ${getRankTitle(data?.rank_tier ?? 0)}`
+  return <TwitchChat command={`!rank ${name}`} responses={[response]} />
+}
+
+const AccountsLoading = () => (
+  <Card className='w-full shadow-sm'>
+    <Skeleton active avatar paragraph={{ rows: 4 }} />
+  </Card>
+)
+
+const SteamAccounts = ({ name }: { name: string }) => {
+  const { notification } = App.useApp()
+  const track = useTrack()
+  const { mutate: mutateProfile } = useSWRConfig()
+  const {
+    data: accounts,
+    isLoading,
+    mutate,
+  } = useSWR('/api/steam/get-linked-account', getLinkedAccounts)
+  const [pending, setPending] = useState<PendingAction | null>(null)
+  const [accountToUnlink, setAccountToUnlink] = useState<LinkedAccount | null>(null)
+  const active = useRef(false)
+  useEffect(() => {
+    active.current = true
+    return () => {
+      active.current = false
+    }
+  }, [])
+
+  const reportProfile = (profile: PlayerProfile) => {
+    if (active.current) {
+      track('player_profile_fetched', {
+        has_leaderboard_rank: Boolean(profile.leaderboard_rank),
+        rank_tier: profile.rank_tier,
+      })
+    }
+  }
+
+  const changeAccount = async (action: SteamAction, steam32Id: string) => {
+    if (pending !== null) {
+      return
+    }
+    setPending({ action, steam32Id })
+    const unlink = action === UNLINK
+    try {
+      await postSteam(action, { steam32Id })
+      if (!active.current) {
+        return
+      }
+      if (unlink) {
+        // Discard a pending profile response, including its analytics event.
+        await mutateProfile(steam32Id, undefined, { revalidate: false })
+      }
+      // Unlink already selects a replacement primary on the server. Only
+      // re-read the list when that choice matters. Profile data stays cached.
+      await mutate(
+        (current) =>
+          unlink
+            ? current?.filter((account) => account.steam32Id !== steam32Id)
+            : current?.map((account) => {
+                const isPrimary = account.steam32Id === steam32Id
+                return isPrimary === account.isPrimary ? account : { ...account, isPrimary }
+              }),
+        { revalidate: unlink && accountToUnlink?.isPrimary === true },
+      )
+      if (active.current) {
+        notification.success({
+          message: unlink ? 'Steam account unlinked' : 'Primary Steam account updated',
+        })
+      }
+    } catch (error) {
+      if (!active.current) {
+        return
+      }
+      console.error('Error updating Steam account:', error)
+      notification.error({
+        message: unlink
+          ? 'Could not unlink the Steam account. Try again.'
+          : 'Could not update the primary account. Try again.',
+      })
+    }
+    if (active.current) {
+      setPending(null)
+      setAccountToUnlink(null)
+    }
+  }
+
+  if (isLoading) {
+    return <AccountsLoading />
+  }
+  if (!accounts) {
+    return (
+      <Alert
+        type='error'
+        message='Could not load linked Steam accounts.'
+        action={
+          <Button
+            onClick={() => {
+              void mutate()
+            }}
+          >
+            Try again
+          </Button>
+        }
+      />
+    )
+  }
+
+  const linked = accounts.length > 0
+  const primary = accounts.find((account) => account.isPrimary) ?? accounts[0]
+  const unlinking = pending?.action === UNLINK
+  const setPrimary = (id: string) => {
+    void changeAccount(SET_PRIMARY, id)
+  }
+  const unlink = () => {
+    if (accountToUnlink !== null) {
+      void changeAccount(UNLINK, accountToUnlink.steam32Id)
+    }
+  }
+
+  return (
+    <>
+      {linked && (
+        <Alert type='success' message="You're Dotabod Verified!" showIcon className='mb-4!' />
+      )}
+      <Card
+        title='Steam Authentication'
+        className='w-full shadow-sm transition-shadow hover:shadow-md'
+      >
+        {!linked && <p>Link your Steam account to become Dotabod Verified.</p>}
+        <RankPreview name={name} steam32Id={primary?.steam32Id} reportProfile={reportProfile} />
+        {linked && (
+          <>
+            <Divider orientation='left'>Linked Accounts</Divider>
+            <List
+              className='max-w-3xl'
+              itemLayout='horizontal'
+              dataSource={accounts}
+              rowKey='steam32Id'
+              renderItem={(account) => (
+                <AccountRow
+                  key={account.steam32Id}
+                  account={account}
+                  pending={pending}
+                  reportProfile={reportProfile}
+                  setPrimary={setPrimary}
+                  confirmUnlink={setAccountToUnlink}
+                />
+              )}
+            />
+          </>
+        )}
+        <div
+          className={
+            linked
+              ? 'mt-6 flex flex-wrap items-center justify-between gap-3'
+              : 'mt-4 flex flex-col gap-4'
+          }
+        >
+          <LinkSteam another={linked} disabled={pending !== null} />
+          {linked && (
+            <Link href='/dashboard' prefetch={false}>
+              <Button type='primary' size='large' className='px-8'>
+                Go to Streamer&apos;s Dashboard
+              </Button>
+            </Link>
+          )}
+        </div>
+      </Card>
+      <Modal
+        title='Unlink Steam account?'
+        open={accountToUnlink !== null}
+        onOk={unlink}
+        onCancel={() => {
+          if (!unlinking) {
+            setAccountToUnlink(null)
+          }
+        }}
+        okText='Unlink'
+        cancelText='Cancel'
+        okButtonProps={{ danger: true, disabled: unlinking, loading: unlinking }}
+        cancelButtonProps={{ disabled: unlinking }}
+      >
+        {accountToUnlink?.isPrimary === true && (
+          <Alert
+            type='warning'
+            message='This is your primary account'
+            description='Unlinking your primary account will make another account primary if available.'
+            className='mt-4'
+          />
+        )}
+      </Modal>
+    </>
+  )
+}
+
+// Profile lookups persist MMR. Share a single result per ID between the row
+// and chat preview, with no background POSTs or data shared across sessions.
+const steamCache = {
+  ...SETTINGS_SWR_OPTIONS,
+  provider: () => new Map(),
+  shouldRetryOnError: false,
 }
 
 const VerifyPage: NextPageWithLayout = () => {
   const { data: session, status } = useSession()
   const router = useRouter()
-  const [linkedAccounts, setLinkedAccounts] = useState<LinkedAccount[]>([])
-  const [loading, setLoading] = useState(false)
-  const [checkingAccount, setCheckingAccount] = useState(false)
-  const [accountToUnlink, setAccountToUnlink] = useState<string | null>(null)
-  const [unlinkModalVisible, setUnlinkModalVisible] = useState(false)
   const { notification } = App.useApp()
-  const track = useTrack()
-  const [actionLoading, setActionLoading] = useState<Record<string, boolean>>({})
-  const [isSigningOut, setIsSigningOut] = useState(false)
-
-  const handleStreamerLogin = useCallback(() => {
-    setIsSigningOut(true)
-    void signIn('twitch', { callbackUrl: '/dashboard', redirect: true })
-  }, [])
+  const user = status === 'authenticated' ? session.user : undefined
+  // Impersonated session IDs are freshly encoded on every session read.
+  const userId = user?.isImpersonating === true ? `impersonate:${user.twitchId}` : user?.id
+  const verifying = useSteamVerification(router, userId)
+  const signedOut = status === 'unauthenticated'
+  const chatterError = router.asPath.toLowerCase().includes('error=chatter')
+  const previous = useRef({ chatterError: false, signedOut: false })
 
   useEffect(() => {
-    if (router.asPath.toLowerCase().includes('error=chatter')) {
+    if (signedOut && !previous.current.signedOut) {
+      void signInForVerification()
+    }
+    if (chatterError && !previous.current.chatterError) {
       notification.error({
-        description: (
-          <span>
-            You don&apos;t have access to the Streamer dashboard.{' '}
-            <Button loading={isSigningOut} onClick={handleStreamerLogin}>
-              Click here to login
-            </Button>{' '}
-            if you want to login as a streamer.
-          </span>
-        ),
+        description: <StreamerLogin />,
         duration: 0,
         key: 'chatter-error',
         message: 'Login error',
       })
     }
-  }, [router.asPath, isSigningOut, notification, handleStreamerLogin])
+    previous.current = { chatterError, signedOut }
+  }, [chatterError, notification, signedOut])
 
-  // Step 1: Authenticate with Twitch if not already authenticated
-  // We use minimal scopes needed for verification (user:read:email openid)
-  // This is different from the scopes requested for streamers who need more permissions
-  useEffect(() => {
-    if (status === 'unauthenticated') {
-      // Pass specific scopes as a query parameter
-      signIn(
-        'twitch',
-        {
-          callbackUrl: '/verify',
-          redirect: false,
-        },
-        {
-          scope: chatVerifyScopes,
-        },
-      ).catch((error) => {
-        captureException(error)
-        console.error(error)
-      })
-    }
-  }, [status])
-
-  // Check for linked Steam accounts on page load
-  useEffect(() => {
-    const checkLinkedAccounts = async () => {
-      if (status === 'authenticated' && !router.query['openid.ns']) {
-        setCheckingAccount(true)
-        try {
-          const response = await fetch('/api/steam/get-linked-account')
-
-          if (response.ok) {
-            const data = await response.json()
-
-            if (data.linked) {
-              setLinkedAccounts(
-                data.accounts.map((account: LinkedAccount) => ({
-                  ...account,
-                  loading: false,
-                  profile: null,
-                })),
-              )
-
-              // Fetch player profiles for all accounts
-              for (const account of data.accounts) {
-                void fetchPlayerProfile(Math.trunc(Number(account.steam32Id)))
-              }
-            }
-          }
-        } catch (error) {
-          console.error('Error checking linked Steam accounts:', error)
-        } finally {
-          setCheckingAccount(false)
-        }
-      }
-    }
-
-    void checkLinkedAccounts()
-  }, [status, router.query])
-
-  // Step 3: Check for Steam authentication callback
-  useEffect(() => {
-    const handleSteamCallback = async () => {
-      if (router.query['openid.ns'] && status === 'authenticated') {
-        setLoading(true)
-        try {
-          // Send all OpenID response parameters to our server to verify
-          const openIdParams = { ...router.query }
-
-          // Verify the Steam authentication server-side
-          const response = await fetch('/api/steam/validate-auth', {
-            body: JSON.stringify(openIdParams),
-            headers: {
-              'Content-Type': 'application/json',
-            },
-            method: 'POST',
-          })
-
-          if (!response.ok) {
-            const error = await response.json()
-            throw new Error(error.message ?? 'Steam authentication validation failed')
-          }
-
-          const { steam32Id } = await response.json()
-
-          if (steam32Id) {
-            // Show success notification
-            notification.success({
-              message: 'Steam account linked',
-            })
-
-            // Track successful verification
-            track('steam_verification_success', { steam32Id })
-
-            // Refresh the list of linked accounts
-            const accountsResponse = await fetch('/api/steam/get-linked-account')
-            if (accountsResponse.ok) {
-              const data = await accountsResponse.json()
-
-              if (data.linked) {
-                setLinkedAccounts(
-                  data.accounts.map((account: LinkedAccount) => ({
-                    ...account,
-                    loading: false,
-                    profile: null,
-                  })),
-                )
-
-                // Fetch player profiles for all accounts
-                for (const account of data.accounts) {
-                  void fetchPlayerProfile(Math.trunc(Number(account.steam32Id)))
-                }
-              }
-            }
-
-            // Clear query parameters from URL
-            void router.replace('/verify', undefined, { shallow: true })
-          } else {
-            throw new Error('Invalid Steam authentication response')
-          }
-        } catch (error) {
-          captureException(error)
-          console.error('Error processing Steam authentication:', error)
-          notification.error({
-            message: 'Could not verify your Steam account. Try again.',
-          })
-          track('steam_verification_error')
-          void router.replace('/verify', undefined, { shallow: true })
-        } finally {
-          setLoading(false)
-        }
-      }
-    }
-
-    void handleSteamCallback()
-  }, [router.query, status, router, notification, track])
-
-  // Fetch player profile from OpenDota API through our backend
-  const fetchPlayerProfile = async (accountId: number) => {
-    if (!accountId) {
-      return
-    }
-
-    // Update loading state for this account
-    setLinkedAccounts((prevAccounts) =>
-      prevAccounts.map((account) =>
-        account.steam32Id === accountId.toString() ? { ...account, loading: true } : account,
-      ),
-    )
-
-    try {
-      // Use our backend API to fetch and save profile data in one call
-      const profile = await updatePlayerProfile(accountId)
-
-      // Update account with profile data
-      setLinkedAccounts((prevAccounts) =>
-        prevAccounts.map((account) =>
-          account.steam32Id === accountId.toString()
-            ? { ...account, loading: false, profile }
-            : account,
-        ),
-      )
-
-      if (profile) {
-        track('player_profile_fetched', {
-          has_leaderboard_rank: Boolean(profile.leaderboard_rank),
-          rank_tier: profile.rank_tier,
-        })
-      }
-    } catch (error) {
-      console.error('Error fetching player profile:', error)
-
-      // Update loading state to false
-      setLinkedAccounts((prevAccounts) =>
-        prevAccounts.map((account) =>
-          account.steam32Id === accountId.toString() ? { ...account, loading: false } : account,
-        ),
-      )
-
-      notification.warning({
-        message: 'Some Dota 2 profile details are unavailable.',
-      })
-    }
-  }
-
-  // Set an account as primary
-  const setPrimaryAccount = async (steam32Id: string) => {
-    try {
-      // Set loading state for this specific action
-      setActionLoading((prev) => ({ ...prev, [`setPrimary_${steam32Id}`]: true }))
-
-      const response = await fetch('/api/steam/set-primary-account', {
-        body: JSON.stringify({ steam32Id }),
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        method: 'POST',
-      })
-
-      if (!response.ok) {
-        throw new Error('Failed to set primary account')
-      }
-
-      // Update the accounts list to reflect the new primary
-      setLinkedAccounts((prevAccounts) =>
-        prevAccounts.map((account) => ({
-          ...account,
-          isPrimary: account.steam32Id === steam32Id,
-        })),
-      )
-
-      notification.success({
-        message: 'Primary Steam account updated',
-      })
-    } catch (error) {
-      console.error('Error setting primary account:', error)
-      notification.error({
-        message: 'Could not update the primary account. Try again.',
-      })
-    } finally {
-      // Clear loading state
-      setActionLoading((prev) => ({ ...prev, [`setPrimary_${steam32Id}`]: false }))
-    }
-  }
-
-  // Show unlink confirmation modal
-  const showUnlinkConfirmation = (steam32Id: string) => {
-    const account = linkedAccounts.find((a) => a.steam32Id === steam32Id)
-    if (!account) {
-      return
-    }
-
-    setAccountToUnlink(steam32Id)
-    setUnlinkModalVisible(true)
-  }
-
-  // Handle unlink confirmation
-  const handleUnlinkConfirm = async () => {
-    if (!accountToUnlink) {
-      return
-    }
-
-    try {
-      // Set loading state for unlink modal buttons
-      setActionLoading((prev) => ({ ...prev, unlinkModal: true }))
-      await unlinkAccount(accountToUnlink)
-      setUnlinkModalVisible(false)
-      setAccountToUnlink(null)
-    } catch (error) {
-      console.error('Error in unlink confirmation:', error)
-    } finally {
-      setActionLoading((prev) => ({ ...prev, unlinkModal: false }))
-    }
-  }
-
-  // Unlink a Steam account
-  const unlinkAccount = async (steam32Id: string) => {
-    try {
-      // Set loading state for this specific action (if not already set by modal)
-      if (!actionLoading.unlinkModal) {
-        setActionLoading((prev) => ({ ...prev, [`unlink_${steam32Id}`]: true }))
-      }
-
-      const response = await fetch('/api/steam/unlink-account', {
-        body: JSON.stringify({ steam32Id }),
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        method: 'POST',
-      })
-
-      if (!response.ok) {
-        throw new Error('Failed to unlink account')
-      }
-
-      // Check if we're unlinking a primary account and have other accounts left
-      const unlinkingPrimary = linkedAccounts.find((a) => a.steam32Id === steam32Id)?.isPrimary
-      const remainingAccounts = linkedAccounts.filter((account) => account.steam32Id !== steam32Id)
-
-      if (unlinkingPrimary && remainingAccounts.length > 0) {
-        // Set the first remaining account as the new primary
-        const newPrimaryId = remainingAccounts[0].steam32Id
-
-        // Update the accounts list to mark new primary
-        setLinkedAccounts(
-          remainingAccounts.map((account, index) => ({
-            ...account,
-            // Make the first account primary
-            isPrimary: index === 0,
-          })),
-        )
-
-        // Also update on the server
-        await fetch('/api/steam/set-primary-account', {
-          body: JSON.stringify({ steam32Id: newPrimaryId }),
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          method: 'POST',
-        })
-      } else {
-        // Just remove the account from the list
-        setLinkedAccounts(remainingAccounts)
-      }
-
-      notification.success({
-        message: 'Steam account unlinked',
-      })
-    } catch (error) {
-      console.error('Error unlinking account:', error)
-      notification.error({
-        message: 'Could not unlink the Steam account. Try again.',
-      })
-    } finally {
-      // Clear loading state if not handled by modal
-      if (!actionLoading.unlinkModal) {
-        setActionLoading((prev) => ({ ...prev, [`unlink_${steam32Id}`]: false }))
-      }
-    }
-  }
-
-  // Step 2: Redirect to Steam authentication
-  const handleSteamLogin = () => {
-    setActionLoading((prev) => ({ ...prev, linkSteam: true }))
-
-    // Track attempt to authenticate with Steam
-    track('steam_auth_started')
-
-    // Build Steam OpenID parameters
-    const params = new URLSearchParams({
-      'openid.claimed_id': 'http://specs.openid.net/auth/2.0/identifier_select',
-      'openid.identity': 'http://specs.openid.net/auth/2.0/identifier_select',
-      'openid.mode': 'checkid_setup',
-      'openid.ns': 'http://specs.openid.net/auth/2.0',
-      'openid.realm': window.location.origin,
-      'openid.return_to': `${window.location.origin}/verify`,
-    })
-
-    // Redirect to Steam authentication
-    window.location.href = `${STEAM_OPEN_ID_URL}?${params.toString()}`
-  }
-
-  // Format rank title with leaderboard rank if available
-  const formatRankTitle = (rankTier: number, leaderboardRank: number | null) => {
-    const baseRankTitle = getRankTitle(rankTier)
-    return leaderboardRank ? `${baseRankTitle} #${leaderboardRank}` : baseRankTitle
-  }
-
-  // Get rank image URL
-  const getRankImageUrl = (rankTier: number) => {
-    if (!rankTier) {
-      return '/images/ranks/0.png'
-    }
-
-    // Extract the medal and stars from rank tier
-    const medal = Math.floor(rankTier / 10)
-    const stars = rankTier % 10
-
-    // If it's Immortal rank
-    if (medal >= 8) {
-      return '/images/ranks/80.png'
-    }
-
-    return `/images/ranks/${medal}${stars}.png`
-  }
-
-  // Handle loading state while authenticating with Twitch
-  if (status === 'loading' || status === 'unauthenticated') {
+  if (!user || !router.isReady) {
     return (
       <Container>
         <div className='flex min-h-[60dvh] flex-col'>
@@ -501,268 +599,19 @@ const VerifyPage: NextPageWithLayout = () => {
     )
   }
 
-  // Handle loading state while checking for linked account
-  if (checkingAccount) {
-    return (
-      <Container>
-        <div className='flex min-h-[60dvh] flex-col'>
-          <Title level={2} className='mb-6'>
-            Get Dotabod Verified
-          </Title>
-          <Card className='w-full shadow-sm'>
-            <Skeleton active avatar paragraph={{ rows: 4 }} />
-          </Card>
-        </div>
-      </Container>
-    )
-  }
-
-  const renderAccountRank = (account: LinkedAccount) => {
-    if (account.loading) {
-      return <Skeleton.Avatar active size={56} />
-    }
-    if (account.profile && account.profile.rank_tier > 0) {
-      return (
-        <Space align='center'>
-          <img
-            src={getRankImageUrl(account.profile.rank_tier)}
-            alt='Rank Medal'
-            className='h-12 w-12'
-          />
-          <div className='flex flex-col gap-2'>
-            <Text strong>
-              {formatRankTitle(account.profile.rank_tier, account.profile.leaderboard_rank)}
-            </Text>
-            {account.profile.leaderboard_rank && <Tag color='gold'>Leaderboard</Tag>}
-          </div>
-        </Space>
-      )
-    }
-    return <Text type='secondary'>Uncalibrated</Text>
-  }
-
-  let steamAccountsSection: ReactNode
-  if (linkedAccounts.length > 0) {
-    steamAccountsSection = (
-      <div>
-        <Divider orientation='left'>Linked Accounts</Divider>
-
-        <List
-          className='max-w-3xl'
-          itemLayout='horizontal'
-          dataSource={linkedAccounts}
-          renderItem={(account) => (
-            <List.Item
-              key={account.steam32Id}
-              actions={[
-                !account.isPrimary && (
-                  <Button
-                    key='set-primary'
-                    type='text'
-                    icon={<StarOutlined />}
-                    onClick={async () => setPrimaryAccount(account.steam32Id)}
-                    loading={actionLoading[`setPrimary_${account.steam32Id}`]}
-                    disabled={actionLoading[`setPrimary_${account.steam32Id}`]}
-                    title='Set as primary account'
-                  >
-                    Set as Primary
-                  </Button>
-                ),
-                <Button
-                  key='unlink'
-                  type='text'
-                  danger
-                  icon={<DeleteOutlined />}
-                  onClick={() => {
-                    showUnlinkConfirmation(account.steam32Id)
-                  }}
-                  loading={actionLoading[`unlink_${account.steam32Id}`]}
-                  disabled={actionLoading[`unlink_${account.steam32Id}`]}
-                  title='Unlink this account'
-                >
-                  Unlink
-                </Button>,
-              ]}
-            >
-              <List.Item.Meta
-                avatar={
-                  <div className='flex items-center'>
-                    {account.isPrimary && (
-                      <StarFilled style={{ color: 'gold', marginInlineEnd: '8px' }} />
-                    )}
-                    <Avatar src={account.profile?.profile.avatar} size='large' />
-                  </div>
-                }
-                title={
-                  <div className='flex flex-wrap items-center gap-2'>
-                    <Text strong>
-                      {account.name ?? account.profile?.profile.personaname ?? 'Unknown Player'}
-                    </Text>
-                    {account.isPrimary && <Tag color='gold'>Primary</Tag>}
-                    <Tag color='blue' icon={<CheckCircleOutlined />}>
-                      Verified
-                    </Tag>
-                  </div>
-                }
-                description={<>Steam ID: {account.steam32Id}</>}
-              />
-
-              {renderAccountRank(account)}
-            </List.Item>
-          )}
-        />
-
-        <div className='mt-6 flex flex-wrap items-center justify-between gap-3'>
-          <Button
-            type='default'
-            size='large'
-            onClick={handleSteamLogin}
-            icon={<span className='me-1'>+</span>}
-            loading={loading || actionLoading.linkSteam}
-            disabled={loading || actionLoading.linkSteam}
-          >
-            Link Another Account
-          </Button>
-
-          <Link href='/dashboard' prefetch={false}>
-            <Button type='primary' size='large' className='px-8'>
-              Go to Streamer&apos;s Dashboard
-            </Button>
-          </Link>
-        </div>
-      </div>
-    )
-  } else if (loading) {
-    steamAccountsSection = (
-      <div>
-        <Divider orientation='left'>Linked Accounts</Divider>
-        <List
-          className='max-w-3xl'
-          itemLayout='horizontal'
-          dataSource={[1, 2]}
-          renderItem={(item) => (
-            <List.Item
-              key={item}
-              actions={[
-                <Skeleton.Button key='action1' active style={{ width: 120 }} />,
-                <Skeleton.Button key='action2' active style={{ width: 80 }} />,
-              ]}
-            >
-              <List.Item.Meta
-                avatar={
-                  <div className='flex items-center'>
-                    <Skeleton.Avatar active size='large' />
-                  </div>
-                }
-                title={<Skeleton.Input active style={{ width: 200 }} />}
-                description={<Skeleton.Input active style={{ width: 120 }} />}
-              />
-              <Skeleton.Avatar active size={56} shape='circle' />
-            </List.Item>
-          )}
-        />
-        <div className='mt-6 flex'>
-          <Skeleton.Button active size='large' style={{ width: 200 }} />
-        </div>
-      </div>
-    )
-  } else {
-    steamAccountsSection = (
-      <div className='mt-4 flex flex-col gap-4'>
-        <Button
-          type='primary'
-          size='large'
-          onClick={handleSteamLogin}
-          loading={actionLoading.linkSteam}
-          disabled={actionLoading.linkSteam}
-        >
-          Authenticate with Steam
-        </Button>
-      </div>
-    )
-  }
-
   return (
     <Container>
       <div className='flex min-h-[60dvh] flex-col'>
         <Title level={2} className='mb-6'>
           Get Dotabod Verified
         </Title>
-
-        {/* Step 1: Twitch Authentication Status */}
-        {status !== 'authenticated' && (
-          <Card className='mb-6 w-full'>
-            <div className='mb-2 flex items-center'>
-              <div className='me-2 flex-shrink-0'>
-                <span className='text-2xl text-gray-500'>○</span>
-              </div>
-              <Title level={4} className='m-0'>
-                Twitch Authentication
-              </Title>
-            </div>
-
-            <Alert
-              type='info'
-              message='Please authenticate with Twitch to continue.'
-              className='mb-2'
-            />
-          </Card>
+        {verifying ? (
+          <AccountsLoading />
+        ) : (
+          <SWRConfig key={userId} value={steamCache}>
+            <SteamAccounts name={user.name} />
+          </SWRConfig>
         )}
-
-        {linkedAccounts.length > 0 && (
-          <Alert type='success' message="You're Dotabod Verified!" showIcon className='mb-4!' />
-        )}
-
-        {/* Step 2: Steam Authentication */}
-        <Card
-          title='Steam Authentication'
-          className='w-full shadow-sm transition-shadow hover:shadow-md'
-        >
-          {linkedAccounts.length === 0 && (
-            <p>Link your Steam account to become Dotabod Verified.</p>
-          )}
-
-          <TwitchChat
-            command={`!rank ${session?.user?.name}`}
-            responses={[
-              linkedAccounts.length > 0
-                ? `@${session?.user?.name} is ${getRankTitle(linkedAccounts?.[0]?.profile?.rank_tier)}`
-                : `@${session?.user?.name}'s rank is unknown. Become Dotabod verified to get your rank!`,
-            ]}
-          />
-
-          {steamAccountsSection}
-        </Card>
-
-        {/* Unlink Confirmation Modal */}
-        <Modal
-          title='Unlink Steam account?'
-          open={unlinkModalVisible}
-          onOk={handleUnlinkConfirm}
-          onCancel={() => {
-            setUnlinkModalVisible(false)
-          }}
-          okText='Unlink'
-          cancelText='Cancel'
-          okButtonProps={{
-            danger: true,
-            disabled: actionLoading.unlinkModal,
-            loading: actionLoading.unlinkModal,
-          }}
-          cancelButtonProps={{
-            disabled: actionLoading.unlinkModal,
-          }}
-        >
-          {accountToUnlink &&
-            linkedAccounts.find((a) => a.steam32Id === accountToUnlink)?.isPrimary && (
-              <Alert
-                type='warning'
-                message='This is your primary account'
-                description='Unlinking your primary account will make another account primary if available.'
-                className='mt-4'
-              />
-            )}
-        </Modal>
       </div>
     </Container>
   )

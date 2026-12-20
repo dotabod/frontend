@@ -2,20 +2,23 @@ import { act, cleanup, render, renderHook } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { ChatProvider, useChatDispatch, useChatMessages } from '@/components/Overlay/chat-state'
 import type { blockType } from '@/lib/dev-consts'
 import { useAegis, useRoshan } from '@/lib/hooks/rosh'
 import { useSocket } from '@/lib/hooks/use-socket'
-import type { ChatMessage } from '@/lib/hooks/use-socket'
+import { setMinimapDataCreeps, setMinimapDataHeroes } from '@/lib/redux/store'
 
 type SocketHandler = (...args: unknown[]) => void
 type SocketProps = Parameters<typeof useSocket>[0]
 
-const socketState = vi.hoisted(() => {
+const createSocketState = () => {
   const handlers = new Map<string, SocketHandler>()
   const ioHandlers = new Map<string, Set<SocketHandler>>()
   const socket = {
-    connect: vi.fn(),
-    disconnect: vi.fn(),
+    connect: vi.fn<() => void>(),
+    connected: false,
+    disconnect: vi.fn<() => void>(),
+    emit: vi.fn<(event: string) => void>(),
     io: {
       off: vi.fn<(event: string, handler: SocketHandler) => void>((event, handler) => {
         ioHandlers.get(event)?.delete(handler)
@@ -26,49 +29,35 @@ const socketState = vi.hoisted(() => {
         ioHandlers.set(event, eventHandlers)
       }),
     },
-    off: vi.fn(),
-    on: vi.fn((event: string, handler: SocketHandler) => {
+    off: vi.fn<(event: string, handler: SocketHandler) => void>((event, handler) => {
+      if (handlers.get(event) === handler) {
+        handlers.delete(event)
+      }
+    }),
+    on: vi.fn<(event: string, handler: SocketHandler) => void>((event, handler) => {
       handlers.set(event, handler)
-      return socket
     }),
   }
 
   return {
-    dispatch: vi.fn(),
+    dispatch: vi.fn<SocketProps['dispatch']>((action) => action),
     handlers,
     ioHandlers,
-    ioMock: vi.fn(() => socket),
-    mutate: vi.fn(),
+    ioMock: vi.fn<NonNullable<SocketProps['openSocket']>>(() => socket),
+    mutate: vi.fn<() => void>(),
     socket,
   }
-})
-
-vi.mock('socket.io-client', () => ({
-  default: socketState.ioMock,
-  io: socketState.ioMock,
-}))
-
-vi.mock('next/router', () => ({
-  useRouter: () => ({
-    query: { userId: 'overlay-token' },
-  }),
-}))
-
-vi.mock('react-redux', () => ({
-  useDispatch: () => socketState.dispatch,
-}))
-
-vi.mock('@/lib/hooks/use-update-setting', () => ({
-  useUpdateSetting: () => ({
-    mutate: socketState.mutate,
-  }),
-}))
+}
+const socketState = createSocketState()
 
 const createSocketProps = (overrides: Partial<SocketProps> = {}): SocketProps => ({
+  dispatch: socketState.dispatch,
+  dispatchChat: vi.fn<SocketProps['dispatchChat']>(),
+  openSocket: socketState.ioMock,
+  refreshSettings: socketState.mutate,
   setAegis: vi.fn<SocketProps['setAegis']>(),
   setBetData: vi.fn<SocketProps['setBetData']>(),
   setBlock: vi.fn<SocketProps['setBlock']>(),
-  setChatMessages: vi.fn<SocketProps['setChatMessages']>(),
   setConnected: vi.fn<SocketProps['setConnected']>(),
   setNotablePlayers: vi.fn<SocketProps['setNotablePlayers']>(),
   setPaused: vi.fn<SocketProps['setPaused']>(),
@@ -77,6 +66,7 @@ const createSocketProps = (overrides: Partial<SocketProps> = {}): SocketProps =>
   setRankImageDetails: vi.fn<SocketProps['setRankImageDetails']>(),
   setRoshan: vi.fn<SocketProps['setRoshan']>(),
   setWL: vi.fn<SocketProps['setWL']>(),
+  userId: 'overlay-token',
   ...overrides,
 })
 
@@ -89,6 +79,19 @@ const renderBlockState = () => {
     return block
   })
 }
+
+const minimapSnapshot = (id: number) => [
+  {
+    id,
+    image: 'dot',
+    name: 'unit',
+    teamP: 'dire',
+    unitname: 'unit',
+    xposP: id,
+    yaw: 0,
+    yposP: 10,
+  },
+]
 
 const openTransport = () => {
   act(() => {
@@ -133,6 +136,56 @@ describe(useSocket, () => {
     })
 
     expect(socketState.mutate).toHaveBeenCalledTimes(2)
+  })
+
+  it('dispatches one latest full snapshot per minimap layer in a frame and cancels pending work', () => {
+    vi.useFakeTimers()
+    const props = createSocketProps()
+    const { unmount } = renderHook(() => {
+      useSocket(props)
+    })
+
+    act(() => {
+      for (let id = 0; id < 50; id += 1) {
+        socketState.handlers.get('DATA_creeps')?.(minimapSnapshot(id))
+        socketState.handlers.get('DATA_heroes')?.(minimapSnapshot(id))
+      }
+    })
+    expect(socketState.dispatch).not.toHaveBeenCalled()
+    act(() => {
+      vi.advanceTimersToNextFrame()
+    })
+    expect(socketState.dispatch.mock.calls).toStrictEqual([
+      [setMinimapDataCreeps(minimapSnapshot(49))],
+      [setMinimapDataHeroes(minimapSnapshot(49))],
+    ])
+
+    act(() => {
+      socketState.handlers.get('DATA_heroes')?.([])
+    })
+    unmount()
+    vi.advanceTimersToNextFrame()
+    expect(socketState.dispatch).toHaveBeenCalledTimes(2)
+    expect(socketState.handlers.size).toBe(0)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('keeps the transport and uses the latest refresh callback after a parent update', () => {
+    const props = createSocketProps()
+    const refreshSettings = vi.fn<() => void>()
+    const { rerender } = renderHook(
+      (options) => {
+        useSocket(options)
+      },
+      { initialProps: props },
+    )
+    rerender({ ...props, refreshSettings })
+    act(() => {
+      socketState.handlers.get('refresh')?.()
+    })
+    expect(socketState.ioMock).toHaveBeenCalledOnce()
+    expect(refreshSettings).toHaveBeenCalledOnce()
+    expect(socketState.mutate).not.toHaveBeenCalled()
   })
 
   it('stores the WL records with the stats window sent by the server', () => {
@@ -430,19 +483,20 @@ describe(useSocket, () => {
 
     const { result, rerender } = renderHook(
       ({ setRoshan }) => {
-        const [chatMessages, setChatMessages] = useState<ChatMessage[]>([])
-        useSocket({ ...socketProps, setChatMessages, setRoshan })
-        return chatMessages
+        const dispatchChat = useChatDispatch()
+        useSocket({ ...socketProps, dispatchChat, setRoshan })
+        return useChatMessages()
       },
       {
         initialProps: { setRoshan: socketProps.setRoshan },
+        wrapper: ChatProvider,
       },
     )
 
     act(() => {
       socketState.handlers.get('chatMessage')?.({ message: 'Translated message', timestamp: 1 })
     })
-    expect(result.current).toStrictEqual([{ message: 'Translated message', timestamp: 1 }])
+    expect(result.current).toMatchObject([{ message: 'Translated message', timestamp: 1 }])
 
     act(() => {
       vi.advanceTimersByTime(5000)

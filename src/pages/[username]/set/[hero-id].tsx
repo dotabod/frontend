@@ -1,21 +1,23 @@
 import { ArrowLeft, ArrowRight, ArrowUpRight } from 'lucide-react'
 import type { GetServerSideProps } from 'next'
+import Image from 'next/image'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
 import { useEffect } from 'react'
+import type { EffectCallback } from 'react'
 
 import { Container } from '@/components/container'
 import {
   hexA,
   ItemTile,
-  RARITY_META,
   RarityChip,
   rarityOf,
   rarityRank,
   sortByRarity,
-  STEAM_CDN,
+  rarityTally,
 } from '@/components/CosmeticSet'
 import type { CosmeticItem } from '@/components/CosmeticSet'
+import { heroArtwork, orderLoadouts, readCosmetics } from '@/components/CosmeticSet/loadouts'
 import HomepageShell from '@/components/Homepage/homepage-shell'
 import { ProfileIdentity, ProfileSectionNav } from '@/components/profile-section-nav'
 import prisma from '@/lib/db'
@@ -41,6 +43,50 @@ interface DetailPageProps {
   next: Sibling | null
 }
 
+const updatedDate = new Intl.DateTimeFormat('en-US', {
+  dateStyle: 'medium',
+  timeStyle: 'short',
+  timeZone: 'UTC',
+})
+
+const isTyping = (target: EventTarget | null) =>
+  target instanceof HTMLElement &&
+  (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
+
+const useHeroNavigation = (username: string, previousId?: number, nextId?: number) => {
+  const router = useRouter()
+  useEffect((): ReturnType<EffectCallback> => {
+    if (previousId === undefined && nextId === undefined) {
+      return
+    }
+    const onKey = (event: KeyboardEvent) => {
+      if (isTyping(event.target)) {
+        return
+      }
+      if (event.key === 'ArrowLeft' && previousId !== undefined) {
+        void router.push(`/${username}/set/${previousId}`)
+      }
+      if (event.key === 'ArrowRight' && nextId !== undefined) {
+        void router.push(`/${username}/set/${nextId}`)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [router, username, previousId, nextId])
+}
+
+const summarizeRarities = (items: CosmeticItem[]) => {
+  const counts = new Map<string, number>()
+  for (const { rarity } of items) {
+    if (rarity !== null && rarity !== undefined && rarity !== '') {
+      counts.set(rarity, (counts.get(rarity) ?? 0) + 1)
+    }
+  }
+  return rarityTally(counts, 3, 4)
+}
+
 const DetailPage = ({
   username,
   displayName,
@@ -56,46 +102,14 @@ const DetailPage = ({
   prev,
   next,
 }: DetailPageProps) => {
-  const router = useRouter()
-
-  // Flip through the binder with the arrow keys, ignoring typing contexts.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement)?.tagName
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || (e.target as HTMLElement)?.isContentEditable) {
-        return
-      }
-      if (e.key === 'ArrowLeft' && prev) {
-        void router.push(`/${username}/set/${prev.heroId}`)
-      }
-      if (e.key === 'ArrowRight' && next) {
-        void router.push(`/${username}/set/${next.heroId}`)
-      }
-    }
-    window.addEventListener('keydown', onKey)
-    return () => {
-      window.removeEventListener('keydown', onKey)
-    }
-  }, [router, username, prev, next])
+  useHeroNavigation(username, prev?.heroId, next?.heroId)
 
   const sorted = sortByRarity(items)
-  const notable = sorted.filter((i) => rarityRank(i) >= 2)
-  const featured = items.length >= 6 && notable.length > 0 ? notable.slice(0, 3) : []
-  const featuredKeys = new Set(featured.map((i) => i.defindex))
-
-  const rarityCounts = new Map<string, number>()
-  for (const i of items) {
-    if (i.rarity) {
-      rarityCounts.set(i.rarity, (rarityCounts.get(i.rarity) ?? 0) + 1)
-    }
-  }
-  const summaryChips = [...rarityCounts.entries()]
-    .map(([rarity, count]) => ({ count, meta: RARITY_META[rarity], rarity }))
-    .filter((x) => x.meta && x.meta.rank >= 3)
-    .toSorted((a, b) => b.meta.rank - a.meta.rank)
-    .slice(0, 4)
-
-  const topAccent = (sorted[0] && rarityOf(sorted[0])?.color) ?? '#9146ff'
+  const featured =
+    items.length >= 6 ? sorted.slice(0, 3).filter((item) => rarityRank(item) >= 2) : []
+  const summaryChips = summarizeRarities(items)
+  const top = sorted.at(0)
+  const topAccent = (top === undefined ? undefined : rarityOf(top)?.color) ?? '#9146ff'
 
   const pageTitle = `${displayName}'s ${heroName} cosmetics | Dotabod`
   const pageDescription = `${heroName} loadout: ${items.length} equipped cosmetics, each linked to the Steam Community Market.`
@@ -112,8 +126,11 @@ const DetailPage = ({
     >
       <ProfileSectionNav current='collection' username={username} />
       <header className='relative overflow-hidden border-b border-white/10 bg-[#101321]'>
-        {heroImage && (
-          <img
+        {heroImage !== null && heroImage !== '' && (
+          <Image
+            unoptimized
+            width={256}
+            height={144}
             aria-hidden
             src={heroImage}
             alt=''
@@ -217,11 +234,7 @@ const DetailPage = ({
           )}
           <div className='grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4 xl:grid-cols-5'>
             {sorted.map((item) => (
-              <ItemTile
-                key={item.defindex}
-                item={item}
-                featured={featured.length === 0 && featuredKeys.has(item.defindex)}
-              />
+              <ItemTile key={item.defindex} item={item} />
             ))}
           </div>
         </section>
@@ -245,12 +258,13 @@ const DetailPage = ({
 }
 
 export const getServerSideProps: GetServerSideProps<DetailPageProps> = async ({ params }) => {
-  const username = (params?.username as string)?.toLowerCase()
+  const login = params?.username
   const heroIdParam = params?.['hero-id'] ?? params?.heroId
   const heroId = Number(Array.isArray(heroIdParam) ? heroIdParam[0] : heroIdParam)
-  if (!username || !Number.isInteger(heroId)) {
+  if (login === undefined || login === '' || Array.isArray(login) || !Number.isInteger(heroId)) {
     return { notFound: true }
   }
+  const username = login.toLowerCase()
 
   const user = await prisma.user.findFirst({
     select: {
@@ -268,62 +282,35 @@ export const getServerSideProps: GetServerSideProps<DetailPageProps> = async ({ 
     return { notFound: true }
   }
 
-  const loadouts = user.cosmeticLoadouts
-  // Same ordering as the collection grid so prev/next match what the user just saw.
-  const ordered = loadouts.toSorted((a, b) => {
-    const aBest = bestRank(a.items as unknown as CosmeticItem[])
-    const bBest = bestRank(b.items as unknown as CosmeticItem[])
-    if (bBest !== aBest) {
-      return bBest - aBest
-    }
-    return b.updatedAt.getTime() - a.updatedAt.getTime()
-  })
-
-  const idx = ordered.findIndex((l) => l.heroId === heroId)
+  const ordered = orderLoadouts(user.cosmeticLoadouts)
+  const idx = ordered.findIndex(({ loadout }) => loadout.heroId === heroId)
   if (idx === -1) {
     return { notFound: true }
   }
 
-  const current = ordered[idx]
-  const prevSib = ordered[idx - 1]
-  const nextSib = ordered[idx + 1]
+  const current = ordered[idx].loadout
+  const prevSib = ordered[idx - 1]?.loadout
+  const nextSib = ordered[idx + 1]?.loadout
 
-  const heroes = (await import('dotaconstants/build/heroes.json')).default as Record<
-    string,
-    { img?: string }
-  >
-  const heroImg = heroes[String(current.heroId)]?.img
+  const { default: heroes } = await import('dotaconstants/build/heroes.json')
 
   return {
     props: {
       displayName: user.displayName ?? user.name,
       heroId: current.heroId,
-      heroImage: heroImg ? `${STEAM_CDN}${heroImg}` : null,
+      heroImage: heroArtwork(heroes, current.heroId),
       heroName: current.heroName,
       image: user.image ?? null,
-      items: current.items as unknown as CosmeticItem[],
-      next: nextSib ? { heroId: nextSib.heroId, heroName: nextSib.heroName } : null,
+      items: readCosmetics(current.items),
+      next: nextSib === undefined ? null : { heroId: nextSib.heroId, heroName: nextSib.heroName },
       position: idx + 1,
-      prev: prevSib ? { heroId: prevSib.heroId, heroName: prevSib.heroName } : null,
+      prev: prevSib === undefined ? null : { heroId: prevSib.heroId, heroName: prevSib.heroName },
       total: ordered.length,
       updatedIso: current.updatedAt.toISOString(),
-      updatedLabel: new Intl.DateTimeFormat('en-US', {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-        timeZone: 'UTC',
-      }).format(current.updatedAt),
+      updatedLabel: updatedDate.format(current.updatedAt),
       username: user.name,
     },
   }
-}
-
-// Highest rarity rank in a loadout, computed server-side for the prev/next ordering.
-const bestRank = function bestRank(items: CosmeticItem[]): number {
-  let best = -1
-  for (const i of items) {
-    best = Math.max(best, rarityRank(i))
-  }
-  return best
 }
 
 export default DetailPage

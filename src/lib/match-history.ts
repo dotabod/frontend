@@ -1,3 +1,6 @@
+import type { matches as Match, Prisma, PrismaClient } from '@prisma/client'
+import { z } from 'zod/v4'
+
 const STEAM_CDN = 'https://cdn.cloudflare.steamstatic.com'
 
 export interface MatchResultGroup {
@@ -48,6 +51,20 @@ export interface MatchHistoryRow {
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu
 
+const cursorSchema = z.object({
+  createdAt: z.string().refine((value) => !Number.isNaN(Date.parse(value))),
+  id: z.string().regex(UUID_PATTERN),
+})
+
+const kdaSchema = z.object({ assists: z.number(), deaths: z.number(), kills: z.number() })
+
+export const matchDate = new Intl.DateTimeFormat('en-US', {
+  day: 'numeric',
+  month: 'short',
+  timeZone: 'UTC',
+  year: 'numeric',
+})
+
 const percentage = function percentage(wins: number, matches: number): number {
   return matches > 0 ? Math.round((wins / matches) * 100) : 0
 }
@@ -65,22 +82,32 @@ const heroMetadataByKey = function heroMetadataByKey(
 ): Map<string, HeroMetadata> {
   const byKey = new Map<string, HeroMetadata>()
   for (const hero of Object.values(heroes)) {
-    if (hero.name) {
+    if (hero.name !== undefined && hero.name !== '') {
       byKey.set(hero.name, hero)
     }
   }
   return byKey
 }
 
+export const loadMatchResults = async (
+  matches: Pick<PrismaClient['matches'], 'groupBy'>,
+  where: Prisma.matchesWhereInput,
+): Promise<MatchResultGroup[]> => {
+  const groups = await matches.groupBy({
+    _count: { _all: true },
+    by: ['hero_name', 'won'],
+    where,
+  })
+  return groups.map((group) => ({
+    count: group._count._all,
+    heroName: group.hero_name,
+    won: group.won,
+  }))
+}
+
 export const buildMatchHistorySummary = function buildMatchHistorySummary(
   groups: MatchResultGroup[],
-): {
-  heroesPlayed: number
-  losses: number
-  matches: number
-  winRate: number
-  wins: number
-} {
+) {
   let wins = 0
   let losses = 0
   const heroes = new Set<string>()
@@ -92,7 +119,7 @@ export const buildMatchHistorySummary = function buildMatchHistorySummary(
     if (group.won === false) {
       losses += group.count
     }
-    if (group.heroName) {
+    if (group.heroName !== null && group.heroName !== '') {
       heroes.add(group.heroName)
     }
   }
@@ -115,7 +142,7 @@ export const buildHeroPerformance = function buildHeroPerformance(
   const combined = new Map<string, { losses: number; wins: number }>()
 
   for (const group of groups) {
-    if (!group.heroName || group.won === null) {
+    if (group.heroName === null || group.heroName === '' || group.won === null) {
       continue
     }
     const current = combined.get(group.heroName) ?? { losses: 0, wins: 0 }
@@ -132,7 +159,7 @@ export const buildHeroPerformance = function buildHeroPerformance(
       const hero = metadata.get(heroKey)
       const matches = result.wins + result.losses
       return {
-        heroImage: hero?.icon ? `${STEAM_CDN}${hero.icon}` : null,
+        heroImage: hero?.icon !== undefined && hero.icon !== '' ? `${STEAM_CDN}${hero.icon}` : null,
         heroKey,
         heroName: hero?.localized_name ?? fallbackHeroName(heroKey),
         losses: result.losses,
@@ -156,48 +183,29 @@ export const encodeMatchHistoryCursor = function encodeMatchHistoryCursor(
 export const decodeMatchHistoryCursor = function decodeMatchHistoryCursor(
   value: string | string[] | undefined,
 ): MatchHistoryCursor | null {
-  if (typeof value !== 'string' || !value) {
+  if (value === undefined || value === '' || Array.isArray(value)) {
     return null
   }
 
   try {
-    const decoded = JSON.parse(
-      Buffer.from(value, 'base64url').toString('utf-8'),
-    ) as Partial<MatchHistoryCursor>
-    if (
-      typeof decoded.createdAt !== 'string' ||
-      Number.isNaN(Date.parse(decoded.createdAt)) ||
-      typeof decoded.id !== 'string' ||
-      !UUID_PATTERN.test(decoded.id)
-    ) {
-      return null
-    }
-    return { createdAt: decoded.createdAt, id: decoded.id }
+    const decoded: unknown = JSON.parse(Buffer.from(value, 'base64url').toString('utf-8'))
+    return cursorSchema.safeParse(decoded).data ?? null
   } catch {
     return null
   }
 }
 
-export const readKda = function readKda(value: unknown): Kda | null {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    return null
+export const readKda = (value: Prisma.JsonValue): Kda | null =>
+  kdaSchema.safeParse(value).data ?? null
+
+const queueName = (gameMode: number | null, lobbyType: number | null) => {
+  if (gameMode === 23) {
+    return 'Turbo'
   }
-  const candidate = value as Partial<Kda>
-  if (
-    typeof candidate.kills !== 'number' ||
-    typeof candidate.deaths !== 'number' ||
-    typeof candidate.assists !== 'number' ||
-    !Number.isFinite(candidate.kills) ||
-    !Number.isFinite(candidate.deaths) ||
-    !Number.isFinite(candidate.assists)
-  ) {
-    return null
+  if (lobbyType === 7) {
+    return 'Ranked'
   }
-  return {
-    assists: candidate.assists,
-    deaths: candidate.deaths,
-    kills: candidate.kills,
-  }
+  return lobbyType === 0 ? 'Unranked' : 'Queue not recorded'
 }
 
 export const formatQueueLabel = function formatQueueLabel({
@@ -209,14 +217,7 @@ export const formatQueueLabel = function formatQueueLabel({
   isParty: boolean
   lobbyType: number | null
 }): string {
-  const queue =
-    gameMode === 23
-      ? 'Turbo'
-      : lobbyType === 7
-        ? 'Ranked'
-        : lobbyType === 0
-          ? 'Unranked'
-          : 'Queue not recorded'
+  const queue = queueName(gameMode, lobbyType)
   return isParty ? `${queue} · Party` : queue
 }
 
@@ -233,4 +234,53 @@ export const formatStreamerScore = function formatStreamerScore({
     return null
   }
   return myTeam === 'dire' ? `${direScore}–${radiantScore}` : `${radiantScore}–${direScore}`
+}
+
+type RecordedMatch = Pick<
+  Match,
+  | 'created_at'
+  | 'dire_score'
+  | 'game_mode'
+  | 'hero_name'
+  | 'is_doubledown'
+  | 'is_party'
+  | 'kda'
+  | 'lobby_type'
+  | 'matchId'
+  | 'myTeam'
+  | 'radiant_score'
+  | 'won'
+>
+
+export const buildMatchRows = (
+  records: RecordedMatch[],
+  heroes: HeroPerformance[],
+): MatchHistoryRow[] => {
+  if (records.length === 0) {
+    return []
+  }
+  const byKey = new Map(heroes.map((hero) => [hero.heroKey, hero]))
+  return records.map((match) => {
+    const hero = match.hero_name === null ? undefined : byKey.get(match.hero_name)
+    return {
+      createdAt: match.created_at.toISOString(),
+      dateLabel: matchDate.format(match.created_at),
+      heroImage: hero?.heroImage ?? null,
+      heroName: hero?.heroName ?? 'Unknown hero',
+      isDoubleDown: match.is_doubledown,
+      kda: readKda(match.kda),
+      matchId: match.matchId,
+      queueLabel: formatQueueLabel({
+        gameMode: match.game_mode,
+        isParty: match.is_party,
+        lobbyType: match.lobby_type,
+      }),
+      score: formatStreamerScore({
+        direScore: match.dire_score,
+        myTeam: match.myTeam,
+        radiantScore: match.radiant_score,
+      }),
+      won: match.won === true,
+    }
+  })
 }

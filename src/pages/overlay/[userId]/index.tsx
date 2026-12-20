@@ -1,3 +1,4 @@
+import { domAnimation, LazyMotion } from 'framer-motion'
 import Head from 'next/head'
 import { Provider } from 'react-redux'
 
@@ -15,7 +16,9 @@ const OverlayUserPage = () => {
         <title>Dotabod | Stream overlays</title>
       </Head>
       <Provider store={store}>
-        <MainOverlay />
+        <LazyMotion features={domAnimation}>
+          <MainOverlay />
+        </LazyMotion>
       </Provider>
     </>
   )

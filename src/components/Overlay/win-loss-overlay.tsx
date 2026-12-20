@@ -1,6 +1,6 @@
 import { Button, Form, Input, InputNumber, Radio, Skeleton } from 'antd'
 import { useSession } from 'next-auth/react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 
 import { Settings } from '@/lib/default-settings'
 import { useUpdateSetting } from '@/lib/hooks/use-update-setting'
@@ -12,7 +12,7 @@ import { TierSwitch } from '../Dashboard/Features/tier-switch'
 import WinLossCard from './wl/win-loss-card'
 
 // oxlint-disable-next-line complexity -- This existing editor combines challenge controls and manual corrections; keep the Sentry date validation fix scoped to this surface.
-const WinLossOverlay = () => {
+const WinLossOverlay = ({ openSocket }: Pick<Parameters<typeof useWinLoss>[0], 'openSocket'>) => {
   const userId = useSession().data?.user?.id
   const {
     data: statsDays,
@@ -26,12 +26,13 @@ const WinLossOverlay = () => {
     isSaving: statsStartDateSaving,
     updateSetting: updateStatsStartDate,
   } = useUpdateSetting<string | null>(Settings.wlStatsStartDate)
-  const [draftStatsDays, setDraftStatsDays] = useState<number | null>(() =>
-    typeof statsDays === 'number' && Number.isFinite(statsDays) ? statsDays : null,
-  )
-  const [draftStatsStartDate, setDraftStatsStartDate] = useState<string | null>(() =>
-    typeof statsStartDate === 'string' ? statsStartDate : null,
-  )
+  // Untouched inputs follow the saved window, including the initial SWR load.
+  // An explicit null is an edit that clears the field.
+  const [editedDays, setEditedDays] = useState<number | null>()
+  const [editedStart, setEditedStart] = useState<string | null>()
+  const savedDays = Number.isFinite(statsDays) ? statsDays : null
+  const draftStatsDays = editedDays === undefined ? savedDays : editedDays
+  const draftStatsStartDate = editedStart === undefined ? statsStartDate : editedStart
   const [adjustmentLobbyType, setAdjustmentLobbyType] = useState<0 | 7>(7)
   const [adjustmentAmount, setAdjustmentAmount] = useState<number | null>(1)
   const [adjustmentSaving, setAdjustmentSaving] = useState(false)
@@ -43,23 +44,11 @@ const WinLossOverlay = () => {
     refresh: refreshWinLoss,
     wl,
   } = useWinLoss({
+    openSocket,
     statsDays: challengeEndDate === null ? null : draftStatsDays,
     statsStartDate: challengeEndDate === null ? null : draftStatsStartDate,
     userId: statsDaysLoading || statsStartDateLoading ? null : userId,
   })
-
-  useEffect(() => {
-    if (typeof statsDays === 'number' && Number.isFinite(statsDays)) {
-      setDraftStatsDays(statsDays)
-      return
-    }
-
-    setDraftStatsDays(null)
-  }, [statsDays])
-
-  useEffect(() => {
-    setDraftStatsStartDate(typeof statsStartDate === 'string' ? statsStartDate : null)
-  }, [statsStartDate])
 
   const challengeConfigured = challengeEndDate !== null
   const settingsSaving = statsDaysSaving || statsStartDateSaving
@@ -70,11 +59,13 @@ const WinLossOverlay = () => {
     }
     updateStatsStartDate(draftStatsStartDate)
     updateStatsDays(draftStatsDays)
+    setEditedDays(undefined)
+    setEditedStart(undefined)
   }
 
   const endChallenge = () => {
-    setDraftStatsDays(null)
-    setDraftStatsStartDate(null)
+    setEditedDays(undefined)
+    setEditedStart(undefined)
     updateStatsStartDate(null)
     updateStatsDays(null)
   }
@@ -103,15 +94,15 @@ const WinLossOverlay = () => {
         headers: { 'Content-Type': 'application/json' },
         method: 'POST',
       })
-      if (!response.ok) {
-        throw new Error(`Win/loss adjustment failed: ${response.status}`)
+      if (response.ok) {
+        refreshWinLoss()
+      } else {
+        setAdjustmentError("Couldn't update the record. Try again.")
       }
-      refreshWinLoss()
     } catch {
       setAdjustmentError("Couldn't update the record. Try again.")
-    } finally {
-      setAdjustmentSaving(false)
     }
+    setAdjustmentSaving(false)
   }
 
   const adjustmentTypeLabel = adjustmentLobbyType === 7 ? 'ranked' : 'unranked'
@@ -146,7 +137,7 @@ const WinLossOverlay = () => {
                 type='date'
                 value={draftStatsStartDate ?? ''}
                 onChange={(event) => {
-                  setDraftStatsStartDate(event.target.value || null)
+                  setEditedStart(event.target.value || null)
                 }}
               />
             </Form.Item>
@@ -160,7 +151,7 @@ const WinLossOverlay = () => {
                 placeholder='30 days'
                 precision={0}
                 value={draftStatsDays}
-                onChange={setDraftStatsDays}
+                onChange={setEditedDays}
               />
             </Form.Item>
           </div>
@@ -196,7 +187,7 @@ const WinLossOverlay = () => {
           aria-label='Correction match type'
           disabled={adjustmentSaving}
           onChange={(event) => {
-            setAdjustmentLobbyType(event.target.value as 0 | 7)
+            setAdjustmentLobbyType(event.target.value === 0 ? 0 : 7)
           }}
           value={adjustmentLobbyType}
         >
@@ -226,37 +217,45 @@ const WinLossOverlay = () => {
           <Button
             aria-label={`Add ${adjustmentTypeLabel} win`}
             disabled={adjustmentSaving || !validAdjustmentAmount}
-            onClick={() => void adjustWinLoss(true, 1)}
+            onClick={() => {
+              void adjustWinLoss(true, 1)
+            }}
           >
             + Win
           </Button>
           <Button
             aria-label={`Remove ${adjustmentTypeLabel} win`}
             disabled={adjustmentSaving || !canRemoveWin}
-            onClick={() => void adjustWinLoss(true, -1)}
+            onClick={() => {
+              void adjustWinLoss(true, -1)
+            }}
           >
             − Win
           </Button>
           <Button
             aria-label={`Add ${adjustmentTypeLabel} loss`}
             disabled={adjustmentSaving || !validAdjustmentAmount}
-            onClick={() => void adjustWinLoss(false, 1)}
+            onClick={() => {
+              void adjustWinLoss(false, 1)
+            }}
           >
             + Loss
           </Button>
           <Button
             aria-label={`Remove ${adjustmentTypeLabel} loss`}
             disabled={adjustmentSaving || !canRemoveLoss}
-            onClick={() => void adjustWinLoss(false, -1)}
+            onClick={() => {
+              void adjustWinLoss(false, -1)
+            }}
           >
             − Loss
           </Button>
         </div>
-        {adjustmentError ? (
+        {adjustmentError !== null && (
           <p aria-live='polite' className='mt-2 text-sm text-red-400'>
             {adjustmentError}
           </p>
-        ) : null}
+        )}
       </fieldset>
 
       <div className='my-6 flex min-h-12 flex-col items-center justify-center gap-2'>
@@ -266,7 +265,9 @@ const WinLossOverlay = () => {
         ) : (
           <WinLossCard wl={wl} />
         )}
-        {previewError && <span className='text-xs text-gray-400'>Preview unavailable</span>}
+        {previewError !== null && (
+          <span className='text-xs text-gray-400'>Preview unavailable</span>
+        )}
       </div>
     </Card>
   )

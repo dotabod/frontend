@@ -1,55 +1,72 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import type { EffectCallback } from 'react'
 import { io } from 'socket.io-client'
-import type { Socket } from 'socket.io-client'
 
 import type { WLData, WLRecord } from './use-socket'
 
-type WinLossResponse =
-  | WLData
-  | {
-      error: string
-    }
+type WinLossResponse = WLData | { error: string }
+
+type WinLossUpdate = (
+  records: WLRecord[],
+  statsDays?: number | null,
+  statsDaysTotal?: number | null,
+) => void
+
+export interface WinLossTransport {
+  connected: boolean
+  disconnect: () => void
+  emit: (
+    event: 'request-wl',
+    options: Pick<UseWinLossOptions, 'statsDays' | 'statsStartDate'>,
+    acknowledge: (result: WinLossResponse) => void,
+  ) => void
+  on: (event: 'connect' | 'update-wl', listener: WinLossUpdate) => void
+  off: (event: 'connect' | 'update-wl', listener: WinLossUpdate) => void
+}
 
 interface UseWinLossOptions {
+  openSocket?: (...args: Parameters<typeof io>) => WinLossTransport
   statsDays?: number | null
   statsStartDate?: string | null
   twitchId?: string | null
   userId?: string | null
 }
 
-const isWinLossData = function isWinLossData(response: WinLossResponse): response is WLData {
-  return 'records' in response && Array.isArray(response.records)
+interface WinLossResult {
+  key: string
+  response: WinLossResponse
 }
 
 export const useWinLoss = function useWinLoss({
+  openSocket = io,
   statsDays,
   statsStartDate,
   twitchId,
   userId,
 }: UseWinLossOptions) {
-  const [connected, setConnected] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [wl, setWL] = useState<WLData | null>(null)
-  const socketRef = useRef<Socket | null>(null)
-  const statsDaysRef = useRef(statsDays)
-  const statsStartDateRef = useRef(statsStartDate)
-  const lastRequestedWindowRef = useRef<string | null>(null)
-  const requestIdRef = useRef(0)
-  const requestCurrentWLRef = useRef<((force?: boolean) => void) | null>(null)
   const isPreview = userId !== null && userId !== undefined
+  const identifier = isPreview ? userId : twitchId
+  const source = `${isPreview ? 'preview' : 'profile'}:${identifier ?? ''}`
+  const key = `${source}:${String(statsDays)}:${String(statsStartDate)}`
+  const [result, setResult] = useState<WinLossResult | null>(null)
+  const current = useRef({ key, statsDays, statsStartDate })
+  const request = useRef<((force: boolean) => void) | null>(null)
 
-  statsDaysRef.current = statsDays
-  statsStartDateRef.current = statsStartDate
-
+  // Changing the preview window does not require a new connection. Publish
+  // committed options only, so concurrent renders cannot leak into the socket.
   useEffect(() => {
-    const identifier = isPreview ? userId : twitchId
-    if (!identifier) {
-      setLoading(false)
+    current.current = { key, statsDays, statsStartDate }
+    if (isPreview) {
+      request.current?.(false)
+    }
+  }, [isPreview, key, statsDays, statsStartDate])
+
+  useEffect((): ReturnType<EffectCallback> => {
+    if (identifier === undefined || identifier === null || identifier === '') {
       return
     }
 
-    const socket = io(process.env.NEXT_PUBLIC_GSI_WEBSOCKET_URL, {
+    const socket = openSocket(process.env.NEXT_PUBLIC_GSI_WEBSOCKET_URL, {
       auth: isPreview
         ? { client: 'win-loss', token: identifier }
         : { client: 'profile-wl', twitchId: identifier },
@@ -59,49 +76,33 @@ export const useWinLoss = function useWinLoss({
       reconnectionDelayMax: 5000,
       timeout: 20_000,
     })
-    socketRef.current = socket
+    let lastRequestedKey: string | null = null
+    let requestId = 0
 
-    const requestCurrentWL = (force = false) => {
-      const currentStatsDays = statsDaysRef.current
-      const currentStatsStartDate = statsStartDateRef.current
-      const requestKey =
-        currentStatsDays === undefined && currentStatsStartDate === undefined
-          ? 'configured'
-          : `${String(currentStatsDays)}:${String(currentStatsStartDate)}`
-      if (!force && lastRequestedWindowRef.current === requestKey) {
+    const requestCurrent = (force: boolean) => {
+      const options = current.current
+      if (!force && (!socket.connected || lastRequestedKey === options.key)) {
         return
       }
-
-      lastRequestedWindowRef.current = requestKey
-      requestIdRef.current += 1
-      const requestId = requestIdRef.current
+      lastRequestedKey = options.key
+      requestId += 1
+      const id = requestId
       socket.emit(
         'request-wl',
-        currentStatsDays === undefined && currentStatsStartDate === undefined
+        options.statsDays === undefined && options.statsStartDate === undefined
           ? {}
-          : { statsDays: currentStatsDays, statsStartDate: currentStatsStartDate },
+          : { statsDays: options.statsDays, statsStartDate: options.statsStartDate },
         (response: WinLossResponse) => {
-          if (requestId !== requestIdRef.current) {
-            return
+          if (id === requestId) {
+            setResult({ key: options.key, response })
           }
-          setLoading(false)
-          if (!isWinLossData(response)) {
-            setError(response.error)
-            return
-          }
-          setError(null)
-          setWL(response)
         },
       )
     }
-    requestCurrentWLRef.current = requestCurrentWL
+    request.current = requestCurrent
 
     const handleConnect = () => {
-      setConnected(true)
-      requestCurrentWL(true)
-    }
-    const handleDisconnect = () => {
-      setConnected(false)
+      requestCurrent(true)
     }
     const handleUpdate = (
       records: WLRecord[],
@@ -109,72 +110,40 @@ export const useWinLoss = function useWinLoss({
       statsDaysTotal: number | null = null,
     ) => {
       if (isPreview) {
-        requestCurrentWL(true)
+        requestCurrent(true)
         return
       }
-      requestIdRef.current += 1
-      setWL({ records, statsDays: updatedStatsDays, statsDaysTotal })
-      setLoading(false)
+      requestId += 1
+      setResult({
+        key: current.current.key,
+        response: { records, statsDays: updatedStatsDays, statsDaysTotal },
+      })
     }
 
     socket.on('connect', handleConnect)
-    socket.on('disconnect', handleDisconnect)
-    socket.on('connect_error', handleDisconnect)
     socket.on('update-wl', handleUpdate)
-
     if (socket.connected) {
       handleConnect()
     }
 
     return () => {
+      requestId += 1
+      request.current = null
       socket.off('connect', handleConnect)
-      socket.off('disconnect', handleDisconnect)
-      socket.off('connect_error', handleDisconnect)
       socket.off('update-wl', handleUpdate)
       socket.disconnect()
-      requestIdRef.current += 1
-      socketRef.current = null
-      requestCurrentWLRef.current = null
-      lastRequestedWindowRef.current = null
     }
-  }, [isPreview, twitchId, userId])
+  }, [identifier, isPreview, openSocket])
 
-  useEffect(() => {
-    if (!isPreview || !socketRef.current?.connected) {
-      return
-    }
+  const response = result?.key === key ? result.response : null
+  const refresh = () => {
+    request.current?.(true)
+  }
 
-    const requestKey =
-      statsDays === undefined && statsStartDate === undefined
-        ? 'configured'
-        : `${String(statsDays)}:${String(statsStartDate)}`
-    if (lastRequestedWindowRef.current === requestKey) {
-      return
-    }
-
-    lastRequestedWindowRef.current = requestKey
-    requestIdRef.current += 1
-    const requestId = requestIdRef.current
-    setLoading(true)
-    socketRef.current.emit(
-      'request-wl',
-      statsDays === undefined && statsStartDate === undefined ? {} : { statsDays, statsStartDate },
-      (response: WinLossResponse) => {
-        if (requestId !== requestIdRef.current) {
-          return
-        }
-        setLoading(false)
-        if (!isWinLossData(response)) {
-          setError(response.error)
-          return
-        }
-        setError(null)
-        setWL(response)
-      },
-    )
-  }, [isPreview, statsDays, statsStartDate])
-
-  const refresh = useCallback(() => requestCurrentWLRef.current?.(true), [])
-
-  return { connected, error, loading, refresh, wl }
+  return {
+    error: response && 'error' in response ? response.error : null,
+    loading: Boolean(identifier) && response === null,
+    refresh,
+    wl: response && 'records' in response && Array.isArray(response.records) ? response : null,
+  }
 }

@@ -1,15 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useSyncExternalStore } from 'react'
+
+// The origin is fixed for the lifetime of the document. Only the suffix changes.
+const subscribe = () => () => {
+  // No events to subscribe to.
+}
+const readOrigin = () => window.location.origin
+const serverOrigin = () => ''
 
 export const useBaseUrl = (append?: string) => {
-  const [baseUrl, setBaseUrl] = useState('')
-
-  useEffect(() => {
-    if (typeof window === 'undefined') {
-      return
-    }
-    const base = `${window.location.protocol}//${window.location.host}`
-    setBaseUrl(append ? `${base}/${append}` : base)
-  }, [append])
-
-  return baseUrl
+  const origin = useSyncExternalStore(subscribe, readOrigin, serverOrigin)
+  return origin !== '' && append !== undefined && append !== '' ? `${origin}/${append}` : origin
 }

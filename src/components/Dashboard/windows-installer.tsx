@@ -1,44 +1,24 @@
-import {
-  ExclamationCircleOutlined,
-  LoadingOutlined,
-  QuestionCircleOutlined,
-} from '@ant-design/icons'
+import { LoadingOutlined, QuestionCircleOutlined } from '@ant-design/icons'
 import { Alert, Steps, Typography } from 'antd'
 import { useSession } from 'next-auth/react'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
-import { useEffect, useState } from 'react'
-import type { ReactNode } from 'react'
+import { useEffect, useEffectEvent, useState } from 'react'
 
 import { useFeatureAccess } from '@/hooks/use-subscription'
-import { buildLocalFetchOptions, queryLnaPermission, shouldCheckLna } from '@/lib/lna'
-import type { LnaPermissionState } from '@/lib/lna'
 import { useTrack } from '@/lib/track'
 import { FeatureWrapper } from '@/ui/card'
 
 import CodeBlock from './code-block'
+import { startInstallerPoll } from './installer-poll'
+import { useLocalPermission } from './use-local-permission'
 
 const { Step } = Steps
 
-interface InstallationStepsProps {
-  success: boolean
-  currentStep: number
-  errorWithoutSuccess: string | boolean | null
-}
-
-const InstallationSteps = ({
-  success: _success,
-  currentStep,
-  errorWithoutSuccess,
-}: InstallationStepsProps) => {
+const InstallationSteps = ({ currentStep }: { currentStep: number }) => {
   const steps = [
     {
-      description: errorWithoutSuccess ? (
-        <span>
-          Please try again or reach out from the <Link href='/dashboard/help'>help page</Link> for
-          more help.
-        </span>
-      ) : (
+      description: (
         <div>
           <div>Run the script above to connect to the Dotabod installer!</div>
           {currentStep === 0 && (
@@ -56,7 +36,7 @@ const InstallationSteps = ({
           )}
         </div>
       ),
-      title: errorWithoutSuccess ? 'Connection check failed' : 'Connection check',
+      title: 'Connection check',
     },
     {
       description: 'Processing the provided token...',
@@ -68,12 +48,6 @@ const InstallationSteps = ({
     },
   ]
 
-  let icon: ReactNode = null
-
-  if (errorWithoutSuccess) {
-    icon = <ExclamationCircleOutlined style={{ color: 'var(--color-red-500)' }} />
-  }
-
   return (
     <Steps direction='vertical' current={currentStep}>
       {steps.map((step, index) => (
@@ -81,14 +55,7 @@ const InstallationSteps = ({
           key={step.title}
           title={step.title}
           description={step.description}
-          icon={
-            currentStep === index && icon ? (
-              icon
-            ) : currentStep === index ? (
-              <LoadingOutlined />
-            ) : null
-          }
-          status={currentStep > index ? 'finish' : currentStep === index ? 'process' : 'wait'}
+          icon={currentStep === index ? <LoadingOutlined /> : undefined}
         />
       ))}
     </Steps>
@@ -99,158 +66,51 @@ const WindowsInstaller = () => {
   const { hasAccess } = useFeatureAccess('autoInstaller')
   const track = useTrack()
   const router = useRouter()
-  const session = useSession()
+  const userId = useSession().data?.user?.id ?? ''
   const port = Math.trunc(Number(router.query.port))
   const sanitizedPort = Number.isNaN(port) ? 8089 : Math.min(Math.max(port, 8000), 9000)
-  const [error, setError] = useState<string | null>(null)
-  const [success, setSuccess] = useState(false)
   const [currentStep, setCurrentStep] = useState(0)
-  const [lnaPermissionState, setLnaPermissionState] = useState<LnaPermissionState | null>(null)
-  const [lnaChecked, setLnaChecked] = useState(false)
-  const errorWithoutSuccess = error && !success
+  const success = currentStep >= 2
+  const lnaPermissionState = useLocalPermission('installer')
 
-  // Single instance check effect
+  const closeOldTab = useEffectEvent(() => {
+    void router.replace('/404')
+  })
   useEffect(() => {
-    const channel = new BroadcastChannel('single-instance-check')
-    const handleMessage = (event: MessageEvent) => {
+    const broadcastChannel = new BroadcastChannel('single-instance-check')
+    broadcastChannel.addEventListener('message', (event) => {
       if (event.data === 'instance-opened') {
-        void router.replace('/404')
+        closeOldTab()
       }
-    }
-
-    channel.addEventListener('message', handleMessage)
-    // Post a message as soon as the component mounts,
-    // Indicating that an instance has been opened.
-    channel.postMessage('instance-opened')
-
+    })
+    // BroadcastChannel is scoped to the current origin.
+    const broadcast = broadcastChannel.postMessage.bind(broadcastChannel)
+    broadcast('instance-opened')
     return () => {
-      channel.removeEventListener('message', handleMessage)
-      channel.close()
+      broadcastChannel.close()
     }
-  }, [router])
+  }, [])
 
-  // Check LNA permission state on mount
+  const report = useEffectEvent(track)
   useEffect(() => {
-    const checkLnaPermission = async () => {
-      if (!shouldCheckLna()) {
-        setLnaChecked(true)
-        return
-      }
-
-      try {
-        const state = await queryLnaPermission()
-        setLnaPermissionState(state)
-        setLnaChecked(true)
-
-        // Track permission state for monitoring
-        if (state === 'granted') {
-          track('lna/status_granted')
-        } else if (state === 'denied') {
-          track('lna/status_denied')
-        } else if (state === 'prompt') {
-          track('lna/status_prompt_shown')
-        }
-      } catch {
-        // If permission query fails, treat as unsupported
-        setLnaPermissionState('unsupported')
-        setLnaChecked(true)
-      }
+    let stop: (() => void) | undefined
+    if (hasAccess && userId && lnaPermissionState && lnaPermissionState !== 'denied') {
+      stop = startInstallerPoll({
+        onProgress: (step) => {
+          setCurrentStep(step)
+          if (step === 3) {
+            report('setup/installer_success')
+          }
+        },
+        onReady: () => {
+          report('setup/installer_check_success')
+        },
+        port: sanitizedPort,
+        userId,
+      })
     }
-
-    void checkLnaPermission()
-  }, [track])
-
-  // Status check effect
-  useEffect(() => {
-    let interval: NodeJS.Timeout
-
-    const checkStatus = async () => {
-      if (!hasAccess || success || error || !sanitizedPort) {
-        return
-      }
-
-      // Don't proceed if LNA permission was denied
-      if (lnaPermissionState === 'denied') {
-        return
-      }
-
-      try {
-        const response = await fetch(
-          `http://localhost:${sanitizedPort}/status`,
-          buildLocalFetchOptions(
-            {
-              headers: { 'Content-Type': 'application/json' },
-              method: 'GET',
-            },
-            'loopback',
-          ),
-        )
-
-        if (response.ok) {
-          track('setup/installer_check_success')
-          await fetchToken()
-          setError(null)
-          clearInterval(interval)
-        }
-      } catch {
-        // Silent fail - we'll retry
-      }
-    }
-
-    const fetchToken = async () => {
-      if (!session?.data?.user?.id) {
-        return
-      }
-
-      try {
-        const response = await fetch(
-          `http://localhost:${sanitizedPort}/token?token=${encodeURIComponent(session.data.user.id)}`,
-          buildLocalFetchOptions(
-            { headers: { 'Content-Type': 'application/json' }, method: 'GET' },
-            'loopback',
-          ),
-        )
-
-        if (!response.ok) {
-          throw new Error('Network response was not ok')
-        }
-
-        setCurrentStep(2)
-        setSuccess(true)
-        setTimeout(() => {
-          setCurrentStep(3)
-          track('setup/installer_success')
-        }, 3000)
-      } catch {
-        // Silent fail - we'll retry
-      }
-    }
-
-    // Only start polling if LNA check is complete and permission is not denied
-    if (
-      hasAccess &&
-      !success &&
-      !error &&
-      sanitizedPort &&
-      lnaChecked &&
-      lnaPermissionState !== 'denied'
-    ) {
-      interval = setInterval(checkStatus, 3000)
-    }
-
-    return () => {
-      clearInterval(interval)
-    }
-  }, [
-    success,
-    error,
-    sanitizedPort,
-    session?.data?.user?.id,
-    hasAccess,
-    track,
-    lnaChecked,
-    lnaPermissionState,
-  ])
+    return stop
+  }, [hasAccess, lnaPermissionState, sanitizedPort, userId])
 
   return (
     <FeatureWrapper feature='autoInstaller'>
@@ -282,13 +142,9 @@ const WindowsInstaller = () => {
         <CodeBlock />
       </div>
       <div className='mb-4'>
-        <InstallationSteps
-          success={success}
-          errorWithoutSuccess={errorWithoutSuccess}
-          currentStep={currentStep}
-        />
+        <InstallationSteps currentStep={currentStep} />
       </div>
-      {lnaChecked && lnaPermissionState === 'denied' && (
+      {lnaPermissionState === 'denied' && (
         <Alert
           className='mb-4 max-w-2xl'
           message='Browser blocked the installer connection'
@@ -304,7 +160,7 @@ const WindowsInstaller = () => {
           showIcon
         />
       )}
-      {lnaChecked && lnaPermissionState === 'prompt' && !success && (
+      {lnaPermissionState === 'prompt' && !success && (
         <Alert
           className='mb-4 max-w-2xl'
           message="When your browser asks, click 'Allow'"
@@ -337,14 +193,6 @@ const WindowsInstaller = () => {
             instead, or <Link href='/dashboard/help'>tell us what you saw</Link>.
           </span>
         </p>
-      )}
-      {error && (
-        <Alert
-          className='max-w-2xl'
-          message={`An error occurred: ${error}`}
-          type='error'
-          showIcon
-        />
       )}
     </FeatureWrapper>
   )

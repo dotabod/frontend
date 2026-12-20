@@ -1,6 +1,16 @@
 import type { CommandKeys, SettingKeys } from '@/lib/default-settings'
 import type { ChatterSettingKeys } from '@/utils/subscription'
 
+type WhatsNewCategory =
+  | 'chat'
+  | 'overlay'
+  | 'commands'
+  | 'pages'
+  | 'advanced'
+  | 'bets'
+  | 'mmr'
+  | 'stream'
+
 // One released feature/command/page shown on the "What's New" dashboard surface. `id` is
 // shared by convention with the backend FEATURE_ANNOUNCEMENTS registry (the two repos have no
 // shared package, same as setting keys). Newest entries go to the top via `releaseDate`.
@@ -10,7 +20,7 @@ export interface WhatsNewEntry {
   description: string
   // ISO (yyyy-mm-dd)
   releaseDate: string
-  category: 'chat' | 'overlay' | 'commands' | 'pages' | 'advanced' | 'bets' | 'mmr' | 'stream'
+  category: WhatsNewCategory
   // renders an inline toggle
   settingKey?: SettingKeys | ChatterSettingKeys
   // tri-state: checked = value ?? autoOptInNewFeatures
@@ -36,6 +46,13 @@ export interface WhatsNewEntry {
   details?: string[]
 }
 
+const DASHBOARD_PATH = '/dashboard'
+const BILLING_PATH = '/dashboard/billing'
+const COMMANDS_PATH = '/dashboard/commands'
+const CHAT_PATH = '/dashboard/features/chat'
+const OVERLAY_PATH = '/dashboard/features/overlay'
+const MAY_22_RELEASE = '2026-05-22'
+
 export const whatsNew: WhatsNewEntry[] = [
   {
     blogSlug: 'more-headroom-on-dotabod-servers',
@@ -54,7 +71,7 @@ export const whatsNew: WhatsNewEntry[] = [
     blogSlug: 'custom-win-loss-stat-windows',
     category: 'overlay',
     command: '!wl',
-    deepLink: { path: '/dashboard/features/overlay', section: 'wl' },
+    deepLink: { path: OVERLAY_PATH, section: 'wl' },
     demoCommand: 'commandWL',
     description:
       'Choose a start date and duration to keep one record across streams. You can also correct missed or off-stream results without giving Dotabod access to your offline match history.',
@@ -86,7 +103,7 @@ export const whatsNew: WhatsNewEntry[] = [
   },
   {
     category: 'advanced',
-    deepLink: { path: '/dashboard' },
+    deepLink: { path: DASHBOARD_PATH },
     description:
       'Linked Steam accounts are now read-only, account edits always use the signed-in streamer, and public overlay data no longer includes OBS server passwords.',
     details: [
@@ -113,7 +130,7 @@ export const whatsNew: WhatsNewEntry[] = [
   {
     category: 'commands',
     command: '!np',
-    deepLink: { path: '/dashboard/commands' },
+    deepLink: { path: COMMANDS_PATH },
     demoCommand: 'commandNP',
     description:
       'All Pick games now get real player names instead of "Player 1, Player 2", !np drops fewer rosters entirely, and it no longer names a hero you never picked.',
@@ -129,7 +146,7 @@ export const whatsNew: WhatsNewEntry[] = [
   },
   {
     category: 'chat',
-    deepLink: { path: '/dashboard/features/chat', section: 'new-features' },
+    deepLink: { path: CHAT_PATH, section: 'new-features' },
     demo: { chat: 'team smoking without you HAH' },
     description:
       'When your team pops Smoke of Deceit without you, Dotabod ribs you in chat a few seconds later for getting left behind.',
@@ -147,7 +164,7 @@ export const whatsNew: WhatsNewEntry[] = [
   {
     category: 'chat',
     command: '!set',
-    deepLink: { path: '/dashboard/features/chat', section: 'new-features' },
+    deepLink: { path: CHAT_PATH, section: 'new-features' },
     demo: {
       exampleLabel: "See arteezy's set page",
       exampleUrl: 'https://dotabod.com/arteezy/set',
@@ -184,7 +201,7 @@ export const whatsNew: WhatsNewEntry[] = [
   {
     blogSlug: 'paypal-payments',
     category: 'advanced',
-    deepLink: { path: '/dashboard/billing' },
+    deepLink: { path: BILLING_PATH },
     description:
       'You can now subscribe to (or gift) Dotabod Pro with PayPal, monthly, annual, or lifetime, alongside card and crypto.',
     id: 'paypal',
@@ -220,7 +237,7 @@ export const whatsNew: WhatsNewEntry[] = [
   },
   {
     category: 'chat',
-    deepLink: { path: '/dashboard/commands' },
+    deepLink: { path: COMMANDS_PATH },
     demo: { chat: '3311 · Legend☆2 - Average rank this game · Try !smurfs' },
     description:
       'Dotabod can append a related command hint to its first reply, so your chat discovers more of what it can do.',
@@ -236,7 +253,7 @@ export const whatsNew: WhatsNewEntry[] = [
   {
     category: 'commands',
     command: '!streamers',
-    deepLink: { path: '/dashboard/commands' },
+    deepLink: { path: COMMANDS_PATH },
     demoCommand: 'commandStreamers',
     description:
       'Anonymously tells chat how many other Dotabod streamers are in your current match. No names are shown to avoid cross-chat drama.',
@@ -245,14 +262,14 @@ export const whatsNew: WhatsNewEntry[] = [
       'Pro adds a " · N other streamer(s)" suffix on !np, plus an automatic heads-up in chat about other streamers ~90 seconds after the match starts.',
     ],
     id: 'streamers-command',
-    releaseDate: '2026-05-22',
+    releaseDate: MAY_22_RELEASE,
     settingKey: 'commandStreamers',
     title: '!streamers',
   },
   {
     category: 'commands',
     command: '!unresolved',
-    deepLink: { path: '/dashboard/commands' },
+    deepLink: { path: COMMANDS_PATH },
     demoCommand: 'commandUnresolved',
     description:
       '!unresolved now lists pending matches with KDA, length, and match IDs, and a bare !won or !lost flips your most recent match, no match ID needed.',
@@ -261,14 +278,14 @@ export const whatsNew: WhatsNewEntry[] = [
       "!unresolved lists this session's matches with no recorded result, newest first (up to 10), each with hero, K/D/A, score, length, and the match ID to pass to !won or !lost.",
     ],
     id: 'mod-resolution',
-    releaseDate: '2026-05-22',
+    releaseDate: MAY_22_RELEASE,
     settingKey: 'commandWon',
     title: 'Easier bet resolution',
   },
   {
     category: 'overlay',
     command: '!np',
-    deepLink: { path: '/dashboard/commands' },
+    deepLink: { path: COMMANDS_PATH },
     demoCommand: 'commandNP',
     description:
       "For 8500+ MMR games where the draft isn't visible, Dotabod now reads the in-game hero bar to fill in the player roster more accurately.",
@@ -277,12 +294,12 @@ export const whatsNew: WhatsNewEntry[] = [
       'Its Vision service reads the in-game hero bar (the row of ~60px portraits) and returns up to 10 heroes with a per-slot confidence score, falling back to draft player names until heroes load. Vision-detected heroes take priority when building the !np roster.',
     ],
     id: 'vision-roster',
-    releaseDate: '2026-05-22',
+    releaseDate: MAY_22_RELEASE,
     title: 'Sharper !np for high MMR',
   },
   {
     category: 'overlay',
-    deepLink: { path: '/dashboard/features/overlay' },
+    deepLink: { path: OVERLAY_PATH },
     demo: { chat: "Now playing: Guns N' Roses - Sweet Child O' Mine (Appetite for Destruction)" },
     description:
       'Track, artist, and album names with special characters (apostrophes, ampersands) now display correctly in the Last.fm now-playing overlay.',
@@ -290,7 +307,7 @@ export const whatsNew: WhatsNewEntry[] = [
       "Last.fm's API returns names with HTML entities (like &#39; for an apostrophe). Dotabod now decodes those on the way in and stops re-escaping them on the way out to Twitch, so apostrophes and ampersands show as real characters instead of &#39; / &amp;.",
     ],
     id: 'lastfm-fix',
-    releaseDate: '2026-05-22',
+    releaseDate: MAY_22_RELEASE,
     settingKey: 'lastFmOverlay',
     title: 'Last.fm overlay fixes',
   },
@@ -306,7 +323,7 @@ export const whatsNew: WhatsNewEntry[] = [
   {
     blogSlug: 'crypto-payments-nowpayments',
     category: 'advanced',
-    deepLink: { path: '/dashboard/billing' },
+    deepLink: { path: BILLING_PATH },
     description:
       'Crypto checkout moved to NOWPayments, with more supported coins and a smoother payment flow.',
     id: 'crypto-nowpayments',
@@ -316,7 +333,7 @@ export const whatsNew: WhatsNewEntry[] = [
   {
     category: 'commands',
     command: '!recent',
-    deepLink: { path: '/dashboard/commands' },
+    deepLink: { path: COMMANDS_PATH },
     demoCommand: 'commandRecent',
     description:
       'Lists the last 5 resolved matches from this stream with their match IDs, hero, and result. Shares the toggle with !won.',
@@ -327,7 +344,7 @@ export const whatsNew: WhatsNewEntry[] = [
   },
   {
     category: 'commands',
-    deepLink: { path: '/dashboard/commands' },
+    deepLink: { path: COMMANDS_PATH },
     description:
       'Around a dozen more commands (!geo, !stats, !match, !friends, !count, and more) can now be turned on or off individually from the dashboard.',
     details: [
@@ -339,7 +356,7 @@ export const whatsNew: WhatsNewEntry[] = [
   },
   {
     category: 'stream',
-    deepLink: { path: '/dashboard' },
+    deepLink: { path: DASHBOARD_PATH },
     description:
       'A new connector auto-links your Steam account while you stream, with live status and built-in troubleshooting.',
     details: [
@@ -351,7 +368,7 @@ export const whatsNew: WhatsNewEntry[] = [
   },
   {
     category: 'advanced',
-    deepLink: { path: '/dashboard/billing' },
+    deepLink: { path: BILLING_PATH },
     description:
       'Subscription status is clearer for past-due, cancelled, and paused states, with better messaging and retry prompts.',
     id: 'billing-status',
@@ -360,7 +377,7 @@ export const whatsNew: WhatsNewEntry[] = [
   },
   {
     category: 'stream',
-    deepLink: { path: '/dashboard' },
+    deepLink: { path: DASHBOARD_PATH },
     description:
       'Streamers in regions that block our overlay host now get an in-dashboard warning with remediation steps.',
     id: 'regional-blocking',
@@ -369,7 +386,7 @@ export const whatsNew: WhatsNewEntry[] = [
   },
   {
     category: 'chat',
-    deepLink: { path: '/dashboard/commands' },
+    deepLink: { path: COMMANDS_PATH },
     description:
       "Dotabod now recognizes Twitch's Lead Moderator badge for mod-only commands and chat permissions.",
     details: [
@@ -382,7 +399,7 @@ export const whatsNew: WhatsNewEntry[] = [
   {
     category: 'commands',
     command: '!today',
-    deepLink: { path: '/dashboard/commands' },
+    deepLink: { path: COMMANDS_PATH },
     demoCommand: 'commandToday',
     description: 'Shows wins and losses per hero played today.',
     id: 'today-command',
@@ -393,8 +410,8 @@ export const whatsNew: WhatsNewEntry[] = [
 ]
 
 // Newest-first ordering, reused by the dashboard page, public page, and home teaser.
-export const whatsNewSorted = whatsNew.toSorted(
-  (a, b) => new Date(b.releaseDate).getTime() - new Date(a.releaseDate).getTime(),
+export const whatsNewSorted = whatsNew.toSorted((a, b) =>
+  b.releaseDate.localeCompare(a.releaseDate),
 )
 
 export interface WhatsNewDateGroup {
@@ -405,41 +422,41 @@ export interface WhatsNewDateGroup {
 export const groupWhatsNewByDate = function groupWhatsNewByDate(
   entries: WhatsNewEntry[],
 ): WhatsNewDateGroup[] {
-  return entries.reduce<WhatsNewDateGroup[]>((groups, entry) => {
+  const groups: WhatsNewDateGroup[] = []
+  for (const entry of entries) {
     const current = groups.at(-1)
     if (current?.releaseDate === entry.releaseDate) {
       current.entries.push(entry)
     } else {
       groups.push({ entries: [entry], releaseDate: entry.releaseDate })
     }
-    return groups
-  }, [])
+  }
+  return groups
 }
+
+type ToggleValue = boolean | undefined
 
 // Effective toggle state for a What's New entry: new-feature toggles follow the master
 // (autoOptInNewFeatures) until explicitly set; everything else uses its own stored value.
 export const entryToggleChecked = function entryToggleChecked(
   entry: WhatsNewEntry,
-  value: boolean | null | undefined,
-  master: boolean | undefined,
-): boolean | undefined {
-  return entry.followsNewFeatureMaster ? (value ?? master) : Boolean(value)
+  value: ToggleValue | null,
+  master: ToggleValue,
+): ToggleValue {
+  return entry.followsNewFeatureMaster === true ? (value ?? master) : Boolean(value)
 }
 
 // Human label for a deep-link's destination, used by the card's "Open …" button.
-const DEEP_LINK_LABELS: Record<string, string> = {
-  '/dashboard': 'Open dashboard',
-  '/dashboard/billing': 'Open billing',
-  '/dashboard/commands': 'Open commands',
-  '/dashboard/features/advanced': 'Open advanced settings',
-  '/dashboard/features/chat': 'Open chat settings',
-  '/dashboard/features/overlay': 'Open overlay settings',
-  '/dashboard/help': 'Open help center',
-}
+const DEEP_LINK_LABELS = new Map([
+  [DASHBOARD_PATH, 'Open dashboard'],
+  [BILLING_PATH, 'Open billing'],
+  [COMMANDS_PATH, 'Open commands'],
+  ['/dashboard/features/advanced', 'Open advanced settings'],
+  [CHAT_PATH, 'Open chat settings'],
+  [OVERLAY_PATH, 'Open overlay settings'],
+  ['/dashboard/help', 'Open help center'],
+])
 
-export const deepLinkLabel = function deepLinkLabel(deepLink: { path: string }): string {
-  return (
-    DEEP_LINK_LABELS[deepLink.path] ??
-    `Open ${deepLink.path.split('/').filter(Boolean).pop() ?? 'page'}`
-  )
+export const deepLinkLabel = function deepLinkLabel({ path }: { path: string }): string {
+  return DEEP_LINK_LABELS.get(path) ?? `Open ${path.split('/').findLast(Boolean) ?? 'page'}`
 }

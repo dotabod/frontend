@@ -9,7 +9,8 @@ import Head from 'next/head'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
 import type React from 'react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
+import useSWR from 'swr'
 
 import Banner from '@/components/banner'
 import CookieConsent from '@/components/cookie-consent'
@@ -18,7 +19,7 @@ import { PastDueNotice } from '@/components/Dashboard/past-due-notice'
 import { SubscriptionBadge } from '@/components/Dashboard/subscription-badge'
 import HubSpot from '@/components/hub-spot'
 import { DarkLogo } from '@/components/logo'
-import GiftNotification from '@/components/Subscription/gift-notification'
+import { useGiftNotification } from '@/components/Subscription/gift-notification'
 import { UserAccountNav } from '@/components/user-account-nav'
 import { useFeatureAccess, useSubscription } from '@/hooks/use-subscription'
 import { useBaseUrl } from '@/lib/hooks/use-base-url'
@@ -51,7 +52,7 @@ const runInBackground = async function runInBackground(url: string): Promise<voi
   }
 }
 
-const DashboardGift = () => {
+const DashboardAccount = () => {
   const { data: notificationData, mutate: refreshGiftNotifications } = useNotifications()
   const unreadGifts = notificationData?.notifications.filter(
     (item) => item.type === 'GIFT_SUBSCRIPTION' && item.read !== true,
@@ -59,7 +60,7 @@ const DashboardGift = () => {
   const giftDetails = unreadGifts?.[0]
 
   const dismissGiftNotification = async () => {
-    if (giftDetails?.id) {
+    if (giftDetails?.id !== undefined) {
       try {
         // Call API to mark notification as read
         const response = await fetch('/api/notifications', {
@@ -85,40 +86,174 @@ const DashboardGift = () => {
     }
   }
 
-  if (giftDetails?.type !== 'GIFT_SUBSCRIPTION') {
-    return null
+  useGiftNotification(
+    giftDetails?.type === 'GIFT_SUBSCRIPTION'
+      ? { ...giftDetails, totalNotifications: unreadGifts?.length }
+      : null,
+    () => {
+      void dismissGiftNotification()
+    },
+  )
+  return <UserAccountNav />
+}
+
+const refreshDashboard = (hasAutoModeratorAccess: boolean) => {
+  const lastUpdate = Number(localStorage.getItem('lastSingleRunAPI'))
+  const now = Date.now()
+  if (now - lastUpdate <= 24 * 60 * 60 * 1000) {
+    return
   }
+  localStorage.setItem('lastSingleRunAPI', String(now))
+  void runInBackground('/api/update-followers')
+  if (hasAutoModeratorAccess) {
+    void runInBackground('/api/make-dotabod-mod')
+  }
+}
+
+// Menu configuration is static. Keep the item arrays stable when a route or
+// drawer changes so Ant doesn't rebuild every nested label and icon.
+const buildMenus = (isAdmin: boolean, isImpersonating: boolean) => {
+  const opts = { isAdmin, isImpersonating }
+  const bottom = filterNav(navConfig.bottom, opts)
+  return {
+    adminItems: bottom.flatMap((item) =>
+      item.adminOnly === true ? [navItemToMenuItem(item)] : [],
+    ),
+    primaryItems: filterNav(navConfig.primary, opts).map((item) => navItemToMenuItem(item)),
+    utilityItems: bottom.flatMap((item) =>
+      item.adminOnly === true ? [] : [navItemToMenuItem(item)],
+    ),
+  }
+}
+const adminMenus = buildMenus(true, false)
+const userMenus = buildMenus(false, false)
+const managerMenus = buildMenus(false, true)
+
+const getMenus = (admin: boolean, managing: boolean) => {
+  if (managing) {
+    return managerMenus
+  }
+  return admin ? adminMenus : userMenus
+}
+
+interface NavProps {
+  current: string
+  parentKey: string
+  colorBgLayout: string
+  items: ReturnType<typeof buildMenus>
+  onMenuClick?: MenuProps['onClick']
+}
+
+const DashboardNav = ({ current, parentKey, items, colorBgLayout, onMenuClick }: NavProps) => {
+  const { primaryItems, adminItems, utilityItems } = items
+  const menuStyle = { background: colorBgLayout, borderInlineEnd: 'none' as const }
+
   return (
-    <GiftNotification
-      senderName={giftDetails.senderName}
-      giftMessage={giftDetails.giftMessage}
-      giftType={giftDetails.giftType}
-      giftQuantity={giftDetails.giftQuantity}
-      onDismiss={dismissGiftNotification}
-      hasLifetime={notificationData?.hasLifetime}
-      totalNotifications={unreadGifts?.length}
-    />
+    <nav
+      aria-label='Dashboard'
+      className='dashboard-nav flex h-full min-h-0 flex-col overflow-hidden'
+    >
+      <div className='flex min-h-18 shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-white/8 px-5 py-4'>
+        <Link href='/' aria-label='Dotabod home' prefetch={false}>
+          <DarkLogo className='h-8 w-auto' />
+        </Link>
+        <SubscriptionBadge collapsed={false} />
+      </div>
+      <div className='mx-3 mt-4 shrink-0 rounded-xl border border-white/8 bg-white/3 p-3 text-sm font-medium text-gray-100'>
+        <DisableToggle />
+      </div>
+
+      <div
+        data-testid='dashboard-primary-navigation'
+        className='min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 py-3'
+      >
+        <Menu
+          onClick={onMenuClick}
+          selectedKeys={[current]}
+          style={menuStyle}
+          mode='inline'
+          items={primaryItems}
+        />
+      </div>
+
+      {(utilityItems.length > 0 || adminItems.length > 0) && (
+        <div
+          data-testid='dashboard-utility-navigation'
+          className='max-h-[42%] shrink-0 overflow-y-auto border-t border-white/8 px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]'
+        >
+          {utilityItems.length > 0 && (
+            <Menu
+              onClick={onMenuClick}
+              selectedKeys={[current]}
+              style={menuStyle}
+              mode='inline'
+              items={utilityItems}
+            />
+          )}
+
+          {adminItems.length > 0 && (
+            <Menu
+              onClick={onMenuClick}
+              selectedKeys={[current]}
+              key={current}
+              defaultOpenKeys={parentKey ? [parentKey] : []}
+              style={menuStyle}
+              mode='inline'
+              items={adminItems}
+            />
+          )}
+        </div>
+      )}
+    </nav>
   )
 }
 
-const DashboardShell = ({ children, seo }: { children: React.ReactElement; seo?: SEOProps }) => {
-  const { status, data } = useSession()
-  const router = useRouter()
-  // `broken` (set by the Sider breakpoint) is our single "is mobile" signal.
-  const [broken, setBroken] = useState(false)
+// Route changes and returning to desktop both unmount this drawer so it can
+// never obscure the new page, even when a nested link handles the tap.
+const MobileMenu = (props: NavProps) => {
   const [drawerOpen, setDrawerOpen] = useState(false)
-  const copyOverlayUrl = useBaseUrl(`overlay/${data?.user?.id ?? ''}`)
-  const {
-    token: { colorBgLayout },
-  } = theme.useToken()
-  // Seed selection from the initial route so off-sidebar pages (billing/data/help)
-  // don't briefly false-highlight Setup before the route effect runs.
-  const [current, setCurrent] = useState(() => findBestMatchingMenuItem(router.pathname).key)
-  const [adminOpenKeys, setAdminOpenKeys] = useState<string[]>(() => {
-    const { parentKey } = findBestMatchingMenuItem(router.pathname)
-    return parentKey ? [parentKey] : []
-  })
+  const { colorBgLayout } = props
+  return (
+    <>
+      <Button
+        type='text'
+        aria-label='Open navigation menu'
+        className='flex shrink-0 items-center md:hidden!'
+        icon={<Bars3Icon className='h-6 w-6 text-gray-200' />}
+        onClick={() => {
+          setDrawerOpen(true)
+        }}
+      />
+      <Drawer
+        placement='left'
+        open={drawerOpen}
+        onClose={() => {
+          setDrawerOpen(false)
+        }}
+        width={250}
+        closable={false}
+        rootClassName='md:hidden'
+        styles={{
+          body: {
+            background: colorBgLayout,
+            height: '100%',
+            overflow: 'hidden',
+            padding: 0,
+          },
+        }}
+      >
+        <DashboardNav
+          {...props}
+          onMenuClick={() => {
+            setDrawerOpen(false)
+          }}
+        />
+      </Drawer>
+    </>
+  )
+}
 
+const DashboardHead = ({ seo }: { seo?: SEOProps }) => {
   // Default SEO values
   const defaultTitle = 'Dashboard | Dotabod'
   const defaultDescription =
@@ -135,160 +270,71 @@ const DashboardShell = ({ children, seo }: { children: React.ReactElement; seo?:
   const pageImage = seo?.ogImage ?? defaultOgImage
   const pageUrl = seo?.canonicalUrl ?? defaultUrl
   const pageType = seo?.ogType ?? 'website'
-  const { hasAccess: hasAutoModeratorAccess } = useFeatureAccess('autoModerator')
-  const { subscription } = useSubscription()
+  return (
+    <Head>
+      <title>{pageTitle}</title>
+      <meta name='title' content={pageTitle} />
+      <meta name='description' content={pageDescription} />
+      <meta property='og:type' content={pageType} />
+      <meta property='og:url' content={pageUrl} />
+      <meta property='og:title' content={pageTitle} />
+      <meta property='og:description' content={pageDescription} />
+      <meta property='og:image' content={pageImage} />
 
-  // Handle Admin accordion open/close
-  const onAdminOpenChange: MenuProps['onOpenChange'] = (keys) => {
-    setAdminOpenKeys(keys)
-  }
+      <meta property='twitter:card' content='summary_large_image' />
+      <meta property='twitter:url' content={pageUrl} />
+      <meta property='twitter:title' content={pageTitle} />
+      <meta property='twitter:description' content={pageDescription} />
+      <meta property='twitter:image' content={pageImage} />
+
+      {seo?.canonicalUrl !== undefined && <link rel='canonical' href={seo.canonicalUrl} />}
+
+      {/* Dashboard pages should generally not be indexed by search engines */}
+      {seo?.noindex === true && <meta name='robots' content='noindex, nofollow' />}
+    </Head>
+  )
+}
+
+const DashboardShell = ({ children, seo }: { children: React.ReactElement; seo?: SEOProps }) => {
+  const { status, data } = useSession()
+  const router = useRouter()
+  // `broken` (set by the Sider breakpoint) is our single "is mobile" signal.
+  const [broken, setBroken] = useState(false)
+  const copyOverlayUrl = useBaseUrl(`overlay/${data?.user?.id ?? ''}`)
+  const {
+    token: { colorBgLayout },
+  } = theme.useToken()
+  const { hasAccess: hasAutoModeratorAccess } = useFeatureAccess('autoModerator')
+  const { subscription, isLoading } = useSubscription()
 
   useMaybeSignout()
 
-  useEffect(() => {
-    const lastUpdate = localStorage.getItem('lastSingleRunAPI')
-    const now = new Date()
-
-    if (!lastUpdate || now.getTime() - Number(lastUpdate) > 24 * 60 * 60 * 1000) {
-      localStorage.setItem('lastSingleRunAPI', String(now.getTime()))
-
-      void runInBackground('/api/update-followers')
-      if (hasAutoModeratorAccess) {
-        void runInBackground('/api/make-dotabod-mod')
-      }
-    }
-  }, [hasAutoModeratorAccess])
-
-  // Update selected menu item (and open the Admin accordion) when the route changes.
-  // Also close the mobile drawer here: tapping a drawer link navigates via the nested
-  // <Link>, and relying on Menu.onClick bubbling to close it is unreliable on touch —
-  // closing on the route change itself guarantees the new page isn't left hidden behind it.
-  useEffect(() => {
-    const [path] = router.asPath.split(/[?#]/u)
-    const { key, parentKey } = findBestMatchingMenuItem(path || router.pathname)
-
-    setCurrent(key)
-    setDrawerOpen(false)
-
-    if (parentKey) {
-      setAdminOpenKeys((prev) => (prev.includes(parentKey) ? prev : [...prev, parentKey]))
-    }
-  }, [router.pathname, router.asPath])
-
-  // Close the mobile drawer once we're back on a desktop layout
-  useEffect(() => {
-    if (!broken) {
-      setDrawerOpen(false)
-    }
-  }, [broken])
+  useSWR(
+    status === 'authenticated' && !isLoading
+      ? ['refresh-dashboard', data.user.id, hasAutoModeratorAccess]
+      : null,
+    () => {
+      refreshDashboard(hasAutoModeratorAccess)
+    },
+    { revalidateOnFocus: false, revalidateOnReconnect: false, shouldRetryOnError: false },
+  )
 
   if (status !== 'authenticated') {
     return null
   }
 
-  const isImpersonating = data?.user?.isImpersonating
-  const isAdmin = data?.user?.role === 'admin'
-  const navOpts = { isAdmin, isImpersonating }
-
-  // Region item lists, filtered once for the current viewer.
-  const primaryItems = filterNav(navConfig.primary, navOpts)
-  const bottomItems = filterNav(navConfig.bottom, navOpts)
-  const utilityItems = bottomItems.filter((item) => !item.adminOnly)
-  const adminItems = bottomItems.filter((item) => item.adminOnly)
-
-  // The flat primary rail + bottom-pinned utilities. Rendered (with full labels) in
-  // both the desktop Sider and the mobile Drawer so the two never drift apart.
-  const renderNav = ({ onNavigate }: { onNavigate?: () => void }) => {
-    const onMenuClick: MenuProps['onClick'] = (e) => {
-      setCurrent(e.key)
-      onNavigate?.()
-    }
-
-    const menuStyle = { background: colorBgLayout, borderInlineEnd: 'none' as const }
-
-    return (
-      <nav
-        aria-label='Dashboard'
-        className='dashboard-nav flex h-full min-h-0 flex-col overflow-hidden'
-      >
-        <div className='flex min-h-18 shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-white/8 px-5 py-4'>
-          <Link href='/' aria-label='Dotabod home' prefetch={false}>
-            <DarkLogo className='h-8 w-auto' />
-          </Link>
-          <SubscriptionBadge collapsed={false} />
-        </div>
-        <div className='mx-3 mt-4 shrink-0 rounded-xl border border-white/8 bg-white/3 p-3 text-sm font-medium text-gray-100'>
-          <DisableToggle />
-        </div>
-
-        <div
-          data-testid='dashboard-primary-navigation'
-          className='min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 py-3'
-        >
-          <Menu
-            onClick={onMenuClick}
-            selectedKeys={[current]}
-            style={menuStyle}
-            mode='inline'
-            items={primaryItems.map((item) => navItemToMenuItem(item))}
-          />
-        </div>
-
-        {(utilityItems.length > 0 || adminItems.length > 0) && (
-          <div
-            data-testid='dashboard-utility-navigation'
-            className='max-h-[42%] shrink-0 overflow-y-auto border-t border-white/8 px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]'
-          >
-            {utilityItems.length > 0 && (
-              <Menu
-                onClick={onMenuClick}
-                selectedKeys={[current]}
-                style={menuStyle}
-                mode='inline'
-                items={utilityItems.map((item) => navItemToMenuItem(item))}
-              />
-            )}
-
-            {adminItems.length > 0 && (
-              <Menu
-                onClick={onMenuClick}
-                selectedKeys={[current]}
-                openKeys={adminOpenKeys}
-                onOpenChange={onAdminOpenChange}
-                style={menuStyle}
-                mode='inline'
-                items={adminItems.map((item) => navItemToMenuItem(item))}
-              />
-            )}
-          </div>
-        )}
-      </nav>
-    )
+  const [path] = router.asPath.split(/[?#]/u)
+  const { key: current, parentKey } = findBestMatchingMenuItem(path || router.pathname)
+  const navProps = {
+    colorBgLayout,
+    current,
+    items: getMenus(data.user.role === 'admin', data.user.isImpersonating),
+    parentKey,
   }
 
   return (
     <>
-      <Head>
-        <title>{pageTitle}</title>
-        <meta name='title' content={pageTitle} />
-        <meta name='description' content={pageDescription} />
-        <meta property='og:type' content={pageType} />
-        <meta property='og:url' content={pageUrl} />
-        <meta property='og:title' content={pageTitle} />
-        <meta property='og:description' content={pageDescription} />
-        <meta property='og:image' content={pageImage} />
-
-        <meta property='twitter:card' content='summary_large_image' />
-        <meta property='twitter:url' content={pageUrl} />
-        <meta property='twitter:title' content={pageTitle} />
-        <meta property='twitter:description' content={pageDescription} />
-        <meta property='twitter:image' content={pageImage} />
-
-        {seo?.canonicalUrl && <link rel='canonical' href={seo.canonicalUrl} />}
-
-        {/* Dashboard pages should generally not be indexed by search engines */}
-        {seo?.noindex && <meta name='robots' content='noindex, nofollow' />}
-      </Head>
+      <DashboardHead seo={seo} />
       <HubSpot />
       <div data-testid='dashboard-viewport' className='h-dvh overflow-hidden bg-gray-950'>
         <Layout className='h-full min-h-0 bg-gray-950'>
@@ -307,33 +353,8 @@ const DashboardShell = ({ children, seo }: { children: React.ReactElement; seo?:
           >
             {/* On mobile the Sider collapses to 0 width; skip its content so it can't
                 leak past the zero-width container — the Drawer handles mobile nav. */}
-            {!broken && renderNav({})}
+            {!broken && <DashboardNav {...navProps} />}
           </Sider>
-
-          <Drawer
-            placement='left'
-            open={drawerOpen}
-            onClose={() => {
-              setDrawerOpen(false)
-            }}
-            width={250}
-            closable={false}
-            rootClassName='md:hidden'
-            styles={{
-              body: {
-                background: colorBgLayout,
-                height: '100%',
-                overflow: 'hidden',
-                padding: 0,
-              },
-            }}
-          >
-            {renderNav({
-              onNavigate: () => {
-                setDrawerOpen(false)
-              },
-            })}
-          </Drawer>
 
           <Layout className='min-h-0 min-w-0 overflow-hidden bg-gray-950!'>
             <div className='shrink-0'>
@@ -342,15 +363,7 @@ const DashboardShell = ({ children, seo }: { children: React.ReactElement; seo?:
 
             <Header className='dashboard-toolbar flex h-auto! min-h-16 shrink-0 items-center justify-between gap-1 border-b border-white/8 bg-gray-900! px-2! py-2! leading-normal! sm:gap-3 sm:px-4! md:min-h-18 md:gap-4 md:px-6! lg:px-8!'>
               <div className='flex min-w-0 flex-1 items-center gap-2 md:gap-3'>
-                <Button
-                  type='text'
-                  aria-label='Open navigation menu'
-                  className='flex shrink-0 items-center md:hidden!'
-                  icon={<Bars3Icon className='h-6 w-6 text-gray-200' />}
-                  onClick={() => {
-                    setDrawerOpen(true)
-                  }}
-                />
+                {broken && <MobileMenu key={router.asPath} {...navProps} />}
                 <div className='w-full max-w-md min-w-0'>
                   <SettingsSearch />
                 </div>
@@ -375,10 +388,9 @@ const DashboardShell = ({ children, seo }: { children: React.ReactElement; seo?:
                   </CopyButton>
                 </div>
                 <HelpMenu />
-                <UserAccountNav />
+                <DashboardAccount />
               </div>
             </Header>
-            <DashboardGift />
 
             <div
               data-testid='dashboard-content-scroll'

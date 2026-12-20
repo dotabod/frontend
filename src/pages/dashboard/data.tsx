@@ -1,9 +1,10 @@
 import { ExclamationCircleOutlined } from '@ant-design/icons'
-import { Button, Modal, message, Space, Typography } from 'antd'
+import { App, Button, Space, Typography } from 'antd'
 import { signOut, useSession } from 'next-auth/react'
 import Head from 'next/head'
 import type { ReactElement } from 'react'
 import { useState } from 'react'
+import { z } from 'zod'
 
 import DashboardShell from '@/components/Dashboard/dashboard-shell'
 import Header from '@/components/Dashboard/header'
@@ -12,13 +13,42 @@ import { useTrack } from '@/lib/track'
 import { Card } from '@/ui/card'
 
 const { Text, Paragraph } = Typography
-const { confirm } = Modal
+const requestData = async (action: 'export' | 'delete') => {
+  const response = await fetch('/api/manage-data', {
+    body: JSON.stringify({ action }),
+    headers: { 'Content-Type': 'application/json' },
+    method: 'POST',
+  })
+  if (!response.ok) {
+    throw new Error(`Could not ${action} account data`)
+  }
+  return response
+}
+
+const exportPayload = z.object({ data: z.unknown() })
+
+const downloadData = async () => {
+  const response = await requestData('export')
+  const result: unknown = await response.json()
+  const { data } = exportPayload.parse(result)
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
+  const url = window.URL.createObjectURL(blob)
+  try {
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'dotabod-data.json'
+    link.click()
+  } finally {
+    window.URL.revokeObjectURL(url)
+  }
+}
 
 const DataPage = () => {
   const { data: session } = useSession()
   const [loading, setLoading] = useState<'export' | 'delete' | null>(null)
   const track = useTrack()
-  if (session?.user?.isImpersonating) {
+  const { message, modal } = App.useApp()
+  if (!session || session.user.isImpersonating) {
     return null
   }
 
@@ -26,41 +56,19 @@ const DataPage = () => {
     try {
       track('export_data')
       setLoading('export')
-      const response = await fetch('/api/manage-data', {
-        body: JSON.stringify({ action: 'export' }),
-        headers: { 'Content-Type': 'application/json' },
-        method: 'POST',
-      })
-
-      if (!response.ok) {
-        throw new Error("We couldn't export your data.")
-      }
-
-      const data = await response.json()
-
-      // Create and download file
-      const blob = new Blob([JSON.stringify(data.data, null, 2)], { type: 'application/json' })
-      const url = window.URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = 'dotabod-data.json'
-      document.body.append(a)
-      a.click()
-      window.URL.revokeObjectURL(url)
-      document.body.removeChild(a)
+      await downloadData()
 
       message.success('Your data export has been downloaded.')
     } catch (error) {
       message.error("We couldn't export your data. Try again in a moment.")
       console.error(error)
-    } finally {
-      setLoading(null)
     }
+    setLoading(null)
   }
 
   const handleDeleteAccount = () => {
     track('delete_account')
-    confirm({
+    modal.confirm({
       cancelText: 'Keep my account',
       content: (
         <div>
@@ -81,35 +89,18 @@ const DataPage = () => {
       async onOk() {
         try {
           setLoading('delete')
-          const response = await fetch('/api/manage-data', {
-            body: JSON.stringify({ action: 'delete' }),
-            headers: { 'Content-Type': 'application/json' },
-            method: 'POST',
-          })
-
-          if (!response.ok) {
-            throw new Error("We couldn't delete your account.")
-          }
+          await requestData('delete')
 
           message.success('Your account has been deleted. Signing you out…', 0)
           void signOut({ callbackUrl: '/', redirect: true })
         } catch (error) {
           message.error("We couldn't delete your account. Try again or contact support.")
           console.error(error)
-        } finally {
-          setLoading(null)
         }
+        setLoading(null)
       },
       title: 'Delete your Dotabod account?',
     })
-  }
-
-  if (!session) {
-    return null
-  }
-
-  if (session.user.isImpersonating) {
-    return null
   }
 
   return (
@@ -135,7 +126,9 @@ const DataPage = () => {
               key='export'
               type='primary'
               size='large'
-              onClick={handleExportData}
+              onClick={() => {
+                void handleExportData()
+              }}
               loading={loading === 'export'}
               className='max-sm:w-full'
             >

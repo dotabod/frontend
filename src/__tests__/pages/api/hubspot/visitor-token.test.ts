@@ -1,74 +1,58 @@
-import { createMocks } from 'node-mocks-http'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { getServerSession } from '@/lib/api/get-server-session'
-import { subscriptionToValue, syncHubSpotContact } from '@/lib/hubspot'
-import handler from '@/pages/api/hubspot/visitor-token'
-import { getSubscription } from '@/utils/subscription'
+import { createApiMocks } from '../api-fixtures'
+import { activeSubscription, apiSession, getServerSession, subscriptions } from '../session-fixture'
 
-vi.mock('@/lib/api/get-server-session', () => ({ getServerSession: vi.fn() }))
-vi.mock('@/lib/auth', () => ({ authOptions: {} }))
-vi.mock('@/lib/hubspot', () => ({
-  subscriptionToValue: vi.fn(() => 'pro'),
-  syncHubSpotContact: vi.fn().mockResolvedValue(undefined),
-}))
-vi.mock('@/utils/subscription', () => ({ getSubscription: vi.fn() }))
-vi.mock('@sentry/nextjs', () => ({ captureException: vi.fn() }))
+const hubspot = await import('@/lib/hubspot')
+const { default: handler } = await import('@/pages/api/hubspot/visitor-token')
 
-const anyVal = (v: unknown) => v as any
-
-const fetchMock = vi.fn<typeof fetch>()
-
-const tokenOk = () =>
-  anyVal({ json: async () => ({ token: 'vtok' }), ok: true, status: 200, statusText: 'OK' })
-
-const session = (over: Record<string, unknown> = {}) =>
-  anyVal({
-    user: {
-      email: 'gamer@example.com',
-      id: 'user-1',
-      isImpersonating: false,
-      name: 'Cool Gamer',
-      ...over,
-    },
-  })
+const session = (overrides?: { isImpersonating: boolean }) =>
+  apiSession({ email: 'gamer@example.com', id: 'user-1', name: 'Cool Gamer', ...overrides })
 
 describe('GET /api/hubspot/visitor-token', () => {
+  const fetchMock = vi.fn<typeof fetch>()
+  const getSubscription = vi.spyOn(subscriptions, 'getSubscription')
+  const syncHubSpotContact = vi.spyOn(hubspot, 'syncHubSpotContact')
+  const subscriptionToValue = vi.spyOn(hubspot, 'subscriptionToValue')
+
   beforeEach(() => {
     vi.stubEnv('HUBSPOT_PRIVATE_APP_TOKEN', 'test-token')
     vi.stubGlobal('fetch', fetchMock)
-    vi.mocked(getSubscription).mockResolvedValue(anyVal({ status: 'ACTIVE', tier: 'PRO' }))
-    fetchMock.mockResolvedValue(tokenOk())
-    vi.mocked(syncHubSpotContact).mockResolvedValue(true)
-    vi.mocked(subscriptionToValue).mockReturnValue('pro')
+    getSubscription.mockResolvedValue(activeSubscription())
+    fetchMock.mockResolvedValue(Response.json({ token: 'vtok' }))
+    syncHubSpotContact.mockResolvedValue(true)
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
   })
 
   it('returns 405 for non-GET methods', async () => {
-    const { req, res } = createMocks({ method: 'POST' })
-    await handler(anyVal(req), anyVal(res))
+    const { req, res } = createApiMocks({ method: 'POST' })
+    await handler(req, res)
     expect(res.statusCode).toBe(405)
   })
 
   it('returns 204 for anonymous requests (no session email)', async () => {
-    vi.mocked(getServerSession).mockResolvedValue(null)
-    const { req, res } = createMocks({ method: 'GET' })
-    await handler(anyVal(req), anyVal(res))
+    getServerSession.mockResolvedValue(null)
+    const { req, res } = createApiMocks({ method: 'GET' })
+    await handler(req, res)
     expect(res.statusCode).toBe(204)
     expect(syncHubSpotContact).not.toHaveBeenCalled()
   })
 
   it('returns 500 when the private app token is not configured', async () => {
     vi.stubEnv('HUBSPOT_PRIVATE_APP_TOKEN', '')
-    vi.mocked(getServerSession).mockResolvedValue(session())
-    const { req, res } = createMocks({ method: 'GET' })
-    await handler(anyVal(req), anyVal(res))
+    getServerSession.mockResolvedValue(session())
+    const { req, res } = createApiMocks({ method: 'GET' })
+    await handler(req, res)
     expect(res.statusCode).toBe(500)
   })
 
   it('returns the visitor token and enriches the contact (fire-and-forget)', async () => {
-    vi.mocked(getServerSession).mockResolvedValue(session())
-    const { req, res } = createMocks({ method: 'GET' })
-    await handler(anyVal(req), anyVal(res))
+    getServerSession.mockResolvedValue(session())
+    const { req, res } = createApiMocks({ method: 'GET' })
+    await handler(req, res)
 
     expect(res.statusCode).toBe(200)
     expect(res._getJSONData()).toStrictEqual({ email: 'gamer@example.com', token: 'vtok' })
@@ -84,43 +68,42 @@ describe('GET /api/hubspot/visitor-token', () => {
   })
 
   it('returns 500 and does not enrich when the token request fails', async () => {
-    vi.mocked(getServerSession).mockResolvedValue(session())
-    fetchMock.mockResolvedValue(
-      anyVal({ json: async () => ({}), ok: false, status: 403, statusText: 'Forbidden' }),
-    )
-    const { req, res } = createMocks({ method: 'GET' })
-    await handler(anyVal(req), anyVal(res))
+    getServerSession.mockResolvedValue(session())
+    fetchMock.mockResolvedValue(new Response(null, { status: 403, statusText: 'Forbidden' }))
+    const { req, res } = createApiMocks({ method: 'GET' })
+    await handler(req, res)
 
     expect(res.statusCode).toBe(500)
-    await new Promise((r) => setTimeout(r, 20))
+    expect(getSubscription).not.toHaveBeenCalled()
     expect(syncHubSpotContact).not.toHaveBeenCalled()
   })
 
   it('skips enrichment while impersonating but still returns the token', async () => {
-    vi.mocked(getServerSession).mockResolvedValue(session({ isImpersonating: true }))
-    const { req, res } = createMocks({ method: 'GET' })
-    await handler(anyVal(req), anyVal(res))
+    getServerSession.mockResolvedValue(session({ isImpersonating: true }))
+    const { req, res } = createApiMocks({ method: 'GET' })
+    await handler(req, res)
 
     expect(res.statusCode).toBe(200)
-    await new Promise((r) => setTimeout(r, 20))
+    expect(getSubscription).not.toHaveBeenCalled()
     expect(syncHubSpotContact).not.toHaveBeenCalled()
   })
 
   it('does not overwrite the subscription with "free" on a DB error', async () => {
-    vi.mocked(getServerSession).mockResolvedValue(session())
-    vi.mocked(getSubscription).mockRejectedValue(new Error('db down'))
-    const { req, res } = createMocks({ method: 'GET' })
-    await handler(anyVal(req), anyVal(res))
+    getServerSession.mockResolvedValue(session())
+    getSubscription.mockRejectedValue(new Error('db down'))
+    const { req, res } = createApiMocks({ method: 'GET' })
+    await handler(req, res)
 
     expect(res.statusCode).toBe(200)
     await vi.waitFor(() => {
       expect(syncHubSpotContact).toHaveBeenCalledOnce()
     })
-    expect(syncHubSpotContact).toHaveBeenCalledWith('test-token', {
-      email: 'gamer@example.com',
-      subscription: undefined,
-      username: 'Cool Gamer',
-    })
+    const [[token, contact]] = syncHubSpotContact.mock.calls
+    expect([token, contact]).toMatchObject([
+      'test-token',
+      { email: 'gamer@example.com', username: 'Cool Gamer' },
+    ])
+    expect(contact.subscription).toBeUndefined()
     expect(subscriptionToValue).not.toHaveBeenCalled()
   })
 })

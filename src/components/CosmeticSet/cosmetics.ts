@@ -1,16 +1,18 @@
 // Shared cosmetic-set primitives: types, the Steam rarity palette, and the pure
 // helpers used by the loadout detail page, the collection grid, and the hero cards.
 
+import type { Prisma } from '@prisma/client'
+
 export const STEAM_CDN = 'https://cdn.cloudflare.steamstatic.com'
 
 export interface CosmeticItem {
   defindex: number
   name: string
   slot: string
-  rarity?: string
-  marketHashName?: string
+  rarity?: string | null
+  marketHashName?: string | null
   marketable: boolean
-  icon?: string
+  icon?: string | null
 }
 
 // In-game loadout order; used only as a tiebreak once items are ranked by rarity.
@@ -36,7 +38,17 @@ const SLOT_ORDER = [
 // exact hues players already see in their inventory, so they read as meaningful data,
 // not decoration. Kept as hex on purpose: fidelity to the external system matters more
 // than re-deriving them in OKLCH.
-export const RARITY_META: Record<string, { rank: number; color: string; label: string }> = {
+interface Rarity {
+  rank: number
+  color: string
+  label: string
+}
+
+interface RarityPalette {
+  [rarity: string]: Rarity | undefined
+}
+
+export const RARITY_META: RarityPalette = {
   ancient: { color: '#eb4b4b', label: 'Ancient', rank: 7 },
   arcana: { color: '#ade55c', label: 'Arcana', rank: 6 },
   common: { color: '#b0c3d9', label: 'Common', rank: 0 },
@@ -66,11 +78,21 @@ export const hexA = (hex: string, alpha: number) =>
     .toString(16)
     .padStart(2, '0')
 
-export const rarityOf = (item: CosmeticItem) => (item.rarity ? RARITY_META[item.rarity] : undefined)
+export const rarityMeta = (rarity: string | null | undefined) =>
+  rarity !== null && rarity !== undefined && Object.hasOwn(RARITY_META, rarity)
+    ? RARITY_META[rarity]
+    : undefined
+
+export const rarityOf = (item: CosmeticItem) => rarityMeta(item.rarity)
 export const rarityRank = (item: CosmeticItem) => rarityOf(item)?.rank ?? -1
 
 export const marketUrl = function marketUrl(item: CosmeticItem): string | null {
-  if (!item.marketable || !item.marketHashName) {
+  if (
+    !item.marketable ||
+    item.marketHashName === null ||
+    item.marketHashName === undefined ||
+    item.marketHashName === ''
+  ) {
     return null
   }
   return `https://steamcommunity.com/market/listings/570/${encodeURIComponent(item.marketHashName)}`
@@ -92,31 +114,45 @@ export const sortByRarity = function sortByRarity(items: CosmeticItem[]): Cosmet
   })
 }
 
-// Highest-rank rarity present in a loadout. Drives a hero card's accent and which
-// treatment tier (flat / foil / chase) it gets.
-export const bestRarity = function bestRarity(items: CosmeticItem[]): string | undefined {
+const hasRarity = (item: Prisma.JsonValue | CosmeticItem): item is { rarity: string } =>
+  item !== null &&
+  typeof item === 'object' &&
+  !Array.isArray(item) &&
+  typeof item.rarity === 'string'
+
+// Track the strongest rarity and the optional collection trophy tally in one pass.
+export const bestRarity = (
+  items: (Prisma.JsonValue | CosmeticItem)[],
+  counts?: Map<string, number>,
+) => {
+  let rank = -1
   let best: string | undefined
-  let bestRank = -1
-  for (const i of items) {
-    const rank = rarityRank(i)
-    if (rank > bestRank) {
-      bestRank = rank
-      best = i.rarity
+  for (const item of items) {
+    if (!hasRarity(item)) {
+      continue
+    }
+    const { rarity } = item
+    const itemRank = rarityMeta(rarity)?.rank ?? -1
+    if (itemRank > rank) {
+      best = rarity
+      rank = itemRank
+    }
+    if (counts && itemRank >= 4) {
+      counts.set(rarity, (counts.get(rarity) ?? 0) + 1)
     }
   }
   return best
 }
 
-// rarity -> count across a loadout, rarest first. Reused for the collection header
-// tally and the per-card chip summary.
-const rarityTally = function rarityTally(items: CosmeticItem[]): [string, number][] {
-  const counts = new Map<string, number>()
-  for (const i of items) {
-    if (i.rarity) {
-      counts.set(i.rarity, (counts.get(i.rarity) ?? 0) + 1)
+// A collection highlights legendary and better items. A hero also shows mythical.
+export const rarityTally = (counts: Map<string, number>, minimumRank: number, limit: number) => {
+  const tally: { count: number; rarity: string }[] = []
+  for (const [rarity, count] of counts) {
+    if ((rarityMeta(rarity)?.rank ?? -1) >= minimumRank) {
+      tally.push({ count, rarity })
     }
   }
-  return [...counts.entries()].toSorted(
-    (a, b) => (RARITY_META[b[0]]?.rank ?? -1) - (RARITY_META[a[0]]?.rank ?? -1),
-  )
+  return tally
+    .toSorted((a, b) => (rarityMeta(b.rarity)?.rank ?? -1) - (rarityMeta(a.rarity)?.rank ?? -1))
+    .slice(0, limit)
 }

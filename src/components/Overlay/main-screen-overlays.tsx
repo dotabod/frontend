@@ -3,21 +3,27 @@ import { AnimatedRankBadge } from '@/components/Overlay/rank/animated-rank-badge
 import { AnimatedWL } from '@/components/Overlay/wl/animated-wl'
 import { Settings } from '@/lib/default-settings'
 import type { blockType } from '@/lib/dev-consts'
+import { useSettingEnabled } from '@/lib/hooks/use-setting-enabled'
 import type { RankImageDetails, wlType } from '@/lib/hooks/use-socket'
 import { useTransformRes } from '@/lib/hooks/use-transform-res'
-import { useUpdateSetting } from '@/lib/hooks/use-update-setting'
 
 import { RestrictFeature } from '../restrict-feature'
 
 interface MainScreenOverlaysProps {
   block: blockType
+  locale?: string | null
   wl: wlType
   rankImageDetails: RankImageDetails
 }
 
-export const MainScreenOverlays = ({ block, wl, rankImageDetails }: MainScreenOverlaysProps) => {
+export const MainScreenOverlays = ({
+  block,
+  locale,
+  wl,
+  rankImageDetails,
+}: MainScreenOverlaysProps) => {
   const res = useTransformRes()
-  const { data: showQueueBlocker } = useUpdateSetting(Settings.queueBlocker)
+  const showQueueBlocker = useSettingEnabled(Settings.queueBlocker)
 
   if (block.type !== null) {
     return null
@@ -27,7 +33,7 @@ export const MainScreenOverlays = ({ block, wl, rankImageDetails }: MainScreenOv
     <>
       {showQueueBlocker && (
         <RestrictFeature feature='queueBlocker'>
-          <FindMatch />
+          <FindMatch locale={locale} />
         </RestrictFeature>
       )}
       <div

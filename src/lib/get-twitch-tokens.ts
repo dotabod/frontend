@@ -1,4 +1,5 @@
 import { captureException } from '@sentry/nextjs'
+import { z } from 'zod'
 
 import prisma from '@/lib/db'
 
@@ -7,9 +8,19 @@ const TWITCH_TOKEN_URL = 'https://id.twitch.tv/oauth2/token'
 const CLIENT_ID = process.env.TWITCH_CLIENT_ID
 const CLIENT_SECRET = process.env.TWITCH_CLIENT_SECRET
 
-if (!CLIENT_ID || !CLIENT_SECRET) {
+if (
+  CLIENT_ID === undefined ||
+  CLIENT_ID === '' ||
+  CLIENT_SECRET === undefined ||
+  CLIENT_SECRET === ''
+) {
   throw new Error('TWITCH_CLIENT_ID or TWITCH_CLIENT_SECRET is not set')
 }
+
+const refreshedTokens = z.object({
+  access_token: z.string().min(1),
+  refresh_token: z.string().min(1),
+})
 
 const validateToken = async function validateToken(accessToken: string) {
   const response = await fetch(TWITCH_VALIDATE_URL, {
@@ -21,13 +32,13 @@ const validateToken = async function validateToken(accessToken: string) {
   return response
 }
 
-const refreshToken = async function refreshToken(refreshToken: string) {
+const refreshToken = async function refreshToken(token: string) {
   const response = await fetch(TWITCH_TOKEN_URL, {
     body: new URLSearchParams({
-      client_id: CLIENT_ID ?? '',
-      client_secret: CLIENT_SECRET ?? '',
+      client_id: CLIENT_ID,
+      client_secret: CLIENT_SECRET,
       grant_type: 'refresh_token',
-      refresh_token: refreshToken,
+      refresh_token: token,
     }),
     headers: {
       'Content-Type': 'application/x-www-form-urlencoded',
@@ -40,9 +51,6 @@ const refreshToken = async function refreshToken(refreshToken: string) {
 export const getTwitchTokens = async function getTwitchTokens(userId: string) {
   try {
     const user = await prisma.user.findFirst({
-      orderBy: {
-        createdAt: 'desc',
-      },
       select: {
         Account: {
           select: {
@@ -51,8 +59,6 @@ export const getTwitchTokens = async function getTwitchTokens(userId: string) {
             refresh_token: true,
           },
         },
-        id: true,
-        name: true,
       },
       where: {
         Account: {
@@ -65,7 +71,7 @@ export const getTwitchTokens = async function getTwitchTokens(userId: string) {
       },
     })
 
-    if (!user?.Account?.providerAccountId) {
+    if (!user?.Account || user.Account.providerAccountId === '') {
       return {
         error: true,
         message: 'No provider account ID found',
@@ -82,7 +88,7 @@ export const getTwitchTokens = async function getTwitchTokens(userId: string) {
     if (validateResponse.status === 401) {
       const refreshResponse = await refreshToken(user.Account.refresh_token)
       if (refreshResponse.status === 200) {
-        const newTokens = await refreshResponse.json()
+        const newTokens = refreshedTokens.parse(await refreshResponse.json())
         await prisma.user.update({
           data: {
             Account: {
@@ -100,13 +106,15 @@ export const getTwitchTokens = async function getTwitchTokens(userId: string) {
           providerAccountId: user.Account.providerAccountId,
         }
       }
+      const error: unknown = await refreshResponse.json()
       return {
-        error: await refreshResponse.json(),
+        error,
         message: 'Failed to refresh token',
       }
     }
+    const error: unknown = await validateResponse.json()
     return {
-      error: await validateResponse.json(),
+      error,
       message: 'Failed to validate token',
     }
   } catch (error) {

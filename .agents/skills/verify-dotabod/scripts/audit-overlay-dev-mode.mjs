@@ -176,17 +176,16 @@ async function chooseSelect(index, label) {
       return bounds.width > 0 && bounds.height > 0
     })
     ?.closest('.ant-select-item-option')`
+  // The popup can remount while positioning. Find and click the visible option in one turn.
   await waitFor(
-    `Boolean(${optionExpression})`,
+    `(() => {
+      const option = ${optionExpression}
+      if (!option) return false
+      option.click()
+      return true
+    })()`,
     `${label} select option`,
   )
-  const clicked = await evaluate(`(() => {
-    const option = ${optionExpression}
-    if (!option) return false
-    option.click()
-    return true
-  })()`)
-  if (!clicked) throw new Error(`${label} select option not found`)
   await waitFor(
     `[...document.querySelectorAll('.ant-select-selection-item')][${index}]?.textContent.trim() === ${JSON.stringify(label)}`,
     `${label} selection`,

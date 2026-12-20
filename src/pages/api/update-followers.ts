@@ -1,5 +1,6 @@
 import { captureException } from '@sentry/nextjs'
 import type { NextApiRequest, NextApiResponse } from 'next'
+import { z } from 'zod'
 
 import { withAuthentication } from '@/lib/api-middlewares/with-authentication'
 import { withMethods } from '@/lib/api-middlewares/with-methods'
@@ -28,7 +29,7 @@ const fetchFollowerCount = async function fetchFollowerCount(
         `Failed to fetch followers for providerAccountId ${providerAccountId}: ${response.statusText}`,
       )
     }
-    const data = await response.json()
+    const data = z.object({ total: z.number() }).parse(await response.json())
     return data.total
   } catch (error) {
     captureException(error)
@@ -39,12 +40,8 @@ const fetchFollowerCount = async function fetchFollowerCount(
 
 // Main function to update followers count
 const updateFollows = async function updateFollows(userId: string) {
-  const { providerAccountId, accessToken, error } = await getTwitchTokens(userId)
-  if (error) {
-    return
-  }
-
-  if (!providerAccountId || !accessToken) {
+  const { providerAccountId = '', accessToken = '', error } = await getTwitchTokens(userId)
+  if (Boolean(error) || !providerAccountId || !accessToken) {
     return
   }
 
@@ -64,25 +61,27 @@ const updateFollows = async function updateFollows(userId: string) {
 
 const handler = async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== 'GET') {
-    return res.status(500).end()
+    res.status(500).end()
+    return
   }
 
   const session = await getServerSession(req, res, authOptions)
-  if (session?.user?.isImpersonating) {
+  if (session?.user?.isImpersonating === true) {
     res.status(403).json({ message: 'Forbidden' })
     return
   }
-  if (!session?.user?.id) {
-    return res.status(403).end()
+  if (!session?.user || !session.user.id) {
+    res.status(403).end()
+    return
   }
 
   try {
     await updateFollows(session.user.id)
-    return res.status(200).end('Followers updated successfully')
+    res.status(200).end('Followers updated successfully')
   } catch (error) {
     captureException(error)
     console.error('Failed to update followers:', error)
-    return res.status(500).end('Failed to update followers')
+    res.status(500).end('Failed to update followers')
   }
 }
 

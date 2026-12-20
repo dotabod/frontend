@@ -1,5 +1,5 @@
 import { clsx } from 'clsx'
-import { motion } from 'framer-motion'
+import { m } from 'framer-motion'
 
 import { HeroBlocker } from '@/components/Overlay/blocker/hero-blocker'
 import { PickScreenV2 } from '@/components/Overlay/blocker/pick-blocker-v-2'
@@ -33,26 +33,13 @@ export const PickScreenOverlays = ({
     return null
   }
 
-  const styles: {
-    width: number
-    height: number
-    bottom: number
-    right: number | undefined
-    left: number | undefined
-    zIndex: number
-  } = {
-    bottom: res({ h: 16 }),
+  const isFinalStrategy = type === 'strategy-2'
+  const styles = {
+    bottom: isRight ? 0 : res({ h: 16 }),
     height: res({ h: 200 }),
-    left: undefined,
-    right: type === 'strategy-2' ? 0 : res({ w: 199 }),
+    ...(isRight ? { left: 0 } : { right: isFinalStrategy ? 0 : res({ w: 199 }) }),
     width: res({ w: 381 }),
     zIndex: 40,
-  }
-
-  if (isRight) {
-    styles.bottom = 0
-    styles.left = type === 'strategy-2' ? 0 : res({ w: 0 })
-    styles.right = undefined
   }
 
   return (
@@ -64,7 +51,7 @@ export const PickScreenOverlays = ({
           className={clsx(
             'flex h-full w-full items-end justify-end bg-slate-800/50 backdrop-blur-lg backdrop-filter',
             'absolute',
-            (type === 'strategy-2' || !shouldBlock || isRight) &&
+            (isFinalStrategy || !shouldBlock || isRight) &&
               'right-0! bg-slate-800/0 backdrop-blur-none backdrop-filter-none',
             isRight && 'justify-start!',
           )}
@@ -87,7 +74,7 @@ export const PickScreenOverlays = ({
       </div>
       {shouldBlock && (
         <RestrictFeature feature='picks-blocker'>
-          <motion.div
+          <m.div
             id='animated-hero-blocker'
             key='animated-hero-blocker'
             {...motionProps}
@@ -100,7 +87,7 @@ export const PickScreenOverlays = ({
             className='absolute'
           >
             <HeroBlocker type={type} teamName={team} />
-          </motion.div>
+          </m.div>
         </RestrictFeature>
       )}
     </>

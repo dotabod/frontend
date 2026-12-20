@@ -1,4 +1,4 @@
-import * as Sentry from '@sentry/nextjs'
+import { captureException, withScope } from '@sentry/nextjs'
 import type { GraphQLClient } from 'graphql-request'
 import type { NextApiRequest, NextApiResponse } from 'next'
 
@@ -37,38 +37,11 @@ const hasTestEmote = async function hasTestEmote(client: GraphQLClient, emoteSet
   return emoteSet.emotes.some((emote) => emote.name === TEST_EMOTE_NAME)
 }
 
-const handler = async function handler(req: NextApiRequest, res: NextApiResponse) {
-  const authHeader = req.headers?.authorization
-  if (
-    process.env.NODE_ENV !== 'development' &&
-    process.env.VERCEL_ENV !== 'development' &&
-    (!process.env.CRON_SECRET || authHeader !== `Bearer ${process.env.CRON_SECRET}`)
-  ) {
-    res.status(401).json({ success: false })
-    return
-  }
-
-  if (req.method !== 'GET') {
-    console.log('Invalid method:', req.method)
-    res.status(405).json({ message: 'Method not allowed' })
-    return
-  }
-
-  const twitchId = process.env.CRON_TWITCH_ID
-
-  if (!twitchId) {
-    console.log('No Twitch ID found')
-    res.status(403).json({ message: 'Forbidden' })
-    return
-  }
-
-  const authToken = process.env.SEVENTV_AUTH
-  if (!authToken) {
-    console.log('No 7TV auth token found')
-    res.status(500).json({ message: 'Server configuration error' })
-    return
-  }
-
+const testEmoteSet = async function testEmoteSet(
+  twitchId: string,
+  authToken: string,
+  res: NextApiResponse,
+) {
   const client = create7TVClient(authToken)
   let userId = 'N/A'
   let activeEmoteSetId = 'N/A'
@@ -80,23 +53,24 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
   try {
     const stvResponse = await get7TVUser(twitchId)
     userId = stvResponse.user?.id ?? ''
-    activeEmoteSetId = stvResponse.emote_set?.id ?? 'N/A'
+    const setId = stvResponse.emote_set?.id
+    activeEmoteSetId = setId ?? 'N/A'
 
-    if (!stvResponse.emote_set?.id) {
+    if (setId === undefined || setId === '') {
       throw new Error('No active 7TV emote set found')
     }
 
     console.log('Adding test emote to active emote set...')
     testEmoteMayBeInSet = true
-    await changeTestEmote(client, stvResponse.emote_set.id, 'ADD')
+    await changeTestEmote(client, setId, 'ADD')
 
     console.log('Verifying test emote addition...')
-    if (!(await hasTestEmote(client, stvResponse.emote_set.id))) {
+    if (!(await hasTestEmote(client, setId))) {
       throw new Error(`Emote ${TEST_EMOTE_NAME} not found in set`)
     }
 
     console.log('Removing test emote from active emote set...')
-    await changeTestEmote(client, stvResponse.emote_set.id, 'REMOVE')
+    await changeTestEmote(client, setId, 'REMOVE')
     testEmoteMayBeInSet = false
 
     console.log('Emote set write test completed successfully')
@@ -104,14 +78,14 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
     res.status(200).json({ message: 'Emote set test completed successfully' })
   } catch (error: unknown) {
     console.error('Error during emote set test:', error)
-    Sentry.withScope((scope) => {
+    withScope((scope) => {
       scope.setTag('test-related', 'true')
       scope.setContext('testDetails', {
         emoteSetId: activeEmoteSetId,
         twitchId,
         userId,
       })
-      Sentry.captureException(error)
+      captureException(error)
     })
     const errorMessage = error instanceof Error ? error.message : String(error)
     res.status(500).json({ error: errorMessage, message: 'Internal server error' })
@@ -121,10 +95,46 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
         await changeTestEmote(client, activeEmoteSetId, 'REMOVE')
       } catch (error) {
         console.error(`Failed to remove test emote from set ID ${activeEmoteSetId}:`, error)
-        Sentry.captureException(error)
+        captureException(error)
       }
     }
   }
+}
+
+const handler = async function handler(req: NextApiRequest, res: NextApiResponse) {
+  const authHeader = req.headers?.authorization
+  const cronSecret = process.env.CRON_SECRET ?? ''
+  if (
+    process.env.NODE_ENV !== 'development' &&
+    process.env.VERCEL_ENV !== 'development' &&
+    (!cronSecret || authHeader !== `Bearer ${cronSecret}`)
+  ) {
+    res.status(401).json({ success: false })
+    return
+  }
+
+  if (req.method !== 'GET') {
+    console.log('Invalid method:', req.method)
+    res.status(405).json({ message: 'Method not allowed' })
+    return
+  }
+
+  const twitchId = process.env.CRON_TWITCH_ID ?? ''
+
+  if (!twitchId) {
+    console.log('No Twitch ID found')
+    res.status(403).json({ message: 'Forbidden' })
+    return
+  }
+
+  const authToken = process.env.SEVENTV_AUTH ?? ''
+  if (!authToken) {
+    console.log('No 7TV auth token found')
+    res.status(500).json({ message: 'Server configuration error' })
+    return
+  }
+
+  await testEmoteSet(twitchId, authToken, res)
 }
 
 export default withMethods(['GET'], handler)

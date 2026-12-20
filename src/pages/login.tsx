@@ -1,6 +1,7 @@
-import * as Sentry from '@sentry/nextjs'
+import { captureMessage } from '@sentry/nextjs'
 import { App, Typography } from 'antd'
-import { useSession } from 'next-auth/react'
+import type { GetServerSideProps } from 'next'
+import { getServerSession } from 'next-auth/next'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
 import { useEffect } from 'react'
@@ -9,6 +10,7 @@ import type { ReactElement } from 'react'
 import { Container } from '@/components/container'
 import { UserAuthForm } from '@/components/Homepage/auth-form'
 import HomepageShell from '@/components/Homepage/homepage-shell'
+import { authOptions } from '@/lib/auth'
 import type { NextPageWithLayout } from '@/pages/_app'
 
 // Closed set of NextAuth error codes — anything outside this is treated as
@@ -86,7 +88,7 @@ const showLoginError = function showLoginError(notification: NotificationApi, co
   // callback without its state cookie are redirected here as
   // `AccessDenied` and `SignInExpired` before NextAuth sees them.
   if (!EXPECTED_AUTH_ERRORS.has(known)) {
-    Sentry.captureMessage('Login error', {
+    captureMessage('Login error', {
       extra: known === 'Unknown' ? { rawCode: code.slice(0, 100) } : undefined,
       // Fingerprint is bounded by KNOWN_AUTH_ERRORS so unknown codes
       // can't create unbounded Sentry issues.
@@ -105,24 +107,13 @@ const showLoginError = function showLoginError(notification: NotificationApi, co
 }
 
 const Login: NextPageWithLayout = () => {
-  const { status } = useSession()
-  App.useApp()
   const router = useRouter()
   const { notification } = App.useApp()
 
   useEffect(() => {
-    if (status === 'authenticated') {
-      void router.push('/dashboard')
-    }
-  }, [router.push, status])
-
-  useEffect(() => {
-    if (status === 'authenticated') {
-      return
-    }
     const rawError = router.query.error
     const errorCode = Array.isArray(rawError) ? rawError[0] : rawError
-    if (errorCode) {
+    if (errorCode !== undefined && errorCode !== '') {
       showLoginError(notification, errorCode)
     } else if (router.asPath.toLowerCase().includes('setup-scopes')) {
       notification.info({
@@ -137,11 +128,7 @@ const Login: NextPageWithLayout = () => {
         message: 'Relink account',
       })
     }
-  }, [router.asPath, router.query.error, status, notification])
-
-  if (status === 'authenticated') {
-    return null
-  }
+  }, [router.asPath, router.query.error, notification])
 
   return (
     <Container>
@@ -180,6 +167,14 @@ Login.getLayout = function getLayout(page: ReactElement) {
       {page}
     </HomepageShell>
   )
+}
+
+export const getServerSideProps: GetServerSideProps = async ({ req, res }) => {
+  const session = await getServerSession(req, res, authOptions)
+  if (session) {
+    return { redirect: { destination: '/dashboard', permanent: false } }
+  }
+  return { props: { session: null } }
 }
 
 export default Login

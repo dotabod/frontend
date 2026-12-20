@@ -1,20 +1,16 @@
-import { AnimatePresence, motion } from 'framer-motion'
+import { AnimatePresence, m } from 'framer-motion'
 
 import { Card } from '@/components/card'
 import { Settings } from '@/lib/default-settings'
 import { useIsDevMode } from '@/lib/hooks/use-is-dev-mode'
 import { useSettingEnabled } from '@/lib/hooks/use-setting-enabled'
-import type { ChatMessage } from '@/lib/hooks/use-socket'
 import { useTransformRes } from '@/lib/hooks/use-transform-res'
 import { motionProps } from '@/ui/utils'
 
-interface Position {
-  bottom: number
-  left?: number | null
-  right?: number | null
-}
+import { useChatMessages } from './chat-state'
 
-export const ChatMessagesOverlay = ({ chatMessages }: { chatMessages: ChatMessage[] }) => {
+export const ChatMessagesOverlay = () => {
+  const chatMessages = useChatMessages()
   const isDevMode = useIsDevMode()
   const res = useTransformRes({ returnInput: false })
   const isRight = useSettingEnabled(Settings.minimapRight)
@@ -25,29 +21,15 @@ export const ChatMessagesOverlay = ({ chatMessages }: { chatMessages: ChatMessag
     return null
   }
 
-  const styles: Position = {
-    bottom: res({
-      h: 120,
-    }),
-    left: undefined,
-    right: 0,
-  }
-
-  if (isRight) {
-    styles.right = undefined
-    styles.left = 0
-  }
-
   return (
-    <motion.div
+    <m.div
       key='chat-messages-overlay'
       {...motionProps}
       className='absolute z-50'
       id='chat-messages-overlay'
       style={{
-        bottom: styles.bottom,
-        left: styles.left ?? undefined,
-        right: styles.right ?? undefined,
+        bottom: res({ h: 120 }),
+        ...(isRight ? { left: 0 } : { right: 0 }),
       }}
     >
       <Card
@@ -63,22 +45,21 @@ export const ChatMessagesOverlay = ({ chatMessages }: { chatMessages: ChatMessag
       >
         <div className='space-y-2'>
           <AnimatePresence>
-            {chatMessages.map((msg, index) => (
-              <motion.div
-                key={msg.timestamp?.toString() ?? `msg-${index}`}
+            {chatMessages.map((msg) => (
+              <m.div
+                key={msg.id}
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -20 }}
                 transition={{ duration: 0.3 }}
                 className='font-medium text-white'
-                layout
               >
                 {msg.message}
-              </motion.div>
+              </m.div>
             ))}
           </AnimatePresence>
         </div>
       </Card>
-    </motion.div>
+    </m.div>
   )
 }

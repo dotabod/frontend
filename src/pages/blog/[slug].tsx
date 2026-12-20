@@ -1,5 +1,4 @@
 import { Button, Space, Typography } from 'antd'
-import matter from 'gray-matter'
 import type { GetStaticPaths, GetStaticProps } from 'next'
 import Link from 'next/link'
 import type { ReactElement } from 'react'
@@ -10,25 +9,13 @@ import remarkGfm from 'remark-gfm'
 
 import { Container } from '@/components/container'
 import HomepageShell from '@/components/Homepage/homepage-shell'
-import { getAllPosts, getPostSource } from '@/lib/blog'
-import type { NextPageWithLayout } from '@/pages/_app'
+import { getAllPosts, getPublishedPost } from '@/lib/blog'
+import type { BlogArticle } from '@/lib/blog'
 import { formatDate } from '@/utils/format-date'
 
 const { Title, Text } = Typography
 
-interface BlogPostProps {
-  source: string
-  meta: {
-    title: string
-    description: string
-    date: string
-    author?: string
-    image?: string
-    slug: string
-  }
-}
-
-const BlogPost: NextPageWithLayout<BlogPostProps> = ({ source, meta }) => (
+const BlogPost = ({ source, meta }: BlogArticle) => (
   <Container className='pb-16'>
     <div className='mx-auto max-w-3xl'>
       <div className='mb-8'>
@@ -57,7 +44,7 @@ const BlogPost: NextPageWithLayout<BlogPostProps> = ({ source, meta }) => (
       <article>
         <Space direction='vertical' size='small' className='mb-4'>
           <Text type='secondary'>{formatDate(meta.date)}</Text>
-          {meta.author && <Text type='secondary'>By {meta.author}</Text>}
+          {Boolean(meta.author) && <Text type='secondary'>By {meta.author}</Text>}
         </Space>
 
         <Title level={1} className='mb-8'>
@@ -73,8 +60,8 @@ const BlogPost: NextPageWithLayout<BlogPostProps> = ({ source, meta }) => (
   </Container>
 )
 
-BlogPost.getLayout = function getLayout(page: ReactElement) {
-  const { meta } = page.props as BlogPostProps
+BlogPost.getLayout = function getLayout(page: ReactElement<BlogArticle>) {
+  const { meta } = page.props
   const pageTitle = `${meta.title} | Dotabod Blog`
   const canonicalUrl = `https://dotabod.com/blog/${meta.slug}`
 
@@ -105,62 +92,10 @@ export const getStaticPaths: GetStaticPaths = () => {
   }
 }
 
-export const getStaticProps: GetStaticProps = ({ params }) => {
-  const { slug } = params as { slug: string }
-  const fileContents = getPostSource(slug)
-
-  if (fileContents === null) {
-    return {
-      notFound: true,
-    }
-  }
-
-  const { content, data } = matter(fileContents)
-
-  // Check if post is a draft
-  if (data.draft) {
-    return {
-      notFound: true,
-    }
-  }
-
-  // Process the frontmatter data to ensure all values are serializable
-  const processedData = { ...data }
-
-  // Convert Date objects to strings
-  if (processedData.date instanceof Date) {
-    processedData.date = processedData.date.toISOString()
-  } else if (processedData.date) {
-    processedData.date = String(processedData.date)
-  }
-
-  // Replace any undefined values with null
-  for (const key of Object.keys(processedData)) {
-    if (processedData[key] === undefined) {
-      processedData[key] = null
-    }
-  }
-
-  // Ensure date is a string for serialization
-  const date = processedData.date ?? new Date().toISOString()
-
-  // Convert date to string if it's a Date object
-  const dateString = date instanceof Date ? date.toISOString() : String(date)
-
-  return {
-    props: {
-      meta: {
-        author: processedData.author ?? null,
-        date: dateString,
-        description: processedData.description ?? '',
-        image: processedData.image ?? null,
-        // Add slug to meta for canonical URL
-        slug,
-        title: processedData.title ?? 'Untitled',
-      },
-      source: content,
-    },
-  }
+export const getStaticProps: GetStaticProps<BlogArticle> = ({ params }) => {
+  const slug = params?.slug
+  const post = slug === undefined || Array.isArray(slug) ? null : getPublishedPost(slug)
+  return post ? { props: post } : { notFound: true }
 }
 
 export default BlogPost

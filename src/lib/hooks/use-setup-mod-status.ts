@@ -17,5 +17,6 @@ export const useSetupModStatus = () =>
     // Keep polling once verified so we catch unmod events; the backend has its own
     // Helix rate-limit cache so this stays cheap. Stopping entirely would leave the
     // Dashboard showing "verified" indefinitely after a real unmod.
-    refreshInterval: (latest) => (latest?.modded ? POLL_WHEN_VERIFIED_MS : POLL_WHEN_UNVERIFIED_MS),
+    refreshInterval: (latest) =>
+      latest?.modded === true ? POLL_WHEN_VERIFIED_MS : POLL_WHEN_UNVERIFIED_MS,
   })

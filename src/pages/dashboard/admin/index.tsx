@@ -19,139 +19,85 @@ import type { ColumnsType } from 'antd/es/table'
 import axios from 'axios'
 import dayjs from 'dayjs'
 import { useSession } from 'next-auth/react'
-import { useRouter } from 'next/router'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
+import useSWR from 'swr'
 
 import DashboardShell from '@/components/Dashboard/dashboard-shell'
 import Header from '@/components/Dashboard/header'
 import UserSelector from '@/components/Dashboard/user-selector'
+import { fetcher } from '@/lib/fetcher'
 import { requireDashboardAccess } from '@/lib/server/dashboard-access'
 import { Card } from '@/ui/card'
 
 interface FormValues {
   message: string
   scheduledDate?: dayjs.Dayjs
-  sendAt: string | dayjs.Dayjs | Date
   userId?: string
+}
+
+type MessageRow = ScheduledMessage & {
+  deliveryStats?: {
+    delivered: number
+    pending: number
+    cancelled: number
+    totalTargetUsers: number
+    deliveredPercent: number
+    pendingPercent: number
+    cancelledPercent: number
+  }
 }
 
 const AdminPage = () => {
   const { data: session, status } = useSession()
-  const router = useRouter()
-  const [_loading, setLoading] = useState(true)
-  const [messages, setMessages] = useState<ScheduledMessage[]>([])
-  const [form] = Form.useForm()
-  const [openDialog, setOpenDialog] = useState(false)
+  const isAdmin = status === 'authenticated' && session.user.role?.includes('admin') === true
+  const {
+    data: messages = [],
+    mutate: fetchMessages,
+    isLoading,
+  } = useSWR<MessageRow[]>(isAdmin ? '/api/admin/scheduled-messages' : null, fetcher, {
+    onError: () => {
+      message.error('Failed to fetch scheduled messages')
+    },
+  })
+  const [form] = Form.useForm<FormValues>()
   const [editingMessage, setEditingMessage] = useState<ScheduledMessage | null>(null)
-  const [_submitting, setSubmitting] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
 
-  useEffect(() => {
-    if (status === 'loading') {
-      return
-    }
-
-    if (!session?.user?.role?.includes('admin')) {
-      void router.push('/404')
-      return
-    }
-
-    void fetchMessages()
-  }, [session?.user?.role, status, router.push])
-
-  if (!session?.user?.role?.includes('admin')) {
+  if (!isAdmin) {
     return null
   }
 
-  const fetchMessages = async () => {
+  const handleSubmit = async (values: FormValues, editing?: ScheduledMessage) => {
+    setSubmitting(true)
+    const isForAllUsers = (values.userId ?? '') === ''
     try {
-      setLoading(true)
-      const response = await fetch('/api/admin/scheduled-messages')
-      const data = await response.json()
-      setMessages(data)
-    } catch (error) {
-      message.error('Failed to fetch scheduled messages')
-      console.error(error)
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const handleSubmit = async (values: FormValues) => {
-    try {
-      setSubmitting(true)
-      const isForAllUsers = !values.userId
-
       const payload = {
         isForAllUsers,
         message: values.message,
-        sendAt: values.scheduledDate ? values.scheduledDate.toISOString() : dayjs().toISOString(),
+        sendAt: (values.scheduledDate ?? dayjs()).toISOString(),
         userId: isForAllUsers ? undefined : values.userId,
       }
-
-      await axios.post('/api/admin/scheduled-messages', payload)
-      message.success('Message scheduled')
-      form.resetFields()
+      if (editing) {
+        await axios.put(`/api/admin/scheduled-messages/${editing.id}`, payload)
+        message.success('Message updated')
+        setEditingMessage(null)
+      } else {
+        await axios.post('/api/admin/scheduled-messages', payload)
+        message.success('Message scheduled')
+        form.resetFields()
+      }
       void fetchMessages()
-    } catch (error) {
-      console.error(error)
-      message.error('Failed to schedule message')
-    } finally {
-      setSubmitting(false)
+    } catch {
+      message.error(editing ? 'Failed to update message' : 'Failed to schedule message')
     }
-  }
-
-  const handleOpenDialog = (message: ScheduledMessage | null) => {
-    if (message) {
-      setEditingMessage(message)
-      form.setFieldsValue({
-        message: message.message,
-        sendAt: message.sendAt,
-        userId: message.userId ?? '',
-      })
-    } else {
-      setEditingMessage(null)
-      form.setFieldsValue({
-        message: '',
-        // Default to now
-        sendAt: new Date(),
-        userId: '',
-      })
-    }
-    setOpenDialog(true)
+    setSubmitting(false)
   }
 
   const handleCloseDialog = () => {
-    setOpenDialog(false)
     setEditingMessage(null)
-    // Reset the form completely to ensure UserSelector is properly cleared
-    form.resetFields()
   }
 
-  const handleSubmitDialog = async (values: FormValues) => {
-    try {
-      setSubmitting(true)
-      const isForAllUsers = !values.userId
-
-      const payload = {
-        isForAllUsers,
-        message: values.message,
-        sendAt: values.scheduledDate ? values.scheduledDate.toISOString() : dayjs().toISOString(),
-        userId: isForAllUsers ? undefined : values.userId,
-      }
-
-      await axios.put(`/api/admin/scheduled-messages/${editingMessage?.id}`, payload)
-      message.success('Message updated')
-      setOpenDialog(false)
-      void fetchMessages()
-    } catch (error) {
-      console.error(error)
-      message.error('Failed to update message')
-    } finally {
-      setSubmitting(false)
-    }
-  }
-
-  const handleDelete = async (id: string) => {
+  const handleDelete = (id: string) => {
     Modal.confirm({
       onOk: async () => {
         try {
@@ -167,7 +113,7 @@ const AdminPage = () => {
     })
   }
 
-  const columns: ColumnsType<ScheduledMessage> = [
+  const columns: ColumnsType<MessageRow> = [
     {
       dataIndex: 'id',
       ellipsis: { showTitle: false },
@@ -189,7 +135,8 @@ const AdminPage = () => {
     {
       dataIndex: 'sendAt',
       key: 'sendAt',
-      render: (text) => (text ? dayjs(text).format('YYYY-MM-DD HH:mm:ss') : 'When online'),
+      render: (text: string | null) =>
+        text === null ? 'When online' : dayjs(text).format('YYYY-MM-DD HH:mm:ss'),
       title: 'Send At',
     },
     {
@@ -205,19 +152,7 @@ const AdminPage = () => {
     {
       key: 'deliveryStats',
       render: (_, record) => {
-        const stats = (
-          record as {
-            deliveryStats?: {
-              delivered: number
-              pending: number
-              cancelled: number
-              totalTargetUsers: number
-              deliveredPercent: number
-              pendingPercent: number
-              cancelledPercent: number
-            }
-          }
-        ).deliveryStats
+        const stats = record.deliveryStats
         if (!stats) {
           return 'N/A'
         }
@@ -253,14 +188,16 @@ const AdminPage = () => {
           <Button
             icon={<EditOutlined />}
             onClick={() => {
-              handleOpenDialog(record)
+              setEditingMessage(record)
             }}
             disabled={record.status === 'DELIVERED'}
             type='text'
           />
           <Button
             icon={<DeleteOutlined />}
-            onClick={async () => handleDelete(record.id)}
+            onClick={() => {
+              handleDelete(record.id)
+            }}
             type='text'
             danger
           />
@@ -274,7 +211,13 @@ const AdminPage = () => {
     {
       children: (
         <Card>
-          <Form form={form} layout='vertical' onFinish={handleSubmit}>
+          <Form
+            form={form}
+            layout='vertical'
+            onFinish={(values) => {
+              void handleSubmit(values)
+            }}
+          >
             <Form.Item
               name='message'
               label='Message'
@@ -292,7 +235,7 @@ const AdminPage = () => {
             </Form.Item>
 
             <Form.Item>
-              <Button type='primary' htmlType='submit' block>
+              <Button type='primary' htmlType='submit' loading={submitting} block>
                 Schedule Message
               </Button>
             </Form.Item>
@@ -307,6 +250,7 @@ const AdminPage = () => {
         <Card>
           <Table
             dataSource={messages}
+            loading={isLoading}
             columns={columns}
             rowKey='id'
             scroll={{ x: 'max-content' }}
@@ -314,59 +258,56 @@ const AdminPage = () => {
           />
 
           <Modal
-            title={editingMessage ? 'Edit Scheduled Message' : 'Create Scheduled Message'}
-            open={openDialog}
+            title='Edit Scheduled Message'
+            destroyOnHidden
+            open={Boolean(editingMessage)}
             onCancel={handleCloseDialog}
             footer={null}
             width={700}
           >
-            <Form
-              form={form}
-              layout='vertical'
-              onFinish={handleSubmitDialog}
-              initialValues={
-                editingMessage
-                  ? {
-                      message: editingMessage.message,
-                      sendAt: editingMessage.sendAt,
-                      userId: editingMessage.userId ?? '',
-                    }
-                  : {
-                      message: '',
-                      sendAt: new Date(),
-                      userId: '',
-                    }
-              }
-            >
-              <Form.Item
-                name='message'
-                label='Message'
-                rules={[{ message: 'Please enter a message', required: true }]}
+            {editingMessage && (
+              <Form<FormValues>
+                key={editingMessage.id}
+                layout='vertical'
+                onFinish={(values) => {
+                  void handleSubmit(values, editingMessage)
+                }}
+                initialValues={{
+                  message: editingMessage.message,
+                  scheduledDate: dayjs(editingMessage.sendAt ?? undefined),
+                  userId: editingMessage.userId ?? '',
+                }}
               >
-                <Input.TextArea rows={4} />
-              </Form.Item>
+                <Form.Item
+                  name='message'
+                  label='Message'
+                  rules={[{ message: 'Please enter a message', required: true }]}
+                >
+                  <Input.TextArea rows={4} />
+                </Form.Item>
 
-              <Form.Item
-                name='userId'
-                label='Recipient'
-                tooltip='Leave blank to send to all users.'
-              >
-                <UserSelector placeholder='Search for a user' />
-              </Form.Item>
+                <Form.Item
+                  name='userId'
+                  label='Recipient'
+                  tooltip='Leave blank to send to all users.'
+                >
+                  <UserSelector placeholder='Search for a user' />
+                </Form.Item>
 
-              <Form.Item name='scheduledDate' label='Send at' initialValue={dayjs()}>
-                <DatePicker showTime format='YYYY-MM-DD HH:mm:ss' />
-              </Form.Item>
+                <Form.Item name='scheduledDate' label='Send at'>
+                  <DatePicker showTime format='YYYY-MM-DD HH:mm:ss' />
+                </Form.Item>
 
-              <Form.Item>
-                <Space style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                  <Button onClick={handleCloseDialog}>Cancel</Button>
-                  <Button type='primary' htmlType='submit'>
-                    {editingMessage ? 'Update' : 'Create'}
-                  </Button>
-                </Space>
-              </Form.Item>
-            </Form>
+                <Form.Item>
+                  <Space style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                    <Button onClick={handleCloseDialog}>Cancel</Button>
+                    <Button type='primary' htmlType='submit' loading={submitting}>
+                      Update
+                    </Button>
+                  </Space>
+                </Form.Item>
+              </Form>
+            )}
           </Modal>
         </Card>
       ),
@@ -374,10 +315,6 @@ const AdminPage = () => {
       label: 'Message history',
     },
   ]
-
-  if (!session?.user?.role?.includes('admin')) {
-    return null
-  }
 
   return (
     <div className='space-y-5'>

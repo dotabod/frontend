@@ -20,13 +20,14 @@ const adjustmentSchema = z.object({
 
 const handler = async function handler(req: NextApiRequest, res: NextApiResponse) {
   const session = await getServerSession(req, res, authOptions)
-  if (!session?.user?.id) {
+  if (!session?.user || !session.user.id) {
     res.status(403).json({ message: 'Unauthorized' })
     return
   }
 
   try {
-    const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body
+    const text = z.string().safeParse(req.body)
+    const body: unknown = text.success ? JSON.parse(text.data) : req.body
     const adjustment = adjustmentSchema.parse(body)
     const created = await prisma.winLossAdjustment.create({
       data: {
@@ -37,7 +38,6 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
     })
 
     res.status(201).json(created)
-    return
   } catch (error) {
     if (error instanceof z.ZodError) {
       res.status(422).json(error.issues)
@@ -46,7 +46,7 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
 
     captureException(error)
     console.error('Error creating win/loss adjustment:', error)
-    return res.status(500).end()
+    res.status(500).end()
   }
 }
 

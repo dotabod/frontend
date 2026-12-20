@@ -10,7 +10,7 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
   try {
     const session = await getServerSession(req, res, authOptions)
 
-    if (!session?.user?.id) {
+    if (!session?.user || !session.user.id) {
       res.status(401).json({ message: 'Unauthorized' })
       return
     }
@@ -40,7 +40,7 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
       },
     })
 
-    if (!steamAccounts || steamAccounts.length === 0) {
+    if (steamAccounts.length === 0) {
       res.status(200).json({ linked: false })
       return
     }
@@ -55,22 +55,22 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
     res.status(200).json({
       accounts: linkedAccounts,
       linked: true,
-      primaryAccount: primarySteam32Id
-        ? {
-            profileData: {
-              id: primarySteam32Id.toString(),
-              name: steamAccounts.find((a) => a.steam32Id === primarySteam32Id)?.name ?? 'Unknown',
-            },
-            steam32Id: primarySteam32Id.toString(),
-          }
-        : null,
+      primaryAccount:
+        primarySteam32Id !== undefined && primarySteam32Id !== null && primarySteam32Id !== 0
+          ? {
+              profileData: {
+                id: primarySteam32Id.toString(),
+                name:
+                  steamAccounts.find((a) => a.steam32Id === primarySteam32Id)?.name ?? 'Unknown',
+              },
+              steam32Id: primarySteam32Id.toString(),
+            }
+          : null,
     })
-    return
   } catch (error) {
     captureException(error)
     console.error('Error fetching linked Steam accounts:', error)
     res.status(500).json({ message: 'Internal server error' })
-    return
   }
 }
 

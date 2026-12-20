@@ -1,263 +1,138 @@
-// @ts-nocheck
-import { captureException, withScope } from '@sentry/nextjs'
-import { createMocks } from 'node-mocks-http'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { getCurrentScope } from '@sentry/nextjs'
+import { GraphQLClient } from 'graphql-request'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { create7TVClient, get7TVUser } from '@/lib/7tv'
 import { CHANGE_EMOTE_IN_SET, GET_EMOTE_SET_EMOTE_NAMES } from '@/lib/gql'
 import handler from '@/pages/api/test-emote-set'
 
-vi.mock('@/lib/api-middlewares/with-methods', () => ({
-  withMethods: (methods, handler) => (req, res) => {
-    if (!methods.includes(req.method)) {
-      res.status(405).json({ message: 'Method not allowed' })
-      return
-    }
-    return handler(req, res)
-  },
-}))
+import { createApiMocks } from './api-fixtures'
 
-vi.mock('@/lib/7tv', () => ({
-  create7TVClient: vi.fn(),
-  get7TVUser: vi.fn(),
-}))
+const sevenTV = await import('@/lib/7tv')
+const activeSet = 'active-emote-set-id'
+const testEmote = { emote_id: '60ae4ec30e35477634988c18', id: activeSet, name: 'DOTABOD_TEST' }
 
-vi.mock('@sentry/nextjs', () => ({
-  captureException: vi.fn(),
-  withScope: vi.fn((callback) => callback({ setContext: vi.fn(), setTag: vi.fn() })),
-}))
-
-const TEST_EMOTE_NAME = 'DOTABOD_TEST'
-const TEST_EMOTE_ID = '60ae4ec30e35477634988c18'
-
-type RequestMock = (document: string, variables?: Record<string, string>) => Promise<object>
-
-const mockEmoteSet = function mockEmoteSet(emotes: { name: string }[] = []) {
-  return { emoteSet: { emotes } }
+const run = async () => {
+  const { req, res } = createApiMocks({ method: 'GET' })
+  await handler(req, res)
+  return res
 }
 
 describe('test-emote-set API', () => {
+  const createClient = vi.spyOn(sevenTV, 'create7TVClient')
+  const lookup = vi.spyOn(sevenTV, 'get7TVUser')
+  const request = vi.spyOn(GraphQLClient.prototype, 'request')
+
   beforeEach(() => {
-    vi.resetAllMocks()
     vi.stubEnv('NODE_ENV', 'development')
     vi.stubEnv('CRON_SECRET', 'test-secret')
     vi.stubEnv('CRON_TWITCH_ID', 'test-twitch-id')
     vi.stubEnv('SEVENTV_AUTH', 'test-auth-token')
+    lookup.mockResolvedValue({ emote_set: { id: activeSet }, user: { id: 'test-user-id' } })
+    request.mockResolvedValue({})
   })
 
-  afterEach(() => {
-    vi.clearAllMocks()
-    vi.unstubAllEnvs()
-  })
+  it.each([{}, { authorization: 'Bearer invalid-secret' }])(
+    'rejects missing or invalid authorization in production (%o)',
+    async (headers) => {
+      vi.stubEnv('NODE_ENV', 'production')
+      vi.stubEnv('VERCEL_ENV', 'production')
+      const { req, res } = createApiMocks({ headers, method: 'GET' })
+      await handler(req, res)
+      expect(res.statusCode).toBe(401)
+      expect(res._getJSONData()).toStrictEqual({ success: false })
+      expect(lookup).not.toHaveBeenCalled()
+    },
+  )
 
-  it('returns 401 when authorization header is missing in production', async () => {
-    vi.stubEnv('NODE_ENV', 'production')
-    vi.stubEnv('VERCEL_ENV', 'production')
-
-    const { req, res } = createMocks({
-      method: 'GET',
-    })
-
+  it('returns 405 for non-GET methods without running a test', async () => {
+    const { req, res } = createApiMocks({ method: 'POST' })
     await handler(req, res)
-
-    expect(res.statusCode).toBe(401)
-    expect(res._getJSONData()).toStrictEqual({ success: false })
-  })
-
-  it('returns 401 when authorization header is invalid in production', async () => {
-    vi.stubEnv('NODE_ENV', 'production')
-    vi.stubEnv('VERCEL_ENV', 'production')
-
-    const { req, res } = createMocks({
-      headers: {
-        authorization: 'Bearer invalid-secret',
-      },
-      method: 'GET',
-    })
-
-    await handler(req, res)
-
-    expect(res.statusCode).toBe(401)
-    expect(res._getJSONData()).toStrictEqual({ success: false })
-  })
-
-  it('returns 405 for non-GET methods', async () => {
-    const { req, res } = createMocks({
-      method: 'POST',
-    })
-
-    await handler(req, res)
-
     expect(res.statusCode).toBe(405)
-    expect(res._getJSONData()).toStrictEqual({ message: 'Method not allowed' })
+    expect(res._isEndCalled()).toBeTruthy()
+    expect(createClient).not.toHaveBeenCalled()
   })
 
   it('returns 403 when CRON_TWITCH_ID is missing', async () => {
-    vi.stubEnv('CRON_TWITCH_ID')
-
-    const { req, res } = createMocks({
-      method: 'GET',
-    })
-
-    await handler(req, res)
-
+    vi.stubEnv('CRON_TWITCH_ID', '')
+    const res = await run()
     expect(res.statusCode).toBe(403)
     expect(res._getJSONData()).toStrictEqual({ message: 'Forbidden' })
   })
 
   it('returns 500 when SEVENTV_AUTH is missing', async () => {
-    vi.stubEnv('SEVENTV_AUTH')
-
-    const { req, res } = createMocks({
-      method: 'GET',
-    })
-
-    await handler(req, res)
-
+    vi.stubEnv('SEVENTV_AUTH', '')
+    const res = await run()
     expect(res.statusCode).toBe(500)
     expect(res._getJSONData()).toStrictEqual({ message: 'Server configuration error' })
   })
 
   it('returns 500 when the user has no active emote set', async () => {
-    const mockClient = { request: vi.fn() }
-    vi.mocked(create7TVClient).mockReturnValueOnce(
-      mockClient as unknown as ReturnType<typeof create7TVClient>,
-    )
-    vi.mocked(get7TVUser).mockResolvedValueOnce({
-      user: { id: 'test-user-id' },
-    })
-
-    const { req, res } = createMocks({
-      method: 'GET',
-    })
-
-    await handler(req, res)
-
+    lookup.mockResolvedValueOnce({ user: { id: 'test-user-id' } })
+    const res = await run()
     expect(res.statusCode).toBe(500)
     expect(res._getJSONData()).toStrictEqual({
       error: 'No active 7TV emote set found',
       message: 'Internal server error',
     })
-    expect(mockClient.request).not.toHaveBeenCalled()
+    expect(request).not.toHaveBeenCalled()
   })
 
   it('adds, verifies, and removes a test emote in the active set without creating sets', async () => {
-    const mockClient = {
-      request: vi
-        .fn<RequestMock>()
-        .mockResolvedValueOnce({})
-        .mockResolvedValueOnce(mockEmoteSet([{ name: TEST_EMOTE_NAME }]))
-        .mockResolvedValueOnce({}),
-    }
-    vi.mocked(create7TVClient).mockReturnValueOnce(
-      mockClient as unknown as ReturnType<typeof create7TVClient>,
-    )
-    vi.mocked(get7TVUser).mockResolvedValueOnce({
-      emote_set: { id: 'active-emote-set-id' },
-      user: { id: 'test-user-id' },
+    request.mockResolvedValueOnce({}).mockResolvedValueOnce({
+      emoteSet: { emotes: [{ name: testEmote.name }] },
     })
-
-    const { req, res } = createMocks({
-      method: 'GET',
-    })
-
-    await handler(req, res)
-
+    const res = await run()
     expect(res.statusCode).toBe(200)
     expect(res._getJSONData()).toStrictEqual({ message: 'Emote set test completed successfully' })
-    expect(get7TVUser).toHaveBeenCalledWith('test-twitch-id')
-    expect(create7TVClient).toHaveBeenCalledWith('test-auth-token')
-    // 7TV can take 20 seconds to send an emote set, so the set is read only to verify the add.
-    const testEmote = { emote_id: TEST_EMOTE_ID, id: 'active-emote-set-id', name: TEST_EMOTE_NAME }
-    expect(mockClient.request.mock.calls).toStrictEqual([
+    expect(lookup).toHaveBeenCalledWith('test-twitch-id')
+    expect(createClient).toHaveBeenCalledWith('test-auth-token')
+    expect(request.mock.calls).toStrictEqual([
       [CHANGE_EMOTE_IN_SET, { action: 'ADD', ...testEmote }],
-      [GET_EMOTE_SET_EMOTE_NAMES, { id: 'active-emote-set-id' }],
+      [GET_EMOTE_SET_EMOTE_NAMES, { id: activeSet }],
       [CHANGE_EMOTE_IN_SET, { action: 'REMOVE', ...testEmote }],
     ])
   })
 
   it('removes a test emote left by an earlier run when the add fails', async () => {
-    const mockClient = {
-      request: vi
-        .fn<RequestMock>()
-        .mockRejectedValueOnce(new Error('Emote already enabled'))
-        .mockResolvedValueOnce({}),
-    }
-    vi.mocked(create7TVClient).mockReturnValueOnce(
-      mockClient as unknown as ReturnType<typeof create7TVClient>,
-    )
-    vi.mocked(get7TVUser).mockResolvedValueOnce({
-      emote_set: { id: 'active-emote-set-id' },
-      user: { id: 'test-user-id' },
-    })
-
-    const { req, res } = createMocks({
-      method: 'GET',
-    })
-
-    await handler(req, res)
-
+    request.mockRejectedValueOnce(new Error('Emote already enabled'))
+    const res = await run()
     expect(res.statusCode).toBe(500)
-    expect(mockClient.request.mock.calls.map(([, variables]) => variables?.action)).toStrictEqual([
-      'ADD',
-      'REMOVE',
+    expect(request.mock.calls).toStrictEqual([
+      [CHANGE_EMOTE_IN_SET, { action: 'ADD', ...testEmote }],
+      [CHANGE_EMOTE_IN_SET, { action: 'REMOVE', ...testEmote }],
     ])
   })
 
   it('attempts cleanup when verification fails after adding the test emote', async () => {
-    const mockClient = {
-      request: vi
-        .fn<RequestMock>()
-        .mockResolvedValueOnce({})
-        .mockRejectedValueOnce(new Error('Verification failed'))
-        .mockResolvedValueOnce({}),
-    }
-    vi.mocked(create7TVClient).mockReturnValueOnce(
-      mockClient as unknown as ReturnType<typeof create7TVClient>,
-    )
-    vi.mocked(get7TVUser).mockResolvedValueOnce({
-      emote_set: { id: 'active-emote-set-id' },
-      user: { id: 'test-user-id' },
-    })
-
-    const { req, res } = createMocks({
-      method: 'GET',
-    })
-
-    await handler(req, res)
-
+    request.mockResolvedValueOnce({}).mockRejectedValueOnce(new Error('Verification failed'))
+    const res = await run()
     expect(res.statusCode).toBe(500)
     expect(res._getJSONData()).toStrictEqual({
       error: 'Verification failed',
       message: 'Internal server error',
     })
-    expect(mockClient.request).toHaveBeenLastCalledWith(CHANGE_EMOTE_IN_SET, {
+    expect(request).toHaveBeenLastCalledWith(CHANGE_EMOTE_IN_SET, {
       action: 'REMOVE',
-      emote_id: TEST_EMOTE_ID,
-      id: 'active-emote-set-id',
-      name: TEST_EMOTE_NAME,
+      ...testEmote,
     })
   })
 
-  it('handles errors during the emote set test', async () => {
-    const mockClient = { request: vi.fn() }
-    vi.mocked(create7TVClient).mockReturnValueOnce(
-      mockClient as unknown as ReturnType<typeof create7TVClient>,
-    )
-    vi.mocked(get7TVUser).mockRejectedValueOnce(new Error('Test error'))
-
-    const { req, res } = createMocks({
-      method: 'GET',
-    })
-
-    await handler(req, res)
+  it('reports a lookup error within a separate Sentry scope', async () => {
+    const scope = getCurrentScope()
+    const child = scope.clone()
+    const clone = vi.spyOn(scope, 'clone').mockReturnValueOnce(child)
+    const capture = vi.spyOn(child, 'captureException').mockReturnValue('emote-error')
+    const failure = new Error('Test error')
+    lookup.mockRejectedValueOnce(failure)
+    const res = await run()
 
     expect(res.statusCode).toBe(500)
     expect(res._getJSONData()).toStrictEqual({
       error: 'Test error',
       message: 'Internal server error',
     })
-    expect(captureException).toHaveBeenCalledOnce()
-    expect(withScope).toHaveBeenCalledOnce()
+    expect(capture).toHaveBeenCalledOnce()
+    expect(capture.mock.calls[0][0]).toBe(failure)
+    expect(clone).toHaveBeenCalledOnce()
   })
 })

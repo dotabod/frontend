@@ -10,6 +10,7 @@ import prisma from '@/lib/db'
 // user has (gift subscriptions + new-feature heads-ups, …), each mapped to a
 // type-discriminated shape consumers switch on, plus the gift `hasLifetime` aggregate.
 // The bell renders all types; the gift toast in DashboardShell filters to GIFT_SUBSCRIPTION.
+const INTERNAL_ERROR = 'Internal server error'
 const markAsReadSchema = z.object({
   notificationId: z.string(),
 })
@@ -17,7 +18,7 @@ const markAsReadSchema = z.object({
 const handler = async function handler(req: NextApiRequest, res: NextApiResponse) {
   try {
     const session = await getServerSession(req, res, authOptions)
-    if (!session?.user?.id) {
+    if (!session?.user || !session.user.id) {
       res.status(401).json({ message: 'Unauthorized' })
       return
     }
@@ -45,7 +46,7 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
           where: {
             type: { in: ['GIFT_SUBSCRIPTION', 'NEW_FEATURE'] },
             userId,
-            ...(includeRead ? {} : { isRead: false }),
+            ...(!includeRead && { isRead: false }),
           },
         })
 
@@ -67,34 +68,32 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
             (sub.tier === 'PRO' && sub.transactionType === 'LIFETIME'),
         )
 
-        const notifications = rows
-          .map((n) => {
-            if (n.type === 'NEW_FEATURE') {
-              return {
-                createdAt: n.createdAt,
-                id: n.id,
-                read: n.isRead,
-                type: 'NEW_FEATURE' as const,
-              }
-            }
-
-            // GIFT_SUBSCRIPTION — drop orphaned rows whose gift was deleted.
-            if (!n.giftSubscription) {
-              return null
-            }
-
+        const notifications = rows.flatMap((n) => {
+          if (n.type === 'NEW_FEATURE') {
             return {
               createdAt: n.createdAt,
-              giftMessage: n.giftSubscription.giftMessage,
-              giftQuantity: n.giftSubscription.giftQuantity || 1,
-              giftType: n.giftSubscription.giftType,
               id: n.id,
               read: n.isRead,
-              senderName: n.giftSubscription.senderName,
-              type: 'GIFT_SUBSCRIPTION' as const,
+              type: 'NEW_FEATURE' as const,
             }
-          })
-          .filter(Boolean)
+          }
+
+          // GIFT_SUBSCRIPTION — drop orphaned rows whose gift was deleted.
+          if (!n.giftSubscription) {
+            return []
+          }
+
+          return {
+            createdAt: n.createdAt,
+            giftMessage: n.giftSubscription.giftMessage,
+            giftQuantity: n.giftSubscription.giftQuantity || 1,
+            giftType: n.giftSubscription.giftType,
+            id: n.id,
+            read: n.isRead,
+            senderName: n.giftSubscription.senderName,
+            type: 'GIFT_SUBSCRIPTION' as const,
+          }
+        })
 
         res.status(200).json({
           hasLifetime,
@@ -104,7 +103,7 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
         return
       } catch (error) {
         console.error('Error fetching notifications:', error)
-        res.status(500).json({ error: String(error), message: 'Internal server error' })
+        res.status(500).json({ error: String(error), message: INTERNAL_ERROR })
         return
       }
     }
@@ -148,17 +147,15 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
         return
       } catch (error) {
         console.error('Error marking notification as read:', error)
-        res.status(500).json({ error: String(error), message: 'Internal server error' })
+        res.status(500).json({ error: String(error), message: INTERNAL_ERROR })
         return
       }
     }
 
     res.status(405).json({ message: 'Method not allowed' })
-    return
   } catch (error) {
     console.error('Unexpected error in notifications API:', error)
-    res.status(500).json({ error: String(error), message: 'Internal server error' })
-    return
+    res.status(500).json({ error: String(error), message: INTERNAL_ERROR })
   }
 }
 

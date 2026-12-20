@@ -1,5 +1,5 @@
 import type { NextApiRequest, NextApiResponse } from 'next'
-import * as z from 'zod'
+import { z } from 'zod'
 
 import { withAuthentication } from '@/lib/api-middlewares/with-authentication'
 import { withMethods } from '@/lib/api-middlewares/with-methods'
@@ -23,12 +23,10 @@ const approveModerators = async function approveModerators(
     const currentModeratorChannelIds = currentModerators.map((mod) => mod.moderatorChannelId)
 
     // Determine which moderators to add and which to remove
-    const moderatorsToAdd = newModeratorChannelIds.filter(
-      (id) => !currentModeratorChannelIds.includes(id),
-    )
-    const moderatorsToRemove = currentModeratorChannelIds.filter(
-      (id) => !newModeratorChannelIds.includes(id),
-    )
+    const currentIds = new Set(currentModeratorChannelIds)
+    const newIds = new Set(newModeratorChannelIds)
+    const moderatorsToAdd = newModeratorChannelIds.filter((id) => !currentIds.has(id))
+    const moderatorsToRemove = currentModeratorChannelIds.filter((id) => !newIds.has(id))
 
     await prisma.$transaction(async (tx) => {
       if (moderatorsToRemove.length > 0) {
@@ -49,8 +47,11 @@ const approveModerators = async function approveModerators(
         })
       }
     })
-  } catch (error) {
-    throw new Error(`Failed to approve managers: ${error.message}`, { cause: error })
+  } catch (error: unknown) {
+    throw new Error(
+      `Failed to approve managers: ${error instanceof Error ? error.message : String(error)}`,
+      { cause: error },
+    )
   }
 }
 
@@ -59,7 +60,7 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
 
   const session = await getServerSession(req, res, authOptions)
 
-  if (!session?.user?.id) {
+  if (!session?.user || !session.user.id) {
     res.status(403).json({ message: 'Forbidden' })
     return
   }
@@ -81,14 +82,15 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
   }
 
   if (method === 'POST') {
-    const { moderatorChannelIds } = req.body
-
-    if (!Array.isArray(moderatorChannelIds)) {
+    const body = z.object({ moderatorChannelIds: z.array(z.unknown()) }).safeParse(req.body)
+    if (!body.success) {
       res.status(400).json({ message: 'moderatorChannelIds must be an array' })
       return
     }
 
-    const parsedModeratorChannelIds = moderatorChannelIds.map((id) => Math.trunc(Number(id)))
+    const parsedModeratorChannelIds = body.data.moderatorChannelIds.map((id) =>
+      Math.trunc(Number(id)),
+    )
 
     const parseResult = approvedModeratorSchema.safeParse(parsedModeratorChannelIds)
     if (!parseResult.success) {
@@ -102,15 +104,13 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
     try {
       await approveModerators(session?.user?.id, parsedModeratorChannelIds)
       res.status(200).json({ message: 'Managers approved successfully' })
-      return
-    } catch (error) {
+    } catch (error: unknown) {
       console.error('Failed to approve managers:', error)
       res.status(500).json({ error, message: 'Error approving managers' })
-      return
     }
   } else {
     res.setHeader('Allow', ['POST'])
-    return res.status(405).end(`Method ${method} Not Allowed`)
+    res.status(405).end(`Method ${method} Not Allowed`)
   }
 }
 

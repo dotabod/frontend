@@ -4,7 +4,7 @@ import type { NextApiRequest, NextApiResponse } from 'next'
 import { withMethods } from '@/lib/api-middlewares/with-methods'
 import { getLatestPost } from '@/lib/blog'
 
-const handler = async function handler(_req: NextApiRequest, res: NextApiResponse) {
+const handler = function handler(_req: NextApiRequest, res: NextApiResponse) {
   try {
     const latest = getLatestPost()
     const post = latest
@@ -18,10 +18,9 @@ const handler = async function handler(_req: NextApiRequest, res: NextApiRespons
 
     res.setHeader('Cache-Control', 's-maxage=3600, stale-while-revalidate')
     res.status(200).json({ post })
-    return
   } catch (error) {
     captureException(error)
-    return res.status(500).end()
+    res.status(500).end()
   }
 }
 

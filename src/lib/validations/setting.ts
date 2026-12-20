@@ -1,4 +1,4 @@
-import * as z from 'zod'
+import { z } from 'zod'
 
 import { defaultSettings } from '@/lib/default-settings'
 import type { SettingKeys } from '@/lib/default-settings'

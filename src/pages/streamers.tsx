@@ -58,34 +58,33 @@ const formatRelativeAgo = (from: Date, now: number): string => {
   return `${Math.floor(day / 7)}w ago`
 }
 
-// Pick the leaderboard standing for a user: prefer the Steam account matching their primary
-// steam32Id, otherwise the best (lowest) positive leaderboard rank across linked accounts.
-const pickStanding = (accounts: StreamAccount[], steam32Id: number | null): number | null => {
-  const primary = accounts.find((a) => a.steam32Id === steam32Id)?.leaderboard_rank
-  if (primary && primary > 0) {
-    return primary
+// Prefer the primary account's positive values. Fill any gaps independently
+// with the highest MMR and the lowest positive standing across linked accounts.
+const pickRank = (user: StreamerRow) => {
+  let primary: StreamAccount | undefined
+  let bestMmr = 0
+  let bestStanding: number | null = null
+  for (const account of user.SteamAccount) {
+    if (account.steam32Id === user.steam32Id) {
+      primary = account
+    }
+    bestMmr = Math.max(bestMmr, account.mmr)
+    const rank = account.leaderboard_rank
+    if (rank !== null && rank > 0 && (bestStanding === null || rank < bestStanding)) {
+      bestStanding = rank
+    }
   }
-  const ranked = accounts
-    .map((a) => a.leaderboard_rank)
-    .filter((rank): rank is number => typeof rank === 'number' && rank > 0)
-  return ranked.length > 0 ? Math.min(...ranked) : null
-}
-
-// MMR lives on SteamAccount, not users.mmr (which is 0/unknown for nearly every streamer).
-// Mirror the overlay/dashboard: prefer the primary linked account, else the highest tracked
-// MMR across accounts, falling back to users.mmr only when no account has one.
-const pickMmr = (accounts: StreamAccount[], steam32Id: number | null, fallback: number): number => {
-  const primary = accounts.find((a) => a.steam32Id === steam32Id)?.mmr
-  if (primary && primary > 0) {
-    return primary
+  const primaryMmr = primary?.mmr ?? 0
+  const primaryStanding = primary?.leaderboard_rank ?? 0
+  const fallbackMmr = bestMmr > 0 ? bestMmr : user.mmr
+  return {
+    mmr: primaryMmr > 0 ? primaryMmr : fallbackMmr,
+    standing: primaryStanding > 0 ? primaryStanding : bestStanding,
   }
-  const best = Math.max(0, ...accounts.map((a) => a.mmr ?? 0))
-  return best > 0 ? best : fallback
 }
 
 const toSummary = (user: StreamerRow, isLive: boolean, now: number): StreamerSummary => {
-  const mmr = pickMmr(user.SteamAccount, user.steam32Id, user.mmr)
-  const standing = pickStanding(user.SteamAccount, user.steam32Id)
+  const { mmr, standing } = pickRank(user)
   const lastMatch = user.matches[0]?.updated_at
   return {
     displayName: user.displayName,
@@ -100,6 +99,9 @@ const toSummary = (user: StreamerRow, isLive: boolean, now: number): StreamerSum
   }
 }
 
+const streamerCount = (count: number) =>
+  `${formatCount(count)} ${count === 1 ? 'streamer' : 'streamers'}`
+
 const StreamersPage: NextPageWithLayout<StreamersPageProps> = ({ live, roster }) => {
   const liveCount = live.length
   const trackedCount = live.length + roster.length
@@ -111,16 +113,19 @@ const StreamersPage: NextPageWithLayout<StreamersPageProps> = ({ live, roster })
     '@type': 'CollectionPage',
     mainEntity: {
       '@type': 'ItemList',
-      itemListElement: [...live, ...roster].slice(0, 50).map((streamer, index) => ({
-        '@type': 'ListItem',
-        position: index + 1,
-        item: {
-          '@type': 'ProfilePage',
-          name: streamer.displayName ?? streamer.name,
-          url: `https://dotabod.com/${streamer.name}`,
-          ...(streamer.image ? { image: streamer.image } : {}),
-        },
-      })),
+      itemListElement: Array.from({ length: Math.min(trackedCount, 50) }, (_, index) => {
+        const streamer = index < liveCount ? live[index] : roster[index - liveCount]
+        return {
+          '@type': 'ListItem',
+          item: {
+            '@type': 'ProfilePage',
+            image: streamer.image === '' ? undefined : (streamer.image ?? undefined),
+            name: streamer.displayName ?? streamer.name,
+            url: `https://dotabod.com/${streamer.name}`,
+          },
+          position: index + 1,
+        }
+      }),
     },
     name: 'Dota 2 streamers using Dotabod',
     url: 'https://dotabod.com/streamers',
@@ -140,10 +145,8 @@ const StreamersPage: NextPageWithLayout<StreamersPageProps> = ({ live, roster })
           <p className='mt-2 text-sm text-gray-300'>
             {liveCount === 0
               ? 'No one is playing right now'
-              : `${formatCount(liveCount)} ${liveCount === 1 ? 'streamer' : 'streamers'} playing now`}
-            {trackedCount > 0
-              ? ` · ${formatCount(trackedCount)} ${trackedCount === 1 ? 'streamer' : 'streamers'} tracked`
-              : ''}
+              : `${streamerCount(liveCount)} playing now`}
+            {trackedCount > 0 ? ` · ${streamerCount(trackedCount)} tracked` : ''}
           </p>
         </Container>
       </header>
@@ -185,21 +188,21 @@ StreamersPage.getLayout = function getLayout(page: ReactElement) {
 export default StreamersPage
 
 const streamerSelect = {
-  name: true,
-  displayName: true,
-  image: true,
-  mmr: true,
-  followers: true,
-  steam32Id: true,
   SteamAccount: {
     select: { leaderboard_rank: true, mmr: true, steam32Id: true },
   },
+  displayName: true,
+  followers: true,
+  image: true,
   // Most recent tracked match, used to show "last played" on offline cards.
   matches: {
     orderBy: { updated_at: 'desc' },
     select: { updated_at: true },
     take: 1,
   },
+  mmr: true,
+  name: true,
+  steam32Id: true,
 } satisfies Prisma.UserSelect
 
 export const getServerSideProps: GetServerSideProps<StreamersPageProps> = async ({ res }) => {
@@ -214,29 +217,29 @@ export const getServerSideProps: GetServerSideProps<StreamersPageProps> = async 
   // or crawlers even when nobody is live.
   const recentCutoff = new Date(now - 30 * 24 * 60 * 60 * 1000)
 
-  const liveUsers = await prisma.user.findMany({
-    select: streamerSelect,
-    where: {
-      bannedAt: null,
-      hideFromLeaderboard: false,
-      matches: { some: { updated_at: { gte: liveMatchCutoff } } },
-      stream_online: true,
-    },
-  })
-
-  const rosterUsers = await prisma.user.findMany({
-    orderBy: { followers: 'desc' },
-    select: streamerSelect,
-    take: 300,
-    where: {
-      hideFromLeaderboard: false,
-      bannedAt: null,
-      // Genuinely offline: excludes anyone in the Live now section above so the two
-      // sections never overlap and the "offline" label stays accurate.
-      stream_online: false,
-      matches: { some: { updated_at: { gte: recentCutoff } } },
-    },
-  })
+  const [liveUsers, rosterUsers] = await Promise.all([
+    prisma.user.findMany({
+      select: streamerSelect,
+      where: {
+        bannedAt: null,
+        hideFromLeaderboard: false,
+        matches: { some: { updated_at: { gte: liveMatchCutoff } } },
+        stream_online: true,
+      },
+    }),
+    prisma.user.findMany({
+      orderBy: { followers: 'desc' },
+      select: streamerSelect,
+      take: 300,
+      where: {
+        bannedAt: null,
+        hideFromLeaderboard: false,
+        matches: { some: { updated_at: { gte: recentCutoff } } },
+        // Keep the offline roster disjoint from the live section.
+        stream_online: false,
+      },
+    }),
+  ])
 
   return {
     props: {

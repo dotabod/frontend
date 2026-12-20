@@ -149,7 +149,7 @@ export const Hero = () => {
           <ul
             aria-label='Featured streamers'
             aria-busy={showSkeleton}
-            className='mt-3! mb-0! flex min-w-0 gap-3 overflow-x-auto py-1 ps-0! sm:mt-0! sm:flex-1 sm:justify-between'
+            className='mt-3! mb-0! flex min-h-19 min-w-0 items-center gap-3 overflow-x-auto py-1 ps-0! sm:mt-0! sm:flex-1 sm:justify-between'
           >
             {showSkeleton
               ? Array.from({ length: 9 }, (_, i) => (

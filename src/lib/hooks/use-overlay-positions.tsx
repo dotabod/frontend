@@ -8,26 +8,11 @@ interface Position {
   right: number | null
 }
 
-export const usePlayerPositions = () => {
+export const usePlayerPosition = (slot: number) => {
   const res = useTransformRes()
-
-  const spaceFromLeft = 472
-  const initialSize = 62
-  const gapSize = 513
-
-  // There are 5 on left, 5 on right
-  const firstFive = Array.from({ length: 5 }, (_, i) => i).map(
-    (i) => initialSize * (i + 1) + spaceFromLeft,
-  )
-  // Repeat(5, 111px) 356px repeat(5, 111px)
-  const playerPositions = [
-    // Left
-    ...firstFive,
-    // Right
-    ...firstFive.map((w, _i) => w + gapSize),
-  ].map((w) => res({ w }))
-
-  return { playerPositions }
+  // Five 62 px slots per side. The right-hand row starts 513 px later.
+  const rowOffset = slot >= 5 ? 513 : 0
+  return res({ w: 472 + ((slot % 5) + 1) * 62 + rowOffset })
 }
 
 export const useOverlayPositions = () => {

@@ -12,7 +12,7 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
     const scriptContent = await fs.readFile(scriptPath, 'utf-8')
     let updatedScriptContent = scriptContent
 
-    if (req.headers.host) {
+    if (req.headers.host !== undefined && req.headers.host !== '') {
       updatedScriptContent = updatedScriptContent.replaceAll('/dotabod.com', `/${req.headers.host}`)
     }
 
@@ -25,11 +25,9 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
 
     // Send the file content
     res.status(200).send(updatedScriptContent)
-    return
   } catch (error) {
     console.error('Error serving install.ps1:', error)
     res.status(500).json({ error: 'Failed to serve installation script' })
-    return
   }
 }
 

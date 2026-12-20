@@ -8,30 +8,56 @@ interface Setting {
   value: unknown
 }
 
-type ChattersSettings = typeof defaultSettings.chatters
+// SWR publishes a new list for each settings update. Reuse the index across
+// readers of the same snapshot without retaining previous lists or profiles.
+const indexes = new WeakMap<Setting[], Map<string, unknown>>()
+
+const indexSettings = (settings: Setting[]) => {
+  const cached = indexes.get(settings)
+  if (cached) {
+    return cached
+  }
+  const index = new Map<string, unknown>()
+  for (const { key, value } of settings) {
+    if (!index.has(key)) {
+      index.set(key, value)
+    }
+  }
+  indexes.set(settings, index)
+  return index
+}
+
+const isSettingKey = (key: string): key is SettingKeys => Object.hasOwn(defaultSettings, key)
+
+const chatterDefaults = new Map<string, boolean>(
+  Object.entries(defaultSettings.chatters).map(([key, entry]) => [key, entry.enabled]),
+)
+
+const readChatter = (index: Map<string, unknown> | undefined, key: string) => {
+  const chatters = index?.get('chatters')
+  if (chatters instanceof Object) {
+    const entry: unknown = Object.getOwnPropertyDescriptor(chatters, key)?.value
+    if (
+      entry instanceof Object &&
+      'enabled' in entry &&
+      (entry.enabled === true || entry.enabled === false)
+    ) {
+      return entry.enabled
+    }
+  }
+  return chatterDefaults.get(key)
+}
 
 export const getValueOrDefault = function getValueOrDefault(
   key: SettingKeys | ChatterSettingKeys | undefined,
   settings?: Setting[],
-): unknown {
-  if (!key) {
-    return undefined
+) {
+  if (key === undefined) {
+    return key
   }
-
-  // Handle chatter settings
-  if (key.startsWith('chatters.')) {
-    const chattersData = settings?.find((s) => s.key === 'chatters') as
-      | {
-          value?: Partial<Record<keyof ChattersSettings, { enabled?: boolean }>>
-        }
-      | undefined
-    const chatterKey = key.split('.')[1] as keyof ChattersSettings
-    return (
-      chattersData?.value?.[chatterKey]?.enabled ?? defaultSettings.chatters[chatterKey].enabled
-    )
+  const index = settings && indexSettings(settings)
+  if (isSettingKey(key)) {
+    return index?.get(key) ?? defaultSettings[key]
   }
-
-  // Handle regular settings
-  const setting = settings?.find((s) => s.key === key)
-  return setting?.value ?? defaultSettings[key as keyof typeof defaultSettings]
+  return readChatter(index, key.slice('chatters.'.length))
 }

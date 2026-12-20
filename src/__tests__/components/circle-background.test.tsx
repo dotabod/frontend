@@ -1,16 +1,7 @@
 import { render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import { CircleBackground } from '@/components/circle-background'
-
-// Mock useId to return a consistent ID for testing
-vi.mock('react', async () => {
-  const actual = await vi.importActual('react')
-  return {
-    ...actual,
-    useId: () => 'test-id',
-  }
-})
 
 describe(CircleBackground, () => {
   it('renders an SVG element with correct attributes', () => {
@@ -20,9 +11,15 @@ describe(CircleBackground, () => {
     expect(svg).toBeInTheDocument()
     expect(svg.tagName).toBe('svg')
     expect(svg).toHaveAttribute('viewBox', '0 0 558 558')
+    expect(svg).toHaveAttribute('aria-hidden', 'true')
+  })
+
+  it('defaults to a 558 pixel square', () => {
+    render(<CircleBackground color='#123456' data-testid='circle-bg' />)
+
+    const svg = screen.getByTestId('circle-bg')
     expect(svg).toHaveAttribute('width', '558')
     expect(svg).toHaveAttribute('height', '558')
-    expect(svg).toHaveAttribute('aria-hidden', 'true')
   })
 
   it('uses the provided color for gradient and stroke', () => {

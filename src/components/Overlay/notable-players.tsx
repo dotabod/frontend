@@ -1,20 +1,11 @@
-import { createElement, lazy, Suspense } from 'react'
+import { Suspense } from 'react'
 
 import { PlayerTopbar } from '@/components/Overlay/player-topbar'
 import { Settings } from '@/lib/default-settings'
 import type { blockType } from '@/lib/dev-consts'
 import { useSettingEnabled } from '@/lib/hooks/use-setting-enabled'
 
-// The flag pack includes every country's SVG. Load it only for a visible flag.
-const CountryFlag = lazy(async () => {
-  const flags = await import('mantine-flagpack')
-  const byCode = new Map(Object.entries(flags))
-  const renderFlag = ({ code }: { code: string }) => {
-    const Flag = byCode.get(`${code.toUpperCase()}Flag`)
-    return Flag === undefined ? null : createElement(Flag, { radius: 2, w: 30 })
-  }
-  return { default: renderFlag }
-})
+import { CountryFlag } from './country-flag'
 
 export interface NotablePlayer {
   heroId: number
@@ -48,7 +39,7 @@ export const NotablePlayers = ({
           <div className='flex flex-col items-center'>
             {showFlags && (
               <div style={{ height: 22.5 }}>
-                {player.country_code && (
+                {player.country_code !== undefined && player.country_code.length > 0 && (
                   <Suspense fallback={null}>
                     <CountryFlag code={player.country_code} />
                   </Suspense>

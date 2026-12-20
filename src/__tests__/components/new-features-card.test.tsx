@@ -1,29 +1,28 @@
 import { render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { RouterContext } from 'next/dist/shared/lib/router-context.shared-runtime'
+import { describe, expect, it } from 'vitest'
 
+import { createMockRouter } from '@/__tests__/utils/mock-factories'
 import NewFeaturesCard from '@/components/Dashboard/Features/new-features-card'
+import { SubscriptionContext } from '@/hooks/use-subscription'
 
-vi.mock('next/link', () => ({
-  default: ({ children, href }: any) => <a href={href}>{children}</a>,
-}))
-vi.mock('@/ui/card', () => ({
-  Card: ({ title, children }: any) => (
-    <div>
-      <h3>{title}</h3>
-      {children}
-    </div>
-  ),
-}))
-vi.mock('@/components/Dashboard/Features/tier-switch', () => ({
-  TierSwitch: ({ label }: any) => <span>{label}</span>,
-}))
+const router = createMockRouter({ isReady: false })
+const subscription = { isLoading: false, isSubscribed: false, subscription: null }
 
 describe(NewFeaturesCard, () => {
   it("renders the master toggle and links to What's New", () => {
-    render(<NewFeaturesCard />)
+    render(
+      <RouterContext.Provider value={router}>
+        <SubscriptionContext.Provider value={subscription}>
+          <NewFeaturesCard />
+        </SubscriptionContext.Provider>
+      </RouterContext.Provider>,
+    )
 
     expect(screen.getByText('New features')).toBeInTheDocument()
-    expect(screen.getByText(/Automatically enable new features/u)).toBeInTheDocument()
+    expect(
+      screen.getByRole('switch', { name: /Automatically enable new features/u }),
+    ).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /See what's new/u })).toHaveAttribute(
       'href',
       '/dashboard/whats-new',

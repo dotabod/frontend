@@ -1,26 +1,25 @@
 import { Button, Form, Spin } from 'antd'
 import { clsx } from 'clsx'
 import Image from 'next/image'
-import { useEffect } from 'react'
 
 import { defaultSettings, Settings } from '@/lib/default-settings'
+import { useSettingEnabled } from '@/lib/hooks/use-setting-enabled'
 import { useUpdateSetting } from '@/lib/hooks/use-update-setting'
 import { Card } from '@/ui/card'
 
 import { TierInput } from './tier-input'
 import { TierSwitch } from './tier-switch'
 
-const QueueCard = () => {
-  const { data: isEnabled, loading } = useUpdateSetting(Settings.queueBlocker)
-  const { data: isFindingMatchEnabled } = useUpdateSetting(Settings.queueBlockerFindMatch)
-  const { data: findMatchText, updateSetting: updateFindMatchText } = useUpdateSetting(
-    Settings.queueBlockerFindMatchText,
-  )
+const imageClass = 'mt-4 inline rounded-xl border-2 border-transparent'
 
-  const [form] = Form.useForm()
-  useEffect(() => {
-    form.resetFields()
-  }, [findMatchText])
+const QueueCard = () => {
+  const isEnabled = useSettingEnabled(Settings.queueBlocker)
+  const isFindingMatchEnabled = useSettingEnabled(Settings.queueBlockerFindMatch)
+  const {
+    data: findMatchText,
+    loading,
+    updateSetting: updateFindMatchText,
+  } = useUpdateSetting<string>(Settings.queueBlockerFindMatchText)
 
   return (
     <Card title='Queue blocker' feature='queueBlockerFindMatchText'>
@@ -42,13 +41,13 @@ const QueueCard = () => {
         />
       </div>
       <Spin spinning={loading} tip='Loading'>
-        <Form
-          form={form}
+        <Form<{ text: string }>
+          key={findMatchText}
           layout='vertical'
           initialValues={{ text: findMatchText }}
           name='bets-form'
-          onFinish={(form) => {
-            updateFindMatchText(form.text)
+          onFinish={({ text }) => {
+            updateFindMatchText(text)
           }}
         >
           <Form.Item colon={false} label={<span>Custom find match text</span>} name='text'>
@@ -61,13 +60,13 @@ const QueueCard = () => {
             />
           </Form.Item>
           <Form.Item colon={false} shouldUpdate>
-            {() => (
+            {(form) => (
               <Button
                 type='primary'
                 htmlType='submit'
                 disabled={
                   !form.isFieldsTouched() ||
-                  form.getFieldsError().filter(({ errors }) => errors.length).length > 0
+                  form.getFieldsError().some(({ errors }) => errors.length > 0)
                 }
               >
                 Save
@@ -78,14 +77,14 @@ const QueueCard = () => {
       </Spin>
       <div
         className={clsx(
-          'mt-2 flex flex-col items-center space-y-12 transition-all',
+          'mt-2 flex flex-col items-center space-y-12 transition-opacity',
           !isEnabled && 'opacity-40',
         )}
       >
         <div className='flex flex-wrap items-center justify-center space-x-4'>
           {isFindingMatchEnabled ? (
             <Image
-              className={clsx('mt-4 inline rounded-xl border-2 border-transparent transition-all')}
+              className={imageClass}
               alt='queue blocker'
               width={497}
               height={208}
@@ -93,7 +92,7 @@ const QueueCard = () => {
             />
           ) : (
             <Image
-              className={clsx('mt-4 inline rounded-xl border-2 border-transparent transition-all')}
+              className={imageClass}
               alt='queue blocker'
               width={497}
               height={208}
@@ -102,7 +101,7 @@ const QueueCard = () => {
           )}
 
           <Image
-            className={clsx('mt-4 inline rounded-xl border-2 border-transparent transition-all')}
+            className={imageClass}
             alt='queue blocker'
             width={204}
             height={247}

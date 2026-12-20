@@ -1,5 +1,6 @@
 import { captureException } from '@sentry/nextjs'
 import type { NextApiRequest, NextApiResponse } from 'next'
+import { z } from 'zod'
 
 import { withMethods } from '@/lib/api-middlewares/with-methods'
 import { getServerSession } from '@/lib/api/get-server-session'
@@ -9,72 +10,86 @@ import prisma from '@/lib/db'
 // Constants for OpenID verification
 const STEAM_OPENID_URL = 'https://steamcommunity.com/openid/login'
 
+// Steam may sign extra fields, which must be forwarded along with the required fields.
+const openIdParams = z
+  .object({
+    'openid.claimed_id': z.string().min(1),
+    'openid.identity': z.string().min(1),
+    'openid.ns': z.string().min(1),
+    'openid.sig': z.string().min(1),
+    'openid.signed': z.string().min(1),
+  })
+  .catchall(z.string())
+
+const steamProfile = z
+  .object({
+    response: z
+      .object({
+        players: z
+          .array(
+            z.object({ avatarfull: z.string().optional(), personaname: z.string().optional() }),
+          )
+          .nullish(),
+      })
+      .nullish(),
+  })
+  .nullish()
+
+const verifyOpenId = async function verifyOpenId(params: z.infer<typeof openIdParams>) {
+  // Validate the response by sending a verification request to Steam
+  const verifyParams = new URLSearchParams({
+    'openid.assoc_handle': params['openid.assoc_handle'] ?? '',
+    'openid.mode': 'check_authentication',
+    'openid.ns': params['openid.ns'],
+    'openid.sig': params['openid.sig'],
+    'openid.signed': params['openid.signed'],
+  })
+
+  // Add all signed parameters to the verification request
+  const signedParams = params['openid.signed'].split(',')
+  for (const param of signedParams) {
+    const fullParam = `openid.${param}`
+    if (params[fullParam] !== undefined) {
+      verifyParams.append(fullParam, params[fullParam])
+    }
+  }
+
+  // Send verification request to Steam
+  const verifyResponse = await fetch(STEAM_OPENID_URL, {
+    body: verifyParams.toString(),
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+    },
+    method: 'POST',
+  })
+
+  return await verifyResponse.text()
+}
+
 const handler = async function handler(req: NextApiRequest, res: NextApiResponse) {
   const session = await getServerSession(req, res, authOptions)
 
-  if (!session?.user?.id) {
+  if (!session?.user || !session.user.id) {
     res.status(401).json({ message: 'Unauthorized' })
     return
   }
 
   if (req.method === 'POST') {
     try {
-      const params = req.body
-
-      // Check if we have the required OpenID parameters
-      if (
-        !params['openid.ns'] ||
-        !params['openid.claimed_id'] ||
-        !params['openid.identity'] ||
-        !params['openid.sig'] ||
-        !params['openid.signed']
-      ) {
+      const parsed = openIdParams.safeParse(req.body)
+      if (!parsed.success) {
         res.status(400).json({ message: 'Invalid OpenID parameters' })
         return
       }
 
-      // Extract Steam ID from the claimed_id or identity
-      const steamIdentity = params['openid.claimed_id'] ?? params['openid.identity']
-      if (!steamIdentity) {
-        res.status(400).json({ message: 'Missing Steam identity' })
-        return
-      }
-
-      const steamId64 = steamIdentity.split('/').pop()
-      if (!steamId64) {
+      const params = parsed.data
+      const steamId64 = params['openid.claimed_id'].split('/').pop()
+      if (steamId64 === undefined || steamId64 === '') {
         res.status(400).json({ message: 'Could not extract Steam ID' })
         return
       }
 
-      // Validate the response by sending a verification request to Steam
-      const verifyParams = new URLSearchParams({
-        'openid.assoc_handle': params['openid.assoc_handle'] ?? '',
-        'openid.mode': 'check_authentication',
-        'openid.ns': params['openid.ns'],
-        'openid.sig': params['openid.sig'],
-        'openid.signed': params['openid.signed'],
-      })
-
-      // Add all signed parameters to the verification request
-      const signedParams = params['openid.signed'].split(',')
-      for (const param of signedParams) {
-        const fullParam = `openid.${param}`
-        if (params[fullParam] !== undefined) {
-          verifyParams.append(fullParam, params[fullParam])
-        }
-      }
-
-      // Send verification request to Steam
-      const verifyResponse = await fetch(STEAM_OPENID_URL, {
-        body: verifyParams.toString(),
-        headers: {
-          'Content-Type': 'application/x-www-form-urlencoded',
-        },
-        method: 'POST',
-      })
-
-      const verifyText = await verifyResponse.text()
-
+      const verifyText = await verifyOpenId(params)
       // Check if verification is successful
       if (!verifyText.includes('is_valid:true')) {
         console.error('OpenID verification failed:', verifyText)
@@ -96,21 +111,11 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
         throw new Error('Failed to fetch Steam profile data')
       }
 
-      const profileJson = await profileResponse.json()
-      let profileData: {
-        avatar?: string
-        name?: string
-        id?: string
-      } | null = null
-
-      if (profileJson?.response?.players?.length > 0) {
-        const player = profileJson.response.players[0]
-        profileData = {
-          avatar: player.avatarfull,
-          id: steam32Id,
-          name: player.personaname,
-        }
-      }
+      const profileJson = steamProfile.parse(await profileResponse.json())
+      const player = profileJson?.response?.players?.at(0)
+      const profileData = player
+        ? { avatar: player.avatarfull, id: steam32Id, name: player.personaname }
+        : null
 
       // Save the Steam ID to the user's account
       try {
@@ -160,7 +165,7 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
             },
           })
 
-          if (!user?.steam32Id) {
+          if ((user?.steam32Id ?? 0) === 0) {
             await tx.user.update({
               data: {
                 steam32Id: steam32IdInt,

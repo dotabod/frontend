@@ -7,46 +7,16 @@ import { Badge } from '../../badge'
 import { Card } from '../../card'
 
 interface NumbersProps {
-  hasImage: boolean
   leaderboardPosition?: number | null
   playerRank?: number | null
   className?: string
 }
 
-const Numbers: React.FC<NumbersProps> = ({
-  hasImage,
-  leaderboardPosition,
-  playerRank,
-  className = '',
-}) => {
+const Numbers: React.FC<NumbersProps> = ({ leaderboardPosition, playerRank, className = '' }) => {
   const transformRes = useTransformRes()
   const fontSize = transformRes({ h: 18 })
 
-  // Helper function to render leaderboard position
-  const renderLeaderboard = () => {
-    if (!leaderboardPosition) {
-      return null
-    }
-    return <span>{`#${leaderboardPosition}`}</span>
-  }
-
-  // Helper function to render rank
-  const renderRank = () => {
-    if (!playerRank && !leaderboardPosition) {
-      return null
-    }
-
-    if (playerRank && (leaderboardPosition || !hasImage || playerRank)) {
-      return (
-        <span className={clsx(leaderboardPosition ? 'text-base' : '', !playerRank && 'hidden')}>
-          <NumberTicker value={playerRank} />
-          {' MMR'}
-        </span>
-      )
-    }
-
-    return null
-  }
+  const showLeaderboard = Boolean(leaderboardPosition)
 
   return (
     <div
@@ -54,8 +24,13 @@ const Numbers: React.FC<NumbersProps> = ({
       style={{ fontSize }}
       className={clsx(className, 'flex flex-col items-center')}
     >
-      {renderLeaderboard()}
-      {renderRank()}
+      {showLeaderboard && <span>{`#${leaderboardPosition}`}</span>}
+      {playerRank !== null && playerRank !== undefined && playerRank > 0 && (
+        <span className={showLeaderboard ? 'text-base' : ''}>
+          <NumberTicker value={playerRank} />
+          {' MMR'}
+        </span>
+      )}
     </div>
   )
 }
@@ -79,7 +54,10 @@ export const MMRBadge = ({
   style?: React.CSSProperties
 }) => {
   const res = useTransformRes()
-  if (!image && !leaderboard && !rank) {
+  const hasImage = Boolean(image)
+  const hasLeaderboard = Boolean(leaderboard)
+  const hasRank = Boolean(rank)
+  if (!hasImage && !hasLeaderboard && !hasRank) {
     return null
   }
 
@@ -99,7 +77,7 @@ export const MMRBadge = ({
             marginTop: res({ h: 20 }),
           }}
         />
-        <Numbers hasImage={Boolean(image)} playerRank={rank} leaderboardPosition={leaderboard} />
+        <Numbers playerRank={rank} leaderboardPosition={leaderboard} />
       </div>
     )
   }
@@ -114,13 +92,14 @@ export const MMRBadge = ({
         id='rank-badge'
       />
       <Numbers
-        hasImage={Boolean(image)}
         playerRank={rank}
         leaderboardPosition={leaderboard}
         className={clsx(
-          !image && 'mt-0',
-          (leaderboard ?? ['80.png', '91.png', '92.png'].includes(image ?? '')) && '-mt-1',
-          image && rank && !leaderboard && '-mt-3',
+          !hasImage && 'mt-0',
+          (leaderboard === null
+            ? ['80.png', '91.png', '92.png'].includes(image ?? '')
+            : hasLeaderboard) && '-mt-1',
+          hasImage && hasRank && !hasLeaderboard && '-mt-3',
         )}
       />
     </Card>

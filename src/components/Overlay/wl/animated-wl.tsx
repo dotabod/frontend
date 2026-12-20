@@ -1,4 +1,4 @@
-import { motion } from 'framer-motion'
+import { m } from 'framer-motion'
 
 import WinLossCard from '@/components/Overlay/wl/win-loss-card'
 import { useOverlayPositions } from '@/lib/hooks/use-overlay-positions'
@@ -18,8 +18,8 @@ export const AnimatedWL = ({
   const style = mainScreen ? { fontSize: wlPosition.fontSize } : {}
 
   return (
-    <motion.div key='mainscreen-wl' {...motionProps} className={className} style={style}>
+    <m.div key='mainscreen-wl' {...motionProps} className={className} style={style}>
       <WinLossCard wl={wl} mainScreen={mainScreen} />
-    </motion.div>
+    </m.div>
   )
 }

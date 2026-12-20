@@ -4,26 +4,23 @@ import type { Dispatch, SetStateAction } from 'react'
 import { PollOverlay } from '@/components/Overlay/poll-overlay'
 import type { PollData } from '@/components/Overlay/poll-overlay'
 import { Settings } from '@/lib/default-settings'
+import { useSettingEnabled } from '@/lib/hooks/use-setting-enabled'
+import type { BetData } from '@/lib/hooks/use-socket'
 import { useTransformRes } from '@/lib/hooks/use-transform-res'
-import { useUpdateSetting } from '@/lib/hooks/use-update-setting'
 
 import { WinProbability } from './win-probability'
 
-type BetData = {
-  title: string
-  endDate: PollData['endDate']
-  outcomes: { title: string; totalVotes: number; channelPoints: number }[]
-} | null
-
 interface PollOverlaysProps {
+  providerAccountId?: string
   pollData: PollData | null | undefined
-  betData: BetData
+  betData: BetData | null
   radiantWinChance: { value: number; time: number; visible: boolean } | null | undefined
   setPollData: Dispatch<SetStateAction<PollData | null>>
-  setBetData: Dispatch<SetStateAction<BetData>>
+  setBetData: Dispatch<SetStateAction<BetData | null>>
 }
 
 export const PollOverlays = ({
+  providerAccountId,
   pollData,
   betData,
   radiantWinChance,
@@ -31,8 +28,8 @@ export const PollOverlays = ({
   setBetData,
 }: PollOverlaysProps) => {
   const res = useTransformRes()
-  const { data: isEnabled } = useUpdateSetting(Settings.livePolls)
-  const { data: isWinProbEnabled } = useUpdateSetting(Settings.winProbabilityOverlay)
+  const isEnabled = useSettingEnabled(Settings.livePolls)
+  const isWinProbEnabled = useSettingEnabled(Settings.winProbabilityOverlay)
 
   if (!isEnabled || (!pollData && !betData && !isWinProbEnabled)) {
     return null
@@ -55,6 +52,7 @@ export const PollOverlays = ({
         )}
         {pollData && (
           <PollOverlay
+            providerAccountId={providerAccountId}
             key='poll-overlay'
             endDate={pollData.endDate}
             title={pollData.title}
@@ -66,6 +64,7 @@ export const PollOverlays = ({
         )}
         {betData && (
           <PollOverlay
+            providerAccountId={providerAccountId}
             key='bet-overlay'
             endDate={betData.endDate}
             title={betData.title}

@@ -1,8 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 
-import { isDev } from '@/lib/dev-consts'
-
-const devTotalTimer = 480_000
+import { useIsDevMode } from '@/lib/hooks/use-is-dev-mode'
 
 export interface RoshanState {
   minS: number
@@ -16,43 +14,17 @@ export interface AegisState {
 }
 
 export const useRoshan = () => {
-  const [roshan, setRoshan] = useState<RoshanState>({
-    count: 0,
-    maxS: 0,
-    minS: 0,
-  })
-
-  useEffect(() => {
-    if (!isDev()) {
-      return
-    }
-
-    setRoshan({
-      count: 1,
-      maxS: devTotalTimer / 1000,
-      minS: devTotalTimer / 1000,
-    })
-  }, [])
-
+  const isDevMode = useIsDevMode()
+  const [roshan, setRoshan] = useState<RoshanState>(() =>
+    isDevMode ? { count: 1, maxS: 480, minS: 480 } : { count: 0, maxS: 0, minS: 0 },
+  )
   return { roshan, setRoshan }
 }
 
 export const useAegis = () => {
-  const [aegis, setAegis] = useState<AegisState>({
-    expireS: 0,
-    playerId: null,
-  })
-
-  useEffect(() => {
-    if (!isDev()) {
-      return
-    }
-
-    setAegis({
-      expireS: 300,
-      playerId: 5,
-    })
-  }, [])
-
+  const isDevMode = useIsDevMode()
+  const [aegis, setAegis] = useState<AegisState>(() =>
+    isDevMode ? { expireS: 300, playerId: 5 } : { expireS: 0, playerId: null },
+  )
   return { aegis, setAegis }
 }

@@ -21,7 +21,9 @@ const BentoCard = ({ name, background, description, cta }: BentoGridItemProps) =
           <h3 className='m-0! text-lg leading-6 font-semibold! tracking-tight text-white'>
             {name}
           </h3>
-          {cta && <div className='pointer-events-auto shrink-0'>{cta}</div>}
+          {cta !== undefined && cta !== null && cta !== false && (
+            <div className='pointer-events-auto shrink-0'>{cta}</div>
+          )}
         </div>
         <div className='text-sm leading-relaxed text-pretty text-gray-300'>{description}</div>
         <div className='mt-auto rounded-xl bg-gray-950/75 p-4 leading-5'>{background}</div>

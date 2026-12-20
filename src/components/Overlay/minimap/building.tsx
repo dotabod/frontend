@@ -1,3 +1,4 @@
+import Image from 'next/image'
 import { useState } from 'react'
 
 import type { MinimapUnitProps } from '@/lib/redux/store'
@@ -38,7 +39,11 @@ const Building = ({ data, team, isXL }: MinimapUnitProps & { isXL: boolean }) =>
       className={`container-building ${isXL ? 'xl' : ''}`}
       style={{ bottom: data.yposP, left: data.xposP }}
     >
-      <img
+      <Image
+        unoptimized
+        loading='eager'
+        width={32}
+        height={32}
         className={`icon ${type}`}
         src={`/images/overlay/minimap/blocker/icons/buildings/${
           isEnemy ? 'enemy_' : ''

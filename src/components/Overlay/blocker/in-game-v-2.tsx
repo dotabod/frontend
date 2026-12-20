@@ -1,9 +1,10 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React from 'react'
 import { styled } from 'styled-components'
 
 import { useIsDevMode } from '@/lib/hooks/use-is-dev-mode'
 
-import { useDynamicResizing, useWindowResize } from './hooks'
+const heroIndicesRadiant = [0, 1, 2, 3, 4]
+const heroIndicesDire = [5, 6, 7, 8, 9]
 
 const TopHud = styled.div`
   position: absolute;
@@ -49,11 +50,12 @@ const ContentWrap = styled.div`
   left: 50%;
   top: 50%;
   overflow: hidden;
-  transform: translate(-50%, -40%);
+  transform: translate(-50%, -50%) scale(var(--overlay-scale, 1));
 `
 
 const UltrawideContentWrap = styled.div`
-  min-width: 1920px;
+  width: var(--overlay-width, 1920px);
+  transform: translate(-50%, -50%) scale(var(--overlay-scale, 1));
   height: 1080px;
   position: absolute;
   z-index: 2;
@@ -67,59 +69,22 @@ const Clock = styled.div<{ $isDevMode: boolean }>`
   width: 205px;
 `
 
-export const InGameOutsideCenterV2 = ({ children }: { children: React.ReactNode }) => {
-  const contentRef = useRef<HTMLDivElement>(null)
-  const [contentWidth, setContentWidth] = useState(1920)
-  const { uiRescale, resizeHandler } = useDynamicResizing(contentRef)
-
-  const updateContentWidth = useCallback(() => {
-    const aspectRatio = window.innerWidth / window.innerHeight
-    const targetWidth = Math.max(1920, 1080 * aspectRatio)
-    setContentWidth(targetWidth)
-  }, [])
-
-  useEffect(() => {
-    updateContentWidth()
-    window.addEventListener('resize', updateContentWidth)
-    return () => {
-      window.removeEventListener('resize', updateContentWidth)
-    }
-  }, [updateContentWidth])
-
-  useWindowResize(resizeHandler)
-
-  return (
-    <div
-      style={{
-        height: '100%',
-        overflow: 'hidden',
-        position: 'absolute',
-        width: '100%',
-      }}
-    >
-      <UltrawideContentWrap
-        ref={contentRef}
-        id='main_box'
-        style={{
-          transform: `translate(-50%, -50%) scale(${uiRescale})`,
-          width: `${contentWidth}px`,
-        }}
-      >
-        {children}
-      </UltrawideContentWrap>
-    </div>
-  )
-}
+export const InGameOutsideCenterV2 = ({ children }: { children: React.ReactNode }) => (
+  <div
+    style={{
+      height: '100%',
+      overflow: 'hidden',
+      position: 'absolute',
+      width: '100%',
+    }}
+  >
+    <UltrawideContentWrap id='main_box'>{children}</UltrawideContentWrap>
+  </div>
+)
 
 export const InGameV2 = ({ children }: { children: React.ReactNode }) => {
-  const contentRef = useRef<HTMLDivElement>(null)
-  const { uiRescale, resizeHandler } = useDynamicResizing(contentRef)
   const isDevMode = useIsDevMode()
 
-  useWindowResize(resizeHandler)
-
-  const heroIndicesRadiant = [0, 1, 2, 3, 4]
-  const heroIndicesDire = [5, 6, 7, 8, 9]
   return (
     <div
       style={{
@@ -128,11 +93,7 @@ export const InGameV2 = ({ children }: { children: React.ReactNode }) => {
         width: '100%',
       }}
     >
-      <ContentWrap
-        ref={contentRef}
-        id='main_box'
-        style={{ transform: `translate(-50%, -50%) scale(${uiRescale})` }}
-      >
+      <ContentWrap id='main_box'>
         <TopHud>
           <TeamContainer>
             {heroIndicesRadiant.map((heroId) => (

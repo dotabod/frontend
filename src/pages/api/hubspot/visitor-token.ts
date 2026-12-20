@@ -1,5 +1,6 @@
 import { captureException } from '@sentry/nextjs'
 import type { NextApiRequest, NextApiResponse } from 'next'
+import { z } from 'zod'
 
 import { withMethods } from '@/lib/api-middlewares/with-methods'
 import { getServerSession } from '@/lib/api/get-server-session'
@@ -27,7 +28,11 @@ const enrichContact = async function enrichContact(
     // Contact's real tier with "free".
     captureException(error instanceof Error ? error : new Error(String(error)))
   }
-  await syncHubSpotContact(token, { email, subscription, username })
+  try {
+    await syncHubSpotContact(token, { email, subscription, username })
+  } catch (error: unknown) {
+    captureException(error instanceof Error ? error : new Error(String(error)))
+  }
 }
 
 const handler = async function handler(req: NextApiRequest, res: NextApiResponse) {
@@ -35,12 +40,13 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
   const email = session?.user?.email
 
   // Anonymous visitors have no identity to verify; the widget loads unidentified.
-  if (!email) {
-    return res.status(204).end()
+  if (!session?.user || email === undefined || email === null || email === '') {
+    res.status(204).end()
+    return
   }
 
   const token = process.env.HUBSPOT_PRIVATE_APP_TOKEN
-  if (!token) {
+  if (token === undefined || token === '') {
     captureException(new Error('HUBSPOT_PRIVATE_APP_TOKEN is not set'))
     res.status(500).json({ message: 'HubSpot is not configured' })
     return
@@ -70,11 +76,11 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
       )
     }
 
-    const data = (await response.json()) as { token?: string }
-    if (!data.token) {
+    const data = z.object({ token: z.string().min(1) }).safeParse(await response.json())
+    if (!data.success) {
       throw new Error('HubSpot visitor token response missing token')
     }
-    visitorToken = data.token
+    visitorToken = data.data.token
   } catch (error: unknown) {
     captureException(error instanceof Error ? error : new Error(String(error)))
     res.status(500).json({ message: 'Failed to create visitor token' })
@@ -84,11 +90,7 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
   // Skip enrichment while impersonating: the session id is the admin's but the
   // Email/name are the impersonated user's, so writing would corrupt their contact.
   if (!session.user.isImpersonating) {
-    await runBackgroundTask(
-      enrichContact(token, session.user.id, email, session.user.name ?? '').catch((error) => {
-        captureException(error instanceof Error ? error : new Error(String(error)))
-      }),
-    )
+    await runBackgroundTask(enrichContact(token, session.user.id, email, session.user.name ?? ''))
   }
 
   res.status(200).json({ email, token: visitorToken })

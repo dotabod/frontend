@@ -1,5 +1,4 @@
 import { Tag, Tooltip } from 'antd'
-import { clsx } from 'clsx'
 
 import { Settings } from '@/lib/default-settings'
 import { Card } from '@/ui/card'
@@ -15,7 +14,7 @@ const MmrTrackerCard = () => (
 
     <MmrForm />
 
-    <div className={clsx('py-4 transition-all')}>
+    <div className='py-4'>
       <div className='flex flex-col items-start space-y-2 md:space-y-3'>
         <TierSwitch settingKey={Settings['mmr-tracker']} label='Update MMR after every match' />
 
@@ -23,7 +22,7 @@ const MmrTrackerCard = () => (
           placement='bottom'
           title='Enable this to award 20 MMR instead of 30 for all matches. Disable to use 25 MMR again.'
         >
-          <div className={clsx('mt-5 w-fit transition-all')}>
+          <div className='mt-5 w-fit'>
             <TierSwitch settingKey={Settings.onlyParty} label='Party queue only' />
           </div>
         </Tooltip>

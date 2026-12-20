@@ -2,9 +2,9 @@ import { clsx } from 'clsx'
 
 import { Card } from '@/components/card'
 import { Settings } from '@/lib/default-settings'
+import { useSettingEnabled } from '@/lib/hooks/use-setting-enabled'
 import type { wlType } from '@/lib/hooks/use-socket'
 import { useTransformRes } from '@/lib/hooks/use-transform-res'
-import { useUpdateSetting } from '@/lib/hooks/use-update-setting'
 
 interface WLType {
   mainScreen?: boolean
@@ -12,7 +12,7 @@ interface WLType {
   className?: string
 }
 const WinLossCard = ({ mainScreen = false, wl, className = '' }: WLType) => {
-  const { data: isEnabled } = useUpdateSetting(Settings.commandWL)
+  const isEnabled = useSettingEnabled(Settings.commandWL)
   const res = useTransformRes()
 
   if (!isEnabled) {
@@ -24,7 +24,7 @@ const WinLossCard = ({ mainScreen = false, wl, className = '' }: WLType) => {
     if (wl.statsDays === null) {
       return 'This stream'
     }
-    if (wl.statsDaysTotal) {
+    if ((wl.statsDaysTotal ?? 0) > 0) {
       return `${wl.statsDays} of ${wl.statsDaysTotal} challenge days elapsed`
     }
     return `Last ${wl.statsDays} ${wl.statsDays === 1 ? 'day' : 'days'}`
@@ -33,7 +33,7 @@ const WinLossCard = ({ mainScreen = false, wl, className = '' }: WLType) => {
     if (wl.statsDays === null) {
       return 'STREAM'
     }
-    if (wl.statsDaysTotal) {
+    if ((wl.statsDaysTotal ?? 0) > 0) {
       return `${wl.statsDays} OF ${wl.statsDaysTotal} DAYS`
     }
     return `${wl.statsDays} ${wl.statsDays === 1 ? 'DAY' : 'DAYS'}`

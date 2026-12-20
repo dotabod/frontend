@@ -1,16 +1,26 @@
 'use client'
 
 import { clsx } from 'clsx'
-import { motion, useMotionTemplate, useMotionValue } from 'framer-motion'
-import type React from 'react'
-import { useEffect, useRef } from 'react'
+import type { MouseEvent, ReactNode } from 'react'
+
+import { cancelCardMove, moveCard } from '@/lib/card-pointer'
 
 interface MagicCardProps {
-  children: React.ReactNode
+  children: ReactNode
   className?: string
   gradientSize?: number
   gradientColor?: string
-  gradientOpacity?: number
+}
+
+const moveGlow = (card: HTMLElement, x: number, y: number) => {
+  const glow = card.lastElementChild
+  if (glow instanceof HTMLElement) {
+    glow.style.transform = `translate3d(${x}px, ${y}px, 0)`
+  }
+}
+
+const followPointer = (event: MouseEvent<HTMLDivElement>) => {
+  moveCard(event, moveGlow)
 }
 
 export const MagicCard = ({
@@ -18,43 +28,25 @@ export const MagicCard = ({
   className = '',
   gradientSize = 200,
   gradientColor = '#262626',
-}: MagicCardProps) => {
-  const mouseX = useMotionValue(0)
-  const mouseY = useMotionValue(0)
-  const cardRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    const card = cardRef.current
-
-    if (!card) {
-      return
-    }
-
-    const handleMouseMove = (event: MouseEvent) => {
-      const { left, top } = card.getBoundingClientRect()
-
-      mouseX.set(event.clientX - left)
-      mouseY.set(event.clientY - top)
-    }
-
-    card.addEventListener('mousemove', handleMouseMove)
-
-    return () => {
-      card.removeEventListener('mousemove', handleMouseMove)
-    }
-  }, [mouseX, mouseY])
-
-  return (
-    <div ref={cardRef} className={clsx('group relative flex size-full overflow-hidden', className)}>
-      <div className='pointer-events-none relative z-20 w-full'>{children}</div>
-      <motion.div
-        className='pointer-events-none absolute -inset-px opacity-0 transition duration-300 group-hover:opacity-100'
-        style={{
-          background: useMotionTemplate`
-      radial-gradient(${gradientSize}px circle at ${mouseX}px ${mouseY}px, ${gradientColor}, transparent 100%)
-    `,
-        }}
-      />
-    </div>
-  )
-}
+}: MagicCardProps) => (
+  <div
+    className={clsx('group relative flex size-full overflow-hidden', className)}
+    onMouseMove={followPointer}
+    onMouseLeave={(event) => {
+      cancelCardMove(event.currentTarget)
+    }}
+  >
+    <div className='pointer-events-none relative z-20 w-full'>{children}</div>
+    <div
+      aria-hidden
+      className='pointer-events-none absolute opacity-0 transition-opacity duration-300 group-hover:opacity-100'
+      style={{
+        background: `radial-gradient(${gradientSize}px circle, ${gradientColor}, transparent 100%)`,
+        height: gradientSize * 2,
+        left: -gradientSize,
+        top: -gradientSize,
+        width: gradientSize * 2,
+      }}
+    />
+  </div>
+)

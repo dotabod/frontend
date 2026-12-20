@@ -7,24 +7,29 @@ export const isDev = () => {
     return false
   }
 
-  const storage = window.localStorage
-  if (!storage || typeof storage.getItem !== 'function') {
-    return false
-  }
-
   try {
-    return storage.getItem(DEV_MODE_STORAGE_KEY) === 'true'
+    return window.localStorage.getItem(DEV_MODE_STORAGE_KEY) === 'true'
   } catch {
     return false
   }
 }
 
-export interface blockType {
+type BlockScreen =
+  | 'arcade'
+  | 'empty'
+  | 'picks'
+  | 'playing'
+  | 'strategy'
+  | 'strategy-2'
+  | 'spectator'
+
+interface BlockType {
   matchId: number | null
   team: 'radiant' | 'dire' | null
-  type: 'arcade' | 'empty' | 'picks' | 'playing' | 'strategy' | 'strategy-2' | 'spectator' | null
+  type: BlockScreen | null
 }
-export const devBlockTypes: blockType = {
+export type { BlockType as blockType }
+export const devBlockTypes: BlockType = {
   matchId: 123_456_789,
   team: 'radiant',
   type: 'playing',

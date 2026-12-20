@@ -14,11 +14,11 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
   }
 
   const session = await getServerSession(req, res, authOptions)
-  if (session?.user?.isImpersonating) {
+  if (session?.user?.isImpersonating === true) {
     res.status(403).json({ message: 'Forbidden' })
     return
   }
-  if (!session?.user?.id) {
+  if (!session?.user || !session.user.id) {
     res.status(403).json({ message: 'Forbidden' })
     return
   }
@@ -39,11 +39,12 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
     const requiresRefresh = !account || account.requires_refresh === true
 
     res.status(200).json(requiresRefresh)
-    return
-  } catch (error) {
+  } catch (error: unknown) {
     captureException(error)
-    res.status(500).json({ error: error.message, message: 'Failed to get info' })
-    return
+    res.status(500).json({
+      error: error instanceof Error ? error.message : String(error),
+      message: 'Failed to get info',
+    })
   }
 }
 

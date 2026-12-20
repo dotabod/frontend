@@ -1,5 +1,6 @@
 import { captureException } from '@sentry/nextjs'
 import type { NextApiRequest, NextApiResponse } from 'next'
+import { z } from 'zod'
 
 import { withMethods } from '@/lib/api-middlewares/with-methods'
 import { getServerSession } from '@/lib/api/get-server-session'
@@ -9,21 +10,20 @@ import prisma from '@/lib/db'
 const handler = async function handler(req: NextApiRequest, res: NextApiResponse) {
   const session = await getServerSession(req, res, authOptions)
 
-  if (!session?.user?.id) {
+  if (!session?.user || !session.user.id) {
     res.status(401).json({ message: 'Unauthorized' })
     return
   }
 
   try {
-    const { steam32Id } = req.body
-
-    if (!steam32Id) {
+    const body = z.object({ steam32Id: z.union([z.string(), z.number()]) }).safeParse(req.body)
+    if (!body.success || body.data.steam32Id === 0 || body.data.steam32Id === '') {
       res.status(400).json({ message: 'Steam32 ID is required' })
       return
     }
 
     // Parse steam32Id as a number
-    const parsedSteam32Id = Math.trunc(Number(steam32Id))
+    const parsedSteam32Id = Math.trunc(Number(body.data.steam32Id))
     if (Number.isNaN(parsedSteam32Id)) {
       res.status(400).json({ message: 'Invalid Steam32 ID format' })
       return
@@ -58,12 +58,10 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
       steam32Id: parsedSteam32Id.toString(),
       success: true,
     })
-    return
   } catch (error) {
     captureException(error)
     console.error('Error setting primary Steam account:', error)
     res.status(500).json({ message: 'Internal server error' })
-    return
   }
 }
 

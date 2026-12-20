@@ -12,7 +12,7 @@ interface AegisTimerProps {
 export const AegisTimer = ({ minutes, seconds, res }: AegisTimerProps) => (
   <div className='flex flex-col items-center' id='aegis-timer'>
     <Image
-      className='animate-pulse rounded-full'
+      className='rounded-full motion-safe:animate-pulse'
       src='/images/rosh/aegis-icon-glow.png'
       width={res({ w: 40 })}
       height={res({ h: 38 })}

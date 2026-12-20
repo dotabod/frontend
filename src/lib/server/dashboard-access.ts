@@ -51,7 +51,7 @@ export const requireDashboardAccess =
       }
     }
 
-    if (options.requireAdmin && !session.user?.role?.includes('admin')) {
+    if (options.requireAdmin === true && session.user?.role?.includes('admin') !== true) {
       return {
         redirect: {
           destination: '/404',

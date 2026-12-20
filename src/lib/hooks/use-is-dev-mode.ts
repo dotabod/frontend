@@ -1,13 +1,7 @@
-import { useEffect, useState } from 'react'
+import { createContext, useContext } from 'react'
 
-import { isDev } from '@/lib/dev-consts'
+// The overlay reads local storage once when the source loads. The dev toggle
+// reloads that source, so every HUD layer can share the same snapshot.
+export const OverlayDevMode = createContext(false)
 
-export const useIsDevMode = () => {
-  const [isDevMode, setIsDevMode] = useState(false)
-
-  useEffect(() => {
-    setIsDevMode(isDev())
-  }, [])
-
-  return isDevMode
-}
+export const useIsDevMode = () => useContext(OverlayDevMode)

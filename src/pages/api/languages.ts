@@ -49,8 +49,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const languageProgress = await fetchLanguageProgress(projectId, languageId, token)
 
     res.status(200).json({ ...languageProgress })
-  } catch (error) {
+  } catch (error: unknown) {
     captureException(error)
-    res.status(500).json({ error: error.message })
+    res.status(500).json({ error: error instanceof Error ? error.message : String(error) })
   }
 }

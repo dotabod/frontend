@@ -1,18 +1,30 @@
 import { spawnSync } from 'node:child_process'
+import path from 'node:path'
 
+import type { Node, SourceFile } from 'ts-morph'
 import { Project, SyntaxKind } from 'ts-morph'
+import { z } from 'zod'
 
-interface Diagnostic {
-  code: string
-  filename: string
-  message: string
-  labels: { span: { offset: number; length: number; line: number; column: number } }[]
+const spanSchema = z.object({ line: z.number().int().positive(), offset: z.number().int().min(0) })
+const unusedCodeSchema = z.object({ code: z.literal('eslint(no-unused-vars)') })
+const diagnosticSchema = unusedCodeSchema.extend({
+  filename: z.string(),
+  labels: z.array(z.object({ span: spanSchema })).min(1),
+  message: z.string(),
+})
+type Diagnostic = z.infer<typeof diagnosticSchema>
+
+const oxlint = path.join(import.meta.dirname, '../node_modules/.bin/oxlint')
+const result = spawnSync(oxlint, ['--format=json'], { encoding: 'utf-8' })
+if (result.error) {
+  throw result.error
 }
+const reportSchema = z.object({ diagnostics: z.array(z.unknown()) })
+const { diagnostics } = reportSchema.parse(JSON.parse(result.stdout))
 
-const result = spawnSync('npx', ['oxlint', '--format=json'], { encoding: 'utf-8' })
-const { diagnostics } = JSON.parse(result.stdout) as { diagnostics: Diagnostic[] }
-
-const unused = diagnostics.filter((d) => d.code === 'eslint(no-unused-vars)')
+const unused = diagnostics
+  .filter((entry) => unusedCodeSchema.safeParse(entry).success)
+  .map((entry) => diagnosticSchema.parse(entry))
 console.log(`Found ${unused.length} no-unused-vars diagnostics`)
 
 const project = new Project({
@@ -31,6 +43,51 @@ let removed = 0
 let renamed = 0
 let skipped = 0
 
+const isRemovable = (node: Node): node is Node & { remove: () => void } =>
+  'remove' in node && typeof node.remove === 'function'
+
+const fixDeclaration = (source: SourceFile, diagnostic: Diagnostic) => {
+  const { filename, labels, message } = diagnostic
+  const { line, offset } = labels[0].span
+  const ident = source.getDescendantAtPos(offset)
+  if (!ident) {
+    console.warn(`  skip (no node): ${filename}:${line}`)
+    skipped += 1
+    return
+  }
+
+  const parent = ident.getParent()
+  if (!parent) {
+    skipped += 1
+    return
+  }
+
+  if (message.includes('Parameter')) {
+    ident.replaceWithText(`_${ident.getText()}`)
+    renamed += 1
+    return
+  }
+
+  let toRemove = parent
+  const kind = parent.getKind()
+  if (kind === SyntaxKind.VariableDeclaration || kind === SyntaxKind.BindingElement) {
+    toRemove = parent.getFirstAncestorByKind(SyntaxKind.VariableStatement) ?? parent
+  }
+  if (!isRemovable(toRemove)) {
+    console.warn(`  skip (node cannot be removed): ${filename}:${line}`)
+    skipped += 1
+    return
+  }
+  try {
+    toRemove.remove()
+    removed += 1
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error)
+    console.warn(`  failed to remove ${filename}:${line} — ${reason}`)
+    skipped += 1
+  }
+}
+
 for (const [filename, diags] of byFile) {
   const source = project.addSourceFileAtPathIfExists(filename)
   if (!source) {
@@ -42,47 +99,7 @@ for (const [filename, diags] of byFile) {
   diags.sort((a, b) => b.labels[0].span.offset - a.labels[0].span.offset)
 
   for (const d of diags) {
-    const { offset } = d.labels[0].span
-    const ident = source.getDescendantAtPos(offset)
-    if (!ident) {
-      console.warn(`  skip (no node): ${filename}:${d.labels[0].span.line}`)
-      skipped += 1
-      continue
-    }
-
-    const parent = ident.getParent()
-    if (!parent) {
-      skipped += 1
-      continue
-    }
-
-    const kind = parent.getKind()
-    const isParam = d.message.includes('Parameter')
-
-    if (isParam) {
-      const name = ident.getText()
-      ident.replaceWithText(`_${name}`)
-      renamed += 1
-      continue
-    }
-
-    let toRemove = parent
-    if (kind === SyntaxKind.VariableDeclaration || kind === SyntaxKind.BindingElement) {
-      const stmt = parent.getFirstAncestorByKind(SyntaxKind.VariableStatement)
-      if (stmt) {
-        toRemove = stmt
-      }
-    }
-
-    try {
-      ;(toRemove as unknown as { remove: () => void }).remove()
-      removed += 1
-    } catch (error) {
-      console.warn(
-        `  failed to remove ${filename}:${d.labels[0].span.line} — ${(error as Error).message}`,
-      )
-      skipped += 1
-    }
+    fixDeclaration(source, d)
   }
 
   source.saveSync()

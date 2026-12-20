@@ -10,8 +10,8 @@ import { BentoCard, BentoGrid } from '@/components/magicui/bento-grid'
 import type { BentoGridItemProps } from '@/components/magicui/bento-grid'
 import { Settings } from '@/lib/default-settings'
 
-import { chatterInfo } from '../Dashboard/Features/chatter-card'
-import { MMRBadge } from '../Overlay/rank/mmr-badge'
+import { Card } from '../card'
+import { chatterInfo } from '../Dashboard/Features/chatter-info'
 
 const FeaturePreview = ({ children }: { children: React.ReactNode }) => (
   <Popover trigger='click' styles={{ root: { maxWidth: 'calc(100vw - 2rem)' } }} content={children}>
@@ -58,13 +58,15 @@ const features = [
       <div className='flex flex-col items-center justify-center'>
         {CommandDetail[Settings.commandMmr].response()}
         <div className='mt-3 flex flex-wrap justify-center gap-3'>
-          <MMRBadge image='55.png' rank={3860} className='self-center rounded-md!' />
-          <MMRBadge
-            image='92.png'
-            className='self-center rounded-md!'
-            leaderboard={1}
-            rank={13_150}
-          />
+          <Card className='self-center rounded-md!'>
+            <Image src='/images/ranks/61.png' width={82} height={82} alt='Ancient 1' />
+            <span className='-mt-3 text-lg tabular-nums'>3,860 MMR</span>
+          </Card>
+          <Card className='self-center rounded-md!'>
+            <Image src='/images/ranks/92.png' width={82} height={82} alt='Immortal' />
+            <span className='-mt-1 text-lg'>#1</span>
+            <span className='text-base tabular-nums'>13,150 MMR</span>
+          </Card>
         </div>
       </div>
     ),

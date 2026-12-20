@@ -1,62 +1,39 @@
-import { Empty, Input, Segmented, Skeleton, Tag, Tooltip } from 'antd'
+import type { CosmeticLoadout } from '@prisma/client'
+import { Empty, Input, Segmented, Tag, Tooltip } from 'antd'
 import { CrownIcon, ExternalLinkIcon, SparklesIcon } from 'lucide-react'
 import type { GetServerSideProps } from 'next'
 import Head from 'next/head'
+import Image from 'next/image'
 import Link from 'next/link'
-import { useRouter } from 'next/router'
-import { useEffect, useState } from 'react'
-import useSWR from 'swr'
-import { z } from 'zod/v4'
+import { useState } from 'react'
+import type { ReactElement } from 'react'
 
 import { Container } from '@/components/container'
-import {
-  bestRarity,
-  hexA,
-  RARITY_META,
-  RarityChip,
-  rarityRank,
-  STEAM_CDN,
-} from '@/components/CosmeticSet'
-import type { CosmeticItem } from '@/components/CosmeticSet'
+import { hexA, rarityMeta, RarityChip, rarityTally } from '@/components/CosmeticSet'
+import { heroArtwork, summarizeLoadout } from '@/components/CosmeticSet/loadouts'
 import CommandDetail from '@/components/Dashboard/command-detail'
 import PublicCommandCard from '@/components/Dashboard/Features/commands-card'
 import { matchesCommand } from '@/components/Dashboard/matches-command'
 import HomepageShell from '@/components/Homepage/homepage-shell'
 import { ProfileMatchOverview } from '@/components/profile-match-overview'
-import { ProfileSectionNav } from '@/components/profile-section-nav'
+import { ProfileAvatar, ProfileSectionNav } from '@/components/profile-section-nav'
+import { normalizeProfileLogin } from '@/components/profile-sections'
 import { ProfileWinLossCounter } from '@/components/profile-win-loss-counter'
 import prisma from '@/lib/db'
-import { fetcher } from '@/lib/fetcher'
-import { useGetSettingsByUsername } from '@/lib/hooks/use-update-setting'
 import { serializeJsonLd } from '@/lib/json-ld'
 import type { ProfileJsonLd } from '@/lib/json-ld'
-import {
-  buildHeroPerformance,
-  formatQueueLabel,
-  formatStreamerScore,
-  readKda,
-} from '@/lib/match-history'
+import { buildHeroPerformance, buildMatchRows, loadMatchResults } from '@/lib/match-history'
 import type { HeroPerformance, MatchHistoryRow } from '@/lib/match-history'
 import { getValueOrDefault } from '@/lib/settings'
 import { formatMonthYear } from '@/utils/format-date'
 import { formatCount } from '@/utils/format-number'
 import { getSubscription } from '@/utils/subscription'
 
-const commandKeys = Object.keys(CommandDetail) as (keyof typeof CommandDetail)[]
-const TWITCH_LOGIN_PATTERN = /^[a-z0-9_]{1,25}$/u
-const profileUsernameSchema = z.string().trim().toLowerCase().regex(TWITCH_LOGIN_PATTERN)
+const commands = Object.entries(CommandDetail)
+const statusOptions = ['All', 'Enabled', 'Disabled']
+const permissionOptions = ['All', 'Mods', 'Viewers']
 
-const getProfileUsername = (username: string | undefined): string | null => {
-  const parsedUsername = profileUsernameSchema.safeParse(username)
-  return parsedUsername.success ? parsedUsername.data : null
-}
-
-const getProfileRoute = (username: string | undefined, suffix: '/matches' | '/set') => {
-  const profileUsername = getProfileUsername(username)
-  return profileUsername === null
-    ? '/streamers'
-    : `/${encodeURIComponent(profileUsername)}${suffix}`
-}
+const collectionHref = (login: string) => (login === '' ? '/streamers' : `/${login}/set`)
 
 interface CollectionSummary {
   count: number
@@ -65,7 +42,6 @@ interface CollectionSummary {
     heroId: number
     heroName: string
     heroImg: string | null
-    // null (not undefined): undefined is unserializable from getStaticProps.
     bestRarity: string | null
   }[]
   // Trophy rarities across the whole collection, rarest first.
@@ -82,19 +58,19 @@ const FannedHand = ({
   username: string
   collection: CollectionSummary
 }) => {
-  const cards = collection.cards.slice(0, 5)
+  const { cards } = collection
   const mid = (cards.length - 1) / 2
   return (
     <Link
       prefetch={false}
-      href={getProfileRoute(username, '/set')}
+      href={collectionHref(username)}
       aria-label={`${collection.count} heroes collected, open collection`}
       className='group/fan mx-auto block w-full max-w-full self-center rounded-xl focus-visible:outline-2! focus-visible:outline-purple-400 lg:mx-0 lg:w-auto'
     >
       <div className='relative mx-auto h-36 w-[260px] [--k:1] group-hover/fan:[--k:1.32]'>
         {cards.map((c, i) => {
           const offset = i - mid
-          const accent = (c.bestRarity && RARITY_META[c.bestRarity]?.color) ?? '#9146ff'
+          const accent = rarityMeta(c.bestRarity)?.color ?? '#9146ff'
           return (
             <div
               key={c.heroId}
@@ -105,8 +81,11 @@ const FannedHand = ({
                 zIndex: i,
               }}
             >
-              {c.heroImg && (
-                <img
+              {c.heroImg !== null && c.heroImg !== '' && (
+                <Image
+                  unoptimized
+                  width={88}
+                  height={128}
                   src={c.heroImg}
                   alt=''
                   aria-hidden
@@ -150,7 +129,7 @@ const FannedHand = ({
 const CollectionTeaser = ({ username, name }: { username: string; name: string }) => (
   <Link
     prefetch={false}
-    href={getProfileRoute(username, '/set')}
+    href={collectionHref(username)}
     aria-label='0 heroes collected, learn how the collection works'
     className='group/fan mx-auto block w-full max-w-full self-center rounded-xl focus-visible:outline-2! focus-visible:outline-purple-400 lg:mx-0 lg:w-auto'
   >
@@ -194,8 +173,8 @@ const FEATURED_COMMAND_KEYS = [
   'commandDotabuff',
 ] as const
 
-interface PageContentProps {
-  userData?: {
+interface UserProfileProps {
+  userData: {
     displayName: string | null
     name: string
     stream_online: boolean
@@ -208,144 +187,187 @@ interface PageContentProps {
       value: unknown
     }[]
   } | null
-  subscriptionInfo?: {
+  subscriptionInfo: {
     isPro: boolean
     isLifetime: boolean
     isGracePeriodPro: boolean
     inGracePeriod: boolean
   }
-  username?: string
-  collection?: CollectionSummary | null
-  heroPerformance?: HeroPerformance[]
-  recentMatches?: MatchHistoryRow[]
+  username: string
+  collection: CollectionSummary | null
+  heroPerformance: HeroPerformance[]
+  recentMatches: MatchHistoryRow[]
 }
 
-const LiveProfileWinLossCounter = ({
-  isLive,
-  twitchId,
-}: {
-  isLive: boolean
-  twitchId?: string | null
-}) => {
-  if (!isLive) {
-    return null
-  }
+type Profile = NonNullable<UserProfileProps['userData']>
 
-  return <ProfileWinLossCounter twitchId={twitchId} />
-}
-
-const PageContent = ({
-  userData: ssrUserData,
-  subscriptionInfo: ssrSubscriptionInfo,
-  username: ssrUsername,
-  collection,
-  heroPerformance = [],
-  recentMatches = [],
-}: PageContentProps = {}) => {
-  const [permission, setPermission] = useState('All')
-  const [enabled, setEnabled] = useState('All')
-  const [searchTerm, setSearchTerm] = useState('')
-  const [openCardKey, setOpenCardKey] = useState<string | null>(null)
-  const router = useRouter()
-  const { username } = router.query
-  const login = profileUsernameSchema.safeParse(ssrUsername ?? username).data ?? ''
-  const { data, loading, error, notFound } = useGetSettingsByUsername(!ssrUserData)
-
-  const shouldFetchSub = !ssrSubscriptionInfo && typeof username === 'string' && Boolean(username)
-  const { data: subData, isLoading: subLoading } = useSWR<{
-    isPro?: boolean
-    isLifetime?: boolean
-    isGracePeriodPro?: boolean
-    inGracePeriod?: boolean
-  }>(shouldFetchSub ? `/api/subscription/by-username?username=${username}` : null, fetcher)
-
-  const subscriptionInfo = {
-    inGracePeriod: ssrSubscriptionInfo?.inGracePeriod ?? subData?.inGracePeriod ?? false,
-    isGracePeriodPro: ssrSubscriptionInfo?.isGracePeriodPro ?? subData?.isGracePeriodPro ?? false,
-    isLifetime: ssrSubscriptionInfo?.isLifetime ?? subData?.isLifetime ?? false,
-    isPro: ssrSubscriptionInfo?.isPro ?? subData?.isPro ?? false,
-    loading: shouldFetchSub ? subLoading : false,
-  }
-
-  // Use SSR data if available, otherwise fall back to client-side data
-  const finalUserData = ssrUserData ?? data
-  const finalLoading = ssrUserData ? false : loading
-  const profile = finalUserData as {
-    displayName?: string | null
-    name?: string
-    stream_online?: boolean
-    image?: string | null
-    createdAt?: string
-    mmr?: number
-    twitchId?: string | null
-    settings?: { key: string; value: unknown }[]
-    error?: unknown
-  }
-
-  useEffect(() => {
-    // Only redirect to 404 if username exists in query and we've finished loading (for client-side only)
-    if (!ssrUserData && username && !finalLoading && (notFound || profile?.error || error)) {
-      void router.push('/404')
+const SubscriptionBadge = ({ info }: { info: UserProfileProps['subscriptionInfo'] }) => {
+  if (info.isPro) {
+    if (info.isGracePeriodPro) {
+      return (
+        <Tooltip title='Using Pro features during free trial period'>
+          <Tag color='blue' className='flex! items-center gap-1 py-0.5'>
+            <CrownIcon size={14} className='inline-block flex-shrink-0' />
+            <span>Free Trial</span>
+          </Tag>
+        </Tooltip>
+      )
     }
-  }, [finalLoading, profile, router, notFound, error, username, ssrUserData])
 
-  if (finalLoading || error || !finalUserData) {
+    if (info.isLifetime) {
+      return (
+        <Tooltip title='Lifetime Pro Subscriber'>
+          <Tag color='gold' className='flex! items-center gap-1 py-0.5'>
+            <CrownIcon size={14} className='inline-block flex-shrink-0' />
+            <span>Lifetime Pro</span>
+          </Tag>
+        </Tooltip>
+      )
+    }
+
     return (
-      <Container className='py-8'>
-        <div className='mb-12 space-y-4'>
-          <div className='flex flex-row flex-wrap items-center gap-3'>
-            <Skeleton.Avatar active size={80} />
-            <div className='min-w-0 flex-grow'>
-              <div className='flex flex-row flex-wrap items-center gap-4'>
-                <Skeleton.Button active size='large' />
-                <Skeleton.Button active size='small' style={{ width: 60 }} />
-              </div>
-              <Skeleton.Input
-                active
-                size='small'
-                style={{ marginTop: 8, maxWidth: '100%', width: 200 }}
-              />
-            </div>
-            <div>
-              <div className='flex flex-wrap gap-2'>
-                <Skeleton.Button active size='default' style={{ width: 140 }} />
-                <Skeleton.Button active size='default' style={{ width: 160 }} />
-              </div>
-            </div>
-          </div>
-          <Skeleton active paragraph={{ rows: 1 }} />
-        </div>
-
-        <div className='mb-4 flex max-w-full flex-wrap items-baseline gap-2 sm:gap-6'>
-          <Skeleton.Button active size='default' shape='default' style={{ width: 200 }} />
-          <Skeleton.Button active size='default' shape='default' style={{ width: 200 }} />
-          <Skeleton.Input active size='default' style={{ width: 300 }} />
-        </div>
-
-        <div className='mb-10 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4'>
-          {['sk1', 'sk2', 'sk3', 'sk4', 'sk5', 'sk6', 'sk7', 'sk8'].map((key) => (
-            <div key={key} className='rounded-xl border border-white/10 bg-[#151927] p-4'>
-              <Skeleton active paragraph={{ rows: 3 }} />
-            </div>
-          ))}
-        </div>
-      </Container>
+      <Tooltip title='Pro Subscriber'>
+        <Tag color='gold' className='flex! items-center gap-1 py-0.5'>
+          <CrownIcon size={14} className='inline-block flex-shrink-0' />
+          <span>Pro</span>
+        </Tag>
+      </Tooltip>
     )
   }
 
-  const enabledByCommand = new Map(
-    commandKeys.map((key) => [key, getValueOrDefault(CommandDetail[key].key, profile.settings)]),
+  return null
+}
+
+const ProfileHeader = ({
+  profile,
+  login,
+  subscriptionInfo,
+  collection,
+  activeCount,
+}: Pick<UserProfileProps, 'subscriptionInfo' | 'collection'> & {
+  profile: Profile
+  login: string
+  activeCount: number
+}) => (
+  <div className='overflow-hidden border-b border-white/10 bg-[#101321] bg-[radial-gradient(ellipse_at_75%_25%,#332059,transparent_65%)]'>
+    <Container className='py-7 sm:py-10'>
+      <div className='flex flex-wrap items-center gap-5 sm:gap-8 lg:flex-nowrap'>
+        {/* Avatar with live ring */}
+        <div className='relative shrink-0'>
+          <div
+            className={`absolute -inset-1.5 rounded-full ${
+              profile.stream_online ? 'bg-red-500/30 motion-safe:animate-pulse' : 'bg-white/5'
+            }`}
+          />
+          <ProfileAvatar
+            image={profile.image}
+            alt='Profile'
+            loading='eager'
+            size={100}
+            className='relative size-16 rounded-full object-cover ring-2 ring-white/20 sm:size-24'
+          />
+          {profile.stream_online && (
+            <span className='absolute -bottom-1 left-1/2 -translate-x-1/2 rounded-full bg-red-600 px-2 py-px text-[10px] font-bold tracking-wide text-white uppercase'>
+              Live
+            </span>
+          )}
+        </div>
+
+        {/* Identity, stats, CTAs */}
+        <div className='min-w-0 flex-1'>
+          <div className='mb-1 flex flex-wrap items-center gap-2'>
+            <h1 className='text-2xl font-semibold tracking-tight wrap-anywhere text-white sm:text-4xl'>
+              {profile.displayName ?? login}
+            </h1>
+            {!profile.stream_online && (
+              <span className='rounded-full border border-white/15 bg-white/5 px-2.5 py-0.5 text-xs font-medium text-gray-300'>
+                Offline
+              </span>
+            )}
+            <SubscriptionBadge info={subscriptionInfo} />
+          </div>
+
+          <div className='mb-4 flex flex-wrap gap-x-5 gap-y-1 text-sm text-gray-400'>
+            {profile.mmr !== undefined && profile.mmr > 0 && (
+              <span className='font-medium text-gray-200 tabular-nums'>
+                {formatCount(profile.mmr)} MMR
+              </span>
+            )}
+            {profile.stream_online && profile.twitchId !== null && profile.twitchId !== '' && (
+              <ProfileWinLossCounter twitchId={profile.twitchId} />
+            )}
+            <span>
+              Using Dotabod since{' '}
+              {profile.createdAt === '' ? '...' : formatMonthYear(profile.createdAt)}
+            </span>
+            <span>{activeCount} commands active</span>
+          </div>
+
+          <Link
+            target='_blank'
+            rel='noopener noreferrer'
+            href={`https://twitch.tv/${login}`}
+            className='inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#7841de]! px-4 text-sm font-semibold text-white! transition-colors hover:bg-[#6832c9]!'
+          >
+            Watch on Twitch <ExternalLinkIcon size={16} aria-hidden />
+          </Link>
+        </div>
+
+        {collection && collection.count > 0 ? (
+          <FannedHand username={login} collection={collection} />
+        ) : (
+          <CollectionTeaser username={login} name={profile.displayName ?? profile.name} />
+        )}
+      </div>
+    </Container>
+  </div>
+)
+
+interface CommandRow {
+  active: ReturnType<typeof getValueOrDefault>
+  command: (typeof commands)[number][1]
+  card: ReactElement
+}
+
+const createCommandRow = (
+  key: string,
+  command: CommandRow['command'],
+  active: CommandRow['active'],
+  close?: () => void,
+): CommandRow => ({
+  active,
+  card: (
+    <div id={`command-card-${key}`} key={key}>
+      <PublicCommandCard
+        isOpen={close !== undefined}
+        onClose={() => close?.()}
+        isEnabled={Boolean(active)}
+        command={command}
+      />
+    </div>
+  ),
+  command,
+})
+
+const getCommandRows = (settings: Profile['settings']) =>
+  new Map(
+    commands.map(([key, command]) => [
+      key,
+      createCommandRow(key, command, getValueOrDefault(command.key, settings)),
+    ]),
   )
 
-  const filteredCommands = commandKeys.filter((key) => {
-    const active = enabledByCommand.get(key)
+const CommandList = ({ displayName, rows }: { displayName: string | null; rows: CommandRow[] }) => {
+  const [permission, setPermission] = useState('All')
+  const [enabled, setEnabled] = useState('All')
+  const [searchTerm, setSearchTerm] = useState('')
+  const filteredCommands = rows.filter(({ active, command }) => {
     if (
       (enabled === 'Enabled' && active !== true) ||
       (enabled === 'Disabled' && active !== false)
     ) {
       return false
     }
-    const command = CommandDetail[key]
     if (permission === 'Mods' && command.allowed !== 'mods') {
       return false
     }
@@ -355,240 +377,134 @@ const PageContent = ({
     return matchesCommand(command, searchTerm)
   })
 
+  return (
+    <>
+      <h2 className='mb-4 text-xl font-semibold text-white'>Chat commands</h2>
+      <div className='mb-6 flex flex-wrap items-center gap-3 rounded-xl border border-white/10 bg-[#151927] p-3 sm:px-4'>
+        <Segmented value={enabled} onChange={setEnabled} options={statusOptions} />
+        <Segmented value={permission} onChange={setPermission} options={permissionOptions} />
+        <Input
+          placeholder='Search commands...'
+          value={searchTerm}
+          maxLength={200}
+          aria-label='Search commands'
+          className='w-full! sm:w-64!'
+          onChange={(e) => {
+            setSearchTerm(e.target.value.toLowerCase())
+          }}
+        />
+        <span className='ms-auto text-sm text-gray-400'>
+          {filteredCommands.length} of {commands.length} commands
+        </span>
+      </div>
+
+      {filteredCommands.length === 0 && (
+        <Empty
+          description={
+            enabled === 'Enabled'
+              ? `${displayName ?? 'This streamer'} has no enabled commands matching your search.`
+              : 'No matching commands found.'
+          }
+          styles={{ image: { height: 60 } }}
+        />
+      )}
+
+      <div className='mb-16 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4'>
+        {filteredCommands.map(({ card }) => card)}
+      </div>
+    </>
+  )
+}
+
+const ProfileCommands = ({
+  displayName,
+  commandsByKey,
+}: {
+  displayName: string | null
+  commandsByKey: Map<string, CommandRow>
+}) => {
+  const [openCardKey, setOpenCardKey] = useState<string | null>(null)
+  const closeCard = () => {
+    setOpenCardKey(null)
+  }
+
+  // Keep all unaffected card elements stable when opening a shortcut or filtering.
+  const rows = Array.from(commandsByKey, ([key, row]) =>
+    key === openCardKey ? createCommandRow(key, row.command, row.active, closeCard) : row,
+  )
   const enabledFeaturedCommands = FEATURED_COMMAND_KEYS.filter((key) =>
-    Boolean(enabledByCommand.get(key)),
+    Boolean(commandsByKey.get(key)?.active),
   )
 
-  // Determine what subscription badge to show
-  const getSubscriptionBadge = () => {
-    if (subscriptionInfo.loading) {
-      return null
-    }
-    if (subscriptionInfo.isPro) {
-      if (subscriptionInfo.isGracePeriodPro) {
-        return (
-          <Tooltip title='Using Pro features during free trial period'>
-            <Tag color='blue' className='flex! items-center gap-1 py-0.5'>
-              <CrownIcon size={14} className='inline-block flex-shrink-0' />
-              <span>Free Trial</span>
-            </Tag>
-          </Tooltip>
-        )
-      }
+  return (
+    <>
+      {/* Featured commands strip */}
+      {enabledFeaturedCommands.length > 0 && (
+        <section aria-labelledby='popular-commands-heading' className='mb-10'>
+          <h2 id='popular-commands-heading' className='mb-3 text-xl font-semibold text-gray-100'>
+            Popular commands
+          </h2>
+          <div className='-mx-1 flex gap-3 overflow-x-auto px-1 pb-2'>
+            {enabledFeaturedCommands.map((key) => (
+              <button
+                key={key}
+                type='button'
+                onClick={() => {
+                  setOpenCardKey(key)
+                  setTimeout(() => {
+                    document
+                      .querySelector(`#command-card-${key}`)
+                      ?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                  }, 50)
+                }}
+                className='w-48 flex-shrink-0 cursor-pointer rounded-xl border border-white/10 bg-[#151927] px-4 py-3 text-start transition-colors hover:border-purple-400/60 hover:bg-[#1a1f31] focus-visible:outline-2! focus-visible:outline-offset-2 focus-visible:outline-purple-400'
+              >
+                <div className='mb-1 font-mono text-sm font-semibold text-purple-300'>
+                  {CommandDetail[key].cmd}
+                </div>
+                <div className='line-clamp-2 text-xs text-gray-400'>
+                  {CommandDetail[key].description}
+                </div>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
 
-      if (subscriptionInfo.isLifetime) {
-        return (
-          <Tooltip title='Lifetime Pro Subscriber'>
-            <Tag color='gold' className='flex! items-center gap-1 py-0.5'>
-              <CrownIcon size={14} className='inline-block flex-shrink-0' />
-              <span>Lifetime Pro</span>
-            </Tag>
-          </Tooltip>
-        )
-      }
+      <CommandList displayName={displayName} rows={rows} />
+    </>
+  )
+}
 
-      return (
-        <Tooltip title='Pro Subscriber'>
-          <Tag color='gold' className='flex! items-center gap-1 py-0.5'>
-            <CrownIcon size={14} className='inline-block flex-shrink-0' />
-            <span>Pro</span>
-          </Tag>
-        </Tooltip>
-      )
-    }
-
-    return null
-  }
+const PageContent = ({
+  userData,
+  subscriptionInfo,
+  username,
+  collection,
+  heroPerformance,
+  recentMatches,
+}: UserProfileProps & { userData: Profile }) => {
+  const login = normalizeProfileLogin(username) ?? ''
+  const commandsByKey = getCommandRows(userData.settings)
+  const activeCount = [...commandsByKey.values()].filter((row) => Boolean(row.active)).length
 
   return (
     <>
       <ProfileSectionNav current='overview' username={login} />
-      <div className='overflow-hidden border-b border-white/10 bg-[#101321] bg-[radial-gradient(ellipse_at_75%_25%,#332059,transparent_65%)]'>
-        <Container className='py-7 sm:py-10'>
-          <div className='flex flex-wrap items-center gap-5 sm:gap-8 lg:flex-nowrap'>
-            {/* Avatar with live ring */}
-            <div className='relative shrink-0'>
-              <div
-                className={`absolute -inset-1.5 rounded-full ${
-                  profile?.stream_online === true
-                    ? 'bg-red-500/30 motion-safe:animate-pulse'
-                    : 'bg-white/5'
-                }`}
-              />
-              <img
-                onError={(e) => {
-                  e.currentTarget.src = '/images/hero/default.png'
-                }}
-                src={profile?.image ?? '/images/hero/default.png'}
-                alt='Profile'
-                width={100}
-                height={100}
-                className='relative size-16 rounded-full object-cover ring-2 ring-white/20 sm:size-24'
-              />
-              {profile?.stream_online && (
-                <span className='absolute -bottom-1 left-1/2 -translate-x-1/2 rounded-full bg-red-600 px-2 py-px text-[10px] font-bold tracking-wide text-white uppercase'>
-                  Live
-                </span>
-              )}
-            </div>
-
-            {/* Identity, stats, CTAs */}
-            <div className='min-w-0 flex-1'>
-              <div className='mb-1 flex flex-wrap items-center gap-2'>
-                <h1 className='text-2xl font-semibold tracking-tight wrap-anywhere text-white sm:text-4xl'>
-                  {profile.displayName ?? login}
-                </h1>
-                {profile?.stream_online !== true && (
-                  <span className='rounded-full border border-white/15 bg-white/5 px-2.5 py-0.5 text-xs font-medium text-gray-300'>
-                    Offline
-                  </span>
-                )}
-                {getSubscriptionBadge()}
-              </div>
-
-              <div className='mb-4 flex flex-wrap gap-x-5 gap-y-1 text-sm text-gray-400'>
-                {profile?.mmr !== null && profile?.mmr !== undefined && profile.mmr > 0 && (
-                  <span className='font-medium text-gray-200 tabular-nums'>
-                    {formatCount(profile.mmr)} MMR
-                  </span>
-                )}
-                <LiveProfileWinLossCounter
-                  isLive={profile.stream_online === true}
-                  twitchId={profile?.twitchId}
-                />
-                <span>
-                  Using Dotabod since{' '}
-                  {finalLoading || !profile?.createdAt ? '...' : formatMonthYear(profile.createdAt)}
-                </span>
-                {!finalLoading && profile.settings && enabledByCommand.size > 0 && (
-                  <span>
-                    {[...enabledByCommand.values()].filter(Boolean).length} commands active
-                  </span>
-                )}
-              </div>
-
-              <Link
-                target='_blank'
-                rel='noopener noreferrer'
-                href={`https://twitch.tv/${login}`}
-                className='inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#7841de]! px-4 text-sm font-semibold text-white! transition-colors hover:bg-[#6832c9]!'
-              >
-                Watch on Twitch <ExternalLinkIcon size={16} aria-hidden />
-              </Link>
-            </div>
-
-            {collection && collection.count > 0 ? (
-              <FannedHand username={login} collection={collection} />
-            ) : (
-              <CollectionTeaser
-                username={login}
-                name={profile?.displayName ?? profile?.name ?? 'this streamer'}
-              />
-            )}
-          </div>
-        </Container>
-      </div>
-
-      {/* Page content */}
+      <ProfileHeader
+        profile={userData}
+        login={login}
+        subscriptionInfo={subscriptionInfo}
+        collection={collection}
+        activeCount={activeCount}
+      />
       <Container className='py-8'>
         <ProfileMatchOverview
           heroPerformance={heroPerformance}
           recentMatches={recentMatches}
           username={login}
         />
-
-        {/* Featured commands strip */}
-        {!finalLoading && enabledFeaturedCommands.length > 0 && (
-          <section aria-labelledby='popular-commands-heading' className='mb-10'>
-            <h2 id='popular-commands-heading' className='mb-3 text-xl font-semibold text-gray-100'>
-              Popular commands
-            </h2>
-            <div className='-mx-1 flex gap-3 overflow-x-auto px-1 pb-2'>
-              {enabledFeaturedCommands.map((key) => (
-                <button
-                  key={key}
-                  type='button'
-                  onClick={() => {
-                    setOpenCardKey(key)
-                    setTimeout(() => {
-                      document
-                        .getElementById(`command-card-${key}`)
-                        ?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-                    }, 50)
-                  }}
-                  className='w-48 flex-shrink-0 cursor-pointer rounded-xl border border-white/10 bg-[#151927] px-4 py-3 text-start transition-colors hover:border-purple-400/60 hover:bg-[#1a1f31] focus-visible:outline-2! focus-visible:outline-offset-2 focus-visible:outline-purple-400'
-                >
-                  <div className='mb-1 font-mono text-sm font-semibold text-purple-300'>
-                    {CommandDetail[key].cmd}
-                  </div>
-                  <div className='line-clamp-2 text-xs text-gray-400'>
-                    {CommandDetail[key].description}
-                  </div>
-                </button>
-              ))}
-            </div>
-          </section>
-        )}
-
-        <h2 className='mb-4 text-xl font-semibold text-white'>Chat commands</h2>
-        <div className='mb-6 flex flex-wrap items-center gap-3 rounded-xl border border-white/10 bg-[#151927] p-3 sm:px-4'>
-          <Segmented
-            value={enabled}
-            onChange={(v) => {
-              setEnabled(v)
-            }}
-            options={['All', 'Enabled', 'Disabled']}
-          />
-          <Segmented
-            value={permission}
-            onChange={(v) => {
-              setPermission(v)
-            }}
-            options={['All', 'Mods', 'Viewers']}
-          />
-          <Input
-            placeholder='Search commands...'
-            value={searchTerm}
-            maxLength={200}
-            aria-label='Search commands'
-            className='w-full! sm:w-64!'
-            onChange={(e) => {
-              setSearchTerm(e.target.value.toLowerCase())
-            }}
-          />
-          {!finalLoading && (
-            <span className='ms-auto text-sm text-gray-400'>
-              {filteredCommands.length} of {Object.keys(CommandDetail).length} commands
-            </span>
-          )}
-        </div>
-
-        {filteredCommands.length === 0 && (
-          <Empty
-            description={
-              enabled === 'Enabled'
-                ? `${finalUserData?.displayName ?? 'This streamer'} has no enabled commands matching your search.`
-                : 'No matching commands found.'
-            }
-            imageStyle={{ height: 60 }}
-          />
-        )}
-
-        <div className='mb-16 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4'>
-          {filteredCommands.map((key) => (
-            <div id={`command-card-${key}`} key={key}>
-              <PublicCommandCard
-                isOpen={openCardKey === key}
-                onClose={() => {
-                  setOpenCardKey(null)
-                }}
-                isEnabled={Boolean(enabledByCommand.get(key))}
-                command={CommandDetail[key]}
-              />
-            </div>
-          ))}
-        </div>
-
+        <ProfileCommands displayName={userData.displayName} commandsByKey={commandsByKey} />
         {/* Bottom conversion CTA */}
         <div className='mb-10 rounded-2xl border border-white/10 bg-[#151927] p-7 text-center sm:p-8'>
           <h2 className='mb-2 text-xl font-semibold tracking-tight text-white'>
@@ -620,32 +536,6 @@ const PageContent = ({
   )
 }
 
-interface UserProfileProps {
-  userData: {
-    displayName: string | null
-    name: string
-    stream_online: boolean
-    image: string | null
-    createdAt: string
-    mmr?: number
-    twitchId: string | null
-    settings: {
-      key: string
-      value: unknown
-    }[]
-  } | null
-  subscriptionInfo: {
-    isPro: boolean
-    isLifetime: boolean
-    isGracePeriodPro: boolean
-    inGracePeriod: boolean
-  }
-  username: string
-  collection: CollectionSummary | null
-  heroPerformance: HeroPerformance[]
-  recentMatches: MatchHistoryRow[]
-}
-
 const isMaintenanceModeEnabled = function isMaintenanceModeEnabled() {
   return (
     process.env.IS_IN_MAINTENANCE_MODE === 'true' ||
@@ -653,65 +543,23 @@ const isMaintenanceModeEnabled = function isMaintenanceModeEnabled() {
   )
 }
 
-// Shape the streamer's loadouts into the fanned-hand summary: rarest few heroes plus a
-// trophy tally. Heroes.json is imported here (server-only) so it stays out of the bundle.
-const buildCollectionSummary = async function buildCollectionSummary(
-  loadouts: { heroId: number; heroName: string; items: unknown }[],
-): Promise<CollectionSummary> {
-  // The count only needs the row count, so it stays reliable even if a row's items
-  // JSON is malformed. The decorative cards/tally are best-effort below.
-  const count = loadouts.length
-  if (!count) {
-    return { count: 0, cards: [], tally: [] }
-  }
+const buildCollectionSummary = (
+  loadouts: Pick<CosmeticLoadout, 'heroId' | 'heroName' | 'items' | 'updatedAt'>[],
+  heroes: Record<number, { img?: string }>,
+): CollectionSummary => {
+  const counts = new Map<string, number>()
+  const cards = loadouts
+    .map((loadout) => summarizeLoadout(loadout, counts))
+    .toSorted((a, b) => b.rank - a.rank)
+    .slice(0, 5)
+    .map(({ loadout, bestRarity }) => ({
+      bestRarity,
+      heroId: loadout.heroId,
+      heroImg: heroArtwork(heroes, loadout.heroId),
+      heroName: loadout.heroName,
+    }))
 
-  // A row's items can be null or a non-array shape from an older/partial capture;
-  // coerce so a bad row can never throw and 404 the whole profile page.
-  const itemsOf = (items: unknown): CosmeticItem[] =>
-    Array.isArray(items) ? (items as CosmeticItem[]) : []
-
-  try {
-    const heroes = (await import('dotaconstants/build/heroes.json')).default as Record<
-      string,
-      { img?: string }
-    >
-
-    const cards = loadouts
-      .map((l) => {
-        const img = heroes[String(l.heroId)]?.img
-        return {
-          bestRarity: bestRarity(itemsOf(l.items)) ?? null,
-          heroId: l.heroId,
-          heroImg: img ? `${STEAM_CDN}${img}` : null,
-          heroName: l.heroName,
-        }
-      })
-      .toSorted(
-        (a, b) =>
-          (b.bestRarity ? (RARITY_META[b.bestRarity]?.rank ?? -1) : -1) -
-          (a.bestRarity ? (RARITY_META[a.bestRarity]?.rank ?? -1) : -1),
-      )
-      .slice(0, 5)
-
-    const tallyCounts = new Map<string, number>()
-    for (const l of loadouts) {
-      for (const item of itemsOf(l.items)) {
-        if (rarityRank(item) >= 4) {
-          tallyCounts.set(item.rarity as string, (tallyCounts.get(item.rarity as string) ?? 0) + 1)
-        }
-      }
-    }
-    const tally = [...tallyCounts.entries()]
-      .map(([rarity, count]) => ({ count, rarity }))
-      .toSorted((a, b) => (RARITY_META[b.rarity]?.rank ?? 0) - (RARITY_META[a.rarity]?.rank ?? 0))
-      .slice(0, 3)
-
-    return { cards, count, tally }
-  } catch (error) {
-    // Never let cosmetic shaping break the page — fall back to the bare count.
-    console.error('Error building collection summary:', error)
-    return { cards: [], count, tally: [] }
-  }
+  return { cards, count: loadouts.length, tally: rarityTally(counts, 4, 3) }
 }
 
 const CommandsPage = ({
@@ -785,12 +633,16 @@ const CommandsPage = ({
 }
 
 export const getServerSideProps: GetServerSideProps<UserProfileProps> = async ({ params, res }) => {
+  const rawUsername = params?.username
+  if (!Array.isArray(rawUsername) && rawUsername?.toLowerCase() === '[username]') {
+    return { redirect: { destination: '/login', permanent: false } }
+  }
+
   // Cache at the edge instead of ISR: with ~30k profile pages swept mostly by crawlers,
   // ISR writes cost more than they save. Stale-while-revalidate keeps repeat hits warm.
   res.setHeader('Cache-Control', 'public, s-maxage=600, stale-while-revalidate=86400')
 
-  const parsedUsername = profileUsernameSchema.safeParse(params?.username)
-  const username = parsedUsername.success ? parsedUsername.data : null
+  const username = normalizeProfileLogin(rawUsername)
 
   if (isMaintenanceModeEnabled()) {
     return {
@@ -837,7 +689,7 @@ export const getServerSideProps: GetServerSideProps<UserProfileProps> = async ({
         stream_online: true,
       },
       where: {
-        name: username.toLowerCase(),
+        name: username,
       },
     })
 
@@ -845,14 +697,9 @@ export const getServerSideProps: GetServerSideProps<UserProfileProps> = async ({
       return { notFound: true }
     }
 
-    const [collection, subscription, groups, recentMatchRows, heroesModule] = await Promise.all([
-      buildCollectionSummary(userData.cosmeticLoadouts),
+    const [subscription, groups, recentMatchRows, heroesModule] = await Promise.all([
       getSubscription(userData.id),
-      prisma.matches.groupBy({
-        _count: { _all: true },
-        by: ['hero_name', 'won'],
-        where: { userId: userData.id, won: { not: null } },
-      }),
+      loadMatchResults(prisma.matches, { userId: userData.id, won: { not: null } }),
       prisma.matches.findMany({
         orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
         select: {
@@ -875,51 +722,9 @@ export const getServerSideProps: GetServerSideProps<UserProfileProps> = async ({
       import('dotaconstants/build/heroes.json'),
     ])
 
-    const resultGroups = groups.map((group) => ({
-      count: group._count._all,
-      heroName: group.hero_name,
-      won: group.won,
-    }))
-    const heroes = heroesModule.default as Record<
-      string,
-      { icon?: string; localized_name?: string; name?: string }
-    >
-    const heroPerformance = buildHeroPerformance(resultGroups, heroes)
-    const heroPresentation = new Map(
-      heroPerformance.map((hero) => [
-        hero.heroKey,
-        { heroImage: hero.heroImage, heroName: hero.heroName },
-      ]),
-    )
-    const matchDate = new Intl.DateTimeFormat('en-US', {
-      day: 'numeric',
-      month: 'short',
-      timeZone: 'UTC',
-      year: 'numeric',
-    })
-    const recentMatches = recentMatchRows.map((match) => {
-      const hero = match.hero_name ? heroPresentation.get(match.hero_name) : null
-      return {
-        createdAt: match.created_at.toISOString(),
-        dateLabel: matchDate.format(match.created_at),
-        heroImage: hero?.heroImage ?? null,
-        heroName: hero?.heroName ?? 'Unknown hero',
-        isDoubleDown: match.is_doubledown,
-        kda: readKda(match.kda),
-        matchId: match.matchId,
-        queueLabel: formatQueueLabel({
-          gameMode: match.game_mode,
-          isParty: match.is_party,
-          lobbyType: match.lobby_type,
-        }),
-        score: formatStreamerScore({
-          direScore: match.dire_score,
-          myTeam: match.myTeam,
-          radiantScore: match.radiant_score,
-        }),
-        won: match.won === true,
-      }
-    })
+    const collection = buildCollectionSummary(userData.cosmeticLoadouts, heroesModule.default)
+    const heroPerformance = buildHeroPerformance(groups, heroesModule.default)
+    const recentMatches = buildMatchRows(recentMatchRows, heroPerformance)
 
     const subscriptionInfo = {
       inGracePeriod: false,
@@ -944,7 +749,7 @@ export const getServerSideProps: GetServerSideProps<UserProfileProps> = async ({
           stream_online: userData.stream_online,
           twitchId: userData.Account?.providerAccountId ?? null,
         },
-        username: username.toLowerCase(),
+        username,
       },
     }
   } catch (error) {

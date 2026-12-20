@@ -89,7 +89,7 @@ describe('match history helpers', () => {
     ).toBeNull()
   })
 
-  it('normalizes optional KDA values and describes the queue', () => {
+  it('normalizes optional KDA values', () => {
     expect(readKda({ assists: 15, deaths: 2, kills: 10 })).toStrictEqual({
       assists: 15,
       deaths: 2,
@@ -98,12 +98,19 @@ describe('match history helpers', () => {
     expect(readKda({ assists: null, deaths: null, kills: null })).toBeNull()
     expect(readKda('bad data')).toBeNull()
 
+    expect(readKda({ assists: 0, deaths: 0, kills: Number.POSITIVE_INFINITY })).toBeNull()
+  })
+
+  it('describes the queue and party status', () => {
     expect(formatQueueLabel({ gameMode: 22, isParty: false, lobbyType: 7 })).toBe('Ranked')
     expect(formatQueueLabel({ gameMode: 23, isParty: true, lobbyType: 7 })).toBe('Turbo · Party')
     expect(formatQueueLabel({ gameMode: 22, isParty: true, lobbyType: 0 })).toBe('Unranked · Party')
     expect(formatQueueLabel({ gameMode: null, isParty: false, lobbyType: null })).toBe(
       'Queue not recorded',
     )
+  })
+
+  it('orders team scores from the streamer’s perspective', () => {
     expect(formatStreamerScore({ direScore: 34, myTeam: 'dire', radiantScore: 48 })).toBe('34–48')
     expect(formatStreamerScore({ direScore: 31, myTeam: 'radiant', radiantScore: 42 })).toBe(
       '42–31',

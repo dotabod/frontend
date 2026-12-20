@@ -1,4 +1,5 @@
 import { ArrowUpRight } from 'lucide-react'
+import Image from 'next/image'
 import Link from 'next/link'
 
 import { formatSlot, hexA, initials, marketUrl, rarityOf } from './cosmetics'
@@ -15,8 +16,9 @@ export const ItemTile = ({
   const r = rarityOf(item)
   const accent = r?.color
 
-  const borderColor =
-    accent === undefined ? 'rgba(255, 255, 255, 0.1)' : hexA(accent, featured ? 0.55 : 0.3)
+  const icon = item.icon ?? ''
+  const opacity = featured ? 0.55 : 0.3
+  const borderColor = accent === undefined ? 'rgba(255, 255, 255, 0.1)' : hexA(accent, opacity)
 
   const inner = (
     <div
@@ -26,7 +28,7 @@ export const ItemTile = ({
       style={{ borderColor }}
     >
       {/* Rarity glow + crisp inner ring. Always on for featured tiles, on hover for the rest. */}
-      {accent && (
+      {accent !== undefined && (
         <span
           aria-hidden
           className={`pointer-events-none absolute inset-0 rounded-xl transition-opacity duration-200 ${
@@ -38,29 +40,36 @@ export const ItemTile = ({
         />
       )}
       <div
-        className={`mb-3 flex items-center justify-center overflow-hidden rounded-lg bg-black/40 ${
+        className={`relative mb-3 flex items-center justify-center overflow-hidden rounded-lg bg-black/40 ${
           featured ? 'aspect-[16/10]' : 'aspect-[4/3]'
         }`}
         style={
-          !item.icon && accent
+          icon === '' && accent !== undefined
             ? {
                 background: `radial-gradient(circle at 50% 42%, ${hexA(accent, 0.14)}, rgba(0,0,0,0.4) 70%)`,
               }
             : undefined
         }
       >
-        {item.icon ? (
-          <img
-            src={item.icon}
+        {icon.length > 0 ? (
+          <Image
+            fill
+            unoptimized
+            sizes={
+              featured
+                ? '(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw'
+                : '(min-width: 1280px) 20vw, (min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw'
+            }
+            src={icon}
             alt={item.name}
             loading='lazy'
-            className='max-h-full max-w-full object-contain'
+            className='max-h-full max-w-full object-scale-down'
           />
         ) : (
           <span
             aria-hidden
             className={`font-bold tracking-wide select-none ${featured ? 'text-4xl' : 'text-2xl'}`}
-            style={{ color: accent ? hexA(accent, 0.85) : 'rgb(107 114 128)' }}
+            style={{ color: accent === undefined ? 'rgb(107 114 128)' : hexA(accent, 0.85) }}
           >
             {initials(item.name)}
           </span>
@@ -74,7 +83,7 @@ export const ItemTile = ({
           </p>
           <p className='mt-0.5 text-xs text-gray-400'>{formatSlot(item.slot)}</p>
         </div>
-        {href && (
+        {href !== null && (
           <ArrowUpRight
             size={16}
             aria-hidden
@@ -94,7 +103,7 @@ export const ItemTile = ({
     </div>
   )
 
-  if (!href) {
+  if (href === null) {
     return inner
   }
 

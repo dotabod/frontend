@@ -1,291 +1,119 @@
-// @ts-nocheck
-
-import { captureException } from '@sentry/nextjs'
-import { createMocks } from 'node-mocks-http'
+import type { Prisma, User } from '@prisma/client'
+import { getCurrentScope } from '@sentry/nextjs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { getServerSession } from '@/lib/api/get-server-session'
 import prisma from '@/lib/db'
-import { getTwitchTokens } from '@/lib/get-twitch-tokens'
-import handler from '@/pages/api/update-followers'
 
-// Mock the middleware
-vi.mock('@/lib/api-middlewares/with-authentication', () => ({
-  withAuthentication: (handler) => handler,
-}))
+import { createApiMocks } from './api-fixtures'
+import { apiSession, getServerSession } from './session-fixture'
 
-vi.mock('@/lib/api-middlewares/with-methods', () => ({
-  withMethods: (methods, handler) => (req, res) => {
-    if (!methods.includes(req.method)) {
-      res.status(405).json({ message: 'Method not allowed' })
-      return
-    }
-    return handler(req, res)
-  },
-}))
-
-// Mock the Prisma client
-vi.mock('@/lib/db', () => ({
-  default: {
-    user: {
-      update: vi.fn(),
-    },
-  },
-}))
-
-// Mock the Twitch tokens
-vi.mock('@/lib/get-twitch-tokens', () => ({
-  getTwitchTokens: vi.fn(),
-}))
-
-// Mock fetch for Twitch API
-global.fetch = vi.fn()
-
-// Mock Sentry
-vi.mock('@sentry/nextjs', () => ({
-  captureException: vi.fn(),
-}))
-
-// Mock the authentication
-vi.mock('@/lib/api/get-server-session', () => ({
-  getServerSession: vi.fn(),
-}))
-
-vi.mock('@/lib/auth', () => ({
-  authOptions: {},
-}))
+const tokens = await import('@/lib/get-twitch-tokens')
+const { default: handler } = await import('@/pages/api/update-followers')
 
 describe('update-followers API', () => {
-  beforeEach(() => {
-    vi.resetAllMocks()
+  const users: {
+    update: (args: Prisma.UserUpdateArgs) => Promise<Pick<User, 'id' | 'followers'>>
+  } = prisma.user
+  const update = vi.spyOn(users, 'update')
+  const captureException = vi.spyOn(getCurrentScope(), 'captureException')
+  const fetchFollowers = vi.fn<typeof fetch>()
+  const getTwitchTokens = vi.spyOn(tokens, 'getTwitchTokens')
+  const request = async () => {
+    const { req, res } = createApiMocks({ method: 'GET' })
+    await handler(req, res)
+    return res
+  }
 
-    // Setup environment variables
+  beforeEach(() => {
     vi.stubEnv('TWITCH_CLIENT_ID', 'mock-client-id')
+    vi.stubGlobal('fetch', fetchFollowers)
+    getServerSession.mockResolvedValue(apiSession())
+    getTwitchTokens.mockResolvedValue({
+      accessToken: 'mock-access-token',
+      providerAccountId: '12345',
+    })
+    update.mockResolvedValue({ followers: 100, id: 'user-123' })
+    captureException.mockReturnValue('followers-error')
   })
 
   afterEach(() => {
-    vi.clearAllMocks()
-
-    // Clean up environment variables
-    vi.unstubAllEnvs()
+    vi.unstubAllGlobals()
   })
 
   it('returns 405 for non-GET methods', async () => {
-    const { req, res } = createMocks({
-      method: 'POST',
-    })
-
+    const { req, res } = createApiMocks({ method: 'POST' })
     await handler(req, res)
-
     expect(res.statusCode).toBe(405)
-    expect(res._getJSONData()).toStrictEqual({ message: 'Method not allowed' })
+    expect(res._isEndCalled()).toBeTruthy()
+    expect(getTwitchTokens).not.toHaveBeenCalled()
   })
 
   it('returns 403 when user is not authenticated', async () => {
-    const { req, res } = createMocks({
-      method: 'GET',
-    })
-
-    // Mock getSession to return null (not authenticated)
-    vi.mocked(getServerSession).mockResolvedValueOnce(null)
-
-    await handler(req, res)
-
+    getServerSession.mockResolvedValue(null)
+    const res = await request()
     expect(res.statusCode).toBe(403)
+    expect(getTwitchTokens).not.toHaveBeenCalled()
   })
 
   it('returns 403 when user is impersonating', async () => {
-    const { req, res } = createMocks({
-      method: 'GET',
-    })
-
-    // Mock getSession to return a user who is impersonating
-    vi.mocked(getServerSession).mockResolvedValueOnce({
-      expires: '',
-      user: {
-        id: 'user-123',
-        image: '',
-        isImpersonating: true,
-        locale: '',
-        name: '',
-        scope: '',
-        twitchId: '',
-      },
-    })
-
-    await handler(req, res)
-
+    getServerSession.mockResolvedValue(apiSession({ isImpersonating: true }))
+    const res = await request()
     expect(res.statusCode).toBe(403)
     expect(res._getJSONData()).toStrictEqual({ message: 'Forbidden' })
+    expect(getTwitchTokens).not.toHaveBeenCalled()
   })
 
   it('successfully updates followers', async () => {
-    const { req, res } = createMocks({
-      method: 'GET',
-    })
-
-    // Mock getSession to return a user
-    vi.mocked(getServerSession).mockResolvedValueOnce({
-      expires: '',
-      user: {
-        id: 'user-123',
-        image: '',
-        isImpersonating: false,
-        locale: '',
-        name: '',
-        scope: '',
-        twitchId: '',
-      },
-    })
-    // Mock getTwitchTokens to return tokens
-    vi.mocked(getTwitchTokens).mockResolvedValueOnce({
-      accessToken: 'mock-access-token',
-      providerAccountId: '12345',
-    })
-
-    // Mock fetch response for follower count
-    vi.mocked(global.fetch).mockResolvedValueOnce({
-      json: async () => Promise.resolve({ total: 100 }),
-      ok: true,
-    } as unknown as Response)
-
-    // Mock prisma.user.update
-    vi.mocked(prisma.user.update).mockResolvedValueOnce({
-      followers: 100,
-      id: 'user-123',
-    } as unknown as User)
-
-    await handler(req, res)
+    fetchFollowers.mockResolvedValueOnce(Response.json({ total: 100 }))
+    const res = await request()
 
     expect(res.statusCode).toBe(200)
     expect(res._getData()).toBe('Followers updated successfully')
-
     expect(getTwitchTokens).toHaveBeenCalledWith('user-123')
-    expect(global.fetch).toHaveBeenCalledWith(
+    expect(fetchFollowers).toHaveBeenCalledWith(
       'https://api.twitch.tv/helix/channels/followers?broadcaster_id=12345',
-      {
-        headers: {
-          Authorization: 'Bearer mock-access-token',
-          'Client-Id': 'mock-client-id',
-        },
-      },
+      { headers: { Authorization: 'Bearer mock-access-token', 'Client-Id': 'mock-client-id' } },
     )
-    expect(prisma.user.update).toHaveBeenCalledOnce()
-    const updateCall = vi.mocked(prisma.user.update).mock.calls[0][0]
-    expect(updateCall.where).toStrictEqual({ id: 'user-123' })
-    expect(updateCall.data.followers).toBe(100)
-    expect(updateCall.data.updatedAt).toBeDefined()
+    const timestamp: unknown = expect.any(Date)
+    expect(update.mock.calls).toStrictEqual([
+      [
+        {
+          data: { followers: 100, updatedAt: timestamp },
+          where: { id: 'user-123' },
+        },
+      ],
+    ])
   })
 
   it('handles Twitch API errors gracefully', async () => {
-    const { req, res } = createMocks({
-      method: 'GET',
-    })
-
-    // Mock getSession to return a user
-    vi.mocked(getServerSession).mockResolvedValueOnce({
-      expires: '',
-      user: {
-        id: 'user-123',
-        image: '',
-        isImpersonating: false,
-        locale: '',
-        name: '',
-        scope: '',
-        twitchId: '',
-      },
-    })
-    // Mock getTwitchTokens to return tokens
-    vi.mocked(getTwitchTokens).mockResolvedValueOnce({
-      accessToken: 'mock-access-token',
-      providerAccountId: '12345',
-    })
-
-    // Mock fetch response with error
-    vi.mocked(global.fetch).mockResolvedValueOnce({
-      ok: false,
-      statusText: 'Unauthorized',
-    } as unknown as Response)
-
-    await handler(req, res)
-
+    fetchFollowers.mockResolvedValueOnce(
+      new Response(null, { status: 401, statusText: 'Unauthorized' }),
+    )
+    const res = await request()
     expect(res.statusCode).toBe(200)
     expect(res._getData()).toBe('Followers updated successfully')
-
     expect(getTwitchTokens).toHaveBeenCalledWith('user-123')
-    expect(global.fetch).toHaveBeenCalledOnce()
+    expect(fetchFollowers).toHaveBeenCalledOnce()
     expect(captureException).toHaveBeenCalledOnce()
   })
 
   it('handles Twitch token errors gracefully', async () => {
-    const { req, res } = createMocks({
-      method: 'GET',
-    })
-
-    // Mock getSession to return a user
-    vi.mocked(getServerSession).mockResolvedValueOnce({
-      expires: '',
-      user: {
-        id: 'user-123',
-        image: '',
-        isImpersonating: false,
-        locale: '',
-        name: '',
-        scope: '',
-        twitchId: '',
-      },
-    })
-    // Mock getTwitchTokens to return an error
-    vi.mocked(getTwitchTokens).mockResolvedValueOnce({
-      error: 'Twitch token error',
-      message: 'Failed to get Twitch tokens',
-    })
-
-    await handler(req, res)
-
+    getTwitchTokens.mockResolvedValueOnce({ error: true, message: 'Failed to get Twitch tokens' })
+    const res = await request()
     expect(res.statusCode).toBe(200)
     expect(res._getData()).toBe('Followers updated successfully')
-
     expect(getTwitchTokens).toHaveBeenCalledWith('user-123')
-    expect(global.fetch).not.toHaveBeenCalled()
+    expect(fetchFollowers).not.toHaveBeenCalled()
+    expect(update).not.toHaveBeenCalled()
   })
 
   it('handles unexpected errors', async () => {
-    const { req, res } = createMocks({
-      method: 'GET',
-    })
-
-    // Mock console.error to prevent test output noise
-    const originalConsoleError = console.error
-    console.error = vi.fn()
-
-    // Mock getServerSession to return a user
-    vi.mocked(getServerSession).mockResolvedValueOnce({
-      expires: '',
-      user: {
-        id: 'user-123',
-        image: '',
-        isImpersonating: false,
-        locale: '',
-        name: '',
-        scope: '',
-        twitchId: '',
-      },
-    })
-
-    // Mock getTwitchTokens to throw an error
-    vi.mocked(getTwitchTokens).mockImplementationOnce(() => {
-      throw new Error('Unexpected error')
-    })
-
-    await handler(req, res)
-
-    // Restore console.error
-    console.error = originalConsoleError
-
+    const failure = new Error('Unexpected error')
+    getTwitchTokens.mockRejectedValueOnce(failure)
+    const res = await request()
     expect(res.statusCode).toBe(500)
     expect(res._getData()).toBe('Failed to update followers')
-
     expect(captureException).toHaveBeenCalledOnce()
+    expect(captureException.mock.calls[0][0]).toBe(failure)
   })
 })

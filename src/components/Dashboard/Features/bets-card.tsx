@@ -4,7 +4,8 @@ import Image from 'next/image'
 
 import { useFeatureAccess } from '@/hooks/use-subscription'
 import { defaultSettings, Settings } from '@/lib/default-settings'
-import { useUpdate, useUpdateSetting } from '@/lib/hooks/use-update-setting'
+import { useSettingEnabled } from '@/lib/hooks/use-setting-enabled'
+import { useUpdate } from '@/lib/hooks/use-update-setting'
 import { Card } from '@/ui/card'
 
 import type { PredictionSettings } from './prediction-editor'
@@ -47,7 +48,7 @@ export const PredictionSettingsForm = () => {
 }
 
 const BetsCard = () => {
-  const { data: isEnabled } = useUpdateSetting(Settings.bets)
+  const isEnabled = useSettingEnabled(Settings.bets)
 
   return (
     <Card title='Twitch predictions' feature='bets'>

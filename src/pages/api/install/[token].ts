@@ -11,14 +11,14 @@ import { canAccessFeature, getSubscription } from '@/utils/subscription'
 
 const handler = async function handler(req: NextApiRequest, res: NextApiResponse) {
   const session = await getServerSession(req, res, authOptions)
-  const token = decodeURIComponent((req.query.token as string) || '').trim()
+  const token = decodeURIComponent(String(req.query.token ?? '')).trim()
   const userId = token || session?.user?.id
 
-  if (session?.user?.isImpersonating) {
+  if (session?.user?.isImpersonating === true) {
     res.status(403).json({ message: 'Forbidden' })
     return
   }
-  if (!userId) {
+  if (userId === undefined || userId === '') {
     res.status(403).json({ message: 'Unauthorized' })
     return
   }
@@ -48,10 +48,12 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
     res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`)
     res.setHeader('Content-Type', 'text/plain')
     res.status(200).send(fileData)
-  } catch (error) {
+  } catch (error: unknown) {
     captureException(error)
-    res.status(500).json({ error: error.message, message: 'Failed to get info' })
-    return
+    res.status(500).json({
+      error: error instanceof Error ? error.message : String(error),
+      message: 'Failed to get info',
+    })
   }
 }
 

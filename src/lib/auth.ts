@@ -1,10 +1,11 @@
 import { PrismaAdapter } from '@next-auth/prisma-adapter'
 import { captureException, captureMessage } from '@sentry/nextjs'
-import type { NextAuthOptions } from 'next-auth'
+import type { Account, NextAuthOptions } from 'next-auth'
 import { decode, encode } from 'next-auth/jwt'
 import type { JWT } from 'next-auth/jwt'
 import CredentialsProvider from 'next-auth/providers/credentials'
 import TwitchProvider from 'next-auth/providers/twitch'
+import { z } from 'zod'
 
 import prisma from '@/lib/db'
 import { isDatabaseUnavailable } from '@/lib/dropped-connection-retry'
@@ -13,37 +14,167 @@ import { reconcileTwitchProfile } from '@/lib/reconcile-twitch-profile'
 import { releaseRecycledTwitchLogin } from '@/lib/release-recycled-twitch-login'
 import { twitchHelixProfile } from '@/lib/twitch-helix-profile'
 import { getModeratedChannels } from '@/lib/twitch-moderated-channels'
-import { parseTwitchProfile } from '@/types/twitch'
-import type { TwitchProfile, TwitchUser } from '@/types/twitch'
+import { parseTwitchProfile, twitchRole } from '@/types/twitch'
+import type { TwitchProfile, TwitchRole, TwitchUser } from '@/types/twitch'
 
 import { chatBotScopes, chatVerifyScopes, defaultScopes } from './auth-scopes'
 
-const extractCookieValue = (cookieHeader: string | string[] | undefined, name: string) => {
-  if (!cookieHeader) {
-    return ''
+const cookieHeader = z.union([z.string(), z.array(z.string())])
+const extractCookieValue = (header: string | string[] | undefined, name: string) => {
+  const cookies = Array.isArray(header) ? header : [header ?? '']
+  const prefix = `${name}=`
+  for (const cookie of cookies) {
+    const match = cookie
+      .split(';')
+      .map((part) => part.trim())
+      .find((part) => part.startsWith(prefix))
+    if (match !== undefined) {
+      return match.slice(prefix.length)
+    }
   }
-
-  const cookieStringFull = Array.isArray(cookieHeader)
-    ? cookieHeader.find((header) => header.includes(name))
-    : cookieHeader
-
-  if (!cookieStringFull) {
-    return ''
-  }
-
-  const match = cookieStringFull
-    .split(';')
-    .map((c) => c.trim())
-    .find((c) => c.startsWith(`${name}=`))
-
-  return match ?? ''
+  return ''
 }
 
-if (!process.env.TWITCH_CLIENT_ID || !process.env.TWITCH_CLIENT_SECRET) {
+const clientId = process.env.TWITCH_CLIENT_ID
+const clientSecret = process.env.TWITCH_CLIENT_SECRET
+if (
+  clientId === undefined ||
+  clientId === '' ||
+  clientSecret === undefined ||
+  clientSecret === ''
+) {
   throw new Error('TWITCH_CLIENT_ID or TWITCH_CLIENT_SECRET is not set')
 }
-if (!process.env.NEXTAUTH_SECRET) {
+const sessionSecret = process.env.NEXTAUTH_SECRET
+if (sessionSecret === undefined || sessionSecret === '') {
   throw new Error('NEXTAUTH_SECRET is not set')
+}
+
+const chatterScopes = new Set(chatVerifyScopes.split(' '))
+const botScopes = new Set(chatBotScopes.split(' '))
+
+const matchesScopes = (granted: string[], expected: Set<string>) =>
+  granted.length === expected.size && granted.every((scope) => expected.has(scope))
+
+const getSignInProvider = async (id: string | undefined) => {
+  if (id === undefined || id === '') {
+    throw new Error('User ID is required')
+  }
+  const provider = await prisma.user.findFirst({
+    select: {
+      Account: {
+        select: {
+          providerAccountId: true,
+          requires_refresh: true,
+          scope: true,
+        },
+      },
+      admin: {
+        select: {
+          role: true,
+        },
+      },
+      bannedAt: true,
+      displayName: true,
+      locale: true,
+    },
+    where: {
+      id,
+    },
+  })
+
+  // Hard gate: a banned user cannot acquire a JWT. NextAuth surfaces a
+  // thrown error to /error?error=<message>; the error page maps
+  // ACCOUNT_BANNED to a "you're banned, contact support" copy.
+  if (provider?.bannedAt) {
+    throw new Error('ACCOUNT_BANNED')
+  }
+
+  const twitchId = Number(provider?.Account?.providerAccountId ?? '0')
+  if (!provider || !twitchId) {
+    throw new Error('Twitch ID is required')
+  }
+  return { ...provider, twitchId: String(twitchId) }
+}
+
+const hasStreamerAccess = (account: Awaited<ReturnType<typeof getSignInProvider>>['Account']) =>
+  account?.requires_refresh === false &&
+  (account.scope?.split(' ').length ?? 0) > chatterScopes.size
+
+const signInAccess = function signInAccess(
+  account: Account | null,
+  provider: Awaited<ReturnType<typeof getSignInProvider>>,
+) {
+  const stored = provider.Account
+  const granted = (account?.scope ?? '').split(' ')
+  const chatter = matchesScopes(granted, chatterScopes)
+  const keepStreamerAccess = chatter && hasStreamerAccess(stored)
+
+  let role: TwitchRole = 'user'
+  const assignedRole = twitchRole.safeParse(provider.admin?.role).data
+  if (assignedRole !== undefined) {
+    role = assignedRole
+  } else if (matchesScopes(granted, botScopes)) {
+    role = 'bot'
+  } else if (chatter && !keepStreamerAccess) {
+    role = 'chatter'
+  }
+
+  // Verifying a chatter must never replace a streamer's still-valid token or scopes.
+  let scope = account?.scope ?? defaultScopes
+  if (role === 'chatter') {
+    scope = chatVerifyScopes
+  } else if (role === 'bot') {
+    scope = chatBotScopes
+  } else if (keepStreamerAccess) {
+    scope = stored?.scope ?? defaultScopes
+  }
+
+  const isImpersonating = account?.provider === 'impersonate'
+  return { isImpersonating, role, scope, shouldRefresh: !keepStreamerAccess && !isImpersonating }
+}
+
+const signInProfile = (user: TwitchUser, profile: TwitchProfile | undefined, token: JWT) => ({
+  // The adapter can return stale names on repeat sign-in. OIDC has the latest
+  // rendered name, while only the Helix login is suitable for chat.
+  displayName: profile?.preferred_username ?? user.displayName ?? token.name ?? '',
+  email: profile?.email ?? user.email,
+  image: profile?.picture ?? user.image,
+  name: user.name ?? profile?.preferred_username?.toLowerCase() ?? '',
+})
+
+const reconcileOnSignIn = async (user: TwitchUser & { id: string }, accessToken: string) => {
+  try {
+    await reconcileTwitchProfile({
+      accessToken,
+      currentDisplayName: user.displayName ?? null,
+      currentName: user.name ?? null,
+      prisma,
+      userId: user.id,
+    })
+  } catch (error) {
+    console.error('Error reconciling twitch profile:', error)
+    captureException(error, { extra: { userId: user.id } })
+  }
+}
+
+const readSessionToken = async (
+  header: string | string[] | undefined,
+  channelToImpersonate: number,
+) => {
+  const secureCookie =
+    process.env.NEXTAUTH_URL?.startsWith('https://') ?? Boolean(process.env.VERCEL)
+  const cookieName = secureCookie ? '__Secure-next-auth.session-token' : 'next-auth.session-token'
+  try {
+    return await decode({
+      secret: sessionSecret,
+      token: extractCookieValue(header, cookieName),
+    })
+  } catch (error) {
+    console.error(error)
+    captureException(error, { extra: { channelToImpersonate } })
+    return null
+  }
 }
 
 // Closed sets bound the fingerprint cardinality on captured events. The
@@ -93,134 +224,25 @@ export const authOptions: NextAuthOptions = {
         return token
       }
 
-      if (!user) {
-        if (!token.sub) {
+      if (user === undefined || user === null) {
+        if (token.sub === undefined || token.sub === '') {
           throw new Error('User ID is required')
         }
         token.id = token.sub
         return token
       }
 
-      const twitchProfile: TwitchProfile | undefined = parseTwitchProfile(profile)
-      const twitchUser = user as TwitchUser
+      const twitchProfile = parseTwitchProfile(profile)
+      const newUser = signInProfile(user, twitchProfile, token)
 
-      // displayName MUST prefer the fresh OIDC `preferred_username` over
-      // `twitchUser.displayName` — on returning sign-ins, `twitchUser` is the
-      // existing DB row (set by NextAuth from getUserByAccount), so using it
-      // first would mask a Twitch-side rename. `preferred_username` is always
-      // the current rendered display name from this sign-in's id_token.
-      //
-      // `name` is the inverse: `preferred_username` is the *display* name
-      // (uppercase/Unicode), not the lowercase login chat/Helix require. On
-      // NEW sign-ins the TwitchProvider.profile() override fills
-      // `twitchUser.name` with the Helix `login`. On RETURNING sign-ins it's
-      // the (potentially stale) DB value — when displayName change is
-      // detected below, the prisma.user.update triggers the backend's
-      // UPDATE:users watcher, which calls /helix/users itself and reconciles
-      // both fields.
-      const newUser = {
-        displayName:
-          twitchProfile?.preferred_username ?? twitchUser.displayName ?? token.name ?? '',
-        email: twitchProfile?.email ?? twitchUser.email,
-        image: twitchProfile?.picture ?? twitchUser.image,
-        name: twitchUser.name ?? twitchProfile?.preferred_username?.toLowerCase() ?? '',
-      }
-
-      const provider = await prisma.user.findFirst({
-        select: {
-          Account: {
-            select: {
-              providerAccountId: true,
-              requires_refresh: true,
-              scope: true,
-            },
-          },
-          admin: {
-            select: {
-              role: true,
-            },
-          },
-          bannedAt: true,
-          displayName: true,
-          locale: true,
-        },
-        where: {
-          id: token.id || user.id || twitchProfile?.sub,
-        },
-      })
-
-      // Hard gate: a banned user cannot acquire a JWT. NextAuth surfaces a
-      // thrown error to /error?error=<message>; the error page maps
-      // ACCOUNT_BANNED to a "you're banned, contact support" copy.
-      if (provider?.bannedAt) {
-        throw new Error('ACCOUNT_BANNED')
-      }
-
-      const isImpersonating = account?.provider === 'impersonate'
-
-      // Check if user is logging in as a chatter by comparing scopes
-      const isLoggingInAsChatter = account?.scope
-        ? account.scope.split(' ').length === chatVerifyScopes.split(' ').length &&
-          account.scope.split(' ').every((scope) => chatVerifyScopes.split(' ').includes(scope))
-        : false
-
-      // Check if user is logging in as a bot by comparing scopes
-      const isLoggingInAsBot = account?.scope
-        ? account.scope.split(' ').length === chatBotScopes.split(' ').length &&
-          account.scope.split(' ').every((scope) => chatBotScopes.split(' ').includes(scope))
-        : false
-
-      const isLoggingInAsStreamer = account?.scope
-        ? account.scope.split(' ').length === defaultScopes.split(' ').length &&
-          account.scope.split(' ').every((scope) => defaultScopes.split(' ').includes(scope))
-        : false
-
-      const alreadyHasStreamerScopes =
-        provider?.Account?.scope &&
-        provider.Account.scope.split(' ').length > chatVerifyScopes.split(' ').length &&
-        provider.Account.requires_refresh === false
-
-      const getRoleFromScopes = (): 'bot' | 'user' | 'chatter' | 'admin' => {
-        if (provider?.admin?.role) {
-          return provider.admin.role as 'admin'
-        }
-
-        if (isLoggingInAsBot) {
-          return 'bot'
-        }
-
-        // Even if they login as chatter, since they have streamer scopes, we should treat them as a user
-        if (alreadyHasStreamerScopes) {
-          return 'user'
-        }
-
-        if (isLoggingInAsStreamer) {
-          return 'user'
-        }
-
-        if (isLoggingInAsChatter) {
-          return 'chatter'
-        }
-
-        return 'user'
-      }
-
-      const roleFromScopes = getRoleFromScopes()
-
-      let scopesToUpdate = account?.scope ?? defaultScopes
-      if (roleFromScopes === 'chatter') {
-        scopesToUpdate = chatVerifyScopes
-      } else if (roleFromScopes === 'bot') {
-        scopesToUpdate = chatBotScopes
-      } else if (alreadyHasStreamerScopes && isLoggingInAsChatter) {
-        // Preserve the existing streamer scopes when signing in as a chatter.
-        scopesToUpdate = provider?.Account?.scope ?? defaultScopes
-      }
+      const provider = await getSignInProvider(user.id || twitchProfile?.sub)
+      const { isImpersonating, role, scope, shouldRefresh } = signInAccess(account, provider)
 
       // Name change case. This case is further handled in the webhook utils for `twitch-events`
       if (
         !isImpersonating &&
-        provider?.displayName &&
+        provider.displayName !== null &&
+        provider.displayName !== '' &&
         provider.displayName !== newUser.displayName
       ) {
         await prisma.user.update({
@@ -232,24 +254,6 @@ export const authOptions: NextAuthOptions = {
             id: user.id,
           },
         })
-      }
-
-      const twitchId = Number(provider?.Account?.providerAccountId ?? '0')
-      if (!twitchId) {
-        throw new Error('Twitch ID is required')
-      }
-
-      let shouldRefresh = false
-      if (account) {
-        shouldRefresh = true
-
-        if (isLoggingInAsChatter && alreadyHasStreamerScopes) {
-          shouldRefresh = false
-        }
-
-        if (isImpersonating) {
-          shouldRefresh = false
-        }
       }
 
       if (shouldRefresh && account) {
@@ -273,25 +277,23 @@ export const authOptions: NextAuthOptions = {
         })
       }
 
-      const result = {
+      return {
         email: newUser.email,
         id: user.id,
         image: newUser.image ?? '',
         isImpersonating,
-        locale: provider?.locale,
+        locale: provider.locale,
         name: newUser.displayName || newUser.name,
-        role: roleFromScopes,
-        scope: scopesToUpdate,
-        twitchId: String(twitchId),
+        role,
+        scope,
+        twitchId: provider.twitchId,
       }
-
-      return result as JWT
     },
     async session({ token, session }) {
-      if (token) {
+      if (token !== undefined && token !== null) {
         session.user.id = token.isImpersonating
           ? await encode({
-              secret: process.env.NEXTAUTH_SECRET ?? '',
+              secret: sessionSecret,
               token: {
                 id: token.id,
                 image: token.picture ?? token.image ?? '',
@@ -308,7 +310,7 @@ export const authOptions: NextAuthOptions = {
         session.user.twitchId = token.twitchId
         session.user.role = token.role
         session.user.name = token.name
-        session.user.email = token?.isImpersonating ? '' : token.email
+        session.user.email = token.isImpersonating ? '' : token.email
         session.user.image = token.picture ?? token.image ?? ''
         session.user.scope = token.scope
       }
@@ -330,21 +332,14 @@ export const authOptions: NextAuthOptions = {
     // true, and the 5-min runSubscriptionHealthCheck reconciles missing
     // subs for the no-transition edge case.)
     signIn({ user, account }) {
-      if (!user.id || !account || account.provider !== 'twitch' || !account.access_token) {
-        return
+      if (
+        user.id &&
+        account?.provider === 'twitch' &&
+        account.access_token !== undefined &&
+        account.access_token !== ''
+      ) {
+        void reconcileOnSignIn(user, account.access_token)
       }
-      const userId = user.id
-      const twitchUser = user as TwitchUser
-      reconcileTwitchProfile({
-        accessToken: account.access_token,
-        currentDisplayName: twitchUser.displayName ?? null,
-        currentName: twitchUser.name ?? null,
-        prisma,
-        userId,
-      }).catch((error) => {
-        console.error('Error reconciling twitch profile:', error)
-        captureException(error, { extra: { userId } })
-      })
     },
   },
   // Forward NextAuth's internal logger to Sentry so the root cause of an
@@ -354,11 +349,13 @@ export const authOptions: NextAuthOptions = {
   // still mirror to console so Vercel function logs keep their familiar
   // `[next-auth]` markers for grep-based triage.
   logger: {
-    debug() {},
+    debug() {
+      // Never log provider debug payloads, which can contain tokens and profile data.
+    },
     error(code, metadata) {
       // `code` is typed string by NextAuth, but the `/api/auth/_log` POST path
       // unpacks it from `req.body` so a crafted client can send a non-string.
-      if (typeof code !== 'string') {
+      if (!z.string().safeParse(code).success) {
         return
       }
       // `CLIENT_*` codes come from the browser via /api/auth/_log when
@@ -368,8 +365,7 @@ export const authOptions: NextAuthOptions = {
       if (code.startsWith('CLIENT_')) {
         return
       }
-      const maybeError =
-        metadata instanceof Error ? metadata : (metadata as { error?: unknown } | undefined)?.error
+      const maybeError = metadata instanceof Error ? metadata : metadata?.error
       // NextAuth includes the complete OAuth profile in this error's metadata.
       // Report the failed dependency without logging identity or connection details.
       const profileFailure = code === 'OAUTH_PARSE_PROFILE_ERROR'
@@ -390,23 +386,23 @@ export const authOptions: NextAuthOptions = {
         // (same stacktrace top-frame) — defeats the whole point.
         fingerprint: ['next-auth-error', known],
         tags: {
-          source: 'next-auth',
           code: known === 'unknown' ? code.slice(0, 60) : code,
+          source: 'next-auth',
         },
       })
     },
     warn(code) {
-      if (typeof code !== 'string') {
+      if (!z.string().safeParse(code).success) {
         return
       }
       console.warn(`[next-auth][warn][${code}]`)
       const known = KNOWN_NEXTAUTH_WARN_CODES.has(code) ? code : 'unknown'
       captureMessage('next-auth warning', {
-        level: 'warning',
         fingerprint: ['next-auth-warn', known],
+        level: 'warning',
         tags: {
-          source: 'next-auth',
           code: known === 'unknown' ? code.slice(0, 60) : code,
+          source: 'next-auth',
         },
       })
     },
@@ -424,45 +420,18 @@ export const authOptions: NextAuthOptions = {
           throw new Error('ACCESS_DENIED')
         }
 
-        const headerCookies = req.headers?.cookie
-        let currentLoggedInUserId: string | undefined
-        let currentProviderId: string | undefined
-
-        try {
-          const secureCookie =
-            process.env.NEXTAUTH_URL?.startsWith('https://') ?? Boolean(process.env.VERCEL)
-          const cookieName = secureCookie
-            ? '__Secure-next-auth.session-token'
-            : 'next-auth.session-token'
-          const sessionToken = extractCookieValue(headerCookies, cookieName)
-          const actualToken = await decode({
-            secret: process.env.NEXTAUTH_SECRET ?? '',
-            token: sessionToken.replace(`${cookieName}=`, ''),
-          })
-          currentLoggedInUserId = actualToken?.id ?? undefined
-          currentProviderId = actualToken?.twitchId ?? undefined
-        } catch (error) {
-          console.error(error)
-          captureException(error, {
-            extra: {
-              channelToImpersonate: credentials?.channelToImpersonate,
-              userId: currentLoggedInUserId,
-            },
-          })
-        }
-
-        if (!currentLoggedInUserId) {
-          captureException(new Error('Invalid session token'), {
-            extra: {
-              userId: currentLoggedInUserId,
-            },
-          })
+        const token = await readSessionToken(
+          cookieHeader.safeParse(req.headers?.cookie).data,
+          channelToImpersonate,
+        )
+        const currentLoggedInUserId = token?.id
+        if (currentLoggedInUserId === undefined || currentLoggedInUserId === '') {
+          captureException(new Error('Invalid session token'))
           throw new Error('ACCESS_DENIED')
         }
 
-        const { providerAccountId, accessToken, error } =
-          await getTwitchTokens(currentLoggedInUserId)
-        if (error) {
+        const tokens = await getTwitchTokens(currentLoggedInUserId)
+        if ('error' in tokens) {
           throw new Error('MODERATOR_ACCESS_DENIED')
         }
 
@@ -477,11 +446,11 @@ export const authOptions: NextAuthOptions = {
 
         if (!isAdmin) {
           // Check to make sure they're still a moderator on twitch
-          const response = await getModeratedChannels(providerAccountId, accessToken)
+          const response = await getModeratedChannels(tokens.providerAccountId, tokens.accessToken)
 
           if (
             Array.isArray(response) &&
-            !response.find(
+            !response.some(
               (channel) => Math.trunc(Number(channel.providerAccountId)) === channelToImpersonate,
             )
           ) {
@@ -522,7 +491,7 @@ export const authOptions: NextAuthOptions = {
               moderatorChannelId: true,
             },
             where: {
-              moderatorChannelId: Math.trunc(Number(currentProviderId ?? '0')),
+              moderatorChannelId: Math.trunc(Number(token?.twitchId ?? '0')),
               userId: userToImpersonate.userId,
             },
           })
@@ -576,8 +545,8 @@ export const authOptions: NextAuthOptions = {
           scope: defaultScopes,
         },
       },
-      clientId: process.env.TWITCH_CLIENT_ID,
-      clientSecret: process.env.TWITCH_CLIENT_SECRET,
+      clientId,
+      clientSecret,
       // Twitch OIDC's `preferred_username` is the *display* name (uppercase,
       // may be Unicode). The lowercase login that chat/Helix require is only
       // available via /helix/users. Fetching it here means the User row is
@@ -589,7 +558,11 @@ export const authOptions: NextAuthOptions = {
       // login recycled from a deleted Twitch account doesn't fail the
       // unique constraints on users.name and users.displayName.
       async profile(profile, tokens) {
-        const user = await twitchHelixProfile(profile, tokens.access_token ?? '')
+        const claims = parseTwitchProfile(profile)
+        if (!claims) {
+          throw new Error('Invalid Twitch profile')
+        }
+        const user = await twitchHelixProfile(claims, tokens.access_token ?? '')
         await releaseRecycledTwitchLogin(user)
         return user
       },

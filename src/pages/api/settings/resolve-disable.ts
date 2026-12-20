@@ -1,5 +1,6 @@
 import { captureException } from '@sentry/nextjs'
 import type { NextApiRequest, NextApiResponse } from 'next'
+import { z } from 'zod'
 
 import { withAuthentication } from '@/lib/api-middlewares/with-authentication'
 import { withMethods } from '@/lib/api-middlewares/with-methods'
@@ -10,20 +11,22 @@ import prisma from '@/lib/db'
 const handler = async function handler(req: NextApiRequest, res: NextApiResponse) {
   const session = await getServerSession(req, res, authOptions)
 
-  if (!session?.user?.id) {
+  if (!session?.user || !session.user.id) {
     res.status(403).json({ message: 'Forbidden' })
     return
   }
 
   if (req.method === 'POST') {
     try {
-      const { settingKey, autoResolved = false } = req.body
-
-      if (!settingKey) {
+      const body = z
+        .object({ autoResolved: z.boolean().default(false), settingKey: z.string().min(1) })
+        .safeParse(req.body)
+      if (!body.success) {
         res.status(400).json({ message: 'Setting key is required' })
         return
       }
 
+      const { settingKey, autoResolved } = body.data
       const now = new Date()
 
       await prisma.$transaction(async (tx) => {
@@ -32,7 +35,6 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
           data: {
             autoDisabledAt: null,
             autoDisabledBy: null,
-            disableMetadata: undefined,
             disableReason: null,
             updatedAt: now,
           },

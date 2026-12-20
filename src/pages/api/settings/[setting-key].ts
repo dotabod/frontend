@@ -1,7 +1,8 @@
 import { Prisma } from '@prisma/client'
+import type { Setting } from '@prisma/client'
 import { captureException } from '@sentry/nextjs'
 import type { NextApiRequest, NextApiResponse } from 'next'
-import * as z from 'zod'
+import { z } from 'zod'
 
 import { withAuthentication } from '@/lib/api-middlewares/with-authentication'
 import { withMethods } from '@/lib/api-middlewares/with-methods'
@@ -13,35 +14,6 @@ import { manualSettingUpdate } from '@/lib/manual-setting-update'
 import { dynamicSettingSchema, settingKeySchema } from '@/lib/validations/setting'
 import { whatsNew } from '@/lib/whats-new'
 import { getSubscription } from '@/utils/subscription'
-
-const handler = async function handler(req: NextApiRequest, res: NextApiResponse) {
-  const session = await getServerSession(req, res, authOptions)
-  const settingKeyParam = req.query['setting-key'] ?? req.query.settingKey
-  const settingKey = Array.isArray(settingKeyParam) ? settingKeyParam[0] : settingKeyParam
-
-  const keyValidation = settingKeySchema.safeParse(settingKey)
-  if (!keyValidation.success) {
-    res.status(422).json({ error: 'Invalid setting key' })
-    return
-  }
-
-  const validKey = keyValidation.data
-
-  if (!session?.user?.id) {
-    return res.status(500).end()
-  }
-
-  if (req.method === 'GET') {
-    return await handleGetRequest(req, res, session.user.id, validKey)
-  }
-
-  if (req.method === 'PATCH') {
-    return await handlePatchRequest(req, res, session.user.id, validKey)
-  }
-
-  // Method Not Allowed
-  return res.status(405).end()
-}
 
 const handleGetRequest = async function handleGetRequest(
   req: NextApiRequest,
@@ -59,19 +31,15 @@ const handleGetRequest = async function handleGetRequest(
       },
     })
 
-    if (session?.user?.isImpersonating) {
-      // Filter out obsServerPassword
-      if (setting?.key === Settings.obsServerPassword) {
-        setting.value = ''
-      }
+    if (session?.user?.isImpersonating === true && setting?.key === Settings.obsServerPassword) {
+      setting.value = ''
     }
 
     res.status(200).json(setting)
-    return
   } catch (error) {
     captureException(error)
     console.error('Error fetching setting:', error)
-    return res.status(500).end()
+    res.status(500).end()
   }
 }
 
@@ -82,29 +50,25 @@ const handlePatchRequest = async function handlePatchRequest(
   settingKey: z.infer<typeof settingKeySchema>,
 ) {
   const session = await getServerSession(req, res, authOptions)
-  if (session?.user?.isImpersonating) {
-    // Filter out obsServerPassword
-    if (settingKey === Settings.obsServerPassword) {
-      res.status(403).json({ message: 'Forbidden' })
-      return
-    }
+  if (session?.user?.isImpersonating === true && settingKey === Settings.obsServerPassword) {
+    res.status(403).json({ message: 'Forbidden' })
+    return
   }
 
   try {
     // Get user's subscription
     const subscription = await getSubscription(userId)
 
-    const parsedBody = JSON.parse(req.body)
-    parsedBody.key = settingKey
+    const { value } = z.object({ value: z.unknown() }).parse(JSON.parse(String(req.body)))
 
     // Pass subscription to schema validation
     const schema = dynamicSettingSchema(settingKey, subscription)
-    const validatedBody = schema.parse(parsedBody)
+    const validatedBody = schema.parse({ key: settingKey, value })
 
     if (settingKey === Settings.mmr) {
       await prisma.user.update({
         data: {
-          mmr: validatedBody.value as number,
+          mmr: z.number().parse(validatedBody.value),
           updatedAt: new Date(),
         },
         where: {
@@ -116,11 +80,7 @@ const handlePatchRequest = async function handlePatchRequest(
       return
     }
 
-    const settingValue: Prisma.InputJsonValue | typeof Prisma.JsonNull =
-      [Settings.wlStatsDays, Settings.wlStatsStartDate].includes(settingKey as never) &&
-      validatedBody.value === null
-        ? Prisma.JsonNull
-        : (validatedBody.value as Prisma.InputJsonValue)
+    const settingValue = validatedBody.value === null ? Prisma.JsonNull : validatedBody.value
 
     await prisma.setting.upsert({
       create: {
@@ -129,7 +89,10 @@ const handlePatchRequest = async function handlePatchRequest(
         userId,
         value: settingValue,
       },
-      update: manualSettingUpdate(validatedBody.key, settingValue),
+      update:
+        settingValue === undefined
+          ? { updatedAt: new Date() }
+          : manualSettingUpdate(validatedBody.key, settingValue),
       where: {
         key_userId: {
           key: validatedBody.key,
@@ -145,8 +108,9 @@ const handlePatchRequest = async function handlePatchRequest(
     // (now-off) master.
     if (settingKey === Settings.autoOptInNewFeatures && validatedBody.value === false) {
       const followMasterKeys = whatsNew
-        .filter((entry): entry is typeof entry & { settingKey: string } =>
-          Boolean(entry.followsNewFeatureMaster && entry.settingKey),
+        .filter(
+          (entry): entry is typeof entry & { settingKey: string } =>
+            entry.followsNewFeatureMaster === true && Boolean(entry.settingKey),
         )
         .map((entry) => entry.settingKey)
 
@@ -158,14 +122,15 @@ const handlePatchRequest = async function handlePatchRequest(
       const toFreeze = followMasterKeys.filter((key) => !alreadySet.has(key))
 
       if (toFreeze.length > 0) {
-        await prisma.$transaction(
-          toFreeze.map((key) => prisma.setting.create({ data: { key, userId, value: true } })),
-        )
+        const creates: Prisma.PrismaPromise<Setting>[] = []
+        for (const key of toFreeze) {
+          creates.push(prisma.setting.create({ data: { key, userId, value: true } }))
+        }
+        await prisma.$transaction(creates)
       }
     }
 
     res.status(200).json({ status: 'ok' })
-    return
   } catch (error) {
     captureException(error)
     console.error('Error updating setting:', error)
@@ -175,8 +140,40 @@ const handlePatchRequest = async function handlePatchRequest(
       return
     }
 
-    return res.status(500).end()
+    res.status(500).end()
   }
+}
+
+const handler = async function handler(req: NextApiRequest, res: NextApiResponse) {
+  const session = await getServerSession(req, res, authOptions)
+  const settingKeyParam = req.query['setting-key'] ?? req.query.settingKey
+  const settingKey = Array.isArray(settingKeyParam) ? settingKeyParam[0] : settingKeyParam
+
+  const keyValidation = settingKeySchema.safeParse(settingKey)
+  if (!keyValidation.success) {
+    res.status(422).json({ error: 'Invalid setting key' })
+    return
+  }
+
+  const validKey = keyValidation.data
+
+  if (!session?.user || !session.user.id) {
+    res.status(500).end()
+    return
+  }
+
+  if (req.method === 'GET') {
+    await handleGetRequest(req, res, session.user.id, validKey)
+    return
+  }
+
+  if (req.method === 'PATCH') {
+    await handlePatchRequest(req, res, session.user.id, validKey)
+    return
+  }
+
+  // Method Not Allowed
+  res.status(405).end()
 }
 
 export default withMethods(['GET', 'PATCH'], withAuthentication(handler))

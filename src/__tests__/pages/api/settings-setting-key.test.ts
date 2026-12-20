@@ -1,98 +1,59 @@
+import type { Setting, User } from '@prisma/client'
 import { Prisma } from '@prisma/client'
-import type { NextApiHandler, NextApiRequest, NextApiResponse } from 'next'
 import type { Session } from 'next-auth'
-import { createMocks } from 'node-mocks-http'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { getServerSession } from '@/lib/api/get-server-session'
 import prisma from '@/lib/db'
 import { whatsNew } from '@/lib/whats-new'
-import handler from '@/pages/api/settings/[setting-key]'
-import { canAccessFeature, getSubscription } from '@/utils/subscription'
 
-// Mock the auth module to prevent environment variable checks
-vi.mock('@/lib/auth', () => ({
-  authOptions: {},
-}))
+import { createApiMocks } from './api-fixtures'
+import { apiSession, getServerSession, subscriptions } from './session-fixture'
 
-// Mock the prisma client
-vi.mock('@/lib/db', () => ({
-  default: {
-    $transaction: vi.fn(),
-    setting: {
-      create: vi.fn(),
-      findFirst: vi.fn(),
-      findMany: vi.fn(),
-      upsert: vi.fn(),
-    },
-    user: {
-      update: vi.fn(),
-    },
-  },
-}))
-
-// Mock Sentry
-vi.mock('@sentry/nextjs', () => ({
-  captureException: vi.fn(),
-}))
-
-// Mock the withMethods middleware
-vi.mock('@/lib/api-middlewares/with-methods', () => ({
-  withMethods: (_methods: string[], handler: NextApiHandler) => handler,
-}))
-
-// Mock the withAuthentication middleware
-vi.mock('@/lib/api-middlewares/with-authentication', () => ({
-  withAuthentication: (handler: NextApiHandler) => handler,
-}))
-
-// Mock the getServerSession function
-vi.mock('@/lib/api/get-server-session', () => ({
-  getServerSession: vi.fn(),
-}))
-
-// Mock the subscription utilities (both settings used below are FREE tier, so hasAccess: true)
-vi.mock('@/utils/subscription', () => ({
-  canAccessFeature: vi.fn(),
-  getSubscription: vi.fn(),
-}))
-
-// Import the mocked modules
-
+const { default: handler } = await import('@/pages/api/settings/[setting-key]')
 const USER_ID = 'user-id'
 
-// Derived from the real registry so this stays correct as features are added/removed.
 const FOLLOW_MASTER_KEYS = whatsNew
-  .filter((entry) => entry.followsNewFeatureMaster && entry.settingKey)
-  .map((entry) => entry.settingKey as string)
+  .filter((entry) => entry.followsNewFeatureMaster === true)
+  .map((entry) => entry.settingKey)
+  .filter((key) => key !== undefined)
 
-const mockSession = function mockSession(overrides: Partial<Session['user']> = {}) {
-  vi.mocked(getServerSession).mockResolvedValue({
-    user: { id: USER_ID, isImpersonating: false, ...overrides },
-  } as Session)
+const mockSession = (overrides?: Partial<Session['user']>) => {
+  getServerSession.mockResolvedValue(apiSession({ id: USER_ID, ...overrides }))
 }
 
-const patchRequest = function patchRequest(settingKey: string, value: unknown) {
-  return createMocks({
-    // The handler manually JSON.parses the body (Next's bodyParser leaves it as a raw string
-    // since the frontend fetch call doesn't set a Content-Type header), so the mock must match.
-    body: JSON.stringify({ value }) as never,
-    method: 'PATCH',
-    query: { 'setting-key': settingKey },
-  })
+const patchRequest = (settingKey: string, value: Setting['value']) => {
+  const request = createApiMocks({ method: 'PATCH', query: { 'setting-key': settingKey } })
+  // The dashboard sends a raw body without a Content-Type header.
+  request.req.body = JSON.stringify({ value })
+  return request
 }
 
 describe('settings/[setting-key] API', () => {
-  beforeEach(() => {
-    vi.resetAllMocks()
+  const settings: {
+    findMany: () => Promise<Pick<Setting, 'key'>[]>
+    findFirst: () => Promise<Pick<Setting, 'key' | 'userId' | 'id' | 'value'> | null>
+    create: (args: Prisma.SettingCreateArgs) => Promise<Partial<Setting>>
+    upsert: (args: Prisma.SettingUpsertArgs) => Promise<Partial<Setting>>
+  } = prisma.setting
+  const users: { update: (args: Prisma.UserUpdateArgs) => Promise<Partial<User>> } = prisma.user
+  const upsert = vi.spyOn(settings, 'upsert')
+  const findMany = vi.spyOn(settings, 'findMany')
+  const findFirst = vi.spyOn(settings, 'findFirst')
+  const create = vi.spyOn(settings, 'create')
+  const updateUser = vi.spyOn(users, 'update')
+  const transaction = vi.spyOn(prisma, '$transaction')
+  const canAccessFeature = vi.spyOn(subscriptions, 'canAccessFeature')
+  const getSubscription = vi.spyOn(subscriptions, 'getSubscription')
+  const timestamp: unknown = expect.any(Date)
 
-    vi.mocked(canAccessFeature).mockReturnValue({ hasAccess: true, requiredTier: 'FREE' })
-    vi.mocked(getSubscription).mockResolvedValue(null)
-    vi.mocked(prisma.setting.upsert).mockResolvedValue({} as never)
-    vi.mocked(prisma.setting.findMany).mockResolvedValue([])
-    vi.mocked(prisma.setting.create).mockResolvedValue({} as never)
-    vi.mocked(prisma.user.update).mockResolvedValue({} as never)
-    vi.mocked(prisma.$transaction).mockResolvedValue([])
+  beforeEach(() => {
+    canAccessFeature.mockReturnValue({ hasAccess: true, requiredTier: 'FREE' })
+    getSubscription.mockResolvedValue(null)
+    upsert.mockResolvedValue({})
+    findMany.mockResolvedValue([])
+    create.mockResolvedValue({})
+    updateUser.mockResolvedValue({})
+    transaction.mockResolvedValue([])
   })
 
   describe('PATCH', () => {
@@ -103,17 +64,18 @@ describe('settings/[setting-key] API', () => {
       await handler(req, res)
 
       expect(res.statusCode).toBe(422)
-      expect(prisma.setting.upsert).not.toHaveBeenCalled()
+      expect(upsert).not.toHaveBeenCalled()
     })
 
     it('returns 500 when there is no session user id', async () => {
-      vi.mocked(getServerSession).mockResolvedValue({ user: {} } as Session)
+      // Let authentication pass, then simulate a missing session in the inner handler.
+      getServerSession.mockResolvedValueOnce(apiSession()).mockResolvedValue(null)
       const { req, res } = patchRequest('aegis', true)
 
       await handler(req, res)
 
       expect(res.statusCode).toBe(500)
-      expect(prisma.setting.upsert).not.toHaveBeenCalled()
+      expect(upsert).not.toHaveBeenCalled()
     })
 
     it('returns 403 for obsServerPassword while impersonating', async () => {
@@ -123,7 +85,7 @@ describe('settings/[setting-key] API', () => {
       await handler(req, res)
 
       expect(res.statusCode).toBe(403)
-      expect(prisma.setting.upsert).not.toHaveBeenCalled()
+      expect(upsert).not.toHaveBeenCalled()
     })
 
     it('returns 422 with zod issues when the value fails validation', async () => {
@@ -133,7 +95,7 @@ describe('settings/[setting-key] API', () => {
       await handler(req, res)
 
       expect(res.statusCode).toBe(422)
-      expect(prisma.setting.upsert).not.toHaveBeenCalled()
+      expect(upsert).not.toHaveBeenCalled()
     })
 
     it('updates user.mmr directly instead of writing a Setting row', async () => {
@@ -143,11 +105,11 @@ describe('settings/[setting-key] API', () => {
       await handler(req, res)
 
       expect(res.statusCode).toBe(200)
-      expect(prisma.user.update).toHaveBeenCalledWith({
-        data: { mmr: 1234, updatedAt: expect.any(Date) },
+      expect(updateUser).toHaveBeenCalledWith({
+        data: { mmr: 1234, updatedAt: timestamp },
         where: { id: USER_ID },
       })
-      expect(prisma.setting.upsert).not.toHaveBeenCalled()
+      expect(upsert).not.toHaveBeenCalled()
     })
 
     it('upserts a plain setting from the dynamic route parameter and returns 200', async () => {
@@ -157,27 +119,23 @@ describe('settings/[setting-key] API', () => {
       await handler(req, res)
 
       expect(res.statusCode).toBe(200)
-      expect(prisma.setting.upsert).toHaveBeenCalledWith({
-        create: { key: 'aegis', updatedAt: expect.any(Date), userId: USER_ID, value: true },
-        update: { updatedAt: expect.any(Date), value: true },
+      expect(upsert).toHaveBeenCalledWith({
+        create: { key: 'aegis', updatedAt: timestamp, userId: USER_ID, value: true },
+        update: { updatedAt: timestamp, value: true },
         where: { key_userId: { key: 'aegis', userId: USER_ID } },
       })
       // Only autoOptInNewFeatures=false triggers the freeze logic.
-      expect(prisma.setting.findMany).not.toHaveBeenCalled()
+      expect(findMany).not.toHaveBeenCalled()
     })
 
     it.each([true, false])('persists discardZeroBets=%s for the signed-in user', async (value) => {
       mockSession()
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'PATCH',
-        query: { 'setting-key': 'discardZeroBets' },
-      })
-      req.body = JSON.stringify({ value })
+      const { req, res } = patchRequest('discardZeroBets', value)
 
       await handler(req, res)
 
       expect(res.statusCode).toBe(200)
-      const { calls } = vi.mocked(prisma.setting).upsert.mock
+      const { calls } = upsert.mock
       expect(calls).toHaveLength(1)
       const [[args]] = calls
       expect(args).toMatchObject({
@@ -191,17 +149,13 @@ describe('settings/[setting-key] API', () => {
 
     it('does not save discardZeroBets when subscription access is denied', async () => {
       mockSession()
-      vi.mocked(canAccessFeature).mockReturnValue({ hasAccess: false, requiredTier: 'PRO' })
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'PATCH',
-        query: { 'setting-key': 'discardZeroBets' },
-      })
-      req.body = JSON.stringify({ value: true })
+      canAccessFeature.mockReturnValue({ hasAccess: false, requiredTier: 'PRO' })
+      const { req, res } = patchRequest('discardZeroBets', true)
 
       await handler(req, res)
 
       expect(res.statusCode).toBe(422)
-      const { calls } = vi.mocked(prisma.setting).upsert.mock
+      const { calls } = upsert.mock
       expect(calls).toStrictEqual([])
     })
 
@@ -212,9 +166,9 @@ describe('settings/[setting-key] API', () => {
       await handler(req, res)
 
       expect(res.statusCode).toBe(200)
-      expect(prisma.setting.upsert).toHaveBeenCalledWith({
-        create: { key: 'wlStatsDays', updatedAt: expect.any(Date), userId: USER_ID, value: 30 },
-        update: { updatedAt: expect.any(Date), value: 30 },
+      expect(upsert).toHaveBeenCalledWith({
+        create: { key: 'wlStatsDays', updatedAt: timestamp, userId: USER_ID, value: 30 },
+        update: { updatedAt: timestamp, value: 30 },
         where: { key_userId: { key: 'wlStatsDays', userId: USER_ID } },
       })
     })
@@ -226,14 +180,14 @@ describe('settings/[setting-key] API', () => {
       await handler(req, res)
 
       expect(res.statusCode).toBe(200)
-      expect(prisma.setting.upsert).toHaveBeenCalledWith({
+      expect(upsert).toHaveBeenCalledWith({
         create: {
           key: 'wlStatsDays',
-          updatedAt: expect.any(Date),
+          updatedAt: timestamp,
           userId: USER_ID,
           value: Prisma.JsonNull,
         },
-        update: { updatedAt: expect.any(Date), value: Prisma.JsonNull },
+        update: { updatedAt: timestamp, value: Prisma.JsonNull },
         where: { key_userId: { key: 'wlStatsDays', userId: USER_ID } },
       })
     })
@@ -245,7 +199,7 @@ describe('settings/[setting-key] API', () => {
       await handler(req, res)
 
       expect(res.statusCode).toBe(422)
-      expect(prisma.setting.upsert).not.toHaveBeenCalled()
+      expect(upsert).not.toHaveBeenCalled()
     })
 
     it('accepts an ISO date for the WL challenge start', async () => {
@@ -255,14 +209,14 @@ describe('settings/[setting-key] API', () => {
       await handler(req, res)
 
       expect(res.statusCode).toBe(200)
-      expect(prisma.setting.upsert).toHaveBeenCalledWith({
+      expect(upsert).toHaveBeenCalledWith({
         create: {
           key: 'wlStatsStartDate',
-          updatedAt: expect.any(Date),
+          updatedAt: timestamp,
           userId: USER_ID,
           value: '2026-08-21',
         },
-        update: { updatedAt: expect.any(Date), value: '2026-08-21' },
+        update: { updatedAt: timestamp, value: '2026-08-21' },
         where: { key_userId: { key: 'wlStatsStartDate', userId: USER_ID } },
       })
     })
@@ -274,7 +228,7 @@ describe('settings/[setting-key] API', () => {
       await handler(req, res)
 
       expect(res.statusCode).toBe(422)
-      expect(prisma.setting.upsert).not.toHaveBeenCalled()
+      expect(upsert).not.toHaveBeenCalled()
     })
 
     describe('freeze-on-disable for autoOptInNewFeatures', () => {
@@ -285,63 +239,61 @@ describe('settings/[setting-key] API', () => {
         await handler(req, res)
 
         expect(res.statusCode).toBe(200)
-        expect(prisma.setting.findMany).not.toHaveBeenCalled()
-        expect(prisma.setting.create).not.toHaveBeenCalled()
-        expect(prisma.$transaction).not.toHaveBeenCalled()
+        expect(findMany).not.toHaveBeenCalled()
+        expect(create).not.toHaveBeenCalled()
+        expect(transaction).not.toHaveBeenCalled()
       })
 
       it('freezes every follow-master feature to true when none have an explicit value yet', async () => {
         mockSession()
-        vi.mocked(prisma.setting.findMany).mockResolvedValue([])
+        findMany.mockResolvedValue([])
         const { req, res } = patchRequest('autoOptInNewFeatures', false)
 
         await handler(req, res)
 
         expect(res.statusCode).toBe(200)
-        expect(prisma.setting.findMany).toHaveBeenCalledWith({
+        expect(findMany).toHaveBeenCalledWith({
           select: { key: true },
           where: { key: { in: FOLLOW_MASTER_KEYS }, userId: USER_ID },
         })
         for (const key of FOLLOW_MASTER_KEYS) {
-          expect(prisma.setting.create).toHaveBeenCalledWith({
+          expect(create).toHaveBeenCalledWith({
             data: { key, userId: USER_ID, value: true },
           })
         }
-        expect(prisma.setting.create).toHaveBeenCalledTimes(FOLLOW_MASTER_KEYS.length)
-        expect(prisma.$transaction).toHaveBeenCalledOnce()
+        expect(create).toHaveBeenCalledTimes(FOLLOW_MASTER_KEYS.length)
+        expect(transaction).toHaveBeenCalledOnce()
       })
 
       it('does not overwrite a feature the streamer already set explicitly', async () => {
         mockSession()
         const [alreadySetKey, ...rest] = FOLLOW_MASTER_KEYS
-        vi.mocked(prisma.setting.findMany).mockResolvedValue([{ key: alreadySetKey } as never])
+        findMany.mockResolvedValue([{ key: alreadySetKey }])
         const { req, res } = patchRequest('autoOptInNewFeatures', false)
 
         await handler(req, res)
 
-        expect(prisma.setting.create).not.toHaveBeenCalledWith({
+        expect(create).not.toHaveBeenCalledWith({
           data: { key: alreadySetKey, userId: USER_ID, value: true },
         })
         for (const key of rest) {
-          expect(prisma.setting.create).toHaveBeenCalledWith({
+          expect(create).toHaveBeenCalledWith({
             data: { key, userId: USER_ID, value: true },
           })
         }
-        expect(prisma.setting.create).toHaveBeenCalledTimes(rest.length)
+        expect(create).toHaveBeenCalledTimes(rest.length)
       })
 
       it('skips the transaction entirely when every feature already has an explicit value', async () => {
         mockSession()
-        vi.mocked(prisma.setting.findMany).mockResolvedValue(
-          FOLLOW_MASTER_KEYS.map((key) => ({ key }) as never),
-        )
+        findMany.mockResolvedValue(FOLLOW_MASTER_KEYS.map((key) => ({ key })))
         const { req, res } = patchRequest('autoOptInNewFeatures', false)
 
         await handler(req, res)
 
         expect(res.statusCode).toBe(200)
-        expect(prisma.setting.create).not.toHaveBeenCalled()
-        expect(prisma.$transaction).not.toHaveBeenCalled()
+        expect(create).not.toHaveBeenCalled()
+        expect(transaction).not.toHaveBeenCalled()
       })
     })
   })
@@ -349,40 +301,38 @@ describe('settings/[setting-key] API', () => {
   describe('GET', () => {
     it('returns the setting for the current user', async () => {
       mockSession()
-      vi.mocked(prisma.setting.findFirst).mockResolvedValue({
+      findFirst.mockResolvedValue({
         id: 'setting-id',
         key: 'aegis',
         userId: USER_ID,
         value: true,
-      } as never)
+      })
 
-      const { req, res } = createMocks({ method: 'GET', query: { settingKey: 'aegis' } })
+      const { req, res } = createApiMocks({ method: 'GET', query: { settingKey: 'aegis' } })
 
       await handler(req, res)
 
       expect(res.statusCode).toBe(200)
-      expect(res._getJSONData()).toStrictEqual(
-        expect.objectContaining({ key: 'aegis', value: true }),
-      )
+      expect(res._getJSONData()).toMatchObject({ key: 'aegis', value: true })
     })
 
     it('redacts obsServerPassword while impersonating', async () => {
       mockSession({ isImpersonating: true })
-      vi.mocked(prisma.setting.findFirst).mockResolvedValue({
+      findFirst.mockResolvedValue({
         id: 'setting-id',
         key: 'obsServerPassword',
         userId: USER_ID,
         value: 'super-secret',
-      } as never)
+      })
 
-      const { req, res } = createMocks({
+      const { req, res } = createApiMocks({
         method: 'GET',
         query: { settingKey: 'obsServerPassword' },
       })
 
       await handler(req, res)
 
-      expect(res._getJSONData().value).toBe('')
+      expect(res._getJSONData()).toMatchObject({ value: '' })
     })
   })
 })

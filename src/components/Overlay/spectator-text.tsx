@@ -1,4 +1,4 @@
-import { motion } from 'framer-motion'
+import { m } from 'framer-motion'
 
 import { Card } from '@/components/card'
 import { Settings } from '@/lib/default-settings'
@@ -6,12 +6,6 @@ import type { blockType } from '@/lib/dev-consts'
 import { useSettingEnabled } from '@/lib/hooks/use-setting-enabled'
 import { useTransformRes } from '@/lib/hooks/use-transform-res'
 import { motionProps } from '@/ui/utils'
-
-interface Position {
-  bottom: number
-  left?: number | null
-  right?: number | null
-}
 
 export const SpectatorText = ({ block }: { block: blockType }) => {
   const res = useTransformRes({ returnInput: false })
@@ -22,33 +16,15 @@ export const SpectatorText = ({ block }: { block: blockType }) => {
     return null
   }
 
-  const styles: Position = {
-    bottom: isXL
-      ? res({
-          h: 300,
-        })
-      : res({
-          h: 260,
-        }),
-    left: 0,
-    right: undefined,
-  }
-
-  if (isRight) {
-    styles.right = styles.left
-    styles.left = null
-  }
-
   return (
-    <motion.div
+    <m.div
       key='spectator-text'
       {...motionProps}
       className='absolute'
       id='spectator-text'
       style={{
-        bottom: styles.bottom,
-        left: styles.left ?? undefined,
-        right: styles.right ?? undefined,
+        bottom: res({ h: isXL ? 300 : 260 }),
+        ...(isRight ? { right: 0 } : { left: 0 }),
       }}
     >
       <Card
@@ -58,8 +34,8 @@ export const SpectatorText = ({ block }: { block: blockType }) => {
           }),
         }}
       >
-        {block?.matchId ? `Spectating match ${block.matchId}` : 'Spectating a match'}
+        {(block.matchId ?? 0) > 0 ? `Spectating match ${block.matchId}` : 'Spectating a match'}
       </Card>
-    </motion.div>
+    </m.div>
   )
 }

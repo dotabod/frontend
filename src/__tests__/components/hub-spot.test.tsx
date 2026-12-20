@@ -1,145 +1,218 @@
-import { render, waitFor } from '@testing-library/react'
-import { useSession } from 'next-auth/react'
-import { useRouter } from 'next/router'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+// @vitest-environment-options {"settings":{"disableJavaScriptFileLoading":true,"handleDisabledFileLoadingAsSuccess":true}}
+import { act, render, waitFor } from '@testing-library/react'
+import { SessionContext } from 'next-auth/react'
+import type { SessionContextValue } from 'next-auth/react'
+import { RouterContext } from 'next/dist/shared/lib/router-context.shared-runtime'
+import { StrictMode } from 'react'
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { createMockRouter, createMockSession } from '@/__tests__/utils/mock-factories'
 import HubSpot from '@/components/hub-spot'
 
-vi.mock('next/script', () => ({
-  default: ({ src, id }: { src?: string; id?: string }) => (
-    // oxlint-disable-next-line nextjs/no-sync-scripts -- mocking next/script for tests
-    <script data-testid='hs-script' id={id} src={src} />
-  ),
-}))
-vi.mock('next/router', () => ({ useRouter: vi.fn() }))
-vi.mock('next-auth/react', () => ({ useSession: vi.fn() }))
-
-const anyVal = (v: unknown) => v as any
-
 const widget = {
-  close: vi.fn(),
-  load: vi.fn(),
-  open: vi.fn(),
-  refresh: vi.fn(),
-  remove: vi.fn(),
+  close: vi.fn<HubSpotConversationsWidget['close']>(),
+  load: vi.fn<HubSpotConversationsWidget['load']>(),
+  open: vi.fn<HubSpotConversationsWidget['open']>(),
+  refresh: vi.fn<HubSpotConversationsWidget['refresh']>(),
+  remove: vi.fn<HubSpotConversationsWidget['remove']>(),
 }
-const conversations = { clear: vi.fn(), widget }
+const conversations = { clear: vi.fn<HubSpotConversations['clear']>(), widget }
+const request = vi.fn<typeof fetch>()
+const guest: SessionContextValue = {
+  data: null,
+  status: 'unauthenticated',
+  update: vi.fn<SessionContextValue['update']>(),
+}
+const visitor = { email: 'gamer@example.com', name: 'Cool Gamer' }
+const token = { email: visitor.email, token: 'vtok' }
+const signedIn = (user = visitor) => {
+  const session = createMockSession()
+  return { ...session, data: { ...session.data, user: { ...session.data.user, ...user } } }
+}
 
-describe('HubSpot component', () => {
+const router = createMockRouter()
+const chat = (session: SessionContextValue = guest, route = router) => (
+  <RouterContext.Provider value={route}>
+    <SessionContext.Provider value={session}>
+      <HubSpot />
+    </SessionContext.Provider>
+  </RouterContext.Provider>
+)
+
+describe(HubSpot, () => {
   beforeEach(() => {
     vi.stubGlobal('location', new URL('https://example.com/dashboard'))
-    vi.mocked(useRouter).mockReturnValue(anyVal({ pathname: '/dashboard' }))
-    vi.mocked(useSession).mockReturnValue(anyVal({ data: null, status: 'unauthenticated' }))
-    window._hsq = []
-    window.hsConversationsOnReady = []
-    window.hsConversationsSettings = undefined
-    window.HubSpotConversations = anyVal(conversations)
-    vi.stubGlobal('fetch', vi.fn())
+    vi.stubGlobal('_hsq', [])
+    vi.stubGlobal('hsConversationsOnReady', [])
+    delete window.hsConversationsSettings
+    vi.stubGlobal('HubSpotConversations', conversations)
+    vi.stubGlobal('fetch', request)
   })
 
   afterEach(() => {
+    vi.restoreAllMocks()
     vi.unstubAllGlobals()
+  })
+
+  afterAll(() => {
+    // Next.js keeps a single script per document across page transitions.
+    document.querySelector('#hs-script')?.remove()
   })
 
   it('skips the script and identity request over HTTP, even on localhost', () => {
     vi.stubGlobal('location', new URL('http://localhost:3000/dashboard'))
-    vi.mocked(useSession).mockReturnValue({
-      data: {
-        expires: '1',
-        user: {
-          email: 'gamer@example.com',
-          id: 'test',
-          image: '',
-          isImpersonating: false,
-          locale: 'en',
-          name: 'Cool Gamer',
-          scope: '',
-          twitchId: '123',
-        },
-      },
-      status: 'authenticated',
-      update: vi.fn(),
-    })
-    const { container } = render(<HubSpot />)
+    const previousScript = document.querySelector('#hs-script')
+    const { container } = render(chat(signedIn()))
     expect(container).toBeEmptyDOMElement()
+    expect(document.querySelector('#hs-script')).toBe(previousScript)
     expect(window.hsConversationsSettings).toBeUndefined()
     expect(widget.load).not.toHaveBeenCalled()
-    expect(global.fetch).not.toHaveBeenCalled()
+    expect(request).not.toHaveBeenCalled()
   })
 
   it('renders nothing and never touches HubSpot on /overlay/[userId]', () => {
-    vi.mocked(useRouter).mockReturnValue(anyVal({ pathname: '/overlay/[userId]' }))
-    const { container } = render(<HubSpot />)
+    const previousScript = document.querySelector('#hs-script')
+    const { container } = render(
+      chat(signedIn(), createMockRouter({ pathname: '/overlay/[userId]' })),
+    )
     expect(container).toBeEmptyDOMElement()
+    expect(document.querySelector('#hs-script')).toBe(previousScript)
+    expect(window.hsConversationsSettings).toBeUndefined()
     expect(widget.load).not.toHaveBeenCalled()
-    expect(global.fetch).not.toHaveBeenCalled()
+    expect(request).not.toHaveBeenCalled()
   })
 
   it('does not load while the session is still loading', () => {
-    vi.mocked(useSession).mockReturnValue(anyVal({ data: null, status: 'loading' }))
-    render(<HubSpot />)
+    render(chat({ ...guest, data: null, status: 'loading' }))
     expect(widget.load).not.toHaveBeenCalled()
+    expect(request).not.toHaveBeenCalled()
   })
 
   it('loads the widget without identification for anonymous visitors', () => {
-    const { getByTestId } = render(<HubSpot />)
-    expect(getByTestId('hs-script')).toHaveAttribute(
+    render(chat())
+    expect(document.querySelector('#hs-script')).toHaveAttribute(
       'src',
       'https://js-na1.hs-scripts.com/39771134.js',
     )
     expect(widget.load).toHaveBeenCalledOnce()
     expect(window.hsConversationsSettings).toStrictEqual({ loadImmediately: false })
-    expect(global.fetch).not.toHaveBeenCalled()
+    expect(request).not.toHaveBeenCalled()
   })
 
   it('sets identification before loading for an authenticated visitor', async () => {
-    vi.mocked(useSession).mockReturnValue(
-      anyVal({
-        data: { user: { email: 'gamer@example.com', name: 'Cool Gamer' } },
-        status: 'authenticated',
-      }),
-    )
-    global.fetch = vi.fn().mockResolvedValue(
-      anyVal({
-        json: async () => ({ email: 'gamer@example.com', token: 'vtok' }),
-        ok: true,
-        status: 200,
-      }),
-    )
-
-    render(<HubSpot />)
+    request.mockResolvedValue(Response.json(token))
+    const settingsOnLoad = vi.fn<(settings?: HubSpotConversationsSettings) => void>()
+    widget.load.mockImplementation(() => {
+      settingsOnLoad(window.hsConversationsSettings)
+    })
+    render(chat(signedIn()))
 
     await waitFor(() => {
       expect(widget.load).toHaveBeenCalledOnce()
     })
-    expect(window.hsConversationsSettings).toStrictEqual({
-      identificationEmail: 'gamer@example.com',
-      identificationToken: 'vtok',
+    const expected = {
+      identificationEmail: visitor.email,
+      identificationToken: token.token,
       loadImmediately: false,
-    })
-    expect(window._hsq).toContainEqual([
-      'identify',
-      { email: 'gamer@example.com', name: 'Cool Gamer' },
-    ])
-    expect(window._hsq).toContainEqual(['trackPageView'])
+    }
+    expect(settingsOnLoad).toHaveBeenCalledWith(expected)
+    expect(window.hsConversationsSettings).toStrictEqual(expected)
+    expect(window._hsq).toStrictEqual([['identify', visitor], ['trackPageView']])
   })
 
   it('loads unidentified on a 204 response without parsing an empty body', async () => {
-    vi.mocked(useSession).mockReturnValue(
-      anyVal({
-        data: { user: { email: 'gamer@example.com', name: 'Cool Gamer' } },
-        status: 'authenticated',
-      }),
-    )
-    const json = vi.fn()
-    global.fetch = vi.fn().mockResolvedValue(anyVal({ json, ok: true, status: 204 }))
-
-    render(<HubSpot />)
+    const response = new Response(null, { status: 204 })
+    const json = vi.spyOn(response, 'json')
+    request.mockResolvedValue(response)
+    render(chat(signedIn()))
 
     await waitFor(() => {
       expect(widget.load).toHaveBeenCalledOnce()
     })
     expect(json).not.toHaveBeenCalled()
+    expect(window.hsConversationsSettings).toStrictEqual({ loadImmediately: false })
+  })
+
+  it('rejects a token for another session and falls back to anonymous chat', async () => {
+    request.mockResolvedValue(Response.json({ ...token, email: 'someone-else@example.com' }))
+    render(chat(signedIn()))
+
+    await waitFor(() => {
+      expect(widget.load).toHaveBeenCalledOnce()
+    })
+    expect(window._hsq).toHaveLength(0)
+    expect(window.hsConversationsSettings).toStrictEqual({ loadImmediately: false })
+  })
+
+  it('only sends one request when Strict Mode replays the mount effect', async () => {
+    request.mockResolvedValue(Response.json(token))
+    render(<StrictMode>{chat(signedIn())}</StrictMode>)
+    await waitFor(() => {
+      expect(widget.load).toHaveBeenCalledOnce()
+    })
+    expect(request).toHaveBeenCalledOnce()
+    expect(window._hsq).toStrictEqual([['identify', visitor], ['trackPageView']])
+  })
+
+  it('uses the latest name without requesting another token for the same account', async () => {
+    const pending = Promise.withResolvers<Response>()
+    request.mockReturnValue(pending.promise)
+    const { rerender } = render(chat(signedIn()))
+    await waitFor(() => {
+      expect(request).toHaveBeenCalledOnce()
+    })
+    const renamed = { ...visitor, name: 'Updated name' }
+    rerender(chat(signedIn(renamed)))
+    pending.resolve(Response.json(token))
+
+    await waitFor(() => {
+      expect(widget.load).toHaveBeenCalledOnce()
+    })
+    expect(request).toHaveBeenCalledOnce()
+    expect(window._hsq).toContainEqual(['identify', renamed])
+  })
+
+  it('aborts a superseded request and ignores its response after logout', async () => {
+    const pending = Promise.withResolvers<Response>()
+    request.mockReturnValue(pending.promise)
+    const { rerender } = render(chat(signedIn()))
+    await waitFor(() => {
+      expect(request).toHaveBeenCalledOnce()
+    })
+    const signal = request.mock.calls.at(0)?.[1]?.signal
+    rerender(chat())
+
+    await act(async () => {
+      pending.resolve(Response.json(token))
+      await pending.promise
+    })
+    expect(signal?.aborted).toBeTruthy()
+    expect(widget.load).toHaveBeenCalledOnce()
+    expect(window._hsq).toHaveLength(0)
+    expect(window.hsConversationsSettings).toStrictEqual({ loadImmediately: false })
+  })
+
+  it('removes a pending ready callback on unmount, even if the script never loads', () => {
+    delete window.HubSpotConversations
+    const { unmount } = render(chat())
+    expect(window.hsConversationsOnReady).toHaveLength(1)
+    const ready = window.hsConversationsOnReady?.at(0)
+    unmount()
+    expect(window.hsConversationsOnReady).toHaveLength(0)
+    vi.stubGlobal('HubSpotConversations', conversations)
+    ready?.()
+    expect(widget.load).not.toHaveBeenCalled()
+  })
+
+  it('clears the authenticated widget and reloads anonymously on logout', async () => {
+    request.mockResolvedValue(Response.json(token))
+    const { rerender } = render(chat(signedIn()))
+    await waitFor(() => {
+      expect(widget.load).toHaveBeenCalledOnce()
+    })
+    rerender(chat())
+    expect(conversations.clear).toHaveBeenCalledWith({ resetWidget: true })
+    expect(widget.load).toHaveBeenCalledTimes(2)
     expect(window.hsConversationsSettings).toStrictEqual({ loadImmediately: false })
   })
 })

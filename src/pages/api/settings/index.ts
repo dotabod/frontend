@@ -67,12 +67,13 @@ const getSettingsSubscription = function getSettingsSubscription<
   Row extends Pick<SettingsSubscriptionRow, 'status' | 'tier' | 'stripeSubscriptionId'>,
 >(subscriptions: Row[]) {
   const activeSubscription = subscriptions.find(
-    (sub) => (sub.status === 'ACTIVE' || sub.status === 'TRIALING') && sub.stripeSubscriptionId,
+    (sub) =>
+      (sub.status === 'ACTIVE' || sub.status === 'TRIALING') && Boolean(sub.stripeSubscriptionId),
   )
 
-  const subscription = activeSubscription ?? subscriptions[0] ?? null
+  const subscription = activeSubscription ?? subscriptions.at(0)
 
-  if (!subscription && isInGracePeriod()) {
+  if (subscription === undefined && isInGracePeriod()) {
     return {
       cancelAtPeriodEnd: true,
       createdAt: new Date(),
@@ -90,7 +91,7 @@ const getSettingsSubscription = function getSettingsSubscription<
     }
   }
 
-  if (!subscription || !isSubscriptionActive(subscription)) {
+  if (subscription === undefined || !isSubscriptionActive(subscription)) {
     return {
       status: null,
       stripePriceId: '',
@@ -146,9 +147,8 @@ const sendProfile = async (username: string, res: NextApiResponse) => {
     return
   }
 
-  const subscription = getSettingsSubscription(data.subscription)
-
-  const { Account, subscription: _subscriptionRows, ...userData } = data
+  const { Account, subscription: rows, ...userData } = data
+  const subscription = getSettingsSubscription(rows)
 
   // Never put billing identifiers, metadata or gift details in the shared profile cache.
   res.setHeader('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=120')
@@ -222,14 +222,80 @@ const sendDashboard = async (id: string, impersonating: boolean, res: NextApiRes
     data.settings = data.settings.filter((setting) => setting.key !== Settings.obsServerPassword)
   }
 
-  const subscription = getSettingsSubscription(data.subscription)
-
-  const { subscription: _subscriptionRows, ...userData } = data
+  const { subscription: rows, ...userData } = data
+  const subscription = getSettingsSubscription(rows)
 
   res.json({
     ...userData,
     subscription,
   })
+}
+
+const createSetting = async (
+  req: NextApiRequest,
+  res: NextApiResponse,
+  userId: string,
+  impersonating: boolean,
+) => {
+  try {
+    const parsedBody: unknown = JSON.parse(String(req.body))
+
+    const keyValidation = z.object({ key: settingKeySchema }).safeParse(parsedBody)
+    if (!keyValidation.success) {
+      res.status(422).json({ error: 'Invalid setting key' })
+      return
+    }
+
+    // Get user's subscription
+    const subscription = await getSubscription(userId)
+    const validKey = keyValidation.data.key
+    const schema = dynamicSettingSchema(validKey, subscription)
+
+    try {
+      const validatedBody = schema.parse(parsedBody)
+
+      if (impersonating && validatedBody.key === Settings.obsServerPassword) {
+        res.status(403).json({ message: 'Forbidden' })
+        return
+      }
+
+      const settingValue = validatedBody.value === null ? Prisma.JsonNull : validatedBody.value
+
+      const post = await prisma.setting.create({
+        data: {
+          key: validatedBody.key,
+          userId,
+          value: settingValue,
+        },
+        select: {
+          id: true,
+        },
+      })
+
+      res.json(post)
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        // Check if error is related to subscription access
+        const subscriptionError = error.errors.find(
+          (e) => e.message === 'Your subscription tier does not have access to this feature',
+        )
+        if (subscriptionError) {
+          res.status(403).json({
+            error: 'Subscription tier does not have access to this feature',
+            requiredTier: FEATURE_TIERS[validKey],
+          })
+          return
+        }
+        res.status(422).json(error.issues)
+        return
+      }
+      throw error
+    }
+  } catch (error) {
+    captureException(error)
+    console.error('Error creating setting:', error)
+    res.status(500).end()
+  }
 }
 
 const handler = async function handler(req: NextApiRequest, res: NextApiResponse) {
@@ -278,72 +344,7 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
   }
 
   if (req.method === 'POST') {
-    try {
-      const parsedBody = JSON.parse(req.body)
-
-      const keyValidation = settingKeySchema.safeParse(parsedBody.key)
-      if (!keyValidation.success) {
-        res.status(422).json({ error: 'Invalid setting key' })
-        return
-      }
-
-      // Get user's subscription
-      const subscription = await getSubscription(session.user.id)
-      const validKey = keyValidation.data
-      const schema = dynamicSettingSchema(validKey, subscription)
-
-      try {
-        const validatedBody = schema.parse(parsedBody)
-
-        if (session.user.isImpersonating) {
-          if (validatedBody.key === Settings.obsServerPassword) {
-            res.status(403).json({ message: 'Forbidden' })
-            return
-          }
-        }
-
-        const settingValue: Prisma.InputJsonValue | typeof Prisma.JsonNull =
-          [Settings.wlStatsDays, Settings.wlStatsStartDate].includes(validatedBody.key as never) &&
-          validatedBody.value === null
-            ? Prisma.JsonNull
-            : (validatedBody.value as Prisma.InputJsonValue)
-
-        const post = await prisma.setting.create({
-          data: {
-            key: validatedBody.key,
-            userId: session.user.id,
-            value: settingValue,
-          },
-          select: {
-            id: true,
-          },
-        })
-
-        res.json(post)
-        return
-      } catch (error) {
-        if (error instanceof z.ZodError) {
-          // Check if error is related to subscription access
-          const subscriptionError = error.errors.find(
-            (e) => e.message === 'Your subscription tier does not have access to this feature',
-          )
-          if (subscriptionError) {
-            res.status(403).json({
-              error: 'Subscription tier does not have access to this feature',
-              requiredTier: FEATURE_TIERS[validKey],
-            })
-            return
-          }
-          res.status(422).json(error.issues)
-          return
-        }
-        throw error
-      }
-    } catch (error) {
-      captureException(error)
-      console.error('Error creating setting:', error)
-      res.status(500).end()
-    }
+    await createSetting(req, res, session.user.id, session.user.isImpersonating)
   }
 }
 

@@ -1,8 +1,9 @@
+import Image from 'next/image'
 import Link from 'next/link'
 import type { FC } from 'react'
 
 import { Badge } from '@/components/badge'
-import { getRankDetail, getRankImage } from '@/lib/ranks'
+import { getRankDetail } from '@/lib/ranks'
 import type { StreamerTier } from '@/lib/ranks'
 import { formatCount } from '@/utils/format-number'
 
@@ -35,17 +36,19 @@ const RankLabel = ({ mmr, standing }: { mmr: number; standing: number | null }) 
 export const StreamerCard: FC<{ streamer: StreamerSummary }> = ({ streamer }) => {
   const { name, displayName, image, mmr, standing, isLive, lastMatchLabel } = streamer
   const rank = getRankDetail(mmr, standing)
-  const medal = rank ? getRankImage(rank as Parameters<typeof getRankImage>[0]) : null
   const label = displayName ?? name
 
   return (
     <div className='group relative flex flex-col rounded-2xl border border-white/10 bg-[#151927] p-4 transition-colors focus-within:border-purple-400 hover:border-purple-400/60'>
       <div className='flex items-start gap-3'>
         <div className='flex-shrink-0'>
-          <img
-            src={image ?? DEFAULT_AVATAR}
+          <Image
+            unoptimized
+            src={image === null || image === '' ? DEFAULT_AVATAR : image}
             onError={(e) => {
-              e.currentTarget.src = DEFAULT_AVATAR
+              if (e.currentTarget.getAttribute('src') !== DEFAULT_AVATAR) {
+                e.currentTarget.src = DEFAULT_AVATAR
+              }
             }}
             alt=''
             width={56}
@@ -60,6 +63,7 @@ export const StreamerCard: FC<{ streamer: StreamerSummary }> = ({ streamer }) =>
           <div className='flex items-center gap-2'>
             <Link
               href={`/${name}`}
+              prefetch={false}
               className='truncate font-medium text-gray-100! after:absolute after:inset-0 hover:text-white!'
             >
               {label}
@@ -72,7 +76,7 @@ export const StreamerCard: FC<{ streamer: StreamerSummary }> = ({ streamer }) =>
             )}
           </div>
           <p className='truncate text-xs text-gray-400'>@{name}</p>
-          {!isLive && lastMatchLabel && (
+          {!isLive && lastMatchLabel !== null && lastMatchLabel !== '' && (
             <p className='truncate text-xs text-gray-400'>Last played {lastMatchLabel}</p>
           )}
         </div>
@@ -80,16 +84,16 @@ export const StreamerCard: FC<{ streamer: StreamerSummary }> = ({ streamer }) =>
 
       <div className='mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-3'>
         <div className='flex min-h-8 min-w-0 items-center gap-2'>
-          {medal?.image ? (
+          {rank !== null && (
             <Badge
-              image={medal.image}
+              image={rank.myRank?.image ?? '0.png'}
               alt='Rank medal'
               width={32}
               height={32}
               priority={false}
               className='h-8 w-8 flex-shrink-0 object-contain'
             />
-          ) : null}
+          )}
           <div className='leading-tight'>
             <RankLabel mmr={mmr} standing={standing} />
           </div>

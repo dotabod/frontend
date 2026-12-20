@@ -1,5 +1,5 @@
 import type { App } from 'antd'
-import { useEffect, useRef } from 'react'
+import { useEffect, useEffectEvent } from 'react'
 
 const OFFLINE_SETTINGS_REFRESH_MS = 30_000
 
@@ -15,18 +15,17 @@ const StreamOfflineMessage = () => (
   </div>
 )
 
+type StreamStatus = boolean | undefined
+
 export const useStreamOfflineNotification = (
-  streamOnline: boolean | undefined,
+  streamOnline: StreamStatus,
   notification: ReturnType<typeof App.useApp>['notification'],
   refreshSettings: () => void,
 ) => {
-  const refreshSettingsRef = useRef(refreshSettings)
+  const refresh = useEffectEvent(refreshSettings)
 
   useEffect(() => {
-    refreshSettingsRef.current = refreshSettings
-  }, [refreshSettings])
-
-  useEffect(() => {
+    let refreshTimer: number | undefined
     if (streamOnline === false) {
       notification.open({
         description: <StreamOfflineMessage />,
@@ -37,15 +36,15 @@ export const useStreamOfflineNotification = (
         type: 'error',
       })
 
-      const refreshTimer = window.setInterval(() => {
-        refreshSettingsRef.current()
+      refreshTimer = window.setInterval(() => {
+        refresh()
       }, OFFLINE_SETTINGS_REFRESH_MS)
-
-      return () => {
+    }
+    return () => {
+      if (refreshTimer !== undefined) {
         window.clearInterval(refreshTimer)
+        notification.destroy('stream-offline')
       }
     }
-
-    notification.destroy('stream-offline')
   }, [streamOnline, notification])
 }

@@ -23,17 +23,6 @@ export default defineConfig({
     },
   },
   test: {
-    environment: 'happy-dom',
-    globals: true,
-    setupFiles: ['./vitest.setup.ts'],
-    testTimeout: 15_000,
-    // Automatically restore mocks between tests
-    mockReset: true,
-    // Automatically restore stubbed environment variables between tests
-    unstubEnvs: true,
-    // Load environment variables from .env files
-    env: loadEnv('', process.cwd(), ''),
-    exclude: ['.next/', 'node_modules/', '.api/', 'vitest.setup.ts', '**/*.d.ts', '**/*.config.*'],
     coverage: {
       exclude: [
         '.next/',
@@ -49,5 +38,16 @@ export default defineConfig({
       provider: 'v8',
       reporter: ['text', 'json', 'html'],
     },
+    // Load environment variables from .env files
+    env: loadEnv('', process.cwd(), ''),
+    environment: 'happy-dom',
+    exclude: ['.next/', 'node_modules/', '.api/', 'vitest.setup.ts', '**/*.d.ts', '**/*.config.*'],
+    globals: true,
+    // Automatically restore mocks between tests
+    mockReset: true,
+    setupFiles: ['./vitest.setup.ts'],
+    testTimeout: 15_000,
+    // Automatically restore stubbed environment variables between tests
+    unstubEnvs: true,
   },
 })

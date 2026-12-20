@@ -1,0 +1,17 @@
+export const emotesRequired = [
+  { id: '01G4FZG870000487MWX9F93YF7', label: 'HECANT' },
+  { id: '01EZPFKAH8000FNWX000ADZW5H', label: 'Okayeg' },
+  { id: '01H07F15D00002ETD2HQRT8J3Z', label: 'Happi' },
+  { id: '01F6ASPNM00009TPCEMWQTT4XX', label: 'Madge' },
+  { id: '01F6P05NWG0003BH8AEY96655D', label: 'POGGIES' },
+  { id: '01F010F9GR0007E4VV006YKSKN', label: 'PepeLaugh' },
+  { id: '01FSF14EM00007E5TN8YT2AJCS', label: 'ICANT' },
+  { id: '01F031CCA80001TJB3006SVBHS', label: 'BASED' },
+  { id: '01FAK9C8MR0004HKF2ZK1YPQ5A', label: 'Chatting' },
+  { id: '01G0KP1N5R000167A5H0K2MX85', label: 'massivePIDAS' },
+  { id: '01FHNBZRW8000C3ZWT2Z63JS92', label: 'Sadge' },
+  { id: '01F9FS6EEG0006XXD6DX0K9Y04', label: 'EZ' },
+  { id: '01F6NE9AER000CKKT9BSDYGT0J', label: 'Clap' },
+  { id: '01F96A83PG0007ECJ7AZB0NR4S', label: 'peepoGamble' },
+  { id: '01F6QWHR20000EB9BSAR8G1DKZ', label: 'PauseChamp' },
+]

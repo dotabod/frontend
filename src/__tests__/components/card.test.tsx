@@ -24,13 +24,15 @@ describe(Card, () => {
     )
 
     const card = screen.getByTestId('card')
-    expect(card).toHaveClass('flex')
-    expect(card).toHaveClass('flex-col')
-    expect(card).toHaveClass('items-center')
-    expect(card).toHaveClass('rounded-sm')
-    expect(card).toHaveClass('bg-slate-700/50')
-    expect(card).toHaveClass('p-1')
-    expect(card).toHaveClass('text-white/90')
+    expect(card).toHaveClass(
+      'flex',
+      'flex-col',
+      'items-center',
+      'rounded-sm',
+      'bg-slate-700/50',
+      'p-1',
+      'text-white/90',
+    )
   })
 
   it('applies additional classes from className prop', () => {
@@ -41,10 +43,7 @@ describe(Card, () => {
     )
 
     const card = screen.getByTestId('card')
-    expect(card).toHaveClass('custom-class')
-    // Default classes should still be applied
-    expect(card).toHaveClass('flex')
-    expect(card).toHaveClass('flex-col')
+    expect(card).toHaveClass('custom-class', 'flex', 'flex-col')
   })
 
   it('passes additional props to the div element', () => {

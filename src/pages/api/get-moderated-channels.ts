@@ -12,29 +12,29 @@ import { GENERIC_FEATURE_TIERS, isInGracePeriod } from '@/utils/subscription'
 
 const handler = async function handler(req: NextApiRequest, res: NextApiResponse) {
   const session = await getServerSession(req, res, authOptions)
-  const search = req.query.search as string | undefined
+  const { search } = req.query
 
-  if (!session?.user?.id) {
+  if (!session?.user || !session.user.id) {
     res.status(403).json({ message: 'Forbidden' })
     return
   }
 
-  if (session?.user?.isImpersonating) {
+  if (session.user.isImpersonating) {
     res.status(403).json({ message: 'Forbidden' })
     return
   }
 
-  if (search && !session?.user?.role?.includes('admin')) {
+  if (search !== undefined && search !== '' && session.user.role?.includes('admin') !== true) {
     res.status(403).json({ message: 'Forbidden' })
     return
   }
 
-  if (search !== undefined && !search.trim()) {
+  if (Array.isArray(search) || (search !== undefined && !search.trim())) {
     res.status(200).json([])
     return
   }
 
-  if (search?.trim()) {
+  if (search !== undefined) {
     const users = await prisma.account.findMany({
       select: {
         providerAccountId: true,
@@ -63,22 +63,21 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
     return
   }
 
-  const { providerAccountId, accessToken, error } = await getTwitchTokens(session.user.id)
-  if (error) {
+  const tokens = await getTwitchTokens(session.user.id)
+  if ('error' in tokens) {
     res.status(403).json({ message: 'Forbidden' })
     return
   }
 
-  const response = await getModeratedChannels(providerAccountId, accessToken)
+  const response = await getModeratedChannels(tokens.providerAccountId, tokens.accessToken)
 
   // Handle the case where response might not be an array
-  let filteredResponse = Array.isArray(response) ? [...response] : []
-
   if (!Array.isArray(response)) {
     res.status(200).json([])
     return
   }
 
+  let filteredResponse = response
   // Filter response to only include channels with required tier
   if (!isInGracePeriod()) {
     // Get channels that have the required tier

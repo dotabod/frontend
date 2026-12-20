@@ -6,7 +6,7 @@ import { deepLinkLabel, entryToggleChecked } from '@/lib/whats-new'
 import type { WhatsNewEntry } from '@/lib/whats-new'
 import { formatDate } from '@/utils/format-date'
 
-import { TierSwitch } from './tier-switch'
+import { ControlledTierSwitch } from './tier-switch'
 
 const CATEGORY_LABELS: Record<WhatsNewEntry['category'], string> = {
   advanced: 'Dashboard',
@@ -19,12 +19,112 @@ const CATEGORY_LABELS: Record<WhatsNewEntry['category'], string> = {
   stream: 'Stream setup',
 }
 
+const FeatureDemo = ({ entry }: { entry: WhatsNewEntry }) => {
+  const { demo, demoCommand } = entry
+  const hasChat = Boolean(demoCommand ?? demo?.chat)
+  if (!hasChat && (demo?.exampleUrl ?? '') === '') {
+    return null
+  }
+  return (
+    <div className='mt-5 rounded-md border border-gray-700 bg-gray-950/40 p-4'>
+      {hasChat && <div className='mb-2 text-xs font-medium text-gray-400'>Example in chat</div>}
+      <div className='whats-new-command-demo text-sm text-gray-300'>
+        {demoCommand && CommandDetail[demoCommand].response(null, false)}
+        {!demoCommand && Boolean(demo?.chat) && (
+          <p className='m-0! font-mono text-xs leading-5 text-gray-300'>{demo?.chat}</p>
+        )}
+        {Boolean(demo?.exampleUrl) && (
+          <a
+            href={demo?.exampleUrl}
+            target='_blank'
+            rel='noreferrer'
+            className={`${hasChat ? 'mt-3' : ''} inline-block text-sm font-medium text-purple-400 hover:text-purple-300`}
+          >
+            {demo?.exampleLabel ?? 'See a live example'}
+          </a>
+        )}
+      </div>
+    </div>
+  )
+}
+
+interface FeatureProps {
+  entry: WhatsNewEntry
+  master?: boolean
+}
+
+const FeatureToggle = ({
+  entry,
+  master,
+  settingKey,
+}: FeatureProps & { settingKey: NonNullable<WhatsNewEntry['settingKey']> }) => {
+  const { data: value, updateSetting } = useUpdateSetting<boolean | null>(settingKey)
+  return (
+    <ControlledTierSwitch
+      settingKey={settingKey}
+      checked={entryToggleChecked(entry, value, master) ?? false}
+      onChange={(enabled) => {
+        updateSetting(enabled)
+      }}
+      label={`Use ${entry.title}`}
+      hideTierBadge
+    />
+  )
+}
+
+const FeatureLinks = ({
+  entry,
+  readOnly = false,
+  master,
+}: FeatureProps & { readOnly?: boolean }) => {
+  const settingKey = readOnly ? undefined : entry.settingKey
+  const hasLinks = entry.deepLink !== undefined || Boolean(entry.blogSlug) || Boolean(entry.docsUrl)
+  if (!settingKey && !hasLinks) {
+    return null
+  }
+  const section = entry.deepLink?.section ?? ''
+  const hash = section ? `#${section}` : ''
+  return (
+    <div className='mt-5 flex flex-col gap-4 border-t border-gray-700 pt-4 sm:flex-row sm:flex-wrap sm:items-center'>
+      {settingKey && <FeatureToggle entry={entry} settingKey={settingKey} master={master} />}
+      <div className='flex flex-wrap items-center gap-x-6 gap-y-2 sm:ms-auto'>
+        {entry.deepLink && (
+          <Link
+            href={entry.deepLink.path + hash}
+            className='text-sm font-medium text-purple-400 hover:text-purple-300'
+          >
+            {deepLinkLabel(entry.deepLink)}
+          </Link>
+        )}
+        {Boolean(entry.blogSlug) && (
+          <Link
+            href={`/blog/${entry.blogSlug}`}
+            className='text-sm font-medium text-purple-400 hover:text-purple-300'
+          >
+            Read announcement
+          </Link>
+        )}
+        {Boolean(entry.docsUrl) && (
+          <a
+            href={entry.docsUrl}
+            target='_blank'
+            rel='noreferrer'
+            className='text-sm font-medium text-purple-400 hover:text-purple-300'
+          >
+            Read documentation
+          </a>
+        )}
+      </div>
+    </div>
+  )
+}
+
 // One feature in the release feed. The public route renders it read-only; the dashboard adds
 // an inline control only when that release owns a setting.
 const WhatsNewFeatureCard = ({
   entry,
   master,
-  latest,
+  latest = false,
   readOnly,
   showDate = true,
 }: {
@@ -34,14 +134,6 @@ const WhatsNewFeatureCard = ({
   readOnly?: boolean
   showDate?: boolean
 }) => {
-  // Always call the hook (rules of hooks); it no-ops when there's no settingKey.
-  const { data: value, updateSetting } = useUpdateSetting<boolean | null>(entry.settingKey)
-  const checked = entryToggleChecked(entry, value, master)
-  const hasFooter =
-    (!readOnly && Boolean(entry.settingKey)) ||
-    Boolean(entry.deepLink) ||
-    Boolean(entry.blogSlug) ||
-    Boolean(entry.docsUrl)
   const titleId = `${entry.id}-title`
 
   return (
@@ -67,7 +159,7 @@ const WhatsNewFeatureCard = ({
             {entry.tier === 'FREE' ? 'Free' : 'Pro'}
           </span>
         )}
-        {entry.command && (
+        {Boolean(entry.command) && (
           <code className='rounded-md border border-gray-700 bg-gray-800 px-2 py-1 text-gray-200'>
             {entry.command}
           </code>
@@ -81,31 +173,7 @@ const WhatsNewFeatureCard = ({
         <p className='mt-2 mb-0! text-sm leading-6 text-gray-300'>{entry.description}</p>
       </div>
 
-      {(entry.demoCommand ?? entry.demo?.chat ?? entry.demo?.exampleUrl) && (
-        <div className='mt-5 rounded-md border border-gray-700 bg-gray-950/40 p-4'>
-          {(entry.demoCommand ?? entry.demo?.chat) && (
-            <div className='mb-2 text-xs font-medium text-gray-400'>Example in chat</div>
-          )}
-          <div className='whats-new-command-demo text-sm text-gray-300'>
-            {entry.demoCommand ? (
-              // Reuse the real command sample so flags, emotes, and emoji images stay accurate.
-              CommandDetail[entry.demoCommand].response(null, false)
-            ) : entry.demo?.chat ? (
-              <p className='m-0! font-mono text-xs leading-5 text-gray-300'>{entry.demo.chat}</p>
-            ) : null}
-            {entry.demo?.exampleUrl && (
-              <a
-                href={entry.demo.exampleUrl}
-                target='_blank'
-                rel='noreferrer'
-                className={`${entry.demoCommand || entry.demo.chat ? 'mt-3' : ''} inline-block text-sm font-medium text-purple-400 hover:text-purple-300`}
-              >
-                {entry.demo.exampleLabel ?? 'See a live example'}
-              </a>
-            )}
-          </div>
-        </div>
-      )}
+      <FeatureDemo entry={entry} />
 
       {entry.details && entry.details.length > 0 && (
         <details className='group mt-5 border-t border-gray-700 pt-4'>
@@ -128,49 +196,7 @@ const WhatsNewFeatureCard = ({
         </details>
       )}
 
-      {hasFooter && (
-        <div className='mt-5 flex flex-col gap-4 border-t border-gray-700 pt-4 sm:flex-row sm:flex-wrap sm:items-center'>
-          {!readOnly && entry.settingKey && (
-            <TierSwitch
-              settingKey={entry.settingKey}
-              checked={checked}
-              onChange={(enabled) => {
-                updateSetting(enabled)
-              }}
-              label={`Use ${entry.title}`}
-              hideTierBadge
-            />
-          )}
-          <div className='flex flex-wrap items-center gap-x-6 gap-y-2 sm:ms-auto'>
-            {entry.deepLink && (
-              <Link
-                href={`${entry.deepLink.path}${entry.deepLink.section ? `#${entry.deepLink.section}` : ''}`}
-                className='text-sm font-medium text-purple-400 hover:text-purple-300'
-              >
-                {deepLinkLabel(entry.deepLink)}
-              </Link>
-            )}
-            {entry.blogSlug && (
-              <Link
-                href={`/blog/${entry.blogSlug}`}
-                className='text-sm font-medium text-purple-400 hover:text-purple-300'
-              >
-                Read announcement
-              </Link>
-            )}
-            {entry.docsUrl && (
-              <a
-                href={entry.docsUrl}
-                target='_blank'
-                rel='noreferrer'
-                className='text-sm font-medium text-purple-400 hover:text-purple-300'
-              >
-                Read documentation
-              </a>
-            )}
-          </div>
-        </div>
-      )}
+      <FeatureLinks entry={entry} readOnly={readOnly} master={master} />
     </article>
   )
 }

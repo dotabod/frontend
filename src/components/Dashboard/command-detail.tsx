@@ -1,6 +1,6 @@
 import Image from 'next/image'
 
-import { chatterInfo } from '@/components/Dashboard/Features/chatter-card'
+import { chatterInfo } from '@/components/Dashboard/Features/chatter-info'
 import TwitchChat from '@/components/twitch-chat'
 import type { CommandKeys, commands } from '@/lib/default-settings'
 
@@ -14,7 +14,7 @@ const CommandDetail: Record<
     key?: keyof typeof commands
     alias?: string[]
     allowed: 'mods' | 'all'
-    response: (props?: Record<string, unknown> | null, all?: boolean) => React.ReactNode
+    response: (props?: { dark?: boolean } | null, all?: boolean) => React.ReactNode
   }
 > = {
   commandAPM: {

@@ -1,11 +1,12 @@
-import { Popover, PopoverButton } from '@headlessui/react'
-import { AnimatePresence, motion } from 'framer-motion'
+import { Popover, PopoverBackdrop, PopoverButton, PopoverPanel } from '@headlessui/react'
 import { GiftIcon } from 'lucide-react'
 import Link from 'next/link'
 import type { FC } from 'react'
-import { Container } from 'src/components/container'
-import { DarkLogo } from 'src/components/logo'
-import { NavLinks, primaryNavLinks } from 'src/components/nav-links'
+
+import { Container } from '@/components/container'
+import { DarkLogo } from '@/components/logo'
+import { NavLinks } from '@/components/nav-links'
+import { primaryNavLinks } from '@/components/navigation'
 
 import { ChevronUpIcon } from '../chevron-up-icon'
 import { LoginButton } from './login-button'
@@ -32,59 +33,39 @@ export const Header: FC = () => (
                   className='relative z-10 -m-2 inline-flex items-center rounded-lg stroke-slate-300 p-2 hover:bg-white/10 hover:stroke-white not-focus-visible:focus:outline-hidden active:stroke-purple-300'
                   aria-label='Toggle site navigation'
                 >
-                  {({ open }) =>
-                    open ? <ChevronUpIcon className='h-6 w-6' /> : <MenuIcon className='h-6 w-6' />
-                  }
+                  {open ? <ChevronUpIcon className='h-6 w-6' /> : <MenuIcon className='h-6 w-6' />}
                 </PopoverButton>
-                <AnimatePresence initial={false}>
-                  {open && (
-                    <>
-                      <Popover.Overlay
-                        static
-                        as={motion.div}
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={{ opacity: 0 }}
-                        className='fixed inset-0 z-0 bg-black/60 backdrop-blur-sm'
-                      />
-                      <Popover.Panel
-                        static
-                        as={motion.div}
-                        initial={{ opacity: 0, y: -32 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{
-                          opacity: 0,
-                          transition: { duration: 0.2 },
-                          y: -32,
-                        }}
-                        className='absolute inset-x-0 top-0 z-0 max-h-dvh origin-top overflow-y-auto rounded-b-2xl bg-gray-900 px-6 pt-20 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-2xl shadow-gray-900/20'
-                      >
-                        {/* Derived from the same primaryNavLinks the desktop nav uses
+                <PopoverBackdrop
+                  transition
+                  className='fixed inset-0 z-0 bg-black/60 backdrop-blur-sm transition-opacity duration-150 data-closed:opacity-0 motion-reduce:transition-none'
+                />
+                <PopoverPanel
+                  transition
+                  className='absolute inset-x-0 top-0 z-0 max-h-dvh origin-top overflow-y-auto rounded-b-2xl bg-gray-900 px-6 pt-20 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-2xl shadow-gray-900/20 transition-[opacity,translate] duration-200 ease-out data-closed:-translate-y-5 data-closed:opacity-0 motion-reduce:transition-none'
+                >
+                  {/* Derived from the same primaryNavLinks the desktop nav uses
                             so the two never drift. Legal + GitHub/Discord live in the footer. */}
-                        <div className='space-y-4'>
-                          {primaryNavLinks.map(([label, href]) => (
-                            <MobileNavLink key={href} href={href}>
-                              {label === 'Gift Pro' ? (
-                                <span className='flex items-center gap-2'>
-                                  <GiftIcon className='h-4 w-4' />
-                                  {label}
-                                </span>
-                              ) : (
-                                label
-                              )}
-                            </MobileNavLink>
-                          ))}
-                          <MobileNavLink href='/dashboard' prefetch={false}>
-                            Dashboard
-                          </MobileNavLink>
-                        </div>
-                        <div className='mt-8 flex flex-col gap-4'>
-                          <LoginButton />
-                        </div>
-                      </Popover.Panel>
-                    </>
-                  )}
-                </AnimatePresence>
+                  <div className='space-y-4'>
+                    {primaryNavLinks.map(([label, href]) => (
+                      <MobileNavLink key={href} href={href}>
+                        {label === 'Gift Pro' ? (
+                          <span className='flex items-center gap-2'>
+                            <GiftIcon className='h-4 w-4' />
+                            {label}
+                          </span>
+                        ) : (
+                          label
+                        )}
+                      </MobileNavLink>
+                    ))}
+                    <MobileNavLink href='/dashboard' prefetch={false}>
+                      Dashboard
+                    </MobileNavLink>
+                  </div>
+                  <div className='mt-8 flex flex-col gap-4'>
+                    <LoginButton />
+                  </div>
+                </PopoverPanel>
               </>
             )}
           </Popover>

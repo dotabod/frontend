@@ -16,19 +16,19 @@
 // reconcile on the INSERT:accounts realtime event.
 
 import { addBreadcrumb } from '@sentry/nextjs'
+import { z } from 'zod'
 
-interface OidcProfile {
-  sub?: string
-  preferred_username?: string
-  email?: string
-  picture?: string
-}
+import type { TwitchProfile } from '@/types/twitch'
 
-interface HelixUser {
-  id: string
-  login: string
-  display_name: string
-}
+const helixResponse = z.object({
+  data: z.array(
+    z.object({
+      display_name: z.string().min(1),
+      id: z.string().min(1),
+      login: z.string().min(1),
+    }),
+  ),
+})
 
 export interface TwitchProfileUser {
   id: string
@@ -38,7 +38,10 @@ export interface TwitchProfileUser {
   image?: string
 }
 
-const noteFallback = function noteFallback(reason: string, extra?: Record<string, unknown>) {
+const noteFallback = function noteFallback(
+  reason: string,
+  extra?: { error?: string; status?: number },
+) {
   addBreadcrumb({
     category: 'auth',
     data: { reason, ...extra },
@@ -46,9 +49,7 @@ const noteFallback = function noteFallback(reason: string, extra?: Record<string
   })
 }
 
-const fetchHelixUser = async function fetchHelixUser(
-  accessToken: string,
-): Promise<HelixUser | null> {
+export const fetchHelixUser = async function fetchHelixUser(accessToken: string) {
   try {
     const res = await fetch('https://api.twitch.tv/helix/users', {
       headers: {
@@ -60,8 +61,8 @@ const fetchHelixUser = async function fetchHelixUser(
       noteFallback('helix_non_ok', { status: res.status })
       return null
     }
-    const body = (await res.json()) as { data?: HelixUser[] }
-    const user = body.data?.[0]
+    const body = helixResponse.safeParse(await res.json())
+    const user = body.data?.data.at(0)
     if (!user) {
       noteFallback('helix_empty_data')
       return null
@@ -76,7 +77,7 @@ const fetchHelixUser = async function fetchHelixUser(
 }
 
 export const twitchHelixProfile = async function twitchHelixProfile(
-  profile: OidcProfile,
+  profile: TwitchProfile,
   accessToken: string,
 ): Promise<TwitchProfileUser> {
   const helix = await fetchHelixUser(accessToken)

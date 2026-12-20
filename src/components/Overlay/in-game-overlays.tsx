@@ -21,6 +21,7 @@ import { useTransformRes } from '@/lib/hooks/use-transform-res'
 import { MinimapBlocker } from './blocker/minimap-blocker'
 
 interface InGameOverlaysProps {
+  betaTester?: boolean
   wl: wlType
   block: blockType
   rankImageDetails: RankImageDetails
@@ -33,6 +34,7 @@ interface InGameOverlaysProps {
 }
 
 export const InGameOverlays = ({
+  betaTester,
   wl,
   block,
   rankImageDetails,
@@ -100,7 +102,7 @@ export const InGameOverlays = ({
 
       <InGameOutsideCenterV2>
         <RestrictFeature feature='minimap-blocker'>
-          <MinimapBlocker block={block} key='minimap-blocker-class' />
+          <MinimapBlocker betaTester={betaTester} block={block} key='minimap-blocker-class' />
         </RestrictFeature>
       </InGameOutsideCenterV2>
 

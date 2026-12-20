@@ -1,285 +1,88 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import type { ComponentProps, CSSProperties, ReactNode } from 'react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { renderDashboard } from '@/__tests__/components/Dashboard/render-dashboard'
 import WinLossOverlay from '@/components/Overlay/win-loss-overlay'
+import type { WLRecord } from '@/lib/hooks/use-socket'
+import type { WinLossTransport } from '@/lib/hooks/use-win-loss'
 
-const updateStatsDays = vi.hoisted(() => vi.fn())
-const updateStatsStartDate = vi.hoisted(() => vi.fn())
-const settingsState = vi.hoisted<{ statsDays: number | null; statsStartDate: string | null }>(
-  () => ({
-    statsDays: 30,
-    statsStartDate: '2026-08-21',
-  }),
-)
-const socketState = vi.hoisted(() => {
-  const handlers = new Map<string, (...args: unknown[]) => void>()
-  const pendingResponses: {
-    callback: (response: unknown) => void
-    request: { statsDays?: number | null; statsStartDate?: string | null }
-  }[] = []
-  const control: {
-    autoRespond: boolean
-    records: { lose: number; type: 'R' | 'U'; win: number }[] | null
-  } = { autoRespond: true, records: null }
-  const socket = {
-    connected: true,
-    disconnect: vi.fn(),
-    emit: vi.fn(
-      (
-        event: string,
-        request: { statsDays?: number | null; statsStartDate?: string | null },
-        callback: (response: unknown) => void,
-      ) => {
-        if (event !== 'request-wl') {
-          return
-        }
-        if (!control.autoRespond) {
-          pendingResponses.push({ callback, request })
-          return
-        }
-        const statsDays = request.statsDays ?? null
-        const statsDaysTotal = request.statsStartDate ? statsDays : null
-        callback({
-          records: control.records ?? [{ lose: 4, type: 'R', win: statsDaysTotal ? 14 : 12 }],
-          statsDays: statsDaysTotal ? 14 : statsDays,
-          statsDaysTotal,
-        })
-      },
-    ),
-    off: vi.fn(),
-    on: vi.fn((event: string, handler: (...args: unknown[]) => void) => {
-      handlers.set(event, handler)
-      return socket
-    }),
-  }
+interface PreviewOptions {
+  autoRespond?: boolean
+  records?: WLRecord[]
+  statsDays?: number | null
+  statsStartDate?: string | null
+}
 
-  return { control, handlers, io: vi.fn(() => socket), pendingResponses, socket }
-})
-
-vi.mock('antd', async () => {
-  const { Children, cloneElement, isValidElement } = await import('react')
-
-  const Button = ({
-    children,
-    disabled,
-    loading,
-    type: _type,
-    ...props
-  }: ComponentProps<'button'> & { loading?: boolean }) => (
-    <button {...props} disabled={disabled === true || loading === true}>
-      {children}
-    </button>
-  )
-
-  const FormItem = ({
-    children,
-    colon: _colon,
-    label,
-    ...props
-  }: {
-    children: ReactNode
-    colon?: boolean
-    label?: ReactNode
-  } & ComponentProps<'div'>) => (
-    <div {...props}>
-      {label && <span>{label}</span>}
-      {children}
-    </div>
-  )
-
-  const Form = Object.assign(
-    ({ children, layout: _layout }: { children: ReactNode; layout?: string }) => (
-      <form>{children}</form>
-    ),
-    { Item: FormItem },
-  )
-
-  const Input = (props: ComponentProps<'input'>) => <input {...props} />
-
-  const InputNumber = ({
-    onChange,
-    precision: _precision,
-    value,
-    ...props
-  }: Omit<ComponentProps<'input'>, 'onChange' | 'value'> & {
-    onChange?: (value: number | null) => void
-    precision?: number
-    value?: number | null
-  }) => (
-    <input
-      {...props}
-      type='number'
-      value={value ?? ''}
-      onChange={(event) => {
-        onChange?.(event.currentTarget.value === '' ? null : Number(event.currentTarget.value))
-      }}
-    />
-  )
-
-  type RadioButtonProps = {
-    checked?: boolean
-    children: ReactNode
-    disabled?: boolean
-    onChange?: (event: { target: { value: number } }) => void
-    value?: number
-  }
-
-  const RadioButton = ({ children, checked, disabled, onChange, value }: RadioButtonProps) => (
-    <label>
-      <input
-        checked={checked}
-        disabled={disabled}
-        type='radio'
-        value={value}
-        onChange={() => {
-          onChange?.({ target: { value: value ?? 0 } })
-        }}
-      />
-      {children}
-    </label>
-  )
-
-  const RadioGroup = ({
-    'aria-label': ariaLabel,
-    children,
-    disabled,
-    onChange,
-    value,
-  }: {
-    'aria-label'?: string
-    children: ReactNode
-    disabled?: boolean
-    onChange?: (event: { target: { value: number } }) => void
-    value?: number
-  }) => (
-    <div aria-label={ariaLabel} role='radiogroup'>
-      {Children.map(children, (child) => {
-        if (!isValidElement<RadioButtonProps>(child)) {
-          return child
-        }
-
-        return cloneElement(child, {
-          checked: child.props.value === value,
-          disabled: disabled === true || child.props.disabled === true,
-          onChange,
-        })
-      })}
-    </div>
-  )
-
-  const SkeletonInput = ({ style }: { style?: CSSProperties }) => (
-    <div aria-busy='true' style={style} />
-  )
-
-  return {
-    Button,
-    Form,
-    Input,
-    InputNumber,
-    Radio: { Button: RadioButton, Group: RadioGroup },
-    Skeleton: { Input: SkeletonInput },
-  }
-})
-
-vi.mock('next-auth/react', () => ({
-  useSession: () => ({ data: { user: { id: 'user-1' } } }),
-}))
-
-vi.mock('socket.io-client', () => ({
-  default: socketState.io,
-  io: socketState.io,
-}))
-
-vi.mock('@/lib/hooks/use-update-setting', () => ({
-  useUpdateSetting: (key?: string) => ({
-    data:
-      key === 'wlStatsDays'
-        ? settingsState.statsDays
-        : key === 'wlStatsStartDate'
-          ? settingsState.statsStartDate
-          : true,
-    loading: false,
-    updateSetting:
-      key === 'wlStatsDays'
-        ? updateStatsDays
-        : key === 'wlStatsStartDate'
-          ? updateStatsStartDate
-          : vi.fn(),
-  }),
-}))
-
-vi.mock('@/components/Dashboard/Features/tier-switch', () => ({
-  TierSwitch: ({ label }: { label: string }) => <div>{label}</div>,
-}))
-
-vi.mock('@/components/Overlay/wl/win-loss-card', () => ({
-  default: ({
-    wl,
-  }: {
-    wl: {
-      records: { lose: number; win: number }[]
-      statsDays: number | null
-      statsDaysTotal?: number | null
+const renderPreview = ({
+  autoRespond = true,
+  records,
+  statsDays = 30,
+  statsStartDate = '2026-08-21',
+}: PreviewOptions = {}) => {
+  const request = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ ok: true }))
+  vi.stubGlobal('fetch', request)
+  const emit = vi.fn<WinLossTransport['emit']>((_event, options, acknowledge) => {
+    if (!autoRespond) {
+      return
     }
-  }) => (
-    <div data-testid='preview-window'>
-      {wl.records[0].win} W - {wl.records[0].lose} L ·{' '}
-      {wl.statsDays === null
-        ? 'stream'
-        : wl.statsDaysTotal
-          ? `${wl.statsDays}/${wl.statsDaysTotal}`
-          : wl.statsDays}
-    </div>
-  ),
-}))
+    const days = options.statsDays ?? null
+    const challenge = options.statsStartDate !== undefined && options.statsStartDate !== null
+    acknowledge({
+      records: records ?? [{ lose: 4, type: 'R', win: challenge ? 14 : 12 }],
+      statsDays: challenge ? 14 : days,
+      statsDaysTotal: challenge ? days : null,
+    })
+  })
+  const socket: WinLossTransport = {
+    connected: true,
+    disconnect: vi.fn<WinLossTransport['disconnect']>(),
+    emit,
+    off: vi.fn<WinLossTransport['off']>(),
+    on: vi.fn<WinLossTransport['on']>(),
+  }
+  const openSocket = vi.fn<() => WinLossTransport>(() => socket)
+  renderDashboard(<WinLossOverlay openSocket={openSocket} />, {
+    fallback: {
+      '/api/settings': {
+        settings: [
+          { key: 'wlStatsDays', value: statsDays },
+          { key: 'wlStatsStartDate', value: statsStartDate },
+        ],
+      },
+    },
+  })
+  return { emit, openSocket, request }
+}
 
-vi.mock('@/ui/card', () => ({
-  Card: ({ children, title }: { children: React.ReactNode; title: string }) => (
-    <section>
-      <h2>{title}</h2>
-      {children}
-    </section>
-  ),
-}))
+const expectSetting = (request: typeof fetch, key: string, value: string | number | null) => {
+  expect(request).toHaveBeenCalledWith(
+    `/api/settings/${key}`,
+    expect.objectContaining({ body: JSON.stringify({ value }), method: 'PATCH' }),
+  )
+}
 
 describe(WinLossOverlay, () => {
   afterEach(() => {
-    vi.useRealTimers()
-    updateStatsDays.mockReset()
-    updateStatsStartDate.mockReset()
-    settingsState.statsDays = 30
-    settingsState.statsStartDate = '2026-08-21'
-    socketState.handlers.clear()
-    socketState.pendingResponses.length = 0
-    socketState.control.autoRespond = true
-    socketState.control.records = null
-    socketState.io.mockClear()
-    socketState.socket.disconnect.mockClear()
-    socketState.socket.emit.mockClear()
-    socketState.socket.off.mockClear()
-    socketState.socket.on.mockClear()
     vi.unstubAllGlobals()
   })
 
   it("previews the user's current WL instead of a sample record", () => {
-    render(<WinLossOverlay />)
-
-    expect(screen.getByTestId('preview-window')).toHaveTextContent('14 W - 4 L · 14/30')
-    expect(socketState.io).toHaveBeenCalledWith(
+    const { openSocket } = renderPreview()
+    expect(screen.getByLabelText('14 of 30 challenge days elapsed')).toBeInTheDocument()
+    expect(screen.getByText('14')).toBeInTheDocument()
+    expect(screen.getByText('4')).toBeInTheDocument()
+    expect(openSocket).toHaveBeenCalledWith(
       process.env.NEXT_PUBLIC_GSI_WEBSOCKET_URL,
-      expect.objectContaining({ auth: { client: 'win-loss', token: 'user-1' } }),
+      expect.objectContaining({ auth: { client: 'win-loss', token: 'user-123' } }),
     )
   })
 
   it.each(['', 'not-a-date', '2026-02-30', '2026-11-23T00:00:00.000Z'])(
     'renders invalid saved challenge date %s without crashing or sending it to the socket',
     (startDate) => {
-      settingsState.statsStartDate = startDate
-      render(<WinLossOverlay />)
-
-      expect(screen.getByRole('button', { name: 'Save challenge' })).toBeDisabled()
-      expect(socketState.socket.emit).toHaveBeenCalledWith(
+      const { emit } = renderPreview({ statsStartDate: startDate })
+      expect(screen.getByRole('button', { hidden: true, name: 'Save challenge' })).toBeDisabled()
+      expect(emit).toHaveBeenCalledWith(
         'request-wl',
         { statsDays: null, statsStartDate: null },
         expect.any(Function),
@@ -287,98 +90,104 @@ describe(WinLossOverlay, () => {
     },
   )
 
-  it('saves a fixed challenge start date and duration together', () => {
-    render(<WinLossOverlay />)
-
+  it('saves a fixed challenge start date and duration together', async () => {
+    const { request } = renderPreview()
     fireEvent.change(screen.getByLabelText('Challenge start date'), {
       target: { value: '2026-08-20' },
     })
-    fireEvent.change(screen.getByRole('spinbutton', { name: 'Challenge duration' }), {
+    fireEvent.change(screen.getByRole('spinbutton', { hidden: true, name: 'Challenge duration' }), {
       target: { value: '45' },
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Save challenge' }))
-
-    expect(updateStatsStartDate).toHaveBeenCalledWith('2026-08-20')
-    expect(updateStatsDays).toHaveBeenCalledWith(45)
+    fireEvent.click(screen.getByRole('button', { hidden: true, name: 'Save challenge' }))
+    await waitFor(() => {
+      expectSetting(request, 'wlStatsStartDate', '2026-08-20')
+      expectSetting(request, 'wlStatsDays', 45)
+      expect(screen.getByLabelText('Challenge start date')).toHaveValue('2026-08-20')
+    })
     expect(screen.getByText(/ends automatically.*returns to per-stream/iu)).toBeInTheDocument()
   })
 
   it('requests the preview with the fixed challenge boundaries', () => {
-    socketState.control.autoRespond = false
-    render(<WinLossOverlay />)
-
-    expect(socketState.pendingResponses.map(({ request }) => request)).toStrictEqual([
+    const { emit } = renderPreview({ autoRespond: false })
+    expect(emit).toHaveBeenCalledExactlyOnceWith(
+      'request-wl',
       { statsDays: 30, statsStartDate: '2026-08-21' },
-    ])
-
+      expect.any(Function),
+    )
     act(() => {
-      socketState.pendingResponses[0].callback({
+      emit.mock.calls[0][2]({
         records: [{ lose: 4, type: 'R', win: 30 }],
         statsDays: 14,
         statsDaysTotal: 30,
       })
     })
-    expect(screen.getByTestId('preview-window')).toHaveTextContent('30 W - 4 L · 14/30')
+    expect(screen.getByLabelText('14 of 30 challenge days elapsed')).toBeInTheDocument()
+    expect(screen.getByText('30')).toBeInTheDocument()
+    expect(screen.getByText('4')).toBeInTheDocument()
+  })
+
+  it('ignores out-of-order previews while reusing one connection', () => {
+    const { emit, openSocket } = renderPreview({ autoRespond: false })
+    fireEvent.change(screen.getByRole('spinbutton', { hidden: true, name: 'Challenge duration' }), {
+      target: { value: '45' },
+    })
+    expect(openSocket).toHaveBeenCalledOnce()
+    expect(emit).toHaveBeenCalledTimes(2)
+    act(() => {
+      emit.mock.calls[1][2]({
+        records: [{ lose: 3, type: 'R', win: 22 }],
+        statsDays: 14,
+        statsDaysTotal: 45,
+      })
+      emit.mock.calls[0][2]({ error: 'Late response for the previous window' })
+    })
+    expect(screen.getByLabelText('14 of 45 challenge days elapsed')).toBeInTheDocument()
+    expect(screen.getByText('22')).toBeInTheDocument()
   })
 
   it('keeps users per stream when no challenge is configured', () => {
-    settingsState.statsDays = null
-    settingsState.statsStartDate = null
-    render(<WinLossOverlay />)
-
+    renderPreview({ statsDays: null, statsStartDate: null })
     expect(
       screen.getByText(/No challenge active.*resets when a new stream starts/iu),
     ).toBeInTheDocument()
-    expect(screen.getByTestId('preview-window')).toHaveTextContent('12 W - 4 L · stream')
+    expect(screen.getByLabelText('This stream')).toBeInTheDocument()
+    expect(screen.getByText('12')).toBeInTheDocument()
+    expect(screen.getByText('4')).toBeInTheDocument()
   })
 
-  it('ends a challenge and returns the counter to per-stream mode', () => {
-    render(<WinLossOverlay />)
-
-    fireEvent.click(screen.getByRole('button', { name: 'End challenge' }))
-
-    expect(updateStatsStartDate).toHaveBeenCalledWith(null)
-    expect(updateStatsDays).toHaveBeenCalledWith(null)
+  it('ends a challenge and returns the counter to per-stream mode', async () => {
+    const { request } = renderPreview()
+    fireEvent.click(screen.getByRole('button', { hidden: true, name: 'End challenge' }))
+    await waitFor(() => {
+      expectSetting(request, 'wlStatsStartDate', null)
+      expectSetting(request, 'wlStatsDays', null)
+      expect(screen.getByLabelText('Challenge start date')).toHaveValue('')
+    })
   })
 
   it('adds a ranked win correction and immediately reloads the shared WL total', async () => {
-    const fetchMock = vi.fn().mockResolvedValue({ ok: true })
-    vi.stubGlobal('fetch', fetchMock)
-    render(<WinLossOverlay />)
-    const initialRequests = socketState.socket.emit.mock.calls.filter(
-      ([event]) => event === 'request-wl',
-    ).length
-
-    fireEvent.click(screen.getByRole('button', { name: 'Add ranked win' }))
-
+    const { emit, request } = renderPreview()
+    const initialRequests = emit.mock.calls.length
+    fireEvent.click(screen.getByRole('button', { hidden: true, name: 'Add ranked win' }))
     await waitFor(() => {
-      expect(fetchMock).toHaveBeenCalledWith('/api/win-loss-adjustments', {
+      expect(request).toHaveBeenCalledWith('/api/win-loss-adjustments', {
         body: JSON.stringify({ delta: 1, lobbyType: 7, won: true }),
         headers: { 'Content-Type': 'application/json' },
         method: 'POST',
       })
-    })
-    await waitFor(() => {
-      expect(
-        socketState.socket.emit.mock.calls.filter(([event]) => event === 'request-wl'),
-      ).toHaveLength(initialRequests + 1)
+      expect(emit).toHaveBeenCalledTimes(initialRequests + 1)
     })
   })
 
   it('subtracts several unranked losses without crossing zero', async () => {
-    socketState.control.records = [{ lose: 5, type: 'U', win: 1 }]
-    const fetchMock = vi.fn().mockResolvedValue({ ok: true })
-    vi.stubGlobal('fetch', fetchMock)
-    render(<WinLossOverlay />)
-
-    fireEvent.click(screen.getByRole('radio', { name: 'Unranked' }))
-    fireEvent.change(screen.getByRole('spinbutton', { name: 'Correction amount' }), {
+    const { request } = renderPreview({ records: [{ lose: 5, type: 'U', win: 1 }] })
+    fireEvent.click(screen.getByRole('radio', { hidden: true, name: 'Unranked' }))
+    fireEvent.change(screen.getByRole('spinbutton', { hidden: true, name: 'Correction amount' }), {
       target: { value: '3' },
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Remove unranked loss' }))
-
+    fireEvent.click(screen.getByRole('button', { hidden: true, name: 'Remove unranked loss' }))
     await waitFor(() => {
-      expect(fetchMock).toHaveBeenCalledWith('/api/win-loss-adjustments', {
+      expect(request).toHaveBeenCalledWith('/api/win-loss-adjustments', {
         body: JSON.stringify({ delta: -3, lobbyType: 0, won: false }),
         headers: { 'Content-Type': 'application/json' },
         method: 'POST',
@@ -387,23 +196,19 @@ describe(WinLossOverlay, () => {
   })
 
   it('disables a subtraction when its amount is larger than the selected total', () => {
-    socketState.control.records = [{ lose: 2, type: 'R', win: 5 }]
-    render(<WinLossOverlay />)
-
-    fireEvent.change(screen.getByRole('spinbutton', { name: 'Correction amount' }), {
+    renderPreview({ records: [{ lose: 2, type: 'R', win: 5 }] })
+    fireEvent.change(screen.getByRole('spinbutton', { hidden: true, name: 'Correction amount' }), {
       target: { value: '3' },
     })
-
-    expect(screen.getByRole('button', { name: 'Remove ranked win' })).toBeEnabled()
-    expect(screen.getByRole('button', { name: 'Remove ranked loss' })).toBeDisabled()
+    expect(screen.getByRole('button', { hidden: true, name: 'Remove ranked win' })).toBeEnabled()
+    expect(screen.getByRole('button', { hidden: true, name: 'Remove ranked loss' })).toBeDisabled()
   })
 
   it('does not allow a subtraction that would take the selected total below zero', () => {
-    socketState.control.records = [{ lose: 0, type: 'R', win: 0 }]
-    render(<WinLossOverlay />)
-
-    expect(screen.getByRole('button', { name: 'Remove ranked win' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Remove ranked loss' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Add ranked win' })).toBeEnabled()
+    renderPreview({ records: [{ lose: 0, type: 'R', win: 0 }] })
+    expect(screen.getByRole('button', { hidden: true, name: 'Remove ranked win' })).toBeDisabled()
+    expect(screen.getByRole('button', { hidden: true, name: 'Remove ranked loss' })).toBeDisabled()
+    expect(screen.getByRole('button', { hidden: true, name: 'Add ranked win' })).toBeEnabled()
+    expect(screen.getByRole('button', { hidden: true, name: 'Add ranked loss' })).toBeEnabled()
   })
 })

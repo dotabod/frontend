@@ -1,29 +1,27 @@
+import type { matches, User } from '@prisma/client'
 import { render, screen, within } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { GetServerSidePropsContext } from 'next'
+import { createMocks } from 'node-mocks-http'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import prisma from '@/lib/db'
 import MatchHistoryPage, { getServerSideProps } from '@/pages/[username]/matches'
 
-const prismaMocks = vi.hoisted(() => ({
-  groupBy: vi.fn(),
-  matchesFindFirst: vi.fn(),
-  matchesFindMany: vi.fn(),
-  userFindFirst: vi.fn(),
-}))
+const homepage = await import('@/components/Homepage/homepage-shell')
 
-vi.mock('@/lib/db', () => ({
-  default: {
-    matches: {
-      findFirst: prismaMocks.matchesFindFirst,
-      findMany: prismaMocks.matchesFindMany,
-      groupBy: prismaMocks.groupBy,
-    },
-    user: { findFirst: prismaMocks.userFindFirst },
-  },
-}))
-
-vi.mock('@/components/Homepage/homepage-shell', () => ({
-  default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-}))
+const loadHistory = async (query: GetServerSidePropsContext['query']) => {
+  const { req, res } = createMocks<
+    GetServerSidePropsContext['req'],
+    GetServerSidePropsContext['res']
+  >()
+  return await getServerSideProps({
+    params: { username: 'Streamer' },
+    query,
+    req,
+    res,
+    resolvedUrl: '/Streamer/matches',
+  })
+}
 
 const baseProps = {
   displayName: 'Streamer',
@@ -79,57 +77,58 @@ const databaseMatch = function databaseMatch(index: number) {
   }
 }
 
-beforeEach(() => {
-  prismaMocks.groupBy.mockReset()
-  prismaMocks.matchesFindFirst.mockReset()
-  prismaMocks.matchesFindMany.mockReset()
-  prismaMocks.userFindFirst.mockReset()
-
-  prismaMocks.groupBy.mockResolvedValue([
-    { _count: { _all: 21 }, hero_name: 'npc_dota_hero_axe', won: true },
-  ])
-  prismaMocks.matchesFindFirst.mockResolvedValue({
-    created_at: new Date('2026-08-05T12:00:00.000Z'),
-  })
-  prismaMocks.userFindFirst.mockResolvedValue({
-    displayName: 'Streamer',
-    id: 'user-1',
-    image: null,
-    name: 'streamer',
-  })
-})
-
 describe('public match history page', () => {
-  it('bounds the initial match query and exposes only the first page', async () => {
-    prismaMocks.matchesFindMany.mockResolvedValue(
-      Array.from({ length: 21 }, (_, index) => databaseMatch(index)),
+  const users: {
+    findFirst: () => Promise<Pick<User, 'displayName' | 'id' | 'image' | 'name'> | null>
+  } = prisma.user
+  const history: {
+    findFirst: () => Promise<Pick<matches, 'created_at'> | null>
+    findMany: () => Promise<Partial<matches>[]>
+  } = prisma.matches
+
+  beforeEach(() => {
+    vi.spyOn(homepage, 'default').mockImplementation(({ children }) => <main>{children}</main>)
+    const groups = [{ _count: { _all: 21 }, hero_name: 'npc_dota_hero_axe', won: true }]
+    vi.mocked(vi.spyOn(prisma.matches, 'groupBy'), { deep: true, partial: true }).mockResolvedValue(
+      groups,
     )
+    vi.spyOn(history, 'findFirst').mockResolvedValue({
+      created_at: new Date('2026-08-05T12:00:00.000Z'),
+    })
+    vi.spyOn(users, 'findFirst').mockResolvedValue({
+      displayName: 'Streamer',
+      id: 'user-1',
+      image: null,
+      name: 'streamer',
+    })
+  })
 
-    const result = await getServerSideProps({
-      params: { username: 'Streamer' },
-      query: {},
-      res: { setHeader: vi.fn() },
-    } as never)
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
 
-    expect(prismaMocks.matchesFindMany).toHaveBeenCalledWith(
+  it('bounds the initial match query and exposes only the first page', async () => {
+    const findMany = vi
+      .spyOn(history, 'findMany')
+      .mockResolvedValue(Array.from({ length: 21 }, (_, index) => databaseMatch(index)))
+
+    const result = await loadHistory({})
+
+    expect(findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
         take: 21,
       }),
     )
-    expect(result).toMatchObject({
-      props: {
-        matches: expect.arrayContaining([
-          expect.objectContaining({ matchId: '8964010929' }),
-          expect.objectContaining({ matchId: '8964010910' }),
-        ]),
-        nextCursor: expect.any(String),
-      },
-    })
     if (!('props' in result)) {
       throw new Error('Expected match-history props')
     }
-    expect((await result.props).matches).toHaveLength(20)
+    const props = await result.props
+    expect(props.matches).toHaveLength(20)
+    expect(props.matches.map((match) => match.matchId)).toStrictEqual(
+      Array.from({ length: 20 }, (_, index) => databaseMatch(index).matchId),
+    )
+    expect(props.nextCursor).toBeTypeOf('string')
   })
 
   it('links to the next cursor page while preserving the selected period', () => {
@@ -142,15 +141,11 @@ describe('public match history page', () => {
   })
 
   it('does not load a page of match rows for the hero win-rate view', async () => {
-    prismaMocks.matchesFindMany.mockResolvedValue([])
+    const findMany = vi.spyOn(history, 'findMany').mockResolvedValue([])
 
-    const result = await getServerSideProps({
-      params: { username: 'Streamer' },
-      query: { view: 'heroes' },
-      res: { setHeader: vi.fn() },
-    } as never)
+    const result = await loadHistory({ view: 'heroes' })
 
-    expect(prismaMocks.matchesFindMany).not.toHaveBeenCalled()
+    expect(findMany).not.toHaveBeenCalled()
     expect(result).toMatchObject({ props: { matches: [], nextCursor: null, view: 'heroes' } })
   })
 
@@ -158,14 +153,18 @@ describe('public match history page', () => {
     render(<MatchHistoryPage {...baseProps} />)
 
     expect(screen.getByRole('heading', { name: 'Match history' })).toBeInTheDocument()
+    expect(screen.queryByText(/Results include matches/iu)).not.toBeInTheDocument()
+    expect(screen.getByTestId('match-history-page')).toHaveClass('font-sans')
+  })
+
+  it('reports wins, losses, win rate, match and hero counts', () => {
+    render(<MatchHistoryPage {...baseProps} />)
     const record = screen.getByRole('region', { name: 'Match record' })
     expect(within(record).getByText('6 wins')).toBeInTheDocument()
     expect(within(record).getByText('4 losses')).toBeInTheDocument()
     expect(within(record).getByText('60% win rate')).toBeInTheDocument()
     expect(within(record).getByText('10 matches')).toBeInTheDocument()
     expect(within(record).getByText('2 heroes')).toBeInTheDocument()
-    expect(screen.queryByText(/Results include matches/iu)).not.toBeInTheDocument()
-    expect(screen.getByTestId('match-history-page')).toHaveClass('font-sans')
   })
 
   it('shows the match table in the default view', () => {
@@ -174,17 +173,22 @@ describe('public match history page', () => {
     expect(screen.getByRole('heading', { name: 'Matches' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Hero win rates' })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Hero records' })).not.toBeInTheDocument()
+  })
+
+  it('shows match details and a link to OpenDota', () => {
+    render(<MatchHistoryPage {...baseProps} />)
+
     expect(screen.getAllByText('KDA')).not.toHaveLength(0)
     expect(screen.getAllByText('Score')).not.toHaveLength(0)
     expect(
       within(screen.getByRole('table', { name: 'Recent matches' })).getByText('Axe'),
     ).toBeInTheDocument()
     expect(screen.getByText('8 / 3 / 12')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /8964010929/iu })).toHaveAttribute(
-      'href',
+    const link = screen.getByRole('link', { name: /8964010929/iu })
+    expect([link.getAttribute('href'), link.textContent]).toStrictEqual([
       'https://www.opendota.com/matches/8964010929',
-    )
-    expect(screen.getByRole('link', { name: /8964010929/iu })).toHaveTextContent('OpenDota')
+      'OpenDota#8964010929',
+    ])
   })
 
   it('switches to hero win rates while preserving the period filter', () => {
@@ -199,15 +203,19 @@ describe('public match history page', () => {
       'href',
       '/streamer/matches?period=30d',
     )
+    expect(screen.getByRole('link', { name: '7 days' })).toHaveAttribute(
+      'href',
+      '/streamer/matches?period=7d&view=heroes',
+    )
+  })
+
+  it('shows the hero table instead of match rows in the hero view', () => {
+    render(<MatchHistoryPage {...baseProps} period='30d' view='heroes' />)
     expect(screen.getByRole('heading', { name: 'Hero win rates' })).toBeInTheDocument()
     expect(
       within(screen.getByRole('table', { name: 'Hero win rates' })).getByText('67%'),
     ).toBeInTheDocument()
     expect(screen.queryByRole('table', { name: 'Recent matches' })).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: '7 days' })).toHaveAttribute(
-      'href',
-      '/streamer/matches?period=7d&view=heroes',
-    )
   })
 
   it('marks matches as the current default view', () => {

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 
 import ErrorBoundary from '@/components/error-boundary'
 import { groupWhatsNewByDate } from '@/lib/whats-new'
@@ -21,9 +21,27 @@ const FILTERS: {
   { categories: ['pages'], id: 'pages', label: 'Public pages' },
 ]
 
-const entriesForFilter = function entriesForFilter(entries: WhatsNewEntry[], filter: FeedFilter) {
-  const categories = FILTERS.find((option) => option.id === filter)?.categories
-  return categories ? entries.filter((entry) => categories.includes(entry.category)) : entries
+const categoryFilters = new Map<WhatsNewEntry['category'], FeedFilter>()
+for (const filter of FILTERS) {
+  for (const category of filter.categories ?? []) {
+    categoryFilters.set(category, filter.id)
+  }
+}
+
+const indexEntries = (entries: WhatsNewEntry[]) => {
+  const byFilter = new Map<FeedFilter, WhatsNewEntry[]>([['all', entries]])
+  for (const entry of entries) {
+    const filter = categoryFilters.get(entry.category)
+    if (filter) {
+      const group = byFilter.get(filter)
+      if (group) {
+        group.push(entry)
+      } else {
+        byFilter.set(filter, [entry])
+      }
+    }
+  }
+  return byFilter
 }
 
 const WhatsNewFeed = ({
@@ -36,18 +54,10 @@ const WhatsNewFeed = ({
   readOnly?: boolean
 }) => {
   const [activeFilter, setActiveFilter] = useState<FeedFilter>('all')
-  const visibleFilters = useMemo(
-    () =>
-      FILTERS.filter(
-        (filter) => filter.id === 'all' || entriesForFilter(entries, filter.id).length > 0,
-      ),
-    [entries],
-  )
-  const visibleEntries = useMemo(
-    () => entriesForFilter(entries, activeFilter),
-    [activeFilter, entries],
-  )
-  const groups = useMemo(() => groupWhatsNewByDate(visibleEntries), [visibleEntries])
+  const byFilter = indexEntries(entries)
+  const visibleFilters = FILTERS.filter((filter) => byFilter.has(filter.id))
+  const visibleEntries = byFilter.get(activeFilter) ?? entries
+  const groups = groupWhatsNewByDate(visibleEntries)
   const latestEntryId = entries[0]?.id
   const updateCountLabel = `${visibleEntries.length} ${visibleEntries.length === 1 ? 'update' : 'updates'}`
 
@@ -58,7 +68,7 @@ const WhatsNewFeed = ({
           <div className='grid grid-cols-2 gap-2 sm:flex sm:flex-wrap' aria-label='Filter updates'>
             {visibleFilters.map((filter) => {
               const selected = activeFilter === filter.id
-              const count = entriesForFilter(entries, filter.id).length
+              const count = byFilter.get(filter.id)?.length ?? 0
 
               return (
                 <button

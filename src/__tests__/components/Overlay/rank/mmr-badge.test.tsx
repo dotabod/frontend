@@ -1,11 +1,7 @@
 import { render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import { MMRBadge } from '@/components/Overlay/rank/mmr-badge'
-
-vi.mock('@/lib/hooks/use-transform-res', () => ({
-  useTransformRes: () => (params: Record<string, number>) => params.w || params.h,
-}))
 
 describe(MMRBadge, () => {
   it('does not substitute the uncalibrated medal when rank images are hidden', () => {

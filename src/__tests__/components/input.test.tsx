@@ -3,13 +3,6 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { Input } from '@/components/input'
 
-// Mock the antd Input component
-vi.mock('antd', () => ({
-  Input: (props: React.InputHTMLAttributes<HTMLInputElement> & { 'data-testid'?: string }) => (
-    <input data-testid={props['data-testid']} {...props} />
-  ),
-}))
-
 describe(Input, () => {
   it('renders an input element', () => {
     render(<Input data-testid='input' />)
@@ -31,12 +24,12 @@ describe(Input, () => {
 
     const input = screen.getByTestId('input')
     expect(input).toHaveAttribute('placeholder', 'Enter text')
-    expect(input).toHaveAttribute('class', 'custom-class')
+    expect(input).toHaveClass('custom-class', 'ant-input')
     expect(input).toHaveAttribute('id', 'test-input')
   })
 
   it('handles input changes', () => {
-    const handleChange = vi.fn()
+    const handleChange = vi.fn<React.ChangeEventHandler<HTMLInputElement>>()
 
     render(<Input onChange={handleChange} data-testid='input' />)
 

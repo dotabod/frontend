@@ -1,3 +1,4 @@
+import type { DisableReason } from '@prisma/client'
 import { App, Button, Tooltip } from 'antd'
 import { signOut, useSession } from 'next-auth/react'
 import { useEffect } from 'react'
@@ -5,26 +6,35 @@ import useSWR from 'swr'
 
 import { Settings } from '@/lib/default-settings'
 import { fetcher } from '@/lib/fetcher'
-import { useDisableReasons } from '@/lib/hooks/use-disable-reasons'
+import { getDisableReasonExplanation } from '@/lib/hooks/use-disable-reasons'
+import { useSettingEnabled } from '@/lib/hooks/use-setting-enabled'
 import { SETTINGS_SWR_OPTIONS, useUpdateSetting } from '@/lib/hooks/use-update-setting'
 
-import { TierSwitch } from './Features/tier-switch'
+import { ControlledTierSwitch } from './Features/tier-switch'
+
+interface BanState {
+  banned?: boolean
+  disableReason?: DisableReason | null
+  disableMetadata?: Record<string, string | undefined>
+}
+
+const botuser = process.env.NEXT_PUBLIC_VERCEL_ENV === 'production' ? 'dotabod' : 'dotabod_test'
 
 const Toggle = () => {
-  const { data } = useSWR('/api/check-ban', fetcher, SETTINGS_SWR_OPTIONS)
+  const { data } = useSWR<BanState>('/api/check-ban', fetcher, SETTINGS_SWR_OPTIONS)
   const { data: isDotabodDisabled, updateSetting } = useUpdateSetting(Settings.commandDisable)
 
-  const checkBanOrDisable = isDotabodDisabled || data?.banned
+  const checkBanOrDisable = isDotabodDisabled || data?.banned === true
 
   return (
     <Tooltip
       title={
-        !data?.banned && checkBanOrDisable
+        data?.banned !== true && checkBanOrDisable
           ? 'Click to enable Dotabod and start responding to game events and commands again.'
           : 'Click to disable Dotabod and stop responding to game events and commands'
       }
     >
-      <TierSwitch
+      <ControlledTierSwitch
         hideTierBadge
         settingKey={Settings.commandDisable}
         label={`Dotabod is ${checkBanOrDisable ? 'disabled' : 'enabled'}`}
@@ -39,21 +49,20 @@ const Toggle = () => {
 }
 
 export const DisableToggle = () => {
-  const { data } = useSWR('/api/check-ban', fetcher, SETTINGS_SWR_OPTIONS)
+  const { data } = useSWR<BanState>('/api/check-ban', fetcher, SETTINGS_SWR_OPTIONS)
   const { notification } = App.useApp()
   const user = useSession()?.data?.user
   // Poll while offline so the banner clears once Twitch reports the stream live, instead of
   // waiting for a page reload. Matches SETTINGS_SWR_OPTIONS.dedupingInterval, which would
   // swallow any shorter poll.
-  const { data: settingsData } = useSWR('/api/settings', fetcher, {
+  const { data: settingsData } = useSWR<{ stream_online?: boolean }>('/api/settings', fetcher, {
     ...SETTINGS_SWR_OPTIONS,
     refreshInterval: (latest?: { stream_online?: boolean }) =>
       latest?.stream_online === true ? 0 : 60_000,
   })
   const isLive = settingsData?.stream_online
-  const { getDisableReasonExplanation } = useDisableReasons()
 
-  const { data: isDotabodDisabled } = useUpdateSetting(Settings.commandDisable)
+  const isDotabodDisabled = useSettingEnabled(Settings.commandDisable)
 
   useEffect(() => {
     if (isDotabodDisabled) {
@@ -109,20 +118,12 @@ export const DisableToggle = () => {
     } else {
       notification.destroy('dotabod-disabled')
     }
-  }, [
-    isDotabodDisabled,
-    data?.disableReason,
-    data?.disableMetadata,
-    notification,
-    getDisableReasonExplanation,
-  ])
-
-  const botuser = process.env.NEXT_PUBLIC_VERCEL_ENV === 'production' ? 'dotabod' : 'dotabod_test'
+  }, [isDotabodDisabled, data?.disableReason, data?.disableMetadata, notification])
 
   useEffect(() => {
-    if (data?.banned) {
+    if (data?.banned === true) {
       notification.open({
-        description: user?.name && (
+        description: Boolean(user?.name) && (
           <span>
             <Button
               type='link'

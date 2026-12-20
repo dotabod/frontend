@@ -2,56 +2,41 @@
 // The config you add here will be used whenever a users loads a page in their browser.
 // https://docs.sentry.io/platforms/javascript/guides/nextjs/
 
-import * as Sentry from '@sentry/nextjs'
+import { init, replayIntegration } from '@sentry/nextjs'
 
 import { reloadOnChunkError } from '@/lib/chunk-reload'
 import { dropExtensionNoise } from '@/lib/sentry-client-filters'
 import { guardDomAgainstTranslation } from '@/lib/translate-dom-guard'
 
-export const onRouterTransitionStart = Sentry.captureRouterTransitionStart
+export { captureRouterTransitionStart as onRouterTransitionStart } from '@sentry/nextjs'
 
 guardDomAgainstTranslation()
 reloadOnChunkError()
 
 const SENTRY_DSN = process.env.SENTRY_DSN ?? process.env.NEXT_PUBLIC_SENTRY_DSN
 
-const replay = Sentry.replayIntegration({
-  blockAllMedia: false,
-  maskAllText: false,
-})
+if (SENTRY_DSN !== undefined && SENTRY_DSN !== '') {
+  const replay = replayIntegration({
+    blockAllMedia: false,
+    maskAllText: false,
+  })
 
-const handleNavigation = function handleNavigation(url: URL) {
-  try {
-    if (url.pathname.startsWith('/overlay')) {
-      void replay.stop()
-    } else {
-      replay.start()
+  const handleNavigation = function handleNavigation(url: URL) {
+    try {
+      if (url.pathname.startsWith('/overlay')) {
+        void replay.stop()
+      } else {
+        replay.start()
+      }
+    } catch {
+      // Navigation can race replay teardown.
     }
-  } catch {
-    // Sentry.captureException(e)
   }
-}
 
-if (SENTRY_DSN) {
-  Sentry.init({
-    dsn: SENTRY_DSN,
-
-    // Use tracesSampler for more granular control over sampling
-    tracesSampleRate: 0.5,
-
-    // Setting this option to true will print useful information to the console while you're setting up Sentry.
+  init({
+    beforeSend: dropExtensionNoise,
     debug: false,
-
-    /**
-     * Initialize the Sentry SDK as normal.
-     *
-     * `replaysSessionSampleRate` and `replaysOnErrorSampleRate` are both set to
-     * "0" so that we have manual control over session-based replays
-     */
-    replaysSessionSampleRate: 0,
-    replaysOnErrorSampleRate: 1,
-    integrations: [replay],
-
+    dsn: SENTRY_DSN,
     // Auto-installer polls http://localhost:<port>/status until the local
     // helper is running. Failures are expected and handled at the call site
     // (WindowsInstaller.tsx), but extensions that wrap window.fetch can
@@ -60,7 +45,10 @@ if (SENTRY_DSN) {
       /Failed to fetch \(localhost:/iu,
       /NetworkError when attempting to fetch resource\.? \(localhost:/iu,
     ],
-    beforeSend: dropExtensionNoise,
+    integrations: [replay],
+    replaysOnErrorSampleRate: 1,
+    replaysSessionSampleRate: 0,
+    tracesSampleRate: 0.5,
   })
 
   if (typeof window !== 'undefined') {
@@ -70,16 +58,7 @@ if (SENTRY_DSN) {
       void replay.stop()
     }
 
-    if (window.navigation) {
-      // Use the Navigation API if available
-      window.navigation.addEventListener(
-        'navigate',
-        (event: Event & { destination: { url: string } }) => {
-          const url = new URL(event.destination.url)
-          handleNavigation(url)
-        },
-      )
-    } else {
+    if (window.navigation === undefined) {
       // Fallback for browsers that do not support the Navigation API
       const handleFallbackNavigation = () => {
         const url = new URL(window.location.href)
@@ -88,6 +67,15 @@ if (SENTRY_DSN) {
 
       window.addEventListener('popstate', handleFallbackNavigation)
       window.addEventListener('hashchange', handleFallbackNavigation)
+    } else {
+      // Use the Navigation API if available
+      window.navigation.addEventListener(
+        'navigate',
+        (event: Event & { destination: { url: string } }) => {
+          const url = new URL(event.destination.url)
+          handleNavigation(url)
+        },
+      )
     }
   }
 }

@@ -75,7 +75,7 @@ export const get7TVUser = async function get7TVUser(
 }
 
 export const create7TVClient = function create7TVClient(authToken?: string) {
-  if (!authToken) {
+  if (authToken === undefined || authToken === '') {
     throw new Error('No 7TV auth token provided')
   }
 

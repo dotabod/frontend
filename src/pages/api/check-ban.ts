@@ -1,15 +1,15 @@
 import { captureException } from '@sentry/nextjs'
 import type { NextApiRequest, NextApiResponse } from 'next'
+import { z } from 'zod'
 
 import { withMethods } from '@/lib/api-middlewares/with-methods'
 import { getServerSession } from '@/lib/api/get-server-session'
 import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/db'
-
-import { getTwitchTokens } from '../../lib/get-twitch-tokens'
+import { getTwitchTokens } from '@/lib/get-twitch-tokens'
 
 const checkBan = async function checkBan(broadcasterId: string | undefined, accessToken: string) {
-  if (!broadcasterId) {
+  if (broadcasterId === undefined || broadcasterId === '') {
     throw new Error('Broadcaster ID is required')
   }
   const checkUrl = `https://api.twitch.tv/helix/moderation/banned?broadcaster_id=${broadcasterId}&user_id=${process.env.TWITCH_BOT_PROVIDERID}`
@@ -23,14 +23,16 @@ const checkBan = async function checkBan(broadcasterId: string | undefined, acce
     if (!checkResponse.ok) {
       throw new Error(`Failed to get banned info: ${checkResponse.statusText}`)
     }
-    const checkData = await checkResponse.json()
-    if (checkData.data && checkData.data.length > 0) {
+    const checkData = z
+      .object({ data: z.array(z.unknown()).nullish() })
+      .parse(await checkResponse.json())
+    if ((checkData.data?.length ?? 0) > 0) {
       return { banned: true }
     }
     return { banned: false }
-  } catch (error) {
+  } catch (error: unknown) {
     captureException(error)
-    return { error: error.message, message: 'Error' }
+    return { error: error instanceof Error ? error.message : String(error), message: 'Error' }
   }
 }
 
@@ -42,7 +44,7 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
 
   const session = await getServerSession(req, res, authOptions)
 
-  if (!session?.user?.id) {
+  if (!session?.user || !session.user.id) {
     res.status(403).json({ message: 'Forbidden' })
     return
   }
@@ -50,13 +52,13 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
   try {
     res.setHeader('Cache-Control', 'private, max-age=15, stale-while-revalidate=30')
 
-    const { providerAccountId, accessToken, error } = await getTwitchTokens(session.user.id)
-    if (error) {
+    const tokens = await getTwitchTokens(session.user.id)
+    if ('error' in tokens) {
       res.status(403).json({ message: 'Forbidden' })
       return
     }
 
-    const banResponse = await checkBan(providerAccountId, accessToken)
+    const banResponse = await checkBan(tokens.providerAccountId, tokens.accessToken)
 
     // Also check for disable reasons related to bot bans
     const commandDisableSetting = await prisma.setting.findFirst({
@@ -81,11 +83,12 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
     }
 
     res.status(200).json(response)
-    return
-  } catch (error) {
+  } catch (error: unknown) {
     captureException(error)
-    res.status(500).json({ error: error.message, message: 'Failed to get ban info' })
-    return
+    res.status(500).json({
+      error: error instanceof Error ? error.message : String(error),
+      message: 'Failed to get ban info',
+    })
   }
 }
 

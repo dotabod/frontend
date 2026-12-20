@@ -1,32 +1,26 @@
 import 'next-auth/jwt'
 import type { User } from 'next-auth'
 
-type UserId = string
+import type { TwitchRole } from '@/types/twitch'
+
+interface SessionClaims {
+  isImpersonating: boolean
+  image: string
+  twitchId: string
+  locale: string
+  scope: string
+  role?: TwitchRole
+}
 
 declare module 'next-auth/jwt' {
-  interface JWT {
-    id: UserId
-    isImpersonating: boolean
-    image: string
+  interface JWT extends SessionClaims {
+    id: string
     name: string
-    twitchId: UserId
-    locale: UserId
-    scope: string
-    role?: 'admin' | 'user' | 'chatter' | 'bot'
   }
 }
 
 declare module 'next-auth' {
   interface Session {
-    user: User & {
-      id: UserId
-      image: string
-      name: string
-      isImpersonating: boolean
-      twitchId: UserId
-      role?: 'admin' | 'user' | 'chatter' | 'bot'
-      locale: UserId
-      scope: string
-    }
+    user: User & SessionClaims & { name: string }
   }
 }

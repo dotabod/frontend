@@ -1,5 +1,6 @@
 import { captureException } from '@sentry/nextjs'
 import type { NextApiRequest, NextApiResponse } from 'next'
+import { z } from 'zod/v4'
 
 import { withMethods } from '@/lib/api-middlewares/with-methods'
 import { getServerSession } from '@/lib/api/get-server-session'
@@ -7,39 +8,20 @@ import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/db'
 import { ranks } from '@/lib/ranks'
 
-interface OpenDotaProfile {
-  profile: {
-    account_id: number
-    personaname: string
-    name: string | null
-    plus: boolean
-    cheese: number
-    steamid: string
-    avatar: string
-    avatarmedium: string
-    avatarfull: string
-    profileurl: string
-    last_login: string
-    loccountrycode: string
-    status: string | null
-    fh_unavailable: boolean
-    is_contributor: boolean
-    is_subscriber: boolean
-  }
-  rank_tier: number
-  leaderboard_rank: number | null
-}
+// Preserve the full profile for the client, validating the two fields used by this route.
+const openDotaProfile = z.looseObject({
+  leaderboard_rank: z.number().nullish(),
+  rank_tier: z.number().nullish(),
+})
 
 // Fetch player profile from OpenDota API
-const fetchOpenDotaProfile = async function fetchOpenDotaProfile(
-  accountId: number,
-): Promise<OpenDotaProfile | null> {
+const fetchOpenDotaProfile = async function fetchOpenDotaProfile(accountId: number) {
   try {
     const response = await fetch(`https://api.opendota.com/api/players/${accountId}`)
     if (!response.ok) {
       throw new Error(`OpenDota API error: ${response.status}`)
     }
-    return (await response.json()) as OpenDotaProfile
+    return openDotaProfile.parse(await response.json())
   } catch (error) {
     console.error('Failed to fetch player profile:', error)
     return null
@@ -57,14 +39,14 @@ type Region =
   | 'PERU'
   | 'BRAZIL'
 
-const _estimateMMR = function _estimateMMR(leaderboard_rank: number, region: Region): number {
+const _estimateMMR = function _estimateMMR(leaderboardRank: number, region: Region): number {
   // Max leaderboard rank is 5000
-  if (leaderboard_rank <= 0 || leaderboard_rank > 5000) {
+  if (leaderboardRank <= 0 || leaderboardRank > 5000) {
     return 8500
   }
 
   let baseMMR: number
-  const x = leaderboard_rank
+  const x = leaderboardRank
 
   if (region === 'EUROPE') {
     baseMMR = 15_300 - 8.2 * Math.log(x) * x ** 0.6
@@ -106,8 +88,8 @@ export const rankTierToMmr = function rankTierToMmr(rankTier: string | number) {
 
   // Floor to 5
   const stars = intRankTier % 10 > 5 ? 5 : intRankTier % 10
-  const rank = ranks.find((rank) =>
-    rank.image.startsWith(`${Math.floor(intRankTier / 10)}${stars}`),
+  const rank = ranks.find((candidate) =>
+    candidate.image.startsWith(`${Math.floor(intRankTier / 10)}${stars}`),
   )
 
   // Middle of range
@@ -116,9 +98,8 @@ export const rankTierToMmr = function rankTierToMmr(rankTier: string | number) {
 
 const handler = async function handler(req: NextApiRequest, res: NextApiResponse) {
   // Extract steam32Id from request body
-  const { steam32Id } = req.body
-
-  if (!steam32Id) {
+  const body = z.object({ steam32Id: z.union([z.string(), z.number()]) }).safeParse(req.body)
+  if (!body.success || body.data.steam32Id === 0 || body.data.steam32Id === '') {
     res.status(400).json({ message: 'Missing steam32Id parameter' })
     return
   }
@@ -127,7 +108,7 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
     // Get the user session
     const session = await getServerSession(req, res, authOptions)
 
-    if (!session?.user?.id) {
+    if (!session?.user || !session.user.id) {
       res.status(401).json({ message: 'Unauthorized' })
       return
     }
@@ -136,7 +117,7 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
     const steamAccount = await prisma.steamAccount.findFirst({
       where: {
         OR: [{ userId: session.user.id }, { connectedUserIds: { has: session.user.id } }],
-        steam32Id: Math.trunc(Number(steam32Id)),
+        steam32Id: Math.trunc(Number(body.data.steam32Id)),
       },
     })
 
@@ -146,7 +127,7 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
     }
 
     // Fetch profile data from OpenDota API
-    const accountId = Math.trunc(Number(steam32Id))
+    const accountId = Math.trunc(Number(body.data.steam32Id))
     const profile = await fetchOpenDotaProfile(accountId)
 
     if (!profile) {
@@ -155,7 +136,7 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
     }
 
     // Estimate MMR from rank tier if available
-    const estimatedMMR = profile.rank_tier ? rankTierToMmr(profile.rank_tier) : 0
+    const estimatedMMR = rankTierToMmr(profile.rank_tier ?? 0)
 
     // Update the steam account with the new MMR and leaderboard rank
     const updatedAccount = await prisma.steamAccount.update({
@@ -178,12 +159,10 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
       profile,
       success: true,
     })
-    return
   } catch (error) {
     captureException(error)
     console.error('Error updating Steam account profile data:', error)
     res.status(500).json({ message: 'Internal server error' })
-    return
   }
 }
 

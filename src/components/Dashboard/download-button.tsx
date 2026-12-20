@@ -1,45 +1,38 @@
 import { Button } from 'antd'
 
-const JustButton = ({
-  url,
-  data,
-  user,
-  extension = 'cfg',
-  onClick,
-}: {
-  url: string
-  data?: { beta_tester?: boolean }
-  user: { name: string }
-  extension?: string
-  onClick?: () => void
-}) => (
-  <div>
-    <a
-      href={url}
-      download={`gamestate_integration_dotabod-${user.name}.${extension}`}
-      onClick={onClick}
-      className='ms-4 inline-block max-w-full'
-    >
-      {data?.beta_tester ? (
-        <div>
-          <Button type='primary'>Download beta config file</Button>
-          <p className='text-xs text-gray-500'>To opt out of the beta type !beta in your chat</p>
-        </div>
-      ) : (
-        <Button>Download config file</Button>
-      )}
-    </a>
-  </div>
-)
+import { buildGsiConfig } from '@/lib/gsi-config'
 
 const DownloadButton = ({
-  url,
-  data,
   user,
+  data,
 }: {
-  url: string
+  user: { name: string; id: string }
   data?: { beta_tester?: boolean }
-  user: { name: string }
-}) => <JustButton url={url} data={data} user={user} />
+}) => {
+  const download = () => {
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(new Blob([buildGsiConfig(user.id)], { type: 'text/plain' }))
+    link.download = `gamestate_integration_dotabod-${user.name}.cfg`
+    link.click()
+    window.setTimeout(() => {
+      URL.revokeObjectURL(link.href)
+    }, 1000)
+  }
+
+  return (
+    <div className='ms-4 inline-block max-w-full'>
+      {data?.beta_tester === true ? (
+        <>
+          <Button type='primary' onClick={download}>
+            Download beta config file
+          </Button>
+          <p className='text-xs text-gray-500'>To opt out of the beta type !beta in your chat</p>
+        </>
+      ) : (
+        <Button onClick={download}>Download config file</Button>
+      )}
+    </div>
+  )
+}
 
 export default DownloadButton

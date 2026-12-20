@@ -10,8 +10,9 @@ import { localePatchSchema } from '@/lib/validations/setting'
 const handler = async function handler(req: NextApiRequest, res: NextApiResponse) {
   const session = await getServerSession(req, res, authOptions)
 
-  if (!session?.user?.id) {
-    return res.status(500).end()
+  if (!session?.user || !session.user.id) {
+    res.status(500).end()
+    return
   }
 
   if (req.method === 'GET') {
@@ -30,7 +31,7 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
   }
 
   if (req.method === 'PATCH') {
-    const body = localePatchSchema.parse(JSON.parse(req.body))
+    const body = localePatchSchema.parse(JSON.parse(String(req.body)))
 
     await prisma.user.update({
       data: {
@@ -46,7 +47,7 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
     return
   }
 
-  return res.status(500).end()
+  res.status(500).end()
 }
 
 export default withMethods(['PATCH', 'GET'], withAuthentication(handler))

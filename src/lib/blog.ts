@@ -12,44 +12,49 @@ export interface Post {
   draft: boolean
 }
 
-const blogPostDateSchema = z.union([z.date(), z.string(), z.number()]).nullable().optional()
+export interface BlogArticle {
+  meta: Omit<Post, 'draft'> & { image: string | null }
+  source: string
+}
 
-export const getAllPosts = function getAllPosts(): Post[] {
-  const posts: Post[] = []
+const frontmatter = z.object({
+  author: z.string().nullish(),
+  date: z.union([z.date(), z.string(), z.number()]).nullish(),
+  description: z.string().nullish(),
+  draft: z.coerce.boolean(),
+  image: z.string().nullish(),
+  title: z.string().nullish(),
+})
 
-  for (const { slug, source } of blogPostSources) {
-    const { data } = matter(source)
-    const dateValue = blogPostDateSchema.parse(data.date)
-
-    let date = new Date().toISOString()
-
-    if (dateValue instanceof Date) {
-      date = dateValue.toISOString()
-    } else if (dateValue !== null && dateValue !== undefined) {
-      date = String(dateValue)
-    }
-
-    const post = {
-      author: data.author ?? null,
-      date,
-      description: data.description ?? '',
-      draft: Boolean(data.draft),
-      slug,
-      title: data.title ?? 'Untitled',
-    }
-
-    if (!post.draft) {
-      posts.push(post)
-    }
+// The generated sources are immutable for the lifetime of a build.
+const published = new Map<string, BlogArticle>()
+const posts: Post[] = []
+for (const { slug, source } of blogPostSources) {
+  const { content, data } = matter(source)
+  const fields = frontmatter.parse(data)
+  if (fields.draft) {
+    continue
   }
 
-  return posts.toSorted((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+  const date = fields.date ?? new Date()
+  const meta = {
+    author: fields.author ?? null,
+    date: date instanceof Date ? date.toISOString() : String(date),
+    description: fields.description ?? '',
+    slug,
+    title: fields.title ?? 'Untitled',
+  }
+  published.set(slug, { meta: { ...meta, image: fields.image ?? null }, source: content })
+  posts.push({ ...meta, draft: false })
 }
 
-export const getPostSource = function getPostSource(slug: string): string | null {
-  return blogPostSources.find((post) => post.slug === slug)?.source ?? null
-}
+const byDate = posts.toSorted((a, b) => Date.parse(b.date) - Date.parse(a.date))
 
-export const getLatestPost = function getLatestPost(): Post | null {
-  return getAllPosts()[0] ?? null
-}
+export const getAllPosts = (): Post[] => byDate.map((post) => ({ ...post }))
+
+export const getPostSource = (slug: string): string | null =>
+  blogPostSources.find((post) => post.slug === slug)?.source ?? null
+
+export const getPublishedPost = (slug: string): BlogArticle | null => published.get(slug) ?? null
+
+export const getLatestPost = (): Post | null => byDate[0] ?? null

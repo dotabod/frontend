@@ -4,11 +4,9 @@ interface AccessibleEmojiProps {
   className?: string
 }
 
-/**
- * Accessible emoji component that includes aria-label for screen readers
- */
 export const AccessibleEmoji = ({ emoji, label, className }: AccessibleEmojiProps) => (
-  <span className={className} aria-label={label} role='img'>
-    {emoji}
+  <span className={className}>
+    <span aria-hidden='true'>{emoji}</span>
+    <span className='sr-only'>{label}</span>
   </span>
 )

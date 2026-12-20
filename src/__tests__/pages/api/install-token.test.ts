@@ -1,88 +1,43 @@
-import type { SubscriptionStatus, SubscriptionTier } from '@prisma/client'
-import { captureException } from '@sentry/nextjs'
-import type { NextApiHandler } from 'next'
-import type { Session } from 'next-auth'
-import { createMocks } from 'node-mocks-http'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { User } from '@prisma/client'
+import { getCurrentScope } from '@sentry/nextjs'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { getServerSession } from '@/lib/api/get-server-session'
 import prisma from '@/lib/db'
-import handler from '@/pages/api/install/[token]'
-import { canAccessFeature, getSubscription } from '@/utils/subscription'
 
-// Mock the auth module to prevent environment variable checks
-vi.mock('@/lib/auth', () => ({
-  authOptions: {},
-}))
+import { createApiMocks } from './api-fixtures'
+import { activeSubscription, apiSession, getServerSession, subscriptions } from './session-fixture'
 
-// Mock the prisma client
-vi.mock('@/lib/db', () => ({
-  default: {
-    user: {
-      findFirstOrThrow: vi.fn(),
-    },
-  },
-}))
-
-// Mock Sentry
-vi.mock('@sentry/nextjs', () => ({
-  captureException: vi.fn(),
-}))
-
-// Mock the withMethods middleware
-vi.mock('@/lib/api-middlewares/with-methods', () => ({
-  withMethods: (_methods: string[], handler: NextApiHandler) => handler,
-}))
-
-// Mock the withAuthentication middleware
-vi.mock('@/lib/api-middlewares/with-authentication', () => ({
-  withAuthentication: (handler: NextApiHandler) => handler,
-}))
-
-// Mock the getServerSession function
-vi.mock('@/lib/api/get-server-session', () => ({
-  getServerSession: vi.fn(),
-}))
-
-// Mock the subscription utilities
-vi.mock('@/utils/subscription', () => ({
-  canAccessFeature: vi.fn(),
-  getSubscription: vi.fn(),
-}))
-
-// Import the mocked modules
+const { default: handler } = await import('@/pages/api/install/[token]')
 
 describe('install/[token] API', () => {
+  const users: { findFirstOrThrow: () => Promise<Pick<User, 'name'>> } = prisma.user
+  const findFirstOrThrow = vi.spyOn(users, 'findFirstOrThrow')
+  const getSubscription = vi.spyOn(subscriptions, 'getSubscription')
+  const canAccessFeature = vi.spyOn(subscriptions, 'canAccessFeature')
+  const captureException = vi.spyOn(getCurrentScope(), 'captureException')
+
   beforeEach(() => {
-    vi.resetAllMocks()
-
-    // Setup environment variables
-    vi.stubEnv('TWITCH_CLIENT_ID', 'mock-client-id')
-    vi.stubEnv('TWITCH_CLIENT_SECRET', 'mock-client-secret')
     vi.stubEnv('NEXT_PUBLIC_GSI_WEBSOCKET_URL', 'wss://test-websocket-url.com')
-  })
-
-  afterEach(() => {
-    vi.clearAllMocks()
-
-    // Clean up environment variables
-    vi.unstubAllEnvs()
+    getServerSession.mockResolvedValue(apiSession({ id: 'user-id' }))
+    getSubscription.mockResolvedValue(activeSubscription())
+    canAccessFeature.mockReturnValue({ hasAccess: true, requiredTier: 'FREE' })
+    captureException.mockReturnValue('install-error')
   })
 
   it('returns 403 when user is impersonating', async () => {
-    const { req, res } = createMocks({
+    const { req, res } = createApiMocks({
       method: 'GET',
       query: {
         token: 'test-token',
       },
     })
 
-    vi.mocked(getServerSession).mockResolvedValue({
-      user: {
+    getServerSession.mockResolvedValue(
+      apiSession({
         id: 'user-id',
         isImpersonating: true,
-      },
-    } as Session)
+      }),
+    )
 
     await handler(req, res)
 
@@ -91,18 +46,18 @@ describe('install/[token] API', () => {
   })
 
   it('returns 403 when no userId is provided', async () => {
-    const { req, res } = createMocks({
+    const { req, res } = createApiMocks({
       method: 'GET',
       query: {
         token: '',
       },
     })
 
-    vi.mocked(getServerSession).mockResolvedValue({
-      user: {
+    getServerSession.mockResolvedValue(
+      apiSession({
         id: '',
-      },
-    } as Session)
+      }),
+    )
 
     await handler(req, res)
 
@@ -111,40 +66,15 @@ describe('install/[token] API', () => {
   })
 
   it('returns 403 when user does not have access to the feature', async () => {
-    const { req, res } = createMocks({
+    const { req, res } = createApiMocks({
       method: 'GET',
       query: {
         token: 'test-token',
       },
     })
 
-    vi.mocked(getServerSession).mockResolvedValue({
-      user: {
-        id: 'user-id',
-        isImpersonating: false,
-      },
-    } as Session)
-    // Use proper type for subscription
-    vi.mocked(getSubscription).mockResolvedValue({
-      cancelAtPeriodEnd: false,
-      createdAt: new Date(),
-      currentPeriodEnd: null,
-      giftDetails: null,
-      id: 'subscription-id',
-      isGift: false,
-      metadata: {},
-      status: 'ACTIVE' as const,
-      stripeCustomerId: null,
-      stripePriceId: null,
-      stripeSubscriptionId: null,
-      tier: 'FREE' as const,
-      transactionType: 'RECURRING' as const,
-    })
-
-    vi.mocked(canAccessFeature).mockReturnValue({
-      hasAccess: false,
-      requiredTier: 'PRO',
-    })
+    getSubscription.mockResolvedValue(activeSubscription('FREE'))
+    canAccessFeature.mockReturnValue({ hasAccess: false, requiredTier: 'PRO' })
 
     await handler(req, res)
 
@@ -158,47 +88,19 @@ describe('install/[token] API', () => {
   })
 
   it('returns 500 when database query fails', async () => {
-    const { req, res } = createMocks({
+    const { req, res } = createApiMocks({
       method: 'GET',
       query: {
         token: 'test-token',
       },
     })
 
-    vi.mocked(getServerSession).mockResolvedValue({
-      user: {
-        id: 'user-id',
-        isImpersonating: false,
-      },
-    } as Session)
-    // Use proper type for subscription
-    vi.mocked(getSubscription).mockResolvedValue({
-      cancelAtPeriodEnd: false,
-      createdAt: new Date(),
-      currentPeriodEnd: null,
-      giftDetails: null,
-      id: 'subscription-id',
-      isGift: false,
-      metadata: {},
-      status: 'ACTIVE' as const,
-      stripeCustomerId: null,
-      stripePriceId: null,
-      stripeSubscriptionId: null,
-      tier: 'PRO' as const,
-      transactionType: 'RECURRING' as const,
-    })
-
-    vi.mocked(canAccessFeature).mockReturnValue({
-      hasAccess: true,
-      requiredTier: 'FREE',
-    })
-
     const mockError = new Error('Database error')
-    vi.mocked(prisma.user.findFirstOrThrow).mockRejectedValue(mockError)
+    findFirstOrThrow.mockRejectedValue(mockError)
 
     await handler(req, res)
 
-    expect(prisma.user.findFirstOrThrow).toHaveBeenCalledWith({
+    expect(findFirstOrThrow).toHaveBeenCalledWith({
       select: {
         name: true,
       },
@@ -206,7 +108,7 @@ describe('install/[token] API', () => {
         id: 'test-token',
       },
     })
-    expect(captureException).toHaveBeenCalledWith(mockError)
+    expect(captureException.mock.calls[0][0]).toBe(mockError)
     expect(res.statusCode).toBe(500)
     expect(res._getJSONData()).toStrictEqual({
       error: 'Database error',
@@ -215,81 +117,18 @@ describe('install/[token] API', () => {
   })
 
   it('returns the config file when user has access', async () => {
-    const { req, res } = createMocks({
+    const { req, res } = createApiMocks({
       method: 'GET',
       query: {
         token: 'test-token',
       },
     })
 
-    vi.mocked(getServerSession).mockResolvedValue({
-      user: {
-        id: 'user-id',
-        isImpersonating: false,
-      },
-    } as Session)
-
-    // Use proper type for subscription
-    vi.mocked(getSubscription).mockResolvedValue({
-      cancelAtPeriodEnd: false,
-      createdAt: new Date(),
-      currentPeriodEnd: null,
-      giftDetails: null,
-      id: 'subscription-id',
-      isGift: false,
-      metadata: {},
-      status: 'ACTIVE' as SubscriptionStatus,
-      stripeCustomerId: null,
-      stripePriceId: null,
-      stripeSubscriptionId: null,
-      tier: 'PRO' as SubscriptionTier,
-      transactionType: 'RECURRING' as const,
-    })
-
-    vi.mocked(canAccessFeature).mockReturnValue({
-      hasAccess: true,
-      requiredTier: 'FREE',
-    })
-
-    // Mock the user with required properties
-    vi.mocked(prisma.user.findFirstOrThrow).mockResolvedValue({
-      bannedAt: null,
-      bannedBy: null,
-      bannedReason: null,
-      beta_tester: false,
-      createdAt: new Date(),
-      currentViewers: null,
-      displayName: null,
-      email: null,
-      emailVerified: null,
-      followers: null,
-      hideFromLeaderboard: false,
-      id: 'test-token',
-      image: null,
-      kick: null,
-      kickUsername: null,
-      lastStreamCheck: null,
-      locale: 'en',
-      mmr: 0,
-      name: 'testuser',
-      proExpiration: null,
-      steam32Id: null,
-      streamCategory: null,
-      streamPlatform: null,
-      streamStartedAt: null,
-      streamTitle: null,
-      stream_delay: null,
-      stream_online: false,
-      stream_start_date: null,
-      twitchUsername: null,
-      updatedAt: new Date(),
-      youtube: null,
-      youtubeChannelId: null,
-    })
+    findFirstOrThrow.mockResolvedValue({ name: 'testuser' })
 
     await handler(req, res)
 
-    expect(prisma.user.findFirstOrThrow).toHaveBeenCalledWith({
+    expect(findFirstOrThrow).toHaveBeenCalledWith({
       select: {
         name: true,
       },
@@ -298,10 +137,10 @@ describe('install/[token] API', () => {
       },
     })
 
-    expect(res._getHeaders()['content-disposition']).toBe(
+    expect(res.getHeader('content-disposition')).toBe(
       'attachment; filename="gamestate_integration_dotabod-testuser.cfg"',
     )
-    expect(res._getHeaders()['content-type']).toBe('text/plain')
+    expect(res.getHeader('content-type')).toBe('text/plain')
     expect(res.statusCode).toBe(200)
 
     const expectedFileContent = `"Dotabod Configuration"
@@ -333,82 +172,26 @@ describe('install/[token] API', () => {
   })
 
   it('uses token from query params over session user id', async () => {
-    const { req, res } = createMocks({
+    const { req, res } = createApiMocks({
       method: 'GET',
       query: {
         token: 'query-token',
       },
     })
 
-    vi.mocked(getServerSession).mockResolvedValue({
-      user: {
+    getServerSession.mockResolvedValue(
+      apiSession({
         id: 'session-user-id',
         isImpersonating: false,
-      },
-    } as Session)
+      }),
+    )
 
-    // Use proper type for subscription
-    vi.mocked(getSubscription).mockResolvedValue({
-      cancelAtPeriodEnd: false,
-      createdAt: new Date(),
-      currentPeriodEnd: null,
-      giftDetails: null,
-      id: 'subscription-id',
-      isGift: false,
-      metadata: {},
-      status: 'ACTIVE' as SubscriptionStatus,
-      stripeCustomerId: null,
-      stripePriceId: null,
-      stripeSubscriptionId: null,
-      tier: 'PRO' as SubscriptionTier,
-      transactionType: 'RECURRING' as const,
-    })
-
-    vi.mocked(canAccessFeature).mockReturnValue({
-      hasAccess: true,
-      requiredTier: 'FREE',
-    })
-
-    // Mock the user with required properties
-    vi.mocked(prisma.user.findFirstOrThrow).mockResolvedValue({
-      bannedAt: null,
-      bannedBy: null,
-      bannedReason: null,
-      beta_tester: false,
-      createdAt: new Date(),
-      currentViewers: null,
-      displayName: null,
-      email: null,
-      emailVerified: null,
-      followers: null,
-      hideFromLeaderboard: false,
-      id: 'query-token',
-      image: null,
-      kick: null,
-      kickUsername: null,
-      lastStreamCheck: null,
-      locale: 'en',
-      mmr: 0,
-      name: 'queryuser',
-      proExpiration: null,
-      steam32Id: null,
-      streamCategory: null,
-      streamPlatform: null,
-      streamStartedAt: null,
-      streamTitle: null,
-      stream_delay: null,
-      stream_online: false,
-      stream_start_date: null,
-      twitchUsername: null,
-      updatedAt: new Date(),
-      youtube: null,
-      youtubeChannelId: null,
-    })
+    findFirstOrThrow.mockResolvedValue({ name: 'queryuser' })
 
     await handler(req, res)
 
     expect(getSubscription).toHaveBeenCalledWith('query-token')
-    expect(prisma.user.findFirstOrThrow).toHaveBeenCalledWith({
+    expect(findFirstOrThrow).toHaveBeenCalledWith({
       select: {
         name: true,
       },

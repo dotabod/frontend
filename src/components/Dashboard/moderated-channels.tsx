@@ -1,156 +1,57 @@
-import { captureException } from '@sentry/nextjs'
 import { Button, Select, Spin, Tooltip } from 'antd'
 import { StopCircleIcon } from 'lucide-react'
 import { signIn, signOut, useSession } from 'next-auth/react'
-import { useCallback, useEffect, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
-import { useDebouncedCallback } from 'use-debounce'
+import { useState } from 'react'
+import useSWR from 'swr'
 
+import { fetcher } from '@/lib/fetcher'
 import { useTrack } from '@/lib/track'
+
+import { channelLabel, useChannelSearch } from './channel-search'
+import type { ChannelOption } from './channel-search'
+
+interface Channel {
+  providerAccountId: string
+  name: string
+  image: string | null
+}
 
 const ModeratedChannels = () => {
   const { data } = useSession()
   const user = data?.user
-  const [moderatedChannels, setModeratedChannels] = useState<
-    {
-      providerAccountId: string
-      name: string
-      image: string
-    }[]
-  >([])
-  const [loading, setLoading] = useState(true)
-  const [isSigningOut, setIsSigningOut] = useState(false)
   const track = useTrack()
+  const [isSigningOut, setIsSigningOut] = useState(false)
+  const [switching, setSwitching] = useState(false)
+  const canSearch = user?.role === 'admin'
+  const { data: channels = [], isLoading } = useSWR<Channel[]>(
+    user && !user.isImpersonating ? '/api/get-moderated-channels' : null,
+    fetcher,
+  )
+  const { fetching, results, searchChannels } = useChannelSearch(canSearch)
 
-  const [fetching, setFetching] = useState(false)
-  const [options, setOptions] = useState<{ value: string; label: string; image: string }[]>([])
-  const fetchRef = useRef(0)
-
-  const fetchModeratedChannels = useCallback(async () => {
-    try {
-      const res = await fetch('/api/get-moderated-channels')
-      if (!res.ok) {
-        throw new Error(`HTTP error! Status: ${res.status}`)
-      }
-      const text = await res.text()
-      if (!text) {
-        setModeratedChannels([])
-        return
-      }
-      try {
-        const channels = JSON.parse(text)
-        if (Array.isArray(channels)) {
-          setModeratedChannels(channels)
-        }
-      } catch (parseError) {
-        captureException(parseError)
-        console.error('JSON parse error:', parseError, 'Response text:', text)
-        setModeratedChannels([])
-      }
-    } catch (error) {
-      captureException(error)
-      console.error(error)
-      setModeratedChannels([])
-    } finally {
-      setLoading(false)
-    }
-  }, [])
-
-  const fetchOptions = useCallback(async (value: string) => {
-    const res = await fetch(`/api/get-moderated-channels?search=${value}`)
-    const channels = await res.json()
-    return channels
-  }, [])
-
-  const debounceFetcher = useDebouncedCallback((value: string) => {
-    fetchRef.current += 1
-    const fetchId = fetchRef.current
-    setOptions([])
-    setFetching(true)
-
-    if (!value?.trim()) {
+  const handleOnChange = (value: string) => {
+    if (value === user?.twitchId) {
       return
     }
-
-    void fetchOptions(value).then((newOptions) => {
-      if (fetchId !== fetchRef.current) {
-        // For fetch callback order
-        return
-      }
-
-      if (Array.isArray(newOptions)) {
-        setOptions(newOptions)
-      }
-      setFetching(false)
+    setSwitching(true)
+    track('changed_moderated_channel')
+    void signIn('impersonate', {
+      callbackUrl: '/dashboard/features',
+      channelToImpersonate: value,
     })
-  }, 300)
+  }
 
-  useEffect(() => {
-    void fetchModeratedChannels()
-  }, [fetchModeratedChannels])
-
-  const handleOnClick = useCallback(() => {
-    track('selected_moderated_channel')
-  }, [track])
-
-  const renderOptionLabel = (imageSrc?: string | null, name?: ReactNode) => (
-    <div className='flex flex-row items-center gap-2'>
-      <img
-        alt='User Profile'
-        width={30}
-        height={30}
-        className='flex rounded-full'
-        onError={(e) => {
-          e.currentTarget.src = '/images/hero/default.png'
-        }}
-        src={imageSrc ?? '/images/hero/default.png'}
-      />
-      <span>{name}</span>
-    </div>
-  )
-
-  const handleOnChange = useCallback(
-    (value: string) => {
-      if (value === user?.twitchId) {
-        return
-      }
-      setLoading(true)
-      track('changed_moderated_channel')
-
-      void signIn('impersonate', {
-        callbackUrl: '/dashboard/features',
-        channelToImpersonate: value,
-      })
-    },
-    [user, track],
-  )
-
-  const handleSignOut = useCallback(() => {
-    setIsSigningOut(true)
-    void signOut()
-  }, [])
-
-  const allOptions = [
-    {
-      label: renderOptionLabel(user?.image, user?.name),
-      name: user?.name,
-      value: `${user?.twitchId}`,
-    },
-    ...moderatedChannels.map((channel) => ({
-      label: renderOptionLabel(channel.image, channel.name),
-      name: channel.name,
-      value: channel.providerAccountId,
-    })),
-    ...options.map((option) => ({
-      label: renderOptionLabel(option.image, option.label),
-      name: option.label,
-      value: option.value,
-    })),
-  ]
-
-  const fullOptions = allOptions.filter(
-    (option, index, self) => index === self.findIndex((o) => o.name === option.name),
-  )
+  const options = new Map<string, ChannelOption>()
+  if (user) {
+    options.set(user.twitchId, { image: user.image, label: user.name, value: user.twitchId })
+  }
+  for (const channel of channels) {
+    const { providerAccountId, name, image } = channel
+    options.set(providerAccountId, { image, label: name, value: providerAccountId })
+  }
+  for (const option of results) {
+    options.set(option.value, option)
+  }
 
   return (
     <div className='moderated-channels flex grow flex-col items-center'>
@@ -159,22 +60,35 @@ const ModeratedChannels = () => {
         placement='right'
       >
         <Select
-          onClick={handleOnClick}
+          onClick={() => {
+            track('selected_moderated_channel')
+          }}
           optionFilterProp='name'
-          showSearch={user?.role === 'admin'}
+          showSearch={canSearch}
           onChange={handleOnChange}
-          onSearch={debounceFetcher}
+          onSearch={searchChannels}
           notFoundContent={fetching ? <Spin size='small' /> : null}
-          labelRender={() => renderOptionLabel(user?.image, user?.name)}
-          loading={loading}
-          defaultValue={user?.name}
+          labelRender={() => channelLabel(user?.name ?? '', user?.image)}
+          loading={isLoading || switching}
+          defaultValue={user?.twitchId}
           style={{ width: '90%' }}
           size='large'
-          options={fullOptions}
+          options={Array.from(options.values(), ({ image, label, value }) => ({
+            label: channelLabel(label, image),
+            name: label,
+            value,
+          }))}
         />
       </Tooltip>
-      {user?.isImpersonating && (
-        <Button onClick={handleSignOut} loading={isSigningOut} style={{ marginTop: '10px' }}>
+      {user?.isImpersonating === true && (
+        <Button
+          onClick={() => {
+            setIsSigningOut(true)
+            void signOut()
+          }}
+          loading={isSigningOut}
+          style={{ marginTop: '10px' }}
+        >
           <StopCircleIcon size={16} />
           <span>Stop managing</span>
         </Button>

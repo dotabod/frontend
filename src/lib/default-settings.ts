@@ -61,10 +61,25 @@ export const commands = {
 }
 export type CommandKeys = keyof typeof commands
 
+interface ChallengeWindow {
+  wlStatsDays: number | null
+  wlStatsStartDate: string | null
+}
+const unsetDays: ChallengeWindow = {
+  wlStatsDays: null,
+  wlStatsStartDate: null,
+}
+interface FeatureOverrides {
+  cosmeticsAnnounce: boolean | null
+  smokeActivated: boolean | null
+}
+const featureOverrides: FeatureOverrides = {
+  cosmeticsAnnounce: null,
+  smokeActivated: null,
+}
 export const defaultSettings = {
-  obsServerPassword: '',
-  obsServerPort: 4455,
   aegis: true,
+  battlepass: false,
   bets: true,
   betsInfo: {
     duration: 4 * 60,
@@ -72,7 +87,6 @@ export const defaultSettings = {
     title: 'Will we win with [heroname]?',
     yes: 'Yes',
   },
-  battlepass: false,
   chatter: true,
   chatters: {
     bounties: {
@@ -132,71 +146,74 @@ export const defaultSettings = {
   minimapRight: false,
   mmr: null,
   'mmr-tracker': true,
+  obsServerPassword: '',
+  obsServerPort: 4455,
   // A duration and start date together define a fixed challenge window.
-  wlStatsDays: null as number | null,
-  wlStatsStartDate: null as string | null,
-  'obs-scene-switcher': true,
-  'obs-dc': '[dotabod] game disconnected',
-  'obs-minimap': '[dotabod] blocking minimap',
-  'obs-picks': '[dotabod] blocking picks',
-  'only-block-ranked': true,
-  'picks-blocker': true,
-  rosh: true,
-  'minimap-simple': false,
-  'minimap-xl': false,
-  'minimap-opacity': 0.7,
-  onlyParty: false,
-  livePolls: true,
-  streamDelay: 0,
-  showRankMmr: true,
-  showRankImage: true,
-  showRankLeader: true,
-  notablePlayersOverlay: true,
-  notablePlayersOverlayFlags: true,
-  notablePlayersOverlayFlagsCmd: true,
-  streamersNpSuffix: false,
-  streamersAnnounce: false,
-  winProbabilityOverlay: false,
-  winProbabilityOverlayIntervalMinutes: 5,
-  tellChatNewMMR: true,
-  tellChatBets: true,
-  queueBlocker: false,
-  queueBlockerFindMatch: false,
-  queueBlockerFindMatchText: 'Ranked match / All pick / Europe East, Russia',
-  lastFmOverlay: false,
-  lastFmUsername: '',
-  // In seconds
-  lastFmRefreshRate: 30,
-  disableAutoClipping: false,
+  ...unsetDays,
+  // Master switch: when on (default), features released after a streamer's last
+  // visit are enabled by default. Per-feature toggles (e.g. cosmeticsAnnounce)
+  // override this once explicitly set.
+  autoOptInNewFeatures: true,
   autoTranslate: false,
-  translationLanguage: 'en',
-  translateOnOverlay: false,
   crypto_payment_interest: {
     interested: false,
     tier: 'PRO',
     transactionType: 'RECURRING',
   },
+  disableAutoClipping: false,
+  discardZeroBets: false,
+  lastFmOverlay: false,
+  // In seconds
+  lastFmRefreshRate: 30,
+  lastFmUsername: '',
+  livePolls: true,
+  'minimap-opacity': 0.7,
+  'minimap-simple': false,
+  'minimap-xl': false,
+  notablePlayersOverlay: true,
+  notablePlayersOverlayFlags: true,
+  notablePlayersOverlayFlagsCmd: true,
+  'obs-dc': '[dotabod] game disconnected',
+  'obs-minimap': '[dotabod] blocking minimap',
+  'obs-picks': '[dotabod] blocking picks',
+  'obs-scene-switcher': true,
+  'only-block-ranked': true,
+  onlyParty: false,
+  'picks-blocker': true,
+  queueBlocker: false,
+  queueBlockerFindMatch: false,
+  queueBlockerFindMatchText: 'Ranked match / All pick / Europe East, Russia',
   rankOnly: {
     enabled: false,
     minimumRank: 'Herald',
     minimumRankTier: 0,
   },
-  discardZeroBets: false,
-  // Master switch: when on (default), features released after a streamer's last
-  // visit are enabled by default. Per-feature toggles (e.g. cosmeticsAnnounce)
-  // override this once explicitly set.
-  autoOptInNewFeatures: true,
-  // New-feature toggle for cosmetic-set announcements. null = follow
-  // autoOptInNewFeatures; true/false = explicit streamer choice (always wins).
-  cosmeticsAnnounce: null as boolean | null,
-  // New-feature toggle for the "team smoked without you" FOMO roast. Same tri-state
-  // as cosmeticsAnnounce: null = follow autoOptInNewFeatures; true/false = explicit choice.
-  smokeActivated: null as boolean | null,
+  rosh: true,
+  showRankImage: true,
+  showRankLeader: true,
+  showRankMmr: true,
+  streamDelay: 0,
+  streamersAnnounce: false,
+  streamersNpSuffix: false,
+  tellChatBets: true,
+  tellChatNewMMR: true,
+  translateOnOverlay: false,
+  translationLanguage: 'en',
+  winProbabilityOverlay: false,
+  winProbabilityOverlayIntervalMinutes: 5,
+  // null follows the master switch. Explicit selections always win.
+  ...featureOverrides,
   ...commands,
   autoCommandsOnMatchStart: [],
 }
 
 export type SettingKeys = keyof typeof defaultSettings
-export const Settings = Object.fromEntries(
-  Object.keys(defaultSettings).map((key) => [key, key]),
-) as { [K in SettingKeys]: K }
+type SettingNames = { [K in SettingKeys]: K }
+const settingNames = Object.keys(defaultSettings)
+const names = Object.fromEntries(settingNames.map((key) => [key, key]))
+const isSettingMap = (entries: Record<string, string>): entries is SettingNames =>
+  settingNames.every((key) => entries[key] === key)
+if (!isSettingMap(names)) {
+  throw new Error('Invalid setting name map')
+}
+export const Settings = names

@@ -1,41 +1,18 @@
 import { ArrowUpRight } from 'lucide-react'
 import Image from 'next/image'
 import Link from 'next/link'
-import { Fragment, useState } from 'react'
+import { Fragment } from 'react'
+import type { SyntheticEvent } from 'react'
 
 import { Container } from '@/components/container'
+import { normalizeProfileLogin, PROFILE_SECTIONS } from '@/components/profile-sections'
+import type { ProfileSection } from '@/components/profile-sections'
 
 const DEFAULT_AVATAR = '/images/hero/default.png'
-const TWITCH_LOGIN_PATTERN = /^[a-z0-9_]{1,25}$/u
-
-const PROFILE_SECTIONS = [
-  { label: 'Overview', path: '', section: 'overview' },
-  { label: 'Match history', path: '/matches', section: 'matches' },
-  {
-    label: (
-      <>
-        <span className='sr-only sm:not-sr-only'>Cosmetic </span>collection
-      </>
-    ),
-    path: '/set',
-    section: 'collection',
-  },
-  { label: 'Gift Pro', path: '/gift', section: 'gift' },
-] as const
-
-type ProfileSection = (typeof PROFILE_SECTIONS)[number]['section']
 
 interface ProfileTrailItem {
   href?: string
   label: string
-}
-
-const normalizeProfileLogin = (username: string | undefined): string | null => {
-  if (username === undefined) {
-    return null
-  }
-  const login = username.trim().toLowerCase()
-  return TWITCH_LOGIN_PATTERN.test(login) ? login : null
 }
 
 interface ProfileSectionNavProps {
@@ -70,6 +47,38 @@ export const ProfileSectionNav = ({ current, username }: ProfileSectionNavProps)
   )
 }
 
+const showDefaultAvatar = ({ currentTarget }: SyntheticEvent<HTMLImageElement>) => {
+  if (currentTarget.getAttribute('src') !== DEFAULT_AVATAR) {
+    currentTarget.src = DEFAULT_AVATAR
+  }
+}
+
+export const ProfileAvatar = ({
+  image,
+  alt = '',
+  size,
+  className,
+  loading = 'lazy',
+}: {
+  image?: string | null
+  alt?: string
+  loading?: 'lazy' | 'eager'
+  size: number
+  className: string
+}) => (
+  <Image
+    src={image === null || image === undefined || image === '' ? DEFAULT_AVATAR : image}
+    alt={alt}
+    aria-hidden={alt === '' ? true : undefined}
+    width={size}
+    height={size}
+    unoptimized
+    loading={loading}
+    onError={showDefaultAvatar}
+    className={className}
+  />
+)
+
 interface ProfileIdentityProps {
   displayName: string
   image?: string | null
@@ -85,11 +94,8 @@ export const ProfileIdentity = ({
   trail,
   username,
 }: ProfileIdentityProps) => {
-  const [failedImage, setFailedImage] = useState<string | null>(null)
   const login = normalizeProfileLogin(username)
   const profileHref = login === null ? '/streamers' : `/${login}`
-  const hasImage = image !== null && image !== undefined && image !== '' && failedImage !== image
-  const avatarSrc = hasImage ? image : DEFAULT_AVATAR
   const hasTrail = trail !== undefined && trail.length > 0
 
   return (
@@ -99,18 +105,9 @@ export const ProfileIdentity = ({
         href={profileHref}
         className='group inline-flex min-w-0 items-center gap-2.5 rounded-md font-medium text-gray-100! transition-colors hover:text-white! focus-visible:outline-2! focus-visible:outline-offset-2 focus-visible:outline-purple-400'
       >
-        <Image
-          src={avatarSrc}
-          alt=''
-          aria-hidden
-          width={28}
-          height={28}
-          unoptimized
-          onError={() => {
-            if (image !== null && image !== undefined && image !== '') {
-              setFailedImage(image)
-            }
-          }}
+        <ProfileAvatar
+          image={image}
+          size={28}
           className='size-7 shrink-0 rounded-full bg-gray-800 object-cover ring-1 ring-white/15 transition-colors group-hover:ring-purple-400/70'
         />
         <span className='truncate'>{displayName}</span>

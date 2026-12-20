@@ -1,137 +1,51 @@
-// @ts-nocheck
-
-import { captureException } from '@sentry/nextjs'
-import type { NextApiHandler } from 'next'
-import { createMocks } from 'node-mocks-http'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { User } from '@prisma/client'
+import { getCurrentScope } from '@sentry/nextjs'
+import { describe, expect, it, vi } from 'vitest'
 
 import prisma from '@/lib/db'
 import handler from '@/pages/api/is-dotabod-live'
 
-// Mock the prisma client
-vi.mock('@/lib/db', () => ({
-  default: {
-    user: {
-      findFirst: vi.fn(),
-    },
-  },
-}))
-
-// Mock Sentry
-vi.mock('@sentry/nextjs', () => ({
-  captureException: vi.fn(),
-}))
-
-// Mock the withMethods middleware
-vi.mock('@/lib/api-middlewares/with-methods', () => ({
-  withMethods: (_methods: string[], handler: NextApiHandler) => handler,
-}))
-
-// Import the mocked modules
+import { createApiMocks } from './api-fixtures'
 
 describe('is-dotabod-live API', () => {
-  beforeEach(() => {
-    vi.resetAllMocks()
+  const users: { findFirst: () => Promise<Pick<User, 'stream_online'> | null> } = prisma.user
+  const findFirst = vi.spyOn(users, 'findFirst')
+
+  it('rejects non-GET methods before reading the database', async () => {
+    const { req, res } = createApiMocks({ method: 'POST' })
+    await handler(req, res)
+    expect(res.statusCode).toBe(405)
+    expect(res._isEndCalled()).toBeTruthy()
+    expect(findFirst).not.toHaveBeenCalled()
   })
 
-  afterEach(() => {
-    vi.clearAllMocks()
-  })
-
-  it('returns 500 for non-GET methods', async () => {
-    const { req, res } = createMocks({
-      method: 'POST',
-    })
-
+  it.each([
+    [{ stream_online: true }, true],
+    [{ stream_online: false }, false],
+    [null, false],
+  ] as const)('returns the live status for %o', async (row, live) => {
+    findFirst.mockResolvedValue(row)
+    const { req, res } = createApiMocks({ method: 'GET' })
     await handler(req, res)
 
-    expect(res.statusCode).toBe(500)
-  })
-
-  it('returns true when dotabod is live', async () => {
-    const { req, res } = createMocks({
-      method: 'GET',
+    expect(findFirst).toHaveBeenCalledWith({
+      select: { stream_online: true },
+      where: { name: 'dotabod' },
     })
-
-    // Mock the prisma response
-    const mockPrismaResponse = { stream_online: true }
-    vi.mocked(prisma.user.findFirst).mockResolvedValue(mockPrismaResponse)
-
-    await handler(req, res)
-
-    expect(prisma.user.findFirst).toHaveBeenCalledWith({
-      select: {
-        stream_online: true,
-      },
-      where: {
-        name: 'dotabod',
-      },
-    })
-    expect(res._getJSONData()).toBeTruthy()
-  })
-
-  it('returns false when dotabod is not live', async () => {
-    const { req, res } = createMocks({
-      method: 'GET',
-    })
-
-    // Mock the prisma response
-    vi.mocked(prisma.user.findFirst).mockResolvedValue({ stream_online: false })
-
-    await handler(req, res)
-
-    expect(prisma.user.findFirst).toHaveBeenCalledWith({
-      select: {
-        stream_online: true,
-      },
-      where: {
-        name: 'dotabod',
-      },
-    })
-    expect(res._getJSONData()).toBeFalsy()
-  })
-
-  it('returns false when dotabod is not found', async () => {
-    const { req, res } = createMocks({
-      method: 'GET',
-    })
-
-    // Mock the prisma response to return null
-    vi.mocked(prisma.user.findFirst).mockResolvedValue(null)
-
-    await handler(req, res)
-
-    expect(prisma.user.findFirst).toHaveBeenCalledWith({
-      select: {
-        stream_online: true,
-      },
-      where: {
-        name: 'dotabod',
-      },
-    })
-    expect(res._getJSONData()).toBeFalsy()
+    expect(res._getJSONData()).toBe(live)
   })
 
   it('handles database errors correctly', async () => {
-    const { req, res } = createMocks({
-      method: 'GET',
-    })
-
-    // Mock the prisma response to throw an error
-    const mockError = new Error('Database error')
-
-    // Use mockRejectedValue instead of mockImplementation
-    vi.mocked(prisma.user.findFirst).mockRejectedValueOnce(mockError)
-
-    // Need to await to let the promise rejection propagate
+    const captureException = vi
+      .spyOn(getCurrentScope(), 'captureException')
+      .mockReturnValue('live-error')
+    const { req, res } = createApiMocks({ method: 'GET' })
+    const error = new Error('Database error')
+    findFirst.mockRejectedValueOnce(error)
     await handler(req, res)
-
-    // Wait for any pending promises to resolve (like the .catch handler)
-    await new Promise(process.nextTick)
-
-    expect(prisma.user.findFirst).toHaveBeenCalledOnce()
-    // The handler should be passing the error to captureException
+    expect(findFirst).toHaveBeenCalledOnce()
     expect(captureException).toHaveBeenCalledOnce()
+    expect(captureException.mock.calls[0][0]).toBe(error)
     expect(res.statusCode).toBe(500)
   })
 })

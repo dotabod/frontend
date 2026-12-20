@@ -2,21 +2,23 @@ import type { defaultSettings } from '@/lib/default-settings'
 
 type Settings = typeof defaultSettings
 
+type SettingCategory =
+  | 'obs'
+  | 'overlay'
+  | 'chat'
+  | 'stream'
+  | 'mmr'
+  | 'bets'
+  | 'commands'
+  | 'display'
+  | 'advanced'
+
 export interface SettingMetadata {
   key: string
   label: string
   description: string
   searchTerms: string[]
-  category:
-    | 'obs'
-    | 'overlay'
-    | 'chat'
-    | 'stream'
-    | 'mmr'
-    | 'bets'
-    | 'commands'
-    | 'display'
-    | 'advanced'
+  category: SettingCategory
   page: {
     path: string
     section?: string
@@ -25,6 +27,14 @@ export interface SettingMetadata {
   parentKey?: keyof Settings
 }
 
+const dashboardPath = '/dashboard'
+const featuresPath = '/dashboard/features'
+const overlayPath = '/dashboard/features/overlay'
+const chatPath = '/dashboard/features/chat'
+const mmrTracker = 'mmr-tracker'
+const newFeatures = 'new-features'
+const commandPath = '/dashboard/commands'
+
 export const settingsMetadata: SettingMetadata[] = [
   // OBS Settings
   {
@@ -32,7 +42,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'Password for OBS WebSocket connection',
     key: 'obsServerPassword',
     label: 'OBS Server Password',
-    page: { path: '/dashboard', section: 'obs-setup' },
+    page: { path: dashboardPath, section: 'obs-setup' },
     searchTerms: ['obs', 'password', 'websocket', 'connection'],
   },
   {
@@ -40,7 +50,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'Port number for OBS WebSocket connection',
     key: 'obsServerPort',
     label: 'OBS Server Port',
-    page: { path: '/dashboard', section: 'obs-setup' },
+    page: { path: dashboardPath, section: 'obs-setup' },
     searchTerms: ['obs', 'port', 'websocket', 'connection'],
   },
   {
@@ -48,7 +58,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'URL for OBS WebSocket connection',
     key: 'obsServerUrl',
     label: 'OBS Server URL',
-    page: { path: '/dashboard', section: 'obs-setup' },
+    page: { path: dashboardPath, section: 'obs-setup' },
     searchTerms: ['obs', 'url', 'websocket', 'connection', 'address'],
   },
 
@@ -58,7 +68,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'Delay in seconds between game and stream',
     key: 'streamDelay',
     label: 'Stream Delay',
-    page: { path: '/dashboard/features', section: 'stream-delay' },
+    page: { path: featuresPath, section: 'stream-delay' },
     searchTerms: ['stream', 'delay', 'latency', 'offset'],
   },
   {
@@ -66,7 +76,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'Language for bot messages and responses',
     key: 'locale',
     label: 'Language',
-    page: { path: '/dashboard/features', section: 'language' },
+    page: { path: featuresPath, section: 'language' },
     searchTerms: ['language', 'locale', 'translation', 'internationalization', 'i18n'],
   },
 
@@ -74,9 +84,9 @@ export const settingsMetadata: SettingMetadata[] = [
   {
     category: 'mmr',
     description: 'Track and display MMR changes',
-    key: 'mmr-tracker',
+    key: mmrTracker,
     label: 'MMR Tracker',
-    page: { path: '/dashboard/features', section: 'mmr-tracker' },
+    page: { path: featuresPath, section: mmrTracker },
     searchTerms: ['mmr', 'tracker', 'rating', 'rank', 'elo'],
   },
   {
@@ -84,7 +94,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'Override MMR with custom value',
     key: 'customMmr',
     label: 'Custom MMR',
-    page: { path: '/dashboard/features', section: 'mmr-tracker' },
+    page: { path: featuresPath, section: mmrTracker },
     searchTerms: ['custom', 'mmr', 'override', 'manual', 'rating'],
   },
   {
@@ -92,7 +102,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'Display MMR alongside rank',
     key: 'showRankMmr',
     label: 'Show Rank MMR',
-    page: { path: '/dashboard/features', section: 'rank-only' },
+    page: { path: featuresPath, section: 'rank-only' },
     searchTerms: ['show', 'rank', 'mmr', 'display', 'rating'],
   },
   {
@@ -100,7 +110,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'Display rank medal image',
     key: 'showRankImage',
     label: 'Show Rank Image',
-    page: { path: '/dashboard/features', section: 'rank-only' },
+    page: { path: featuresPath, section: 'rank-only' },
     searchTerms: ['show', 'rank', 'image', 'medal', 'badge', 'icon'],
   },
   {
@@ -108,7 +118,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'Display leaderboard ranking',
     key: 'showRankLeader',
     label: 'Show Rank Leader',
-    page: { path: '/dashboard/features', section: 'rank-only' },
+    page: { path: featuresPath, section: 'rank-only' },
     searchTerms: ['show', 'rank', 'leader', 'leaderboard', 'top'],
   },
 
@@ -118,7 +128,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'Display Aegis expiration timer',
     key: 'aegis',
     label: 'Aegis Timer',
-    page: { path: '/dashboard/features/overlay', section: 'aegis' },
+    page: { path: overlayPath, section: 'aegis' },
     searchTerms: ['aegis', 'timer', 'roshan', 'expiration'],
   },
   {
@@ -126,7 +136,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'Track Roshan respawn timer',
     key: 'rosh',
     label: 'Roshan Timer',
-    page: { path: '/dashboard/features/overlay', section: 'rosh' },
+    page: { path: overlayPath, section: 'rosh' },
     searchTerms: ['roshan', 'rosh', 'timer', 'respawn'],
   },
   {
@@ -134,7 +144,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'Hide minimap to prevent stream sniping',
     key: 'minimap-blocker',
     label: 'Minimap Blocker',
-    page: { path: '/dashboard/features/overlay', section: 'minimap' },
+    page: { path: overlayPath, section: 'minimap' },
     searchTerms: ['minimap', 'blocker', 'hide', 'stream', 'snipe', 'anti-snipe'],
   },
   {
@@ -142,7 +152,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'Use simple minimap blocking style',
     key: 'simple-blocker',
     label: 'Simple Minimap Blocker',
-    page: { path: '/dashboard/features/overlay', section: 'minimap' },
+    page: { path: overlayPath, section: 'minimap' },
     searchTerms: ['simple', 'minimap', 'blocker', 'style'],
   },
   {
@@ -150,7 +160,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'Use extra large minimap size',
     key: 'xl-minimap',
     label: 'XL Minimap',
-    page: { path: '/dashboard/features/overlay', section: 'minimap' },
+    page: { path: overlayPath, section: 'minimap' },
     searchTerms: ['xl', 'minimap', 'large', 'size', 'big'],
   },
   {
@@ -158,7 +168,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'Hide hero picks during draft',
     key: 'picks-blocker',
     label: 'Picks Blocker',
-    page: { path: '/dashboard/features/overlay', section: 'picks' },
+    page: { path: overlayPath, section: 'picks' },
     searchTerms: ['picks', 'blocker', 'draft', 'hide', 'heroes'],
   },
   {
@@ -166,7 +176,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'Display win/loss record',
     key: 'wl',
     label: 'Win/Loss Overlay',
-    page: { path: '/dashboard/features/overlay', section: 'wl' },
+    page: { path: overlayPath, section: 'wl' },
     searchTerms: ['win', 'loss', 'wl', 'record', 'stats'],
   },
   {
@@ -174,7 +184,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'Set the duration of a fixed win/loss challenge',
     key: 'wlStatsDays',
     label: 'Win/loss stats window',
-    page: { path: '/dashboard/features/overlay', section: 'wl' },
+    page: { path: overlayPath, section: 'wl' },
     searchTerms: ['win', 'loss', 'wl', 'record', 'stats', 'days', 'challenge', 'duration'],
   },
   {
@@ -182,7 +192,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'Set the date a win/loss challenge begins',
     key: 'wlStatsStartDate',
     label: 'Win/loss challenge start date',
-    page: { path: '/dashboard/features/overlay', section: 'wl' },
+    page: { path: overlayPath, section: 'wl' },
     searchTerms: ['win', 'loss', 'wl', 'record', 'stats', 'date', 'challenge', 'start'],
   },
   {
@@ -190,7 +200,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'Display current MMR on stream',
     key: 'mmr-overlay',
     label: 'MMR Overlay',
-    page: { path: '/dashboard/features/overlay', section: 'mmr-overlay' },
+    page: { path: overlayPath, section: 'mmr-overlay' },
     searchTerms: ['mmr', 'overlay', 'rating', 'display'],
   },
   {
@@ -198,7 +208,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'Show real-time win probability',
     key: 'win-probability',
     label: 'Win Probability',
-    page: { path: '/dashboard/features/overlay', section: 'win-probability' },
+    page: { path: overlayPath, section: 'win-probability' },
     searchTerms: ['win', 'probability', 'chance', 'prediction'],
   },
   {
@@ -206,7 +216,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'Display Twitch polls on stream',
     key: 'poll-overlay',
     label: 'Poll Overlay',
-    page: { path: '/dashboard/features/overlay', section: 'poll-overlay' },
+    page: { path: overlayPath, section: 'poll-overlay' },
     searchTerms: ['poll', 'overlay', 'voting', 'twitch'],
   },
 
@@ -216,7 +226,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'Enable Twitch prediction betting',
     key: 'bets',
     label: 'Betting System',
-    page: { path: '/dashboard/features', section: 'bets' },
+    page: { path: featuresPath, section: 'bets' },
     searchTerms: ['bets', 'betting', 'predictions', 'gamble', 'wager'],
   },
   {
@@ -225,7 +235,7 @@ export const settingsMetadata: SettingMetadata[] = [
     isNested: true,
     key: 'betsInfo.onlyParty',
     label: 'Party Bets Only',
-    page: { path: '/dashboard/features', section: 'bets' },
+    page: { path: featuresPath, section: 'bets' },
     parentKey: 'betsInfo',
     searchTerms: ['party', 'bets', 'only', 'team'],
   },
@@ -236,7 +246,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'Enable automatic chat messages',
     key: 'chatter',
     label: 'Chat Bot',
-    page: { path: '/dashboard/features/chat', section: 'chatter' },
+    page: { path: chatPath, section: 'chatter' },
     searchTerms: ['chat', 'bot', 'chatter', 'automatic', 'messages'],
   },
   {
@@ -245,7 +255,7 @@ export const settingsMetadata: SettingMetadata[] = [
     isNested: true,
     key: 'chatters.midas',
     label: 'Midas Timer',
-    page: { path: '/dashboard/features/chat', section: 'chatters' },
+    page: { path: chatPath, section: 'chatters' },
     parentKey: 'chatters',
     searchTerms: ['midas', 'timer', 'chat', 'item', 'gold'],
   },
@@ -255,7 +265,7 @@ export const settingsMetadata: SettingMetadata[] = [
     isNested: true,
     key: 'chatters.pause',
     label: 'Pause Announcements',
-    page: { path: '/dashboard/features/chat', section: 'chatters' },
+    page: { path: chatPath, section: 'chatters' },
     parentKey: 'chatters',
     searchTerms: ['pause', 'chat', 'announcement', 'game'],
   },
@@ -265,7 +275,7 @@ export const settingsMetadata: SettingMetadata[] = [
     isNested: true,
     key: 'chatters.smoke',
     label: 'Smoke Gank Alert',
-    page: { path: '/dashboard/features/chat', section: 'chatters' },
+    page: { path: chatPath, section: 'chatters' },
     parentKey: 'chatters',
     searchTerms: ['smoke', 'gank', 'alert', 'enemy', 'warning'],
   },
@@ -274,7 +284,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'Rib you in chat when your team pops Smoke of Deceit without you',
     key: 'smokeActivated',
     label: 'Team Smoke Alert',
-    page: { path: '/dashboard/features/chat', section: 'new-features' },
+    page: { path: chatPath, section: newFeatures },
     searchTerms: ['smoke', 'gank', 'deceit', 'activated', 'team', 'new features'],
   },
   {
@@ -283,7 +293,7 @@ export const settingsMetadata: SettingMetadata[] = [
     isNested: true,
     key: 'chatters.aegis-pickup',
     label: 'Aegis Pickup',
-    page: { path: '/dashboard/features/chat', section: 'chatters' },
+    page: { path: chatPath, section: 'chatters' },
     parentKey: 'chatters',
     searchTerms: ['aegis', 'pickup', 'roshan', 'chat'],
   },
@@ -293,7 +303,7 @@ export const settingsMetadata: SettingMetadata[] = [
     isNested: true,
     key: 'chatters.tip',
     label: 'Tip Messages',
-    page: { path: '/dashboard/features/chat', section: 'chatters' },
+    page: { path: chatPath, section: 'chatters' },
     parentKey: 'chatters',
     searchTerms: ['tip', 'chat', 'reaction', 'message'],
   },
@@ -303,7 +313,7 @@ export const settingsMetadata: SettingMetadata[] = [
     isNested: true,
     key: 'chatters.rune-pickup',
     label: 'Rune Pickup',
-    page: { path: '/dashboard/features/chat', section: 'chatters' },
+    page: { path: chatPath, section: 'chatters' },
     parentKey: 'chatters',
     searchTerms: ['rune', 'pickup', 'chat', 'power'],
   },
@@ -313,7 +323,7 @@ export const settingsMetadata: SettingMetadata[] = [
     isNested: true,
     key: 'chatters.firstblood',
     label: 'First Blood',
-    page: { path: '/dashboard/features/chat', section: 'chatters' },
+    page: { path: chatPath, section: 'chatters' },
     parentKey: 'chatters',
     searchTerms: ['first', 'blood', 'kill', 'chat'],
   },
@@ -323,7 +333,7 @@ export const settingsMetadata: SettingMetadata[] = [
     isNested: true,
     key: 'chatters.killstreak',
     label: 'Kill Streaks',
-    page: { path: '/dashboard/features/chat', section: 'chatters' },
+    page: { path: chatPath, section: 'chatters' },
     parentKey: 'chatters',
     searchTerms: ['kill', 'streak', 'rampage', 'ultra', 'chat'],
   },
@@ -333,7 +343,7 @@ export const settingsMetadata: SettingMetadata[] = [
     isNested: true,
     key: 'chatters.matchOutcome',
     label: 'Match Outcome',
-    page: { path: '/dashboard/features/chat', section: 'chatters' },
+    page: { path: chatPath, section: 'chatters' },
     parentKey: 'chatters',
     searchTerms: ['match', 'outcome', 'win', 'loss', 'result', 'chat'],
   },
@@ -343,7 +353,7 @@ export const settingsMetadata: SettingMetadata[] = [
     isNested: true,
     key: 'chatters.spectatorWelcome',
     label: 'Spectator Welcome',
-    page: { path: '/dashboard/features/chat', section: 'chatters' },
+    page: { path: chatPath, section: 'chatters' },
     parentKey: 'chatters',
     searchTerms: ['spectator', 'welcome', 'watching', 'chat'],
   },
@@ -353,7 +363,7 @@ export const settingsMetadata: SettingMetadata[] = [
     isNested: true,
     key: 'chatters.roshanKilled',
     label: 'Roshan Killed',
-    page: { path: '/dashboard/features/chat', section: 'chatters' },
+    page: { path: chatPath, section: 'chatters' },
     parentKey: 'chatters',
     searchTerms: ['roshan', 'killed', 'rosh', 'chat'],
   },
@@ -363,7 +373,7 @@ export const settingsMetadata: SettingMetadata[] = [
       'Automatically enable new dotabod features (chat, overlay, and more) as they launch',
     key: 'autoOptInNewFeatures',
     label: 'Auto-enable new features',
-    page: { path: '/dashboard/features', section: 'new-features' },
+    page: { path: featuresPath, section: newFeatures },
     searchTerms: ['new', 'features', 'auto', 'opt in', 'updates', 'beta'],
   },
   {
@@ -372,7 +382,7 @@ export const settingsMetadata: SettingMetadata[] = [
       "Announce your hero's captured cosmetic set in chat with a link to your collection",
     key: 'cosmeticsAnnounce',
     label: 'Cosmetic Set Announcements',
-    page: { path: '/dashboard/features/chat', section: 'new-features' },
+    page: { path: chatPath, section: newFeatures },
     searchTerms: ['cosmetic', 'set', 'loadout', 'items', 'hero', 'chat', 'new features'],
   },
   {
@@ -381,7 +391,7 @@ export const settingsMetadata: SettingMetadata[] = [
     isNested: true,
     key: 'chatters.passiveDeath',
     label: 'Passive Death',
-    page: { path: '/dashboard/features/chat', section: 'chatters' },
+    page: { path: chatPath, section: 'chatters' },
     parentKey: 'chatters',
     searchTerms: ['passive', 'death', 'faerie', 'fire', 'stick', 'chat'],
   },
@@ -391,7 +401,7 @@ export const settingsMetadata: SettingMetadata[] = [
     isNested: true,
     key: 'chatters.roshPickup',
     label: 'Aegis Pickup',
-    page: { path: '/dashboard/features/chat', section: 'chatters' },
+    page: { path: chatPath, section: 'chatters' },
     parentKey: 'chatters',
     searchTerms: ['aegis', 'pickup', 'roshan', 'rosh', 'chat'],
   },
@@ -401,7 +411,7 @@ export const settingsMetadata: SettingMetadata[] = [
     isNested: true,
     key: 'chatters.roshDeny',
     label: 'Aegis Deny',
-    page: { path: '/dashboard/features/chat', section: 'chatters' },
+    page: { path: chatPath, section: 'chatters' },
     parentKey: 'chatters',
     searchTerms: ['aegis', 'deny', 'roshan', 'rosh', 'chat'],
   },
@@ -411,7 +421,7 @@ export const settingsMetadata: SettingMetadata[] = [
     isNested: true,
     key: 'chatters.bounties',
     label: 'Bounty Runes',
-    page: { path: '/dashboard/features/chat', section: 'chatters' },
+    page: { path: chatPath, section: 'chatters' },
     parentKey: 'chatters',
     searchTerms: ['bounty', 'runes', 'gold', 'chat'],
   },
@@ -421,7 +431,7 @@ export const settingsMetadata: SettingMetadata[] = [
     isNested: true,
     key: 'chatters.powerTreads',
     label: 'Power Treads Toggle',
-    page: { path: '/dashboard/features/chat', section: 'chatters' },
+    page: { path: chatPath, section: 'chatters' },
     parentKey: 'chatters',
     searchTerms: ['power', 'treads', 'toggle', 'mana', 'save', 'chat'],
   },
@@ -431,7 +441,7 @@ export const settingsMetadata: SettingMetadata[] = [
     isNested: true,
     key: 'chatters.firstBloodDeath',
     label: 'First Blood Death',
-    page: { path: '/dashboard/features/chat', section: 'chatters' },
+    page: { path: chatPath, section: 'chatters' },
     parentKey: 'chatters',
     searchTerms: ['first', 'blood', 'death', 'give', 'chat'],
   },
@@ -441,7 +451,7 @@ export const settingsMetadata: SettingMetadata[] = [
     isNested: true,
     key: 'chatters.noTp',
     label: 'No TP Alert',
-    page: { path: '/dashboard/features/chat', section: 'chatters' },
+    page: { path: chatPath, section: 'chatters' },
     parentKey: 'chatters',
     searchTerms: ['no', 'tp', 'scroll', 'teleport', 'missing', 'chat'],
   },
@@ -451,7 +461,7 @@ export const settingsMetadata: SettingMetadata[] = [
     isNested: true,
     key: 'chatters.commandsReady',
     label: 'Commands Ready',
-    page: { path: '/dashboard/features/chat', section: 'chatters' },
+    page: { path: chatPath, section: 'chatters' },
     parentKey: 'chatters',
     searchTerms: ['commands', 'ready', 'match', 'data', 'found', 'chat'],
   },
@@ -461,7 +471,7 @@ export const settingsMetadata: SettingMetadata[] = [
     isNested: true,
     key: 'chatters.neutralItems',
     label: 'Neutral Items',
-    page: { path: '/dashboard/features/chat', section: 'chatters' },
+    page: { path: chatPath, section: 'chatters' },
     parentKey: 'chatters',
     searchTerms: ['neutral', 'items', 'tier', 'available', 'jungle', 'chat'],
   },
@@ -471,7 +481,7 @@ export const settingsMetadata: SettingMetadata[] = [
     isNested: true,
     key: 'chatters.dotapatch',
     label: 'Dota Patch',
-    page: { path: '/dashboard/features/chat', section: 'chatters' },
+    page: { path: chatPath, section: 'chatters' },
     parentKey: 'chatters',
     searchTerms: ['dota', 'patch', 'update', 'new', 'version', 'chat'],
   },
@@ -482,7 +492,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'Show actions per minute',
     key: 'commandAPM',
     label: '!apm Command',
-    page: { path: '/dashboard/commands', section: 'commands' },
+    page: { path: commandPath, section: 'commands' },
     searchTerms: ['apm', 'command', 'actions', 'minute'],
   },
   {
@@ -490,7 +500,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'Show average stats',
     key: 'commandAvg',
     label: '!avg Command',
-    page: { path: '/dashboard/commands', section: 'commands' },
+    page: { path: commandPath, section: 'commands' },
     searchTerms: ['avg', 'average', 'command', 'stats'],
   },
   {
@@ -498,7 +508,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'List available commands',
     key: 'commandCommands',
     label: '!commands Command',
-    page: { path: '/dashboard/commands', section: 'commands' },
+    page: { path: commandPath, section: 'commands' },
     searchTerms: ['commands', 'list', 'help'],
   },
   {
@@ -506,7 +516,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'Show stream delay',
     key: 'commandDelay',
     label: '!delay Command',
-    page: { path: '/dashboard/commands', section: 'commands' },
+    page: { path: commandPath, section: 'commands' },
     searchTerms: ['delay', 'command', 'stream'],
   },
   {
@@ -514,7 +524,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'Link to Dotabuff profile',
     key: 'commandDotabuff',
     label: '!dotabuff Command',
-    page: { path: '/dashboard/commands', section: 'commands' },
+    page: { path: commandPath, section: 'commands' },
     searchTerms: ['dotabuff', 'command', 'profile', 'link'],
   },
   {
@@ -522,7 +532,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'Show current game mode',
     key: 'commandGameMode',
     label: '!gamemode Command',
-    page: { path: '/dashboard/commands', section: 'commands' },
+    page: { path: commandPath, section: 'commands' },
     searchTerms: ['gamemode', 'mode', 'command'],
   },
   {
@@ -530,7 +540,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'Show gold per minute',
     key: 'commandGPM',
     label: '!gpm Command',
-    page: { path: '/dashboard/commands', section: 'commands' },
+    page: { path: commandPath, section: 'commands' },
     searchTerms: ['gpm', 'gold', 'minute', 'command'],
   },
   {
@@ -538,7 +548,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'Show hero information',
     key: 'commandHero',
     label: '!hero Command',
-    page: { path: '/dashboard/commands', section: 'commands' },
+    page: { path: commandPath, section: 'commands' },
     searchTerms: ['hero', 'command', 'character'],
   },
   {
@@ -546,7 +556,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'Show last game stats',
     key: 'commandLG',
     label: '!lg Command',
-    page: { path: '/dashboard/commands', section: 'commands' },
+    page: { path: commandPath, section: 'commands' },
     searchTerms: ['lg', 'last', 'game', 'command'],
   },
   {
@@ -554,7 +564,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'Show current match ID',
     key: 'commandMatchId',
     label: '!matchid Command',
-    page: { path: '/dashboard/commands', section: 'commands' },
+    page: { path: commandPath, section: 'commands' },
     searchTerms: ['matchid', 'match', 'id', 'command'],
   },
   {
@@ -562,7 +572,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'Show current MMR',
     key: 'commandMmr',
     label: '!mmr Command',
-    page: { path: '/dashboard/commands', section: 'commands' },
+    page: { path: commandPath, section: 'commands' },
     searchTerms: ['mmr', 'rating', 'rank', 'command'],
   },
   {
@@ -570,7 +580,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'List channel moderators',
     key: 'commandModList',
     label: '!modlist Command',
-    page: { path: '/dashboard/commands', section: 'commands' },
+    page: { path: commandPath, section: 'commands' },
     searchTerms: ['modlist', 'mods', 'moderators', 'command'],
   },
   {
@@ -578,7 +588,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'Show notable players',
     key: 'commandNP',
     label: '!np Command',
-    page: { path: '/dashboard/commands', section: 'commands' },
+    page: { path: commandPath, section: 'commands' },
     searchTerms: ['np', 'notable', 'players', 'command'],
   },
   {
@@ -586,7 +596,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'Link to OpenDota profile',
     key: 'commandOpendota',
     label: '!opendota Command',
-    page: { path: '/dashboard/commands', section: 'commands' },
+    page: { path: commandPath, section: 'commands' },
     searchTerms: ['opendota', 'profile', 'link', 'command'],
   },
   {
@@ -594,7 +604,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'Test bot response',
     key: 'commandPing',
     label: '!ping Command',
-    page: { path: '/dashboard/commands', section: 'commands' },
+    page: { path: commandPath, section: 'commands' },
     searchTerms: ['ping', 'test', 'command'],
   },
   {
@@ -602,7 +612,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'Show hero winrate',
     key: 'commandWinrate',
     label: '!winrate Command',
-    page: { path: '/dashboard/commands', section: 'commands' },
+    page: { path: commandPath, section: 'commands' },
     searchTerms: ['winrate', 'win', 'rate', 'command'],
   },
   {
@@ -610,7 +620,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'Show experience per minute',
     key: 'commandXPM',
     label: '!xpm Command',
-    page: { path: '/dashboard/commands', section: 'commands' },
+    page: { path: commandPath, section: 'commands' },
     searchTerms: ['xpm', 'experience', 'minute', 'command'],
   },
   {
@@ -618,7 +628,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'Show Steam profile link',
     key: 'commandSteam',
     label: '!steam Command',
-    page: { path: '/dashboard/commands', section: 'commands' },
+    page: { path: commandPath, section: 'commands' },
     searchTerms: ['steam', 'profile', 'link', 'command'],
   },
   {
@@ -626,7 +636,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'Show win/loss record',
     key: 'commandWL',
     label: '!wl Command',
-    page: { path: '/dashboard/commands', section: 'commands' },
+    page: { path: commandPath, section: 'commands' },
     searchTerms: ['wl', 'win', 'loss', 'record', 'command'],
   },
   {
@@ -634,7 +644,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'Toggle Dotabod on/off (mod only)',
     key: 'commandDisable',
     label: '!toggle Command',
-    page: { path: '/dashboard/commands', section: 'commands' },
+    page: { path: commandPath, section: 'commands' },
     searchTerms: ['toggle', 'disable', 'enable', 'command', 'mod'],
   },
   {
@@ -642,7 +652,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'Force online/offline status (mod only)',
     key: 'commandOnline',
     label: '!online Command',
-    page: { path: '/dashboard/commands', section: 'commands' },
+    page: { path: commandPath, section: 'commands' },
     searchTerms: ['online', 'offline', 'status', 'force', 'command', 'mod'],
   },
   {
@@ -650,7 +660,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'Mute auto chatters but keep commands (mod only)',
     key: 'commandMute',
     label: '!mute Command',
-    page: { path: '/dashboard/commands', section: 'commands' },
+    page: { path: commandPath, section: 'commands' },
     searchTerms: ['mute', 'unmute', 'chatters', 'command', 'mod'],
   },
   {
@@ -658,7 +668,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'Fix MMR for party matches (mod only)',
     key: 'commandFixparty',
     label: '!fixparty Command',
-    page: { path: '/dashboard/commands', section: 'commands' },
+    page: { path: commandPath, section: 'commands' },
     searchTerms: ['fixparty', 'fixsolo', 'mmr', 'party', 'command', 'mod'],
   },
   {
@@ -666,7 +676,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'Refresh OBS overlay (mod only)',
     key: 'commandRefresh',
     label: '!refresh Command',
-    page: { path: '/dashboard/commands', section: 'commands' },
+    page: { path: commandPath, section: 'commands' },
     searchTerms: ['refresh', 'overlay', 'obs', 'command', 'mod'],
   },
   {
@@ -674,7 +684,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'Manually set MMR (mod only)',
     key: 'commandSetmmr',
     label: '!setmmr Command',
-    page: { path: '/dashboard/commands', section: 'commands' },
+    page: { path: commandPath, section: 'commands' },
     searchTerms: ['setmmr', 'mmr', 'set', 'manual', 'command', 'mod'],
   },
   {
@@ -682,7 +692,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'Join/leave beta testing (mod only)',
     key: 'commandBeta',
     label: '!beta Command',
-    page: { path: '/dashboard/commands', section: 'commands' },
+    page: { path: commandPath, section: 'commands' },
     searchTerms: ['beta', 'testing', 'features', 'command', 'mod'],
   },
   {
@@ -690,7 +700,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'Check if current match is ranked',
     key: 'commandRanked',
     label: '!ranked Command',
-    page: { path: '/dashboard/commands', section: 'commands' },
+    page: { path: commandPath, section: 'commands' },
     searchTerms: ['ranked', 'isranked', 'match', 'type', 'command'],
   },
   {
@@ -698,7 +708,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'Show lifetime games for all players',
     key: 'commandSmurfs',
     label: '!smurfs Command',
-    page: { path: '/dashboard/commands', section: 'commands' },
+    page: { path: commandPath, section: 'commands' },
     searchTerms: ['smurfs', 'lifetimes', 'games', 'totals', 'players', 'command'],
   },
   {
@@ -706,7 +716,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'Show game medals/ranks for all players',
     key: 'commandGM',
     label: '!gm Command',
-    page: { path: '/dashboard/commands', section: 'commands' },
+    page: { path: commandPath, section: 'commands' },
     searchTerms: ['gm', 'medals', 'ranks', 'players', 'command'],
   },
   {
@@ -714,7 +724,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'Information about Dotabod',
     key: 'commandDotabod',
     label: '!dotabod Command',
-    page: { path: '/dashboard/commands', section: 'commands' },
+    page: { path: commandPath, section: 'commands' },
     searchTerms: ['dotabod', 'about', 'info', 'bot', 'command'],
   },
   {
@@ -722,7 +732,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'Show last game score and duration',
     key: 'commandLGS',
     label: '!lgs Command',
-    page: { path: '/dashboard/commands', section: 'commands' },
+    page: { path: commandPath, section: 'commands' },
     searchTerms: ['lgs', 'lastgamescore', 'last', 'game', 'score', 'command'],
   },
   {
@@ -730,7 +740,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'Show profile for specific player color',
     key: 'commandProfile',
     label: '!profile Command',
-    page: { path: '/dashboard/commands', section: 'commands' },
+    page: { path: commandPath, section: 'commands' },
     searchTerms: ['profile', 'stats', 'check', 'player', 'color', 'command'],
   },
   {
@@ -738,7 +748,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'Get pro builds for current hero',
     key: 'commandBuilds',
     label: '!builds Command',
-    page: { path: '/dashboard/commands', section: 'commands' },
+    page: { path: commandPath, section: 'commands' },
     searchTerms: ['builds', 'build', 'pro', 'dota2pt', 'guide', 'command'],
   },
   {
@@ -746,7 +756,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'Show Roshan and aegis status',
     key: 'commandRosh',
     label: '!rosh Command',
-    page: { path: '/dashboard/commands', section: 'commands' },
+    page: { path: commandPath, section: 'commands' },
     searchTerms: ['rosh', 'roshan', 'aegis', 'timer', 'status', 'command'],
   },
   {
@@ -754,7 +764,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'Show items for specific hero',
     key: 'commandItems',
     label: '!items Command',
-    page: { path: '/dashboard/commands', section: 'commands' },
+    page: { path: commandPath, section: 'commands' },
     searchTerms: ['items', 'item', 'inventory', 'hero', 'equipment', 'command'],
   },
   {
@@ -762,7 +772,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'Show current Dotabod version',
     key: 'commandVersion',
     label: '!version Command',
-    page: { path: '/dashboard/commands', section: 'commands' },
+    page: { path: commandPath, section: 'commands' },
     searchTerms: ['version', 'update', 'current', 'build', 'command'],
   },
   {
@@ -770,7 +780,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'Reset win/loss record (mod only)',
     key: 'commandResetwl',
     label: '!resetwl Command',
-    page: { path: '/dashboard/commands', section: 'commands' },
+    page: { path: commandPath, section: 'commands' },
     searchTerms: ['resetwl', 'reset', 'win', 'loss', 'record', 'command', 'mod'],
   },
   {
@@ -778,7 +788,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'Show current language/locale',
     key: 'commandLocale',
     label: '!locale Command',
-    page: { path: '/dashboard/commands', section: 'commands' },
+    page: { path: commandPath, section: 'commands' },
     searchTerms: ['locale', 'language', 'translation', 'translatedby', 'command'],
   },
   {
@@ -786,7 +796,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'Show current win probability',
     key: 'commandWinProbability',
     label: '!wp Command',
-    page: { path: '/dashboard/commands', section: 'commands' },
+    page: { path: commandPath, section: 'commands' },
     searchTerms: ['wp', 'win', 'probability', 'chance', 'prediction', 'command'],
   },
   {
@@ -794,7 +804,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'Show number of spectators watching',
     key: 'commandSpectators',
     label: '!spectators Command',
-    page: { path: '/dashboard/commands', section: 'commands' },
+    page: { path: commandPath, section: 'commands' },
     searchTerms: ['spectators', 'viewers', 'watching', 'live', 'command'],
   },
   {
@@ -802,7 +812,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'Show hero innate ability information',
     key: 'commandInnate',
     label: '!innate Command',
-    page: { path: '/dashboard/commands', section: 'commands' },
+    page: { path: commandPath, section: 'commands' },
     searchTerms: ['innate', 'ability', 'passive', 'hero', 'skill', 'command'],
   },
   {
@@ -810,7 +820,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'Show Aghanims Shard upgrade information',
     key: 'commandShard',
     label: '!shard Command',
-    page: { path: '/dashboard/commands', section: 'commands' },
+    page: { path: commandPath, section: 'commands' },
     searchTerms: ['shard', 'aghanims', 'upgrade', 'hero', 'ability', 'command'],
   },
   {
@@ -818,7 +828,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'Show Aghanims Scepter upgrade information',
     key: 'commandAghs',
     label: '!aghs Command',
-    page: { path: '/dashboard/commands', section: 'commands' },
+    page: { path: commandPath, section: 'commands' },
     searchTerms: ['aghs', 'aghanims', 'scepter', 'upgrade', 'hero', 'ability', 'command'],
   },
   {
@@ -826,7 +836,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'Show currently playing music from Last.fm',
     key: 'commandLastFm',
     label: '!song Command',
-    page: { path: '/dashboard/commands', section: 'commands' },
+    page: { path: commandPath, section: 'commands' },
     searchTerms: ['song', 'music', 'lastfm', 'playing', 'track', 'command'],
   },
   {
@@ -834,7 +844,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'Enable verified mode for specific ranks (mod only)',
     key: 'commandOnly',
     label: '!only Command',
-    page: { path: '/dashboard/commands', section: 'commands' },
+    page: { path: commandPath, section: 'commands' },
     searchTerms: ['only', 'verified', 'mode', 'rank', 'restriction', 'command', 'mod'],
   },
 
@@ -844,7 +854,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'Hide queue timer and information',
     key: 'queueBlocker',
     label: 'Queue Blocker',
-    page: { path: '/dashboard/features/overlay', section: 'queue-blocker' },
+    page: { path: overlayPath, section: 'queue-blocker' },
     searchTerms: ['queue', 'blocker', 'hide', 'timer', 'matchmaking'],
   },
   {
@@ -881,18 +891,7 @@ export const settingsMetadata: SettingMetadata[] = [
     description: 'Track and announce notable players in games',
     key: 'notablePlayers',
     label: 'Notable Players',
-    page: { path: '/dashboard/features/overlay', section: 'notable-players' },
+    page: { path: overlayPath, section: 'notable-players' },
     searchTerms: ['notable', 'players', 'pros', 'famous', 'track'],
   },
 ]
-
-// Helper function to get all searchable text for a setting
-const getSearchableText = function getSearchableText(setting: SettingMetadata): string {
-  return [setting.label, setting.description, ...setting.searchTerms, setting.key]
-    .join(' ')
-    .toLowerCase()
-}
-
-// Helper function to get setting by key
-// Helper function to get settings by category
-// Helper function to get settings by page

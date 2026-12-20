@@ -2,7 +2,7 @@ import { Button, notification, Select, Tag } from 'antd'
 import { useSession } from 'next-auth/react'
 import Head from 'next/head'
 import type { ReactElement } from 'react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import useSWR from 'swr'
 
 import DashboardShell from '@/components/Dashboard/dashboard-shell'
@@ -19,6 +19,7 @@ import { canAccessFeature } from '@/utils/subscription'
 const ModeratorsPage = () => {
   const track = useTrack()
   const session = useSession()
+  const isImpersonating = session.data?.user?.isImpersonating === true
   const { subscription } = useSubscription()
   const tierAccess = canAccessFeature('managers', subscription)
 
@@ -31,34 +32,19 @@ const ModeratorsPage = () => {
       moderatorChannelId: number
       createdAt: string
     }[]
-  >('/api/get-approved-moderators', fetcher)
+  >(isImpersonating ? null : '/api/get-approved-moderators', fetcher)
   const { data: moderatorList, isLoading: loadingModList } = useSWR<
     {
       user_id: string
       user_login: string
       user_name: string
     }[]
-  >('/api/get-moderators', fetcher)
+  >(isImpersonating ? null : '/api/get-moderators', fetcher)
 
-  // Fetch moderated channels to determine if user is a mod
-  useSWR<
-    {
-      providerAccountId: string
-      name: string
-      image: string
-    }[]
-  >('/api/get-moderated-channels', fetcher)
-
-  // Loading state
-  const [loading, setLoading] = useState<boolean>(false)
-  // Selected moderators
-  const [selectedModerators, setSelectedModerators] = useState<string[]>([])
-
-  useEffect(() => {
-    if (!loadingApprovedMods && Array.isArray(approvedMods)) {
-      setSelectedModerators(approvedMods?.map((mod) => `${mod.moderatorChannelId}`) || [])
-    }
-  }, [approvedMods, loadingApprovedMods])
+  const [loading, setLoading] = useState(false)
+  const [draft, setDraft] = useState<string[]>()
+  const selectedModerators =
+    draft ?? approvedMods?.map((mod) => String(mod.moderatorChannelId)) ?? []
 
   const handleApprove = async () => {
     // Set loading state
@@ -75,32 +61,29 @@ const ModeratorsPage = () => {
         },
         method: 'POST',
       })
-      const body = await data.json()
-      if (body?.error) {
-        throw new Error(body?.message)
+      if (data.ok) {
+        await mutate()
+        setDraft(undefined)
+        notification.success({ message: 'Managers updated' })
+        track('approve_moderators_success')
+      } else {
+        notification.error({ message: 'Could not update managers' })
+        track('approve_moderators_failure', { status: data.status })
       }
-      // Re-fetch approved moderators
-      void mutate()
-      notification.success({
-        message: 'Managers updated',
-      })
-      track('approve_moderators_success')
     } catch (error) {
       console.error('Failed to approve moderators:', error)
       notification.error({
         message: 'Could not update managers',
       })
       track('approve_moderators_failure', {
-        error: error instanceof Error ? error.message : String(error),
+        error: error instanceof Error ? error.message : 'Unexpected error',
       })
-    } finally {
-      setLoading(false)
-      setSelectedModerators([])
     }
+    setLoading(false)
   }
 
   // If user is impersonating, return null (this is handled by the parent component)
-  if ((session?.data?.user as { isImpersonating?: boolean })?.isImpersonating) {
+  if (isImpersonating) {
     return null
   }
 
@@ -112,76 +95,66 @@ const ModeratorsPage = () => {
       <Header title='Team access' />
 
       {/* Show the mod card for mods who haven't selected a streamer yet */}
-      {!session?.data?.user?.isImpersonating && (
-        <ErrorBoundary>
-          <Card
-            title={
-              <div className='flex items-center gap-2'>
-                Manage another channel <Tag>Moderator</Tag>
-              </div>
-            }
-          >
-            <p>Choose a streamer who has granted you access and has an active subscription.</p>
-            <ModeratedChannels />
-          </Card>
-        </ErrorBoundary>
-      )}
+      <ErrorBoundary>
+        <Card
+          title={
+            <div className='flex items-center gap-2'>
+              Manage another channel <Tag>Moderator</Tag>
+            </div>
+          }
+        >
+          <p>Choose a streamer who has granted you access and has an active subscription.</p>
+          <ModeratedChannels />
+        </Card>
+      </ErrorBoundary>
 
       {/* Only show the approve managers card for streamers */}
-      {!session?.data?.user?.isImpersonating && (
-        <ErrorBoundary>
-          <Card
-            title={<div className='flex items-center gap-2'>Channel managers</div>}
-            feature='managers'
-          >
-            <div className='subtitle'>
-              <p>
-                Managers can change features, commands, and settings. They cannot access setup,
-                download the GSI config, or view your overlay URL.
-              </p>
-            </div>
+      <ErrorBoundary>
+        <Card
+          title={<div className='flex items-center gap-2'>Channel managers</div>}
+          feature='managers'
+        >
+          <div className='subtitle'>
+            <p>
+              Managers can change features, commands, and settings. They cannot access setup,
+              download the GSI config, or view your overlay URL.
+            </p>
+          </div>
 
-            <div className='flex max-w-sm flex-col gap-4'>
-              <Select
-                disabled={!tierAccess.hasAccess}
-                optionFilterProp='label'
-                loading={loadingModList || loadingApprovedMods}
-                mode='multiple'
-                style={{ width: '100%' }}
-                aria-label='Channel managers'
-                placeholder='Select moderators'
-                value={selectedModerators}
-                defaultValue={
-                  Array.isArray(approvedMods) &&
-                  approvedMods.map((mod) => `${mod.moderatorChannelId}`)
-                }
-                onChange={(value: string[] | false) => {
-                  if (Array.isArray(value)) {
-                    setSelectedModerators(value)
-                  }
-                }}
-                options={
-                  Array.isArray(moderatorList)
-                    ? moderatorList.map((moderator) => ({
-                        disabled: moderator.user_id === '843245458',
-                        label: moderator.user_name,
-                        value: moderator.user_id,
-                      }))
-                    : []
-                }
-              />
-              <Button
-                type='primary'
-                onClick={handleApprove}
-                loading={loading}
-                disabled={!tierAccess.hasAccess}
-              >
-                Save managers
-              </Button>
-            </div>
-          </Card>
-        </ErrorBoundary>
-      )}
+          <div className='flex max-w-sm flex-col gap-4'>
+            <Select<string[]>
+              disabled={!tierAccess.hasAccess || loading || loadingApprovedMods}
+              optionFilterProp='label'
+              loading={loadingModList || loadingApprovedMods}
+              mode='multiple'
+              style={{ width: '100%' }}
+              aria-label='Channel managers'
+              placeholder='Select moderators'
+              value={selectedModerators}
+              onChange={setDraft}
+              options={
+                Array.isArray(moderatorList)
+                  ? moderatorList.map((moderator) => ({
+                      disabled: moderator.user_id === '843245458',
+                      label: moderator.user_name,
+                      value: moderator.user_id,
+                    }))
+                  : []
+              }
+            />
+            <Button
+              type='primary'
+              onClick={() => {
+                void handleApprove()
+              }}
+              loading={loading}
+              disabled={!tierAccess.hasAccess || loading || loadingApprovedMods}
+            >
+              Save managers
+            </Button>
+          </div>
+        </Card>
+      </ErrorBoundary>
     </>
   )
 }

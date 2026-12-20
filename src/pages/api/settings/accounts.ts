@@ -1,6 +1,7 @@
+import type { Prisma, SteamAccount } from '@prisma/client'
 import { captureException } from '@sentry/nextjs'
 import type { NextApiRequest, NextApiResponse } from 'next'
-import * as z from 'zod'
+import { z } from 'zod'
 
 import { withMethods } from '@/lib/api-middlewares/with-methods'
 import { getServerSession } from '@/lib/api/get-server-session'
@@ -44,10 +45,6 @@ const getAccounts = async function getAccounts(userId: string) {
       },
     })
 
-    if (!accounts) {
-      return []
-    }
-
     return accounts.map((account) => {
       const { user, connectedUserIds, ...accountData } = account
 
@@ -76,7 +73,8 @@ const getAccounts = async function getAccounts(userId: string) {
 const handleGetRequest = async function handleGetRequest(res: NextApiResponse, userId: string) {
   const accounts = await getAccounts(userId)
   if (!accounts) {
-    return res.status(500).end()
+    res.status(500).end()
+    return
   }
   res.json({ accounts })
 }
@@ -87,7 +85,7 @@ const handlePatchRequest = async function handlePatchRequest(
   userId: string,
 ) {
   try {
-    const accountUpdates = accountUpdateSchema.parse(JSON.parse(req.body))
+    const accountUpdates = accountUpdateSchema.parse(JSON.parse(String(req.body)))
     const requestedAccountIds = [...new Set(accountUpdates.map(({ steam32Id }) => steam32Id))]
     const ownedAccounts = requestedAccountIds.length
       ? await prisma.steamAccount.findMany({
@@ -101,25 +99,27 @@ const handlePatchRequest = async function handlePatchRequest(
 
     const ownedAccountIds = new Set(ownedAccounts.map(({ steam32Id }) => steam32Id))
     if (requestedAccountIds.some((steam32Id) => !ownedAccountIds.has(steam32Id))) {
-      return res.status(403).end()
+      res.status(403).end()
+      return
     }
 
-    const updatePromises = accountUpdates.map((update) => {
-      if (update.delete) {
-        return prisma.steamAccount.delete({
-          where: { steam32Id: update.steam32Id },
-        })
-      }
-      return prisma.steamAccount.update({
-        data: { mmr: update.mmr, steam32Id: update.steam32Id, updatedAt: new Date() },
-        select: { mmr: true, name: true, steam32Id: true },
-        where: { steam32Id: update.steam32Id },
-      })
-    })
+    const updatePromises: Prisma.PrismaPromise<Pick<SteamAccount, 'mmr' | 'name' | 'steam32Id'>>[] =
+      []
+    for (const update of accountUpdates) {
+      const where = { steam32Id: update.steam32Id }
+      updatePromises.push(
+        update.delete === true
+          ? prisma.steamAccount.delete({ where })
+          : prisma.steamAccount.update({
+              data: { mmr: update.mmr, steam32Id: update.steam32Id, updatedAt: new Date() },
+              select: { mmr: true, name: true, steam32Id: true },
+              where,
+            }),
+      )
+    }
 
     const updatedAccounts = await prisma.$transaction(updatePromises)
     res.json({ accounts: updatedAccounts })
-    return
   } catch (error) {
     captureException(error)
     if (error instanceof z.ZodError) {
@@ -127,7 +127,7 @@ const handlePatchRequest = async function handlePatchRequest(
       return
     }
     console.error('Error in handlePatchRequest:', error)
-    return res.status(500).end()
+    res.status(500).end()
   }
 }
 
@@ -135,21 +135,23 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
   const session = await getServerSession(req, res, authOptions)
   const userId = session?.user?.id
 
-  if (!userId) {
+  if (userId === undefined || userId === '') {
     res.status(401).json({ message: 'Unauthorized' })
     return
   }
 
   if (req.method === 'GET') {
-    return await handleGetRequest(res, userId)
+    await handleGetRequest(res, userId)
+    return
   }
 
   if (req.method === 'PATCH') {
-    return await handlePatchRequest(req, res, userId)
+    await handlePatchRequest(req, res, userId)
+    return
   }
 
   // Method Not Allowed
-  return res.status(405).end()
+  res.status(405).end()
 }
 
 export default withMethods(['GET', 'PATCH'], handler)
