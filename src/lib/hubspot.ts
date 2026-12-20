@@ -2,6 +2,11 @@ import { captureException } from '@sentry/nextjs'
 
 const CRM_BASE = 'https://api.hubapi.com/crm/v3'
 
+interface ContactProperties {
+  twitch_username: string
+  dotabod_subscription?: string
+}
+
 interface PropertyOption {
   label: string
   value: string
@@ -38,7 +43,7 @@ const CONTACT_PROPERTIES: PropertyDef[] = [
 export const subscriptionToValue = function subscriptionToValue(
   sub: { tier?: string | null; status?: string | null; transactionType?: string | null } | null,
 ): string {
-  if (!sub?.tier || sub.tier === 'FREE') {
+  if (sub?.tier === undefined || sub.tier === null || sub.tier === '' || sub.tier === 'FREE') {
     return 'free'
   }
   if (sub.status === 'TRIALING') {
@@ -56,20 +61,17 @@ export const subscriptionToValue = function subscriptionToValue(
 // Memoized per server instance so we only attempt property creation once.
 let propertiesEnsured: Promise<void> | null = null
 
-const readBody = async function readBody(res: { text(): Promise<string> }): Promise<string> {
-  return await res.text().catch(() => '')
+const readBody = async function readBody(res: Response): Promise<string> {
+  try {
+    return await res.text()
+  } catch {
+    return ''
+  }
 }
 
 const createProperty = async function createProperty(token: string, prop: PropertyDef) {
   const res = await fetch(`${CRM_BASE}/properties/contacts`, {
-    body: JSON.stringify({
-      fieldType: prop.fieldType,
-      groupName: 'contactinformation',
-      label: prop.label,
-      name: prop.name,
-      type: prop.type,
-      ...(prop.options ? { options: prop.options } : {}),
-    }),
+    body: JSON.stringify({ ...prop, groupName: 'contactinformation' }),
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     method: 'POST',
   })
@@ -82,15 +84,18 @@ const createProperty = async function createProperty(token: string, prop: Proper
   }
 }
 
-const ensureContactProperties = async function ensureContactProperties(token: string) {
-  propertiesEnsured ??= Promise.all(CONTACT_PROPERTIES.map(async (p) => createProperty(token, p)))
-    .then(() => {})
-    .catch((error) => {
-      // Allow a retry on the next request rather than caching the failure.
-      propertiesEnsured = null
-      throw error
-    })
-  return propertiesEnsured
+const createContactProperties = async function createContactProperties(token: string) {
+  try {
+    await Promise.all(
+      CONTACT_PROPERTIES.map(async (prop) => {
+        await createProperty(token, prop)
+      }),
+    )
+  } catch (error) {
+    // A failed attempt should be retried by the next request.
+    propertiesEnsured = null
+    throw error
+  }
 }
 
 // Best-effort: never throws, so it can't break the visitor-token response.
@@ -101,18 +106,22 @@ export const syncHubSpotContact = async function syncHubSpotContact(
   { email, username, subscription }: { email: string; username: string; subscription?: string },
 ): Promise<boolean> {
   try {
-    await ensureContactProperties(token)
-    const properties = {
+    propertiesEnsured ??= createContactProperties(token)
+    await propertiesEnsured
+    const properties: ContactProperties = {
       twitch_username: username,
-      ...(subscription ? { dotabod_subscription: subscription } : {}),
     }
+    if (subscription !== undefined && subscription !== '') {
+      properties.dotabod_subscription = subscription
+    }
+    const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }
     // PATCH by email supports partial updates; batch/upsert with idProperty=email
     // does not and returns 409 for any existing contact.
     const patchUrl = `${CRM_BASE}/objects/contacts/${encodeURIComponent(email)}?idProperty=email`
     const patch = async () =>
-      fetch(patchUrl, {
+      await fetch(patchUrl, {
         body: JSON.stringify({ properties }),
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        headers,
         method: 'PATCH',
       })
     const patchRes = await patch()
@@ -123,7 +132,7 @@ export const syncHubSpotContact = async function syncHubSpotContact(
     if (patchRes.status === 404) {
       const createRes = await fetch(`${CRM_BASE}/objects/contacts`, {
         body: JSON.stringify({ properties: { email, ...properties } }),
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        headers,
         method: 'POST',
       })
       if (createRes.ok) {

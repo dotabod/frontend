@@ -17,6 +17,8 @@
  *   doppler run -- pnpm dlx tsx scripts/backfill-hubspot-contacts.ts [--limit N]
  */
 
+import type { Prisma, User } from '@prisma/client'
+
 import prisma from '@/lib/db'
 import { subscriptionToValue, syncHubSpotContact } from '@/lib/hubspot'
 import { getSubscription } from '@/utils/subscription'
@@ -36,7 +38,7 @@ for (let i = 0; i < args.length; i += 1) {
 }
 
 const token = process.env.HUBSPOT_PRIVATE_APP_TOKEN
-if (!token) {
+if (token === undefined || token === '') {
   console.error('HUBSPOT_PRIVATE_APP_TOKEN is not set')
   process.exit(2)
 }
@@ -44,12 +46,10 @@ if (!token) {
 let synced = 0
 let failed = 0
 
-const syncUser = async function syncUser(user: {
-  id: string
-  email: string | null
-  displayName: string | null
-}) {
-  if (!user.email) {
+type Contact = Pick<User, 'id' | 'email' | 'displayName'>
+
+const syncUser = async function syncUser(user: Contact) {
+  if (user.email === null || user.email === '') {
     return
   }
   let subscription: string | undefined
@@ -58,7 +58,6 @@ const syncUser = async function syncUser(user: {
   } catch {
     // Leave subscription undefined so a transient DB error never overwrites the
     // contact's real tier with "free" — mirrors enrichContact in visitor-token.ts.
-    subscription = undefined
   }
   try {
     const didSync = await syncHubSpotContact(token, {
@@ -80,49 +79,51 @@ const syncUser = async function syncUser(user: {
 }
 
 // Run an array of users through syncUser with bounded concurrency.
-const runPool = async function runPool(
-  users: { id: string; email: string | null; displayName: string | null }[],
-) {
-  let cursor = 0
-  const worker = async function worker() {
-    while (cursor < users.length) {
-      const user = users[cursor]
-      cursor += 1
-      await syncUser(user)
+const runPool = async function runPool(users: Contact[]) {
+  const queue = users.values()
+  const worker = async function worker(): Promise<void> {
+    const next = queue.next()
+    if (next.done === true) {
+      return
     }
+    await syncUser(next.value)
+    await worker()
   }
   await Promise.all(Array.from({ length: CONCURRENCY }, worker))
 }
 
-const main = async function main() {
-  console.log('Backfilling HubSpot contacts from users with an email…')
-  let lastId: string | null = null
-  let processed = 0
-
-  while (processed < limit) {
-    const take = Math.min(PAGE_SIZE, limit - processed)
-    const page = await prisma.user.findMany({
-      orderBy: { id: 'asc' },
-      select: { displayName: true, email: true, id: true },
-      take,
-      where: { email: { not: null }, ...(lastId ? { id: { gt: lastId } } : {}) },
-    })
-    if (page.length === 0) {
-      break
-    }
-
-    await runPool(page)
-    processed += page.length
-    lastId = page.at(-1).id
-    console.log(`Page done — ${processed} users processed (synced ${synced}, failed ${failed})`)
+const syncPage = async function syncPage(processed: number, lastId: string): Promise<number> {
+  if (processed >= limit || Number.isNaN(limit)) {
+    return processed
+  }
+  const where: Prisma.UserWhereInput = { email: { not: null } }
+  if (lastId !== '') {
+    where.id = { gt: lastId }
+  }
+  const page = await prisma.user.findMany({
+    orderBy: { id: 'asc' },
+    select: { displayName: true, email: true, id: true },
+    take: Math.min(PAGE_SIZE, limit - processed),
+    where,
+  })
+  const last = page.at(-1)
+  if (!last) {
+    return processed
   }
 
-  console.log(`✅ Done. Synced ${synced}, failed ${failed}, total processed ${processed}.`)
+  await runPool(page)
+  const total = processed + page.length
+  console.log(`Page done — ${total} users processed (synced ${synced}, failed ${failed})`)
+  return await syncPage(total, last.id)
 }
 
-main()
-  .catch((error) => {
-    console.error(error)
-    process.exit(1)
-  })
-  .finally(async () => prisma.$disconnect())
+try {
+  console.log('Backfilling HubSpot contacts from users with an email…')
+  const processed = await syncPage(0, '')
+  console.log(`✅ Done. Synced ${synced}, failed ${failed}, total processed ${processed}.`)
+} catch (error) {
+  console.error(error)
+  process.exitCode = 1
+} finally {
+  await prisma.$disconnect()
+}

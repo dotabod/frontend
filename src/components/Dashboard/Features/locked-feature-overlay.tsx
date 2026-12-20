@@ -11,14 +11,16 @@ interface LockedFeatureOverlayProps {
   message?: React.ReactNode
 }
 
+const defaultMessage = (
+  <span>
+    To use this feature, upgrade your plan and access the most powerful features of Dotabod for your
+    stream
+  </span>
+)
+
 export const LockedFeatureOverlay = ({
   requiredTier,
-  message = (
-    <span>
-      To use this feature, upgrade your plan and access the most powerful features of Dotabod for
-      your stream
-    </span>
-  ),
+  message = defaultMessage,
 }: LockedFeatureOverlayProps) => {
   if (!requiredTier || requiredTier === SUBSCRIPTION_TIERS.FREE) {
     return null

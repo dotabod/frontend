@@ -1,9 +1,10 @@
-import React, { useRef } from 'react'
+import React from 'react'
 import { styled } from 'styled-components'
 
 import { useIsDevMode } from '@/lib/hooks/use-is-dev-mode'
 
-import { useDynamicResizing, useWindowResize } from './hooks'
+const heroIndicesRadiant = [0, 1, 2, 3, 4]
+const heroIndicesDire = [5, 6, 7, 8, 9]
 
 const TopHud = styled.div`
   position: absolute;
@@ -49,7 +50,7 @@ const ContentWrap = styled.div`
   left: 50%;
   top: 50%;
   overflow: hidden;
-  transform: translate(-50%, -40%);
+  transform: translate(-50%, -50%) scale(var(--overlay-scale, 1));
 `
 
 const Clock = styled.div<{ $isDevMode: boolean }>`
@@ -59,8 +60,6 @@ const Clock = styled.div<{ $isDevMode: boolean }>`
 
 export const PickScreenV2 = () => {
   const isDevMode = useIsDevMode()
-  const heroIndicesRadiant = [0, 1, 2, 3, 4]
-  const heroIndicesDire = [5, 6, 7, 8, 9]
 
   return (
     <TopHud id='pick-screen-hud'>
@@ -85,27 +84,14 @@ export const PickScreenV2 = () => {
   )
 }
 
-export const OverlayV2 = ({ children }: { children: React.ReactNode }) => {
-  const contentRef = useRef<HTMLDivElement>(null)
-  const { uiRescale, resizeHandler } = useDynamicResizing(contentRef)
-
-  useWindowResize(resizeHandler)
-
-  return (
-    <div
-      style={{
-        height: '100%',
-        position: 'absolute',
-        width: '100%',
-      }}
-    >
-      <ContentWrap
-        ref={contentRef}
-        id='main_box'
-        style={{ transform: `translate(-50%, -50%) scale(${uiRescale})` }}
-      >
-        {children}
-      </ContentWrap>
-    </div>
-  )
-}
+export const OverlayV2 = ({ children }: { children: React.ReactNode }) => (
+  <div
+    style={{
+      height: '100%',
+      position: 'absolute',
+      width: '100%',
+    }}
+  >
+    <ContentWrap id='main_box'>{children}</ContentWrap>
+  </div>
+)

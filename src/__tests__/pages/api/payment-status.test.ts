@@ -1,91 +1,53 @@
-import type { NowPaymentsInvoice, Prisma } from '@prisma/client'
-import type { NextApiRequest, NextApiResponse } from 'next'
-import { createMocks } from 'node-mocks-http'
+import type { NowPaymentsInvoice, OpenNodeCharge, Prisma } from '@prisma/client'
+import type Stripe from 'stripe'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import handler from '@/pages/api/payment-status'
+import prisma from '@/lib/db'
+import { stripe } from '@/lib/stripe-server'
 
-interface NowPaymentsRow {
-  createdAt: Date
-  nowPaymentsId: string
-  priceAmount: number
-  priceCurrency: string
-  status: NowPaymentsInvoice['status']
-  stripeInvoiceId: string
+import { createApiMocks } from './api-fixtures'
+import { apiSession, getServerSession } from './session-fixture'
+
+vi.stubEnv('OPENNODE_API_KEY', 'test-api-key')
+vi.stubEnv('STRIPE_SECRET_KEY', 'sk_test_dummy')
+const openNode = await import('@/lib/opennode')
+const payments = await import('@/lib/opennode-payment')
+const { default: handler } = await import('@/pages/api/payment-status')
+const chargeStatus = vi.spyOn(openNode, 'getOpenNodeChargeStatus')
+const processPayment = vi.spyOn(payments, 'processConfirmedOpenNodePayment')
+const invoices: { retrieve: (id: string) => Promise<Partial<Stripe.Invoice>> } = stripe.invoices
+const retrieveInvoice = vi.spyOn(invoices, 'retrieve')
+const findCharge = vi.spyOn(prisma.openNodeCharge, 'findUnique')
+const updateCharge = vi.spyOn(prisma.openNodeCharge, 'update')
+const nowPayments: {
+  findUnique: (
+    args: Prisma.NowPaymentsInvoiceFindUniqueArgs,
+  ) => Promise<Pick<
+    NowPaymentsInvoice,
+    'createdAt' | 'nowPaymentsId' | 'priceAmount' | 'priceCurrency' | 'status' | 'stripeInvoiceId'
+  > | null>
+} = prisma.nowPaymentsInvoice
+const findInvoice = vi.spyOn(nowPayments, 'findUnique')
+const subscriptions: { findFirst: () => Promise<{ id: string } | null> } = prisma.subscription
+const findSubscription = vi.spyOn(subscriptions, 'findFirst')
+
+const openNodeCharge: OpenNodeCharge = {
+  amount: 131_136,
+  createdAt: new Date('2026-04-29T20:00:00.000Z'),
+  currency: 'USD',
+  hostedCheckoutUrl: null,
+  id: 'row_1',
+  lastWebhookAt: null,
+  metadata: {},
+  openNodeChargeId: 'charge_1',
+  status: 'processing',
+  stripeCustomerId: 'cus_1',
+  stripeInvoiceId: 'in_1',
+  updatedAt: new Date('2026-04-29T20:00:00.000Z'),
+  userId: 'user_1',
 }
 
-const mocks = vi.hoisted(() => {
-  const openNodeCharge = {
-    amount: 131_136,
-    createdAt: new Date('2026-04-29T20:00:00.000Z'),
-    currency: 'USD',
-    hostedCheckoutUrl: null,
-    id: 'row_1',
-    lastWebhookAt: null,
-    metadata: {},
-    openNodeChargeId: 'charge_1',
-    status: 'processing',
-    stripeCustomerId: 'cus_1',
-    stripeInvoiceId: 'in_1',
-    updatedAt: new Date('2026-04-29T20:00:00.000Z'),
-    userId: 'user_1',
-  }
-
-  return {
-    getOpenNodeChargeStatus: vi.fn(),
-    getServerSession: vi.fn(),
-    openNodeCharge,
-    prisma: {
-      nowPaymentsInvoice: {
-        findUnique:
-          vi.fn<
-            (args: Prisma.NowPaymentsInvoiceFindUniqueArgs) => Promise<NowPaymentsRow | null>
-          >(),
-      },
-      openNodeCharge: {
-        findUnique: vi.fn(),
-        update: vi.fn(),
-      },
-      subscription: {
-        findFirst:
-          vi.fn<(args: Prisma.SubscriptionFindFirstArgs) => Promise<{ id: string } | null>>(),
-      },
-    },
-    processConfirmedOpenNodePayment: vi.fn(),
-    stripe: {
-      invoices: {
-        retrieve: vi.fn(),
-      },
-    },
-  }
-})
-
-vi.mock('@/lib/api/get-server-session', () => ({
-  getServerSession: mocks.getServerSession,
-}))
-
-vi.mock('@/lib/auth', () => ({
-  authOptions: {},
-}))
-
-vi.mock('@/lib/db', () => ({
-  default: mocks.prisma,
-}))
-
-vi.mock('@/lib/opennode', () => ({
-  getOpenNodeChargeStatus: mocks.getOpenNodeChargeStatus,
-}))
-
-vi.mock('@/lib/opennode-payment', () => ({
-  isOpenNodePaymentConfirmed: (status: string) => ['paid', 'confirmed'].includes(status),
-  processConfirmedOpenNodePayment: mocks.processConfirmedOpenNodePayment,
-}))
-
-vi.mock('@/lib/stripe-server', () => ({
-  stripe: mocks.stripe,
-}))
-
-const invoice = {
+const invoice: Partial<Stripe.Invoice> = {
   amount_due: 9900,
   currency: 'usd',
   customer: 'cus_1',
@@ -99,18 +61,24 @@ const invoice = {
 
 describe('payment-status API', () => {
   beforeEach(() => {
-    vi.clearAllMocks()
-    mocks.getServerSession.mockResolvedValue({ user: { id: 'user_1' } })
-    mocks.stripe.invoices.retrieve
+    vi.stubEnv('STRIPE_SECRET_KEY', 'sk_test_dummy')
+    getServerSession.mockResolvedValue(apiSession({ id: 'user_1' }))
+    retrieveInvoice
       .mockResolvedValueOnce(invoice)
       .mockResolvedValueOnce({ ...invoice, status: 'paid' })
-    mocks.prisma.openNodeCharge.findUnique.mockResolvedValue(mocks.openNodeCharge)
-    mocks.prisma.openNodeCharge.update.mockResolvedValue({
-      ...mocks.openNodeCharge,
+    findCharge.mockResolvedValue(openNodeCharge)
+    updateCharge.mockResolvedValue({
+      ...openNodeCharge,
       status: 'paid',
     })
-    mocks.getOpenNodeChargeStatus.mockResolvedValue({ id: 'charge_1', status: 'paid' })
-    mocks.processConfirmedOpenNodePayment.mockResolvedValue({
+    chargeStatus.mockResolvedValue({
+      amount: 131_136,
+      currency: 'USD',
+      hosted_checkout_url: 'https://example.com/charge',
+      id: 'charge_1',
+      status: 'paid',
+    })
+    processPayment.mockResolvedValue({
       processed: true,
       reason: 'processed',
       stripeInvoiceMarkedPaid: true,
@@ -119,7 +87,7 @@ describe('payment-status API', () => {
   })
 
   it('activates the subscription when polling discovers a confirmed OpenNode payment', async () => {
-    const { req, res } = createMocks({
+    const { req, res } = createApiMocks({
       method: 'GET',
       query: { invoiceId: 'in_1' },
     })
@@ -127,16 +95,17 @@ describe('payment-status API', () => {
     await handler(req, res)
 
     expect(res.statusCode).toBe(200)
-    expect(mocks.prisma.openNodeCharge.update).toHaveBeenCalledWith({
+    const updatedAt: unknown = expect.any(Date)
+    expect(updateCharge).toHaveBeenCalledWith({
       data: {
         status: 'paid',
-        updatedAt: expect.any(Date),
+        updatedAt,
       },
       where: { id: 'row_1' },
     })
-    expect(mocks.processConfirmedOpenNodePayment).toHaveBeenCalledWith(
+    expect(processPayment).toHaveBeenCalledWith(
       {
-        ...mocks.openNodeCharge,
+        ...openNodeCharge,
         status: 'paid',
       },
       'paid',
@@ -155,8 +124,8 @@ describe('payment-status API', () => {
   })
 
   it('reports a NOWPayments invoice instead of answering 404 when there is no OpenNode charge', async () => {
-    mocks.prisma.openNodeCharge.findUnique.mockResolvedValue(null)
-    mocks.prisma.nowPaymentsInvoice.findUnique.mockResolvedValue({
+    findCharge.mockResolvedValue(null)
+    findInvoice.mockResolvedValue({
       createdAt: new Date('2026-10-14T20:00:00.000Z'),
       nowPaymentsId: 'np_inv_1',
       priceAmount: 99,
@@ -164,8 +133,8 @@ describe('payment-status API', () => {
       status: 'finished',
       stripeInvoiceId: 'in_1',
     })
-    mocks.prisma.subscription.findFirst.mockResolvedValue({ id: 'sub_1' })
-    const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
+    findSubscription.mockResolvedValue({ id: 'sub_1' })
+    const { req, res } = createApiMocks({
       method: 'GET',
       query: { invoiceId: 'in_1' },
     })
@@ -173,7 +142,7 @@ describe('payment-status API', () => {
     await handler(req, res)
 
     expect(res.statusCode).toBe(200)
-    expect(mocks.getOpenNodeChargeStatus).not.toHaveBeenCalled()
+    expect(chargeStatus).not.toHaveBeenCalled()
     expect(res._getJSONData()).toMatchObject({
       chargeId: 'np_inv_1',
       invoiceId: 'in_1',

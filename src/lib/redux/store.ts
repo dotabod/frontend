@@ -1,4 +1,5 @@
 import { configureStore, createSelector, createSlice } from '@reduxjs/toolkit'
+import type { PayloadAction } from '@reduxjs/toolkit'
 
 import type { blockType } from '@/lib/dev-consts'
 
@@ -18,49 +19,61 @@ export interface MinimapUnitProps {
   team: blockType['team']
 }
 
-const initialState = {
-  buildings: null as null | MinimapEntity[],
-  couriers: null as null | MinimapEntity[],
-  creeps: null as null | MinimapEntity[],
-  hero_units: null as null | MinimapEntity[],
-  heroes: null as null | MinimapEntity[],
-  isPreview: false,
-  isTest: false,
-  settings: null as null | Record<string, unknown>,
-  status: null as null | { active?: boolean; hero: string },
+type MinimapLayer = MinimapEntity[] | null
+
+interface AppState {
+  buildings: MinimapLayer
+  couriers: MinimapLayer
+  creeps: MinimapLayer
+  hero_units: MinimapLayer
+  heroes: MinimapLayer
+  isPreview: boolean
+  isTest: boolean
+  settings: { bg_hidden?: boolean; hero_display?: 'custom' | 'default' | 'icon' } | null
+  status: { active?: boolean; hero: string } | null
 }
 
-type AppState = typeof initialState
+const initialState: AppState = {
+  buildings: null,
+  couriers: null,
+  creeps: null,
+  hero_units: null,
+  heroes: null,
+  isPreview: false,
+  isTest: false,
+  settings: null,
+  status: null,
+}
 
 const appSlice = createSlice({
   initialState,
   name: 'app',
   reducers: {
-    setMinimapDataBuildings: (state, action) => {
+    setMinimapDataBuildings: (state, action: PayloadAction<MinimapLayer>) => {
       state.buildings = action.payload
     },
-    setMinimapDataCouriers: (state, action) => {
+    setMinimapDataCouriers: (state, action: PayloadAction<MinimapLayer>) => {
       state.couriers = action.payload
     },
-    setMinimapDataCreeps: (state, action) => {
+    setMinimapDataCreeps: (state, action: PayloadAction<MinimapLayer>) => {
       state.creeps = action.payload
     },
-    setMinimapDataHeroUnits: (state, action) => {
+    setMinimapDataHeroUnits: (state, action: PayloadAction<MinimapLayer>) => {
       state.hero_units = action.payload
     },
-    setMinimapDataHeroes: (state, action) => {
+    setMinimapDataHeroes: (state, action: PayloadAction<MinimapLayer>) => {
       state.heroes = action.payload
     },
-    setMinimapSettings: (state, action) => {
+    setMinimapSettings: (state, action: PayloadAction<AppState['settings']>) => {
       state.settings = action.payload
     },
-    setMinimapStatus: (state, action) => {
+    setMinimapStatus: (state, action: PayloadAction<AppState['status']>) => {
       state.status = action.payload
     },
-    setPreview: (state, action) => {
+    setPreview: (state, action: PayloadAction<boolean>) => {
       state.isPreview = action.payload
     },
-    setTest: (state, action) => {
+    setTest: (state, action: PayloadAction<boolean>) => {
       state.isTest = action.payload
     },
   },

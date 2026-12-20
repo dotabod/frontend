@@ -4,21 +4,19 @@ import Image from 'next/image'
 import Link from 'next/link'
 
 import { Container } from '@/components/container'
-import {
-  bestRarity,
-  hexA,
-  HeroCard,
-  RARITY_META,
-  RarityChip,
-  rarityRank,
-  STEAM_CDN,
-} from '@/components/CosmeticSet'
-import type { CosmeticItem, HeroCardData } from '@/components/CosmeticSet'
+import { hexA, HeroCard, rarityMeta, RarityChip, rarityTally } from '@/components/CosmeticSet'
+import type { HeroCardData } from '@/components/CosmeticSet'
+import { heroArtwork, orderLoadouts } from '@/components/CosmeticSet/loadouts'
 import HomepageShell from '@/components/Homepage/homepage-shell'
 import { ProfileIdentity, ProfileSectionNav } from '@/components/profile-section-nav'
 import prisma from '@/lib/db'
 
 type Card = HeroCardData & { updatedIso: string }
+
+const updatedDate = new Intl.DateTimeFormat('en-US', {
+  dateStyle: 'medium',
+  timeZone: 'UTC',
+})
 
 interface SetPageProps {
   username: string
@@ -90,18 +88,18 @@ const EmptyBinder = ({ displayName }: { displayName: string }) => (
   </div>
 )
 
+const collectionAccent = (featured: Card | undefined, first: Card | undefined) =>
+  rarityMeta(featured?.bestRarity)?.color ?? rarityMeta(first?.bestRarity)?.color ?? '#9146ff'
+
 const SetPage = ({ username, displayName, image, rosterSize, cards, tally }: SetPageProps) => {
   const collected = cards.length
   const hasCards = collected > 0
-  const featured = cards.find((c) => c.justPlayed) ?? cards[0]
-  const rest = featured ? cards.filter((c) => c.heroId !== featured.heroId) : cards
+  const featured = cards.find((c) => c.justPlayed === true) ?? cards.at(0)
+  const rest = featured === undefined ? cards : cards.filter((c) => c.heroId !== featured.heroId)
   const remaining = Math.max(0, rosterSize - collected)
   const ghostCount = Math.min(6, remaining)
 
-  const topAccent =
-    (featured?.bestRarity && RARITY_META[featured.bestRarity]?.color) ??
-    (cards[0]?.bestRarity && RARITY_META[cards[0].bestRarity]?.color) ??
-    '#9146ff'
+  const topAccent = collectionAccent(featured, cards.at(0))
 
   const pageTitle = `${displayName}'s hero cosmetic collection | Dotabod`
   const pageDescription = hasCards
@@ -174,7 +172,7 @@ const SetPage = ({ username, displayName, image, rosterSize, cards, tally }: Set
                   {featured.itemCount} equipped{' '}
                   {featured.itemCount === 1 ? 'cosmetic' : 'cosmetics'}
                 </p>
-                {featured.updatedLabel && (
+                {featured.updatedLabel !== undefined && featured.updatedLabel !== '' && (
                   <time className='block text-xs text-gray-400' dateTime={featured.updatedIso}>
                     {featured.updatedLabel}
                   </time>
@@ -221,10 +219,11 @@ const SetPage = ({ username, displayName, image, rosterSize, cards, tally }: Set
 }
 
 export const getServerSideProps: GetServerSideProps<SetPageProps> = async ({ params }) => {
-  const username = (params?.username as string)?.toLowerCase()
-  if (!username) {
+  const login = params?.username
+  if (login === undefined || login === '' || Array.isArray(login)) {
     return { notFound: true }
   }
+  const username = login.toLowerCase()
 
   const user = await prisma.user.findFirst({
     select: {
@@ -243,64 +242,34 @@ export const getServerSideProps: GetServerSideProps<SetPageProps> = async ({ par
   }
 
   // Loaded here (not at module scope) so the hero map stays out of the client bundle.
-  const heroes = (await import('dotaconstants/build/heroes.json')).default as Record<
-    string,
-    { img?: string }
-  >
+  const { default: heroes } = await import('dotaconstants/build/heroes.json')
   const rosterSize = Object.keys(heroes).length
 
-  const fmt = new Intl.DateTimeFormat('en-US', {
-    dateStyle: 'medium',
-    timeZone: 'UTC',
-  })
-
   const loadouts = user.cosmeticLoadouts
-  const newestId = loadouts.reduce<{ id: number; at: number }>(
-    (acc, l) =>
-      l.updatedAt.getTime() > acc.at ? { at: l.updatedAt.getTime(), id: l.heroId } : acc,
-    { at: -1, id: -1 },
-  ).id
-
-  const cards: Card[] = loadouts
-    .map((l) => {
-      const items = Array.isArray(l.items) ? (l.items as unknown as CosmeticItem[]) : []
-      const heroImg = heroes[String(l.heroId)]?.img
-      const heroCardImg = heroImg?.replace('/heroes/', '/heroes/crops/').replace(/\?$/u, '')
-      return {
-        bestRarity: bestRarity(items),
-        heroId: l.heroId,
-        heroImg: heroCardImg ? `${STEAM_CDN}${heroCardImg}` : null,
-        heroName: l.heroName,
-        itemCount: items.length,
-        justPlayed: l.heroId === newestId,
-        updatedIso: l.updatedAt.toISOString(),
-        updatedLabel: fmt.format(l.updatedAt),
-      }
-    })
-    // Binder opens on the holos: rarity desc, then most recent.
-    .toSorted((a, b) => {
-      const byRarity =
-        (b.bestRarity ? (RARITY_META[b.bestRarity]?.rank ?? -1) : -1) -
-        (a.bestRarity ? (RARITY_META[a.bestRarity]?.rank ?? -1) : -1)
-      if (byRarity) {
-        return byRarity
-      }
-      return b.updatedIso.localeCompare(a.updatedIso)
-    })
-
-  // Trophy tally: count individual items of legendary rarity and up across every hero.
-  const tallyCounts = new Map<string, number>()
-  for (const l of loadouts) {
-    for (const item of Array.isArray(l.items) ? (l.items as unknown as CosmeticItem[]) : []) {
-      if (rarityRank(item) >= 4) {
-        tallyCounts.set(item.rarity as string, (tallyCounts.get(item.rarity as string) ?? 0) + 1)
-      }
+  let newest = loadouts.at(0)
+  for (const loadout of loadouts) {
+    if (newest === undefined || loadout.updatedAt > newest.updatedAt) {
+      newest = loadout
     }
   }
-  const tally = [...tallyCounts.entries()]
-    .map(([rarity, count]) => ({ count, rarity }))
-    .toSorted((a, b) => (RARITY_META[b.rarity]?.rank ?? 0) - (RARITY_META[a.rarity]?.rank ?? 0))
-    .slice(0, 4)
+
+  const counts = new Map<string, number>()
+  const cards = orderLoadouts(loadouts, counts).map(({ bestRarity, itemCount, loadout }) => {
+    const card: Card = {
+      heroId: loadout.heroId,
+      heroImg: heroArtwork(heroes, loadout.heroId, true),
+      heroName: loadout.heroName,
+      itemCount,
+      justPlayed: loadout === newest,
+      updatedIso: loadout.updatedAt.toISOString(),
+      updatedLabel: updatedDate.format(loadout.updatedAt),
+    }
+    if (bestRarity !== null) {
+      card.bestRarity = bestRarity
+    }
+    return card
+  })
+  const tally = rarityTally(counts, 4, 4)
 
   return {
     props: {

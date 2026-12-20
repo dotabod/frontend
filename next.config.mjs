@@ -11,112 +11,12 @@ import { withSentryConfig } from '@sentry/nextjs/config'
  * @type {import('next').NextConfig}
  */
 const nextConfig = {
-  productionBrowserSourceMaps: true,
-  reactStrictMode: true,
   env: {
     NEXT_PUBLIC_IS_IN_MAINTENANCE_MODE: process.env.IS_IN_MAINTENANCE_MODE,
     NEXT_PUBLIC_LASTFM_API_KEY: process.env.LASTFM_API_KEY,
   },
-  async redirects() {
-    const redirects = [
-      {
-        destination: '/api/install',
-        permanent: false,
-        source: '/install',
-      },
-      {
-        destination: '/dashboard/help',
-        permanent: false,
-        source: '/dashboard/troubleshoot',
-      },
-    ]
-
-    if (process.env.IS_IN_MAINTENANCE_MODE === 'true') {
-      redirects.push(
-        { destination: '/maintenance', permanent: false, source: '/' },
-        { destination: '/maintenance', permanent: false, source: '/login' },
-        { destination: '/maintenance', permanent: false, source: '/verify' },
-      )
-    }
-
-    return redirects
-  },
-  async rewrites() {
-    return [
-      {
-        destination: 'https://ws.audioscrobbler.com/:path*',
-        source: '/lastfm-proxy/:path*',
-      },
-    ]
-  },
   experimental: {
     forceSwcTransforms: false,
-  },
-  turbopack: {
-    resolveAlias: {
-      '@ant-design/cssinjs': '@ant-design/cssinjs/lib',
-    },
-  },
-  // `standalone` bundles a `node server.js` for self-hosting and is only for that. On Vercel
-  // (Next 16) it breaks the build: `onBuildComplete` chmods `.next/output/static/404.html`,
-  // which standalone relocates, so the deploy fails with ENOENT. Vercel already traces the
-  // Prisma engines via outputFileTracingIncludes below, so standalone isn't needed there —
-  // only emit it off-Vercel (this repo has no Docker self-host today, but keep it safe).
-  output: process.env.VERCEL ? undefined : 'standalone',
-  // Tell Next.js to copy the Prisma engines to the standalone output
-  outputFileTracingExcludes: {
-    '*': [
-      'node_modules/@swc/core-linux-x64-gnu',
-      'node_modules/@swc/core-linux-x64-musl',
-      'node_modules/esbuild-linux-64/bin',
-    ],
-  },
-  outputFileTracingIncludes: {
-    '*': [
-      'node_modules/.prisma/**/*',
-      'node_modules/.prisma-mongo/**/*',
-      'node_modules/@prisma/client/**/*',
-      '.prisma/client/**/*',
-      '.prisma-mongo/client/**/*',
-    ],
-    '/api/latest-post': ['./src/pages/blog/**/*.md'],
-  },
-  transpilePackages: [
-    '@ant-design',
-    '@ant-design/cssinjs',
-    '@rc-component/async-validator',
-    '@rc-component/color-picker',
-    '@rc-component/context',
-    '@rc-component/mini-decimal',
-    '@rc-component/mutate-observer',
-    '@rc-component/portal',
-    '@rc-component/qrcode',
-    '@rc-component/tour',
-    '@rc-component/util',
-    '@rc-component/trigger',
-    'antd',
-    'rc-input-number',
-    'rc-input',
-    'rc-mentions',
-    'rc-menu',
-    'rc-motion',
-    'rc-notification',
-    'rc-pagination',
-    'rc-picker',
-    'rc-table',
-    'rc-textarea',
-    'rc-tooltip',
-    'rc-tree',
-    'rc-util',
-  ],
-  webpack: (config, { dev, isServer }) => {
-    // Fix for the "Cannot read properties of null (reading '1')" error in production
-    if (!dev && !isServer) {
-      Object.assign(config.resolve.alias, {
-        '@ant-design/cssinjs': '@ant-design/cssinjs/lib',
-      })
-    }
-    return config
   },
   images: {
     remotePatterns: [
@@ -158,14 +58,114 @@ const nextConfig = {
       },
     ],
   },
+  // `standalone` bundles a `node server.js` for self-hosting and is only for that. On Vercel
+  // (Next 16) it breaks the build: `onBuildComplete` chmods `.next/output/static/404.html`,
+  // which standalone relocates, so the deploy fails with ENOENT. Vercel already traces the
+  // Prisma engines via outputFileTracingIncludes below, so standalone isn't needed there —
+  // only emit it off-Vercel (this repo has no Docker self-host today, but keep it safe).
+  output: process.env.VERCEL === undefined || process.env.VERCEL === '' ? 'standalone' : undefined,
+  // Tell Next.js to copy the Prisma engines to the standalone output
+  outputFileTracingExcludes: {
+    '*': [
+      'node_modules/@swc/core-linux-x64-gnu',
+      'node_modules/@swc/core-linux-x64-musl',
+      'node_modules/esbuild-linux-64/bin',
+    ],
+  },
+  outputFileTracingIncludes: {
+    '*': [
+      'node_modules/.prisma/**/*',
+      'node_modules/.prisma-mongo/**/*',
+      'node_modules/@prisma/client/**/*',
+      '.prisma/client/**/*',
+      '.prisma-mongo/client/**/*',
+    ],
+    '/api/latest-post': ['./src/pages/blog/**/*.md'],
+  },
+  productionBrowserSourceMaps: true,
+  reactStrictMode: true,
+  async redirects() {
+    const redirects = [
+      {
+        destination: '/api/install',
+        permanent: false,
+        source: '/install',
+      },
+      {
+        destination: '/dashboard/help',
+        permanent: false,
+        source: '/dashboard/troubleshoot',
+      },
+    ]
+
+    if (process.env.IS_IN_MAINTENANCE_MODE === 'true') {
+      for (const source of ['/', '/login', '/verify']) {
+        redirects.push({ destination: '/maintenance', permanent: false, source })
+      }
+    }
+
+    return await Promise.resolve(redirects)
+  },
+  async rewrites() {
+    return await Promise.resolve([
+      {
+        destination: 'https://ws.audioscrobbler.com/:path*',
+        source: '/lastfm-proxy/:path*',
+      },
+    ])
+  },
+  transpilePackages: [
+    '@ant-design',
+    '@ant-design/cssinjs',
+    '@rc-component/async-validator',
+    '@rc-component/color-picker',
+    '@rc-component/context',
+    '@rc-component/mini-decimal',
+    '@rc-component/mutate-observer',
+    '@rc-component/portal',
+    '@rc-component/qrcode',
+    '@rc-component/tour',
+    '@rc-component/util',
+    '@rc-component/trigger',
+    'antd',
+    'rc-input-number',
+    'rc-input',
+    'rc-mentions',
+    'rc-menu',
+    'rc-motion',
+    'rc-notification',
+    'rc-pagination',
+    'rc-picker',
+    'rc-table',
+    'rc-textarea',
+    'rc-tooltip',
+    'rc-tree',
+    'rc-util',
+  ],
+  turbopack: {
+    resolveAlias: {
+      '@ant-design/cssinjs': '@ant-design/cssinjs/lib',
+    },
+  },
+  /** @param {{ resolve: { alias: Record<string, string> } }} config Webpack configuration from Next.js. */
+  webpack: (config, { dev, isServer }) => {
+    // Fix for the "Cannot read properties of null (reading '1')" error in production
+    if (!dev && !isServer) {
+      Object.assign(config.resolve.alias, {
+        '@ant-design/cssinjs': '@ant-design/cssinjs/lib',
+      })
+    }
+    return config
+  },
 }
 
-// oxlint-disable-next-line require-await -- Next requires a Promise for static header rules.
 nextConfig.headers = async () =>
-  ['/dashboard/:path*', '/overlay/:path*', '/api/:path*'].map((source) => ({
-    headers: [{ key: 'X-Robots-Tag', value: 'noindex' }],
-    source,
-  }))
+  await Promise.resolve(
+    ['/dashboard/:path*', '/overlay/:path*', '/api/:path*'].map((source) => ({
+      headers: [{ key: 'X-Robots-Tag', value: 'noindex' }],
+      source,
+    })),
+  )
 
 export default withSentryConfig(nextConfig, {
   // Annotate React components in breadcrumbs and session replay.
@@ -187,7 +187,7 @@ export default withSentryConfig(nextConfig, {
   },
 
   // Only print logs for uploading source maps in CI
-  silent: !process.env.CI,
+  silent: process.env.CI === undefined || process.env.CI === '',
 
   // Comment out the property that's causing the linter error
   // TranspileClientSDK: true,

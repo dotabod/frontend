@@ -16,7 +16,7 @@
  *  - https://reactjs.org/docs/error-boundaries.html
  */
 
-import * as Sentry from '@sentry/nextjs'
+import { captureUnderscoreErrorException } from '@sentry/nextjs'
 import type { NextPageContext } from 'next'
 import NextErrorComponent from 'next/error'
 
@@ -31,12 +31,7 @@ const CustomErrorComponent = (props: ErrorProps) => (
 CustomErrorComponent.getInitialProps = async (contextData: NextPageContext) => {
   // In case this is running in a serverless function, await this in order to give Sentry
   // Time to send the error before the lambda exits
-  await Sentry.captureUnderscoreErrorException(contextData)
-
-  // Guard against undefined NextErrorComponent or missing getInitialProps
-  if (!NextErrorComponent || typeof NextErrorComponent.getInitialProps !== 'function') {
-    return { statusCode: contextData.res?.statusCode ?? 500 }
-  }
+  await captureUnderscoreErrorException(contextData)
 
   // This will contain the status code of the response
   return await NextErrorComponent.getInitialProps(contextData)

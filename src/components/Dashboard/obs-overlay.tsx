@@ -6,7 +6,6 @@ import { useSession } from 'next-auth/react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
-import { useEffect, useState } from 'react'
 
 import { useBaseUrl } from '@/lib/hooks/use-base-url'
 import { useTrack } from '@/lib/track'
@@ -156,8 +155,9 @@ const OBSOverlay = () => {
   const track = useTrack()
   const copyURL = useBaseUrl(`overlay/${user ? user.id : ''}`)
 
-  const [activeKey, setActiveKey] = useState('auto')
   const router = useRouter()
+  const { overlayType } = router.query
+  const activeKey = overlayType === 'text' || overlayType === 'video' ? overlayType : 'auto'
 
   const updateUrlWithOverlayType = (newOverlayType: 'auto' | 'text' | 'video') => {
     void router.replace(
@@ -170,13 +170,6 @@ const OBSOverlay = () => {
     )
   }
 
-  useEffect(() => {
-    const parsedStep = router.query.overlayType
-    if (parsedStep === 'auto' || parsedStep === 'text' || parsedStep === 'video') {
-      setActiveKey(parsedStep)
-    }
-  }, [router.query.overlayType])
-
   return (
     <Card>
       <p className='mb-4'>
@@ -186,9 +179,8 @@ const OBSOverlay = () => {
       <div className='space-y-4 pb-8 text-sm text-gray-300 lg:px-8'>
         <RegionalBlockingNote />
         <Tabs
-          defaultActiveKey={activeKey}
           activeKey={activeKey}
-          destroyInactiveTabPane
+          destroyOnHidden
           onTabClick={(key) => {
             track('overlay/change_tab', { tab: key })
           }}

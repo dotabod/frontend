@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react'
 
 import { Settings } from '@/lib/default-settings'
+import { useSettingEnabled } from '@/lib/hooks/use-setting-enabled'
 import { useUpdateSetting } from '@/lib/hooks/use-update-setting'
 import { Card } from '@/ui/card'
 
-import { TierSwitch } from './tier-switch'
+import { ControlledTierSwitch } from './tier-switch'
 
 // New-feature chat toggles (cosmetic-set announcements, team smoke alerts). They follow the
 // autoOptInNewFeatures master until the streamer makes an explicit choice — the same rule as
@@ -20,12 +21,12 @@ const MasterFollowingToggle = ({
   label: string
   description: ReactNode
 }) => {
-  const { data: master } = useUpdateSetting(Settings.autoOptInNewFeatures)
+  const master = useSettingEnabled(Settings.autoOptInNewFeatures)
   const { data: value, updateSetting } = useUpdateSetting<boolean | null>(settingKey)
 
   return (
     <div className='space-y-1'>
-      <TierSwitch
+      <ControlledTierSwitch
         settingKey={settingKey}
         checked={value ?? master}
         onChange={(checked) => {

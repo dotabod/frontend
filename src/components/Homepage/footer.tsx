@@ -1,7 +1,8 @@
 import Link from 'next/link'
-import { Container } from 'src/components/container'
-import { Logomark } from 'src/components/logo'
-import { NavLinks } from 'src/components/nav-links'
+
+import { Container } from '@/components/container'
+import { Logomark } from '@/components/logo'
+import { NavLinks } from '@/components/nav-links'
 
 import { QrCodeBorder } from './qr-code-border'
 

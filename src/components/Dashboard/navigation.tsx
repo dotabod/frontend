@@ -1,10 +1,10 @@
+import { GithubOutlined } from '@ant-design/icons'
 import { BeakerIcon, QuestionMarkCircleIcon } from '@heroicons/react/24/outline'
 import { Tag } from 'antd'
-import type { MenuProps } from 'antd'
+import type { MenuItemType, SubMenuType } from 'antd/es/menu/interface'
 import {
   DollarSignIcon,
   Gift,
-  Github,
   HardDriveIcon,
   Info,
   LayoutDashboard,
@@ -57,7 +57,7 @@ export interface NavConfig {
 
 // Shared so Help center lives in BOTH the sidebar bottom rail and the "?" popover
 // without the href/label/icon drifting apart. (The ⌘K palette dedupes by href.)
-const HELP_CENTER: NavItem = {
+const HELP_CENTER = {
   href: '/dashboard/help',
   icon: QuestionMarkCircleIcon,
   name: 'Help center',
@@ -96,7 +96,7 @@ export const navConfig: NavConfig = {
   help: [
     HELP_CENTER,
     { href: 'https://discord.dotabod.com', icon: Discord, name: 'Discord' },
-    { href: 'https://github.com/dotabod/', icon: Github, name: 'GitHub' },
+    { href: 'https://github.com/dotabod/', icon: GithubOutlined, name: 'GitHub' },
     { href: 'https://status.dotabod.com', icon: Info, name: 'Service status' },
     { href: '/blog', icon: NewspaperIcon, name: 'Blog' },
   ],
@@ -119,7 +119,7 @@ export const isExternalNavItem = (item: NavItem): boolean =>
 export const navItemToMenuItem = function navItemToMenuItem(
   item: NavItem,
   opts: { collapsed?: boolean; isChild?: boolean } = {},
-): NonNullable<MenuProps['items']>[number] {
+): MenuItemType | SubMenuType {
   const { collapsed = false, isChild = false } = opts
   const props = item.onClick ? { onClick: item.onClick } : {}
 
@@ -131,39 +131,42 @@ export const navItemToMenuItem = function navItemToMenuItem(
 
   const external = isExternalNavItem(item)
 
-  const label = item.href ? (
-    <Link
-      {...props}
-      prefetch={false}
-      href={item.href}
-      className='flex w-full min-w-0 flex-row items-center gap-2 text-gray-200!'
-      target={external ? '_blank' : '_self'}
-      rel={external ? 'noreferrer' : undefined}
-    >
-      <span className='min-w-0 flex-1 truncate'>{item.name}</span>
-      {item.new && (
-        <Tag color='green' className='m-0! shrink-0'>
-          New
-        </Tag>
-      )}
-    </Link>
-  ) : (
-    <div className='flex w-full min-w-0 flex-row items-center gap-2'>
-      <span className='min-w-0 flex-1 truncate'>{item.name}</span>
-      {item.new && (
-        <Tag color='green' className='m-0! shrink-0'>
-          New
-        </Tag>
-      )}
-    </div>
-  )
+  const label =
+    item.href === undefined ? (
+      <div className='flex w-full min-w-0 flex-row items-center gap-2'>
+        <span className='min-w-0 flex-1 truncate'>{item.name}</span>
+        {item.new === true && (
+          <Tag color='green' className='m-0! shrink-0'>
+            New
+          </Tag>
+        )}
+      </div>
+    ) : (
+      <Link
+        {...props}
+        prefetch={false}
+        href={item.href}
+        className='flex w-full min-w-0 flex-row items-center gap-2 text-gray-200!'
+        target={external ? '_blank' : '_self'}
+        rel={external ? 'noreferrer' : undefined}
+      >
+        <span className='min-w-0 flex-1 truncate'>{item.name}</span>
+        {item.new === true && (
+          <Tag color='green' className='m-0! shrink-0'>
+            New
+          </Tag>
+        )}
+      </Link>
+    )
 
+  const entry = { icon, key: item.href ?? item.key ?? item.name, label }
+  if (!item.children) {
+    return entry
+  }
   return {
-    children: item.children?.map((child) => navItemToMenuItem(child, { collapsed, isChild: true })),
-    icon,
-    key: item.href ?? item.key,
-    label,
-  } as NonNullable<MenuProps['items']>[number]
+    ...entry,
+    children: item.children.map((child) => navItemToMenuItem(child, { collapsed, isChild: true })),
+  }
 }
 
 export const filterNav = function filterNav(
@@ -174,17 +177,17 @@ export const filterNav = function filterNav(
 
   return items
     .map((item): NavItem | null => {
-      if (isImpersonating && item.hideForImpersonator) {
+      if (isImpersonating && item.hideForImpersonator === true) {
         return null
       }
 
-      if (item.adminOnly && !isAdmin) {
+      if (item.adminOnly === true && !isAdmin) {
         return null
       }
 
       if (item.children) {
         const filteredChildren = item.children.filter(
-          (child) => !(isImpersonating && child.hideForImpersonator),
+          (child) => !(isImpersonating && child.hideForImpersonator === true),
         )
 
         if (filteredChildren.length === 0) {
@@ -204,14 +207,14 @@ export const filterNav = function filterNav(
 const ROOT_PATH = '/dashboard'
 
 // Flat map of every sidebar-selectable href -> its parent menu key ('' for top level).
-const NAV_HREF_TO_PARENT: Record<string, string> = {}
+const NAV_HREF_TO_PARENT = new Map<string, string>()
 for (const item of [...navConfig.primary, ...navConfig.bottom]) {
-  if (item.href) {
-    NAV_HREF_TO_PARENT[item.href] = ''
+  if (item.href !== undefined) {
+    NAV_HREF_TO_PARENT.set(item.href, '')
   }
   for (const child of item.children ?? []) {
-    if (child.href) {
-      NAV_HREF_TO_PARENT[child.href] = item.key ?? ''
+    if (child.href !== undefined) {
+      NAV_HREF_TO_PARENT.set(child.href, item.key ?? '')
     }
   }
 }
@@ -222,17 +225,19 @@ for (const item of [...navConfig.primary, ...navConfig.bottom]) {
  * then the nearest registered prefix — except the dashboard root, which is
  * exact-only so routes outside the sidebar (billing/data) highlight nothing.
  */
-export const findBestMatchingMenuItem = (pathname: string): { key: string; parentKey: string } => {
-  if (pathname in NAV_HREF_TO_PARENT) {
-    return { key: pathname, parentKey: NAV_HREF_TO_PARENT[pathname] }
+export const findBestMatchingMenuItem = (pathname: string) => {
+  const exact = NAV_HREF_TO_PARENT.get(pathname)
+  if (exact !== undefined) {
+    return { key: pathname, parentKey: exact }
   }
 
   const parts = pathname.split('/')
   while (parts.length > 1) {
     parts.pop()
     const prefix = parts.join('/')
-    if (prefix !== ROOT_PATH && prefix in NAV_HREF_TO_PARENT) {
-      return { key: prefix, parentKey: NAV_HREF_TO_PARENT[prefix] }
+    const parentKey = NAV_HREF_TO_PARENT.get(prefix)
+    if (prefix !== ROOT_PATH && parentKey !== undefined) {
+      return { key: prefix, parentKey }
     }
   }
 

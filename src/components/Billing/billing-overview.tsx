@@ -3,13 +3,9 @@ import { clsx } from 'clsx'
 import { ExternalLinkIcon, GiftIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 
-import { useSubscriptionContext } from '@/contexts/subscription-context'
+import { useBillingSummary } from '@/components/Subscription/use-billing-summary'
 import { Card } from '@/ui/card'
-import {
-  getBillingSummaryInfo,
-  isPaypalSubscription,
-  isSubscriptionActive,
-} from '@/utils/subscription'
+import { isPaypalSubscription, isSubscriptionActive } from '@/utils/subscription'
 
 import { BillingNotice } from './billing-notice'
 
@@ -28,31 +24,9 @@ interface BillingOverviewProps {
 }
 
 export const BillingOverview = ({ isLoading, onOpenPortal }: BillingOverviewProps) => {
-  const {
-    subscription,
-    inGracePeriod,
-    creditBalance,
-    formattedCreditBalance,
-    isLoading: isSubscriptionLoading,
-  } = useSubscriptionContext()
+  const { canApplyCredit, subscription, summary } = useBillingSummary()
 
-  const summary = getBillingSummaryInfo({
-    cancelAtPeriodEnd: subscription?.cancelAtPeriodEnd,
-    creditBalance,
-    currentPeriodEnd: subscription?.currentPeriodEnd,
-    formattedCreditBalance,
-    inGracePeriod,
-    status: subscription?.status,
-    stripeCustomerId: subscription?.stripeCustomerId,
-    stripePriceId: subscription?.stripePriceId,
-    stripeSubscriptionId: subscription?.stripeSubscriptionId,
-    tier: subscription?.tier,
-    transactionType: subscription?.transactionType,
-  })
-
-  const isPayPal = isPaypalSubscription(subscription)
-
-  if (isSubscriptionLoading) {
+  if (summary === null) {
     return (
       <Card>
         <Skeleton active paragraph={{ rows: 4 }} />
@@ -61,7 +35,7 @@ export const BillingOverview = ({ isLoading, onOpenPortal }: BillingOverviewProp
   }
 
   let billingAction: ReactNode = null
-  if (isPayPal && isSubscriptionActive({ status: subscription?.status })) {
+  if (isPaypalSubscription(subscription) && isSubscriptionActive(subscription)) {
     billingAction = (
       <div className='sm:text-end'>
         <Button
@@ -85,7 +59,9 @@ export const BillingOverview = ({ isLoading, onOpenPortal }: BillingOverviewProp
         <Button
           type='primary'
           icon={<ExternalLinkIcon size={14} />}
-          onClick={onOpenPortal}
+          onClick={() => {
+            void onOpenPortal()
+          }}
           disabled={isLoading}
         >
           {isLoading ? 'Opening Stripe…' : summary.portalButtonLabel}
@@ -134,7 +110,7 @@ export const BillingOverview = ({ isLoading, onOpenPortal }: BillingOverviewProp
         {billingAction}
       </div>
 
-      {summary.creditMessage && (
+      {!canApplyCredit && summary.creditMessage !== undefined && (
         <BillingNotice tone='info' icon={<GiftIcon size={18} />} title='Account credit'>
           {summary.creditMessage}
         </BillingNotice>

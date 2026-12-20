@@ -1,6 +1,6 @@
-import { motion } from 'framer-motion'
-import { CountdownCircleTimer } from 'react-countdown-circle-timer'
+import { m } from 'framer-motion'
 
+import { GameCountdown } from '@/components/Overlay/game-countdown'
 import { useOverlayPositions } from '@/lib/hooks/use-overlay-positions'
 import { useTransformRes } from '@/lib/hooks/use-transform-res'
 import { motionProps } from '@/ui/utils'
@@ -20,53 +20,43 @@ export const RoshCounter = ({ color, count, duration, onComplete, paused }: Rosh
   const { roshPosition: style } = useOverlayPositions()
 
   return (
-    <>
-      <style global jsx>{`
-        .rosh-timer svg {
-          position: absolute;
-          z-index: 30;
-          top: ${res({ h: 8 })}px;
-          left: ${res({ w: 5 })}px;
-          height: ${res({ h: 42 })}px;
-          width: ${res({ w: 42 })}px;
-        }
-        .rosh-timer > div {
-          height: ${res({ h: 55 })}px !important;
-          width: ${res({ w: 55 })}px !important;
-        }
-      `}</style>
-      <motion.div key='rosh-counter' {...motionProps} style={style} className='rosh-timer absolute'>
-        <CountdownCircleTimer
-          isPlaying={!paused}
-          duration={duration}
-          colors={color === 'red' ? '#ff0000' : '#a39800'}
-          trailColor='#0000000'
-          onComplete={onComplete}
-          size={res({
-            w: 55,
-          })}
-          strokeWidth={res({
-            w: 3,
-          })}
-        >
-          {(props) => {
-            const totalSeconds = props.remainingTime
-            // Convert totalSeconds into minutes and seconds
-            const minutes = Math.floor(totalSeconds / 60)
-            const seconds = totalSeconds - minutes * 60
-
-            return (
-              <RoshTimer
-                minutes={minutes}
-                seconds={seconds}
-                res={res}
-                color={props.color}
-                roshanCount={count}
+    <m.div key='rosh-counter' {...motionProps} style={style} className='rosh-timer absolute'>
+      <GameCountdown key={duration} duration={duration} paused={paused} onComplete={onComplete}>
+        {(remaining) => (
+          <>
+            <svg
+              aria-hidden
+              viewBox='0 0 55 55'
+              width={42}
+              height={42}
+              className='absolute'
+              style={{ left: 5, top: 8, zIndex: 30 }}
+            >
+              <circle
+                cx='27.5'
+                cy='27.5'
+                r='26'
+                fill='none'
+                stroke={color === 'red' ? '#ff0000' : '#a39800'}
+                strokeLinecap='round'
+                strokeWidth='3'
+                pathLength='100'
+                strokeDasharray='100'
+                strokeDashoffset={100 * (1 - Math.min(1, remaining / duration))}
+                transform='rotate(-90 27.5 27.5)'
+                className={paused ? undefined : 'motion-safe:transition-[stroke-dashoffset]'}
               />
-            )
-          }}
-        </CountdownCircleTimer>
-      </motion.div>
-    </>
+            </svg>
+            <RoshTimer
+              minutes={Math.floor(remaining / 60)}
+              seconds={remaining % 60}
+              res={res}
+              color={color}
+              roshanCount={count}
+            />
+          </>
+        )}
+      </GameCountdown>
+    </m.div>
   )
 }

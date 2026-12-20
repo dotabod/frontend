@@ -1,12 +1,20 @@
 import type { NextApiRequest, NextApiResponse } from 'next'
+import { z } from 'zod'
 
 import { getServerSession } from '@/lib/api/get-server-session'
 import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/db'
 
+const scheduledMessageInput = z.object({
+  isForAllUsers: z.boolean().optional(),
+  message: z.string().min(1),
+  sendAt: z.union([z.string().min(1), z.number().refine((value) => value !== 0)]),
+  userId: z.string().nullish(),
+})
+
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   const session = await getServerSession(req, res, authOptions)
-  if (!session?.user?.role?.includes('admin')) {
+  if (session?.user?.role?.includes('admin') !== true) {
     res.status(401).json({ error: 'Unauthorized' })
     return
   }
@@ -42,8 +50,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       }
 
       for (const delivery of message.deliveries) {
-        const key = delivery.status as keyof typeof stats
-        if (key in stats) {
+        const key: string = delivery.status
+        if (key === 'cancelled' || key === 'delivered' || key === 'pending') {
           stats[key] += 1
         }
       }
@@ -67,14 +75,15 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   }
 
   if (req.method === 'POST') {
-    const { message, sendAt, userId, isForAllUsers } = req.body
-
-    if (!message || !sendAt) {
+    const parsed = scheduledMessageInput.safeParse(req.body)
+    if (!parsed.success) {
       res.status(400).json({ error: 'Missing required fields' })
       return
     }
 
-    if (!isForAllUsers && !userId) {
+    const { message, sendAt, userId, isForAllUsers } = parsed.data
+    const targetId = userId ?? ''
+    if (isForAllUsers !== true && !targetId) {
       res.status(400).json({ error: 'Either userId or isForAllUsers must be provided' })
       return
     }
@@ -82,7 +91,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     // If we have a userId and it's not for all users, we need to find the actual user ID
     // From the accounts table using the provider account ID
     let actualUserId: string | null = null
-    if (!isForAllUsers && userId) {
+    if (isForAllUsers !== true && targetId) {
       try {
         // Find the user associated with this provider account ID (from Twitch)
         const account = await prisma.account.findFirst({
@@ -90,7 +99,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
             userId: true,
           },
           where: {
-            providerAccountId: userId,
+            providerAccountId: targetId,
           },
         })
 

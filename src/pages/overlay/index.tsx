@@ -2,51 +2,28 @@ import { Spin } from 'antd'
 import { useSession } from 'next-auth/react'
 import Head from 'next/head'
 import type { ReactElement } from 'react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 
 import DashboardShell from '@/components/Dashboard/dashboard-shell'
 import Header from '@/components/Dashboard/header'
+import { useWindowSize } from '@/lib/hooks/use-window-size'
 
 const isMaintenanceMode = process.env.NEXT_PUBLIC_IS_IN_MAINTENANCE_MODE === 'true'
 
 const OverlayPage = () => {
   const { data } = useSession()
-  const [scale, setScale] = useState(1)
-  const [isLoading, setIsLoading] = useState(true)
-
-  useEffect(() => {
-    if (isMaintenanceMode) {
-      return
-    }
-
-    const resizeListener = () => {
-      const headerHeight = 309
-      const sideNavWidth = 380
-
-      const adjustedWidth = window.innerWidth - sideNavWidth
-      const adjustedHeight = window.innerHeight - headerHeight
-
-      const scaleX = adjustedWidth / 1920
-      const scaleY = adjustedHeight / 1080
-      const newScale = Math.min(scaleX, scaleY)
-
-      setScale(newScale)
-    }
-
-    resizeListener()
-
-    window.addEventListener('resize', resizeListener)
-
-    return () => {
-      window.removeEventListener('resize', resizeListener)
-    }
-  }, [])
+  const { width, height } = useWindowSize()
+  const [loadedUser, setLoadedUser] = useState<string>()
+  const userId = data?.user?.id
 
   if (isMaintenanceMode) {
     return null
   }
 
-  // Calculate scaled dimensions
+  // At the dashboard's md breakpoint the navigation collapses into a drawer.
+  const availableWidth = width - (width >= 768 ? 380 : 48)
+  const availableHeight = Math.max(height - 309, 120)
+  const scale = Math.max(0, Math.min(availableWidth / 1920, availableHeight / 1080))
   const scaledWidth = 1920 * scale
   const scaledHeight = 1080 * scale
 
@@ -60,7 +37,11 @@ const OverlayPage = () => {
         subtitle='Take a peek to see if your OBS is showing the correct overlay. Try joining a live match to have this preview show some details.'
         title='Live preview'
       />
-      <Spin size='large' tip='Loading overlay...' spinning={isLoading}>
+      <Spin
+        size='large'
+        tip='Loading overlay...'
+        spinning={userId === undefined || loadedUser !== userId}
+      >
         <div
           style={{
             height: `${scaledHeight}px`,
@@ -68,20 +49,23 @@ const OverlayPage = () => {
             width: `${scaledWidth}px`,
           }}
         >
-          <iframe
-            title='dotabod overlay'
-            onLoad={() => {
-              setIsLoading(false)
-            }}
-            className='rounded-lg border border-gray-400'
-            src={`/overlay/${data?.user?.id}`}
-            style={{
-              height: 1080,
-              transform: `scale(${scale})`,
-              transformOrigin: 'top left',
-              width: 1920,
-            }}
-          />
+          {userId !== undefined && (
+            // oxlint-disable-next-line react/iframe-missing-sandbox -- This trusted first-party route requires scripts and same-origin access to load settings and connect to the game.
+            <iframe
+              title='dotabod overlay'
+              onLoad={() => {
+                setLoadedUser(userId)
+              }}
+              className='rounded-lg border border-gray-400'
+              src={`/overlay/${encodeURIComponent(userId)}`}
+              style={{
+                height: 1080,
+                transform: `scale(${scale})`,
+                transformOrigin: 'top left',
+                width: 1920,
+              }}
+            />
+          )}
         </div>
       </Spin>
     </>

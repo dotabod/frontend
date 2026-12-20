@@ -1,5 +1,5 @@
 import { MessageOutlined, SearchOutlined } from '@ant-design/icons'
-import { Alert, Button, Collapse, Form, Input, message, Steps, Tag } from 'antd'
+import { Alert, App, Button, Collapse, Form, Input, Steps, Tag } from 'antd'
 import type { StepProps, StepsProps } from 'antd'
 import axios from 'axios'
 import { useSession } from 'next-auth/react'
@@ -7,7 +7,7 @@ import Head from 'next/head'
 import Link from 'next/link'
 import type React from 'react'
 import type { ReactElement, ReactNode } from 'react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import useSWR from 'swr'
 
 import DashboardShell from '@/components/Dashboard/dashboard-shell'
@@ -25,9 +25,7 @@ import { Card } from '@/ui/card'
 
 // Define form values interface
 interface FormValues {
-  email: string
   message: string
-  subject: string
 }
 
 export const StepComponent: React.FC<{
@@ -52,7 +50,7 @@ export const StepComponent: React.FC<{
       direction='vertical'
       items={steps.map((step, index) => ({
         description: step,
-        title: hideTitle ? undefined : `Step ${index + 1}`,
+        title: hideTitle === true ? undefined : `Step ${index + 1}`,
         ...stepProps?.[index],
       }))}
     />
@@ -362,95 +360,127 @@ const faqs: Faq[] = [
   },
 ]
 
-const TroubleshootPage = () => {
-  const session = useSession()
-  const { data } = useSWR('/api/settings', fetcher, SETTINGS_SWR_OPTIONS)
-  const isLive = data?.stream_online
-  const [form] = Form.useForm()
-  const [submitting, setSubmitting] = useState(false)
-  const [hubspotBlocked, setHubspotBlocked] = useState(false)
-  const [query, setQuery] = useState('')
-  const [openKeys, setOpenKeys] = useState<string[]>([])
+const topics = faqs.map((faq) => ({ faq, terms: [faq.question.toLowerCase(), ...faq.keywords] }))
 
-  const normalizedQuery = query.trim().toLowerCase()
-
-  const filteredFaqs = useMemo(() => {
-    if (!normalizedQuery) {
-      return faqs
+const matchTopics = (query: string) => {
+  const needle = query.trim().toLowerCase()
+  const matches = new Map<FaqCategory, Faq[]>()
+  const expanded: string[] = []
+  for (const { faq, terms } of topics) {
+    if (needle && !terms.some((term) => term.includes(needle))) {
+      continue
     }
-    return faqs.filter(
-      (faq) =>
-        faq.question.toLowerCase().includes(normalizedQuery) ||
-        faq.keywords.some((keyword) => keyword.includes(normalizedQuery)),
-    )
-  }, [normalizedQuery])
-
-  const handleSearch = (value: string) => {
-    setQuery(value)
-    const next = value.trim().toLowerCase()
-    if (next) {
-      setOpenKeys(
-        faqs
-          .filter(
-            (faq) =>
-              faq.question.toLowerCase().includes(next) ||
-              faq.keywords.some((keyword) => keyword.includes(next)),
-          )
-          .map((faq) => faq.id),
-      )
+    const group = matches.get(faq.category)
+    if (group) {
+      group.push(faq)
     } else {
-      setOpenKeys([])
+      matches.set(faq.category, [faq])
+    }
+    if (needle) {
+      expanded.push(faq.id)
     }
   }
+  return { expanded, matches }
+}
 
-  const handleCollapseChange = (categoryIds: string[]) => (keys: string | string[]) => {
-    const next = Array.isArray(keys) ? keys : [keys]
-    setOpenKeys((prev) => [...prev.filter((key) => !categoryIds.includes(key)), ...next])
-  }
+const changeCategory = (openKeys: string[], categoryIds: Set<string>, keys: string | string[]) => [
+  ...openKeys.filter((key) => !categoryIds.has(key)),
+  ...(Array.isArray(keys) ? keys : [keys]),
+]
 
-  // Check if HubSpot is blocked
+const TroubleshootingTopics = () => {
+  const [query, setQuery] = useState('')
+  const [openKeys, setOpenKeys] = useState<string[] | null>(null)
+  const { matches, expanded } = matchTopics(query)
+  return (
+    <>
+      <Input
+        allowClear
+        size='large'
+        prefix={<SearchOutlined className='text-gray-500' />}
+        placeholder='Search setup, Steam, overlay, or chat'
+        value={query}
+        onChange={(event) => {
+          setQuery(event.target.value)
+          setOpenKeys(null)
+        }}
+        aria-label='Search troubleshooting topics'
+      />
+
+      {matches.size === 0 ? (
+        <p className='text-gray-400'>
+          No problems match “{query.trim()}”. Try a different word, or send us a message below.
+        </p>
+      ) : (
+        <div className='space-y-8'>
+          {categoryOrder.map((category) => {
+            const items = matches.get(category.id)
+            if (!items) {
+              return null
+            }
+            const categoryIds = new Set(items.map((faq) => faq.id))
+            return (
+              <section key={category.id} className='space-y-3'>
+                <h2 className='text-base font-semibold text-gray-100'>{category.label}</h2>
+                <Collapse
+                  activeKey={openKeys ?? expanded}
+                  onChange={(keys) => {
+                    setOpenKeys(changeCategory(openKeys ?? expanded, categoryIds, keys))
+                  }}
+                  items={items.map((faq) => ({
+                    children: <div className='text-gray-300'>{faq.answer}</div>,
+                    key: faq.id,
+                    label: faq.question,
+                  }))}
+                />
+              </section>
+            )
+          })}
+        </div>
+      )}
+    </>
+  )
+}
+
+const useChatBlocked = () => {
+  const [blocked, setBlocked] = useState(false)
   useEffect(() => {
-    let checkAttempts = 0
-    // 2.5 seconds with 500ms interval
-    const maxAttempts = 5
-    let checkInterval: NodeJS.Timeout | null = null
-
-    const checkHubspotAvailability = () => {
-      // Check if HubSpot script loaded properly
-      const hubspotLoaded = window.HubSpotConversations !== undefined
-
-      if (hubspotLoaded) {
-        // HubSpot is available, clear interval
-        if (checkInterval) {
-          clearInterval(checkInterval)
-        }
-        setHubspotBlocked(false)
-      } else if (checkAttempts >= maxAttempts) {
-        // Max attempts reached, consider HubSpot blocked
-        if (checkInterval) {
-          clearInterval(checkInterval)
-        }
-        setHubspotBlocked(true)
-      }
-
-      checkAttempts += 1
+    const ready = window.hsConversationsOnReady ?? []
+    window.hsConversationsOnReady = ready
+    let deadline: number
+    const handleReady = () => {
+      window.clearTimeout(deadline)
+      setBlocked(false)
     }
-
-    if (typeof window !== 'undefined') {
-      // Initial check
-      checkHubspotAvailability()
-
-      // Set up interval to check every 500ms for up to 5 seconds
-      checkInterval = setInterval(checkHubspotAvailability, 500)
-
-      // Clean up interval on unmount
-      return () => {
-        if (checkInterval) {
-          clearInterval(checkInterval)
-        }
+    if (!window.HubSpotConversations) {
+      deadline = window.setTimeout(() => {
+        setBlocked(!window.HubSpotConversations)
+      }, 2500)
+      ready.push(handleReady)
+    }
+    return () => {
+      window.clearTimeout(deadline)
+      const index = ready.indexOf(handleReady)
+      if (index !== -1) {
+        ready.splice(index, 1)
       }
     }
   }, [])
+  return blocked
+}
+
+const TroubleshootPage = () => {
+  const session = useSession()
+  const { message } = App.useApp()
+  const { data } = useSWR<{ stream_online?: boolean }>(
+    '/api/settings',
+    fetcher,
+    SETTINGS_SWR_OPTIONS,
+  )
+  const isLive = data?.stream_online === true
+  const [form] = Form.useForm<FormValues>()
+  const [submitting, setSubmitting] = useState(false)
+  const hubspotBlocked = useChatBlocked()
 
   // Function to open HubSpot chat widget
   const openChatWidget = () => {
@@ -478,7 +508,7 @@ const TroubleshootPage = () => {
         'https://api.hsforms.com/submissions/v3/integration/submit/39771134/a394f067-5026-42bd-8e2d-c556ffd6499f'
 
       // Prepare the data for HubSpot
-      const data = {
+      const submission = {
         context: {
           pageName: 'Dotabod Troubleshooting',
           pageUri: window.location.href,
@@ -500,7 +530,7 @@ const TroubleshootPage = () => {
       }
 
       // Submit to HubSpot
-      await axios.post(hubspotEndpoint, data)
+      await axios.post(hubspotEndpoint, submission)
 
       // Show success message
       message.success("Message sent. We'll reply within one business day.")
@@ -511,14 +541,13 @@ const TroubleshootPage = () => {
 
       // Check if it might be due to content blockers
       if (
-        (error as Error).message?.includes('Network Error') ||
-        (error as Error).message?.includes('Failed to fetch')
+        error instanceof Error &&
+        (error.message.includes('Network Error') || error.message.includes('Failed to fetch'))
       ) {
         message.warning('Ad blockers or privacy extensions may be blocking the request.')
       }
-    } finally {
-      setSubmitting(false)
     }
+    setSubmitting(false)
   }
 
   return (
@@ -537,47 +566,7 @@ const TroubleshootPage = () => {
           />
         )}
 
-        <Input
-          allowClear
-          size='large'
-          prefix={<SearchOutlined className='text-gray-500' />}
-          placeholder='Search setup, Steam, overlay, or chat'
-          value={query}
-          onChange={(event) => {
-            handleSearch(event.target.value)
-          }}
-          aria-label='Search troubleshooting topics'
-        />
-
-        {filteredFaqs.length === 0 ? (
-          <p className='text-gray-400'>
-            No problems match “{query.trim()}”. Try a different word, or send us a message below.
-          </p>
-        ) : (
-          <div className='space-y-8'>
-            {categoryOrder.map((category) => {
-              const items = filteredFaqs.filter((faq) => faq.category === category.id)
-              if (items.length === 0) {
-                return null
-              }
-              const categoryIds = items.map((faq) => faq.id)
-              return (
-                <section key={category.id} className='space-y-3'>
-                  <h2 className='text-base font-semibold text-gray-100'>{category.label}</h2>
-                  <Collapse
-                    activeKey={openKeys}
-                    onChange={handleCollapseChange(categoryIds)}
-                    items={items.map((faq) => ({
-                      children: <div className='text-gray-300'>{faq.answer}</div>,
-                      key: faq.id,
-                      label: faq.question,
-                    }))}
-                  />
-                </section>
-              )
-            })}
-          </div>
-        )}
+        <TroubleshootingTopics />
 
         <Card className='flex flex-col gap-4' title='Still stuck? Send us a message'>
           {hubspotBlocked && (
@@ -592,7 +581,9 @@ const TroubleshootPage = () => {
           <Form
             form={form}
             layout='vertical'
-            onFinish={handleSubmit}
+            onFinish={(values) => {
+              void handleSubmit(values)
+            }}
             className='flex flex-col gap-4'
           >
             <Form.Item

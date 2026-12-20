@@ -1,46 +1,38 @@
 import { signOut, useSession } from 'next-auth/react'
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import useSWR from 'swr'
+import { z } from 'zod'
 
-import { SETTINGS_SWR_OPTIONS } from '@/lib/hooks/use-update-setting'
+import { fetcher } from '@/lib/fetcher'
+import { SETTINGS_SWR_OPTIONS } from '@/lib/settings-swr'
 
-import { fetcher } from '../fetcher'
+const refreshPath = '/api/check-requires-refresh'
+const checkRefresh = async () => z.boolean().parse(await fetcher(refreshPath))
 
-// Custom hook to conditionally sign out a user based on session and refresh status
 const useMaybeSignout = (skip = false) => {
   const { data: session, status } = useSession()
+  const user = session?.user
+  const eligible =
+    status === 'authenticated' && user?.isImpersonating !== true && user?.role !== 'chatter'
+  const scope = user?.scope ?? ''
+  const incomplete = scope.length > 10 && !scope.includes('moderator:read:followers')
 
-  const shouldFetch = !skip && status === 'authenticated'
-
-  // Fetch data to check if a refresh is required
+  // A cached refresh flag belongs to the account that requested it.
   const { data: requiresRefresh } = useSWR(
-    shouldFetch ? '/api/check-requires-refresh' : null,
-    fetcher,
+    eligible && !skip && !incomplete ? [refreshPath, user?.id] : null,
+    checkRefresh,
     SETTINGS_SWR_OPTIONS,
   )
 
-  const user = session?.user
-  const scope = user?.scope
-  const isImpersonating = user?.isImpersonating
-  const role = user?.role
-
-  // Effect to sign out user if they lack the necessary scope or a refresh is required
+  const shouldSignOut = eligible && (incomplete || requiresRefresh === true)
+  const signOutId = shouldSignOut ? (user?.id ?? null) : null
+  const signingOut = useRef<string | null>(null)
   useEffect(() => {
-    if (isImpersonating) {
-      return
-    }
-    if (role === 'chatter') {
-      return
-    }
-
-    const hasIncompleteScope =
-      (scope?.length ?? 0) > 10 && !scope?.includes('moderator:read:followers')
-    const shouldSignOut = status === 'authenticated' && (hasIncompleteScope || requiresRefresh)
-
-    if (shouldSignOut) {
+    if (signOutId !== null && signingOut.current !== signOutId) {
       void signOut({ callbackUrl: '/login?setup-scopes', redirect: true })
     }
-  }, [scope, isImpersonating, role, status, requiresRefresh])
+    signingOut.current = signOutId
+  }, [signOutId])
 }
 
 export default useMaybeSignout

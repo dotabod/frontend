@@ -1,4 +1,4 @@
-import { useMotionValue, useSpring } from 'framer-motion'
+import { useMotionValue, useMotionValueEvent, useSpring } from 'framer-motion'
 import { useEffect, useRef } from 'react'
 
 interface AnimatedNumberProps {
@@ -15,14 +15,13 @@ export const AnimatedNumber = ({ from, to }: AnimatedNumberProps) => {
     motionValue.set(to)
   }, [motionValue, to])
 
-  useEffect(() => {
-    const unsubscribe = springValue.on('change', (latest: number) => {
-      if (ref.current) {
-        ref.current.textContent = Math.round(latest).toString()
-      }
-    })
-    return unsubscribe
-  }, [springValue])
+  useMotionValueEvent(springValue, 'change', (latest) => {
+    const element = ref.current
+    const value = String(Math.round(latest))
+    if (element && element.textContent !== value) {
+      element.textContent = value
+    }
+  })
 
-  return <span ref={ref} />
+  return <span ref={ref}>{from}</span>
 }

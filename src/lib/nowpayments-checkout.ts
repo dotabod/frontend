@@ -3,12 +3,13 @@ import type Stripe from 'stripe'
 
 import prisma from '@/lib/db'
 import { createNowPaymentsInvoice } from '@/lib/nowpayments'
+import { isPresentStripeId, normalizeStripeId } from '@/lib/stripe/utils/billing-facts'
 
 interface Params {
   stripeInvoice: Pick<Stripe.Invoice, 'id' | 'customer' | 'currency' | 'amount_remaining'>
   userId: string
   orderDescription: string
-  metadata?: Record<string, unknown>
+  metadata?: Prisma.InputJsonObject
 }
 
 export const createAndStoreCryptoInvoice = async function createAndStoreCryptoInvoice({
@@ -17,13 +18,18 @@ export const createAndStoreCryptoInvoice = async function createAndStoreCryptoIn
   orderDescription,
   metadata,
 }: Params): Promise<{ url: string; nowPaymentsId: string }> {
-  if (!stripeInvoice.id) {
+  if (!isPresentStripeId(stripeInvoice.id)) {
     throw new Error('Stripe invoice has no id')
   }
 
   const amountRemaining = stripeInvoice.amount_remaining ?? 0
   if (amountRemaining <= 0) {
     throw new Error('Stripe invoice has no balance due')
+  }
+
+  const customerId = normalizeStripeId(stripeInvoice.customer)
+  if (!isPresentStripeId(customerId)) {
+    throw new Error('Stripe invoice has no customer')
   }
 
   const priceAmount = amountRemaining / 100
@@ -44,12 +50,12 @@ export const createAndStoreCryptoInvoice = async function createAndStoreCryptoIn
     await prisma.nowPaymentsInvoice.create({
       data: {
         hostedInvoiceUrl: npInvoice.invoice_url,
-        metadata: (metadata ?? null) as Prisma.InputJsonValue,
+        metadata: metadata ?? Prisma.DbNull,
         nowPaymentsId: String(npInvoice.id),
         priceAmount,
         priceCurrency,
         status: 'waiting',
-        stripeCustomerId: stripeInvoice.customer as string,
+        stripeCustomerId: customerId,
         stripeInvoiceId: stripeInvoice.id,
         userId,
       },

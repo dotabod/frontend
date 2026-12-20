@@ -15,11 +15,13 @@ export interface GiftInfo {
   }[]
 }
 
-// Shared status info type
+export type StatusTone = 'success' | 'info' | 'warning' | 'error'
+type StatusBadge = 'gold' | 'blue' | 'red' | 'default'
+
 export interface StatusInfo {
   message?: string
-  type: 'success' | 'info' | 'warning' | 'error'
-  badge: 'gold' | 'blue' | 'red' | 'default'
+  type: StatusTone
+  badge: StatusBadge
 }
 
 // Shared gift subscription details type
@@ -30,5 +32,3 @@ export interface GiftSubInfo {
   giftType?: string
   giftQuantity?: number
 }
-
-// Shared subscription with gift details type

@@ -1,5 +1,7 @@
 import type { PrismaClient } from '@prisma/client'
 
+import { fetchHelixUser } from '@/lib/twitch-helix-profile'
+
 // Reconciles users.name + users.displayName against /helix/users on every
 // sign-in. Solves the edge case where a user changed their Twitch *login*
 // (e.g. techleed → jamesleed) without changing their *display name* — the
@@ -19,30 +21,6 @@ interface ReconcileArgs {
   currentDisplayName: string | null
 }
 
-interface HelixUser {
-  id: string
-  login: string
-  display_name: string
-}
-
-const fetchHelix = async function fetchHelix(accessToken: string): Promise<HelixUser | null> {
-  try {
-    const res = await fetch('https://api.twitch.tv/helix/users', {
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        'Client-Id': process.env.TWITCH_CLIENT_ID ?? '',
-      },
-    })
-    if (!res.ok) {
-      return null
-    }
-    const body = (await res.json()) as { data?: HelixUser[] }
-    return body.data?.[0] ?? null
-  } catch {
-    return null
-  }
-}
-
 export type ReconcileResult = 'updated' | 'no-change' | 'helix-unavailable'
 
 export const reconcileTwitchProfile = async function reconcileTwitchProfile({
@@ -52,7 +30,7 @@ export const reconcileTwitchProfile = async function reconcileTwitchProfile({
   currentName,
   currentDisplayName,
 }: ReconcileArgs): Promise<ReconcileResult> {
-  const helix = await fetchHelix(accessToken)
+  const helix = await fetchHelixUser(accessToken)
   if (!helix) {
     return 'helix-unavailable'
   }

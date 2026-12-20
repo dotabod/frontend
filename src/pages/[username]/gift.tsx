@@ -1,16 +1,10 @@
 import type { GetServerSideProps } from 'next'
-import { z } from 'zod/v4'
 
 import { GiftSubscriptionForm } from '@/components/Gift/GiftSubscriptionForm/gift-subscription-form'
 import HomepageShell from '@/components/Homepage/homepage-shell'
 import { ProfileSectionNav } from '@/components/profile-section-nav'
+import { normalizeProfileLogin } from '@/components/profile-sections'
 import prisma from '@/lib/db'
-
-const usernameParamSchema = z
-  .string()
-  .trim()
-  .toLowerCase()
-  .regex(/^[a-z0-9_]{1,25}$/u)
 
 interface StreamerGiftPageProps {
   canceled: boolean
@@ -49,14 +43,14 @@ export const getServerSideProps: GetServerSideProps<StreamerGiftPageProps> = asy
   query,
   res,
 }) => {
-  const parsed = usernameParamSchema.safeParse(params?.username)
-  if (!parsed.success) {
+  const login = normalizeProfileLogin(params?.username)
+  if (login === null) {
     return { notFound: true }
   }
 
   const user = await prisma.user.findFirst({
     select: { displayName: true, image: true, name: true },
-    where: { name: parsed.data },
+    where: { name: login },
   })
   if (user === null) {
     return { notFound: true }

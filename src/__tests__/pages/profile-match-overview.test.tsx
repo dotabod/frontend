@@ -1,79 +1,54 @@
-import { act, render, screen, within } from '@testing-library/react'
+import type { matches, User } from '@prisma/client'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import type { GetServerSidePropsContext } from 'next'
+import { RouterContext } from 'next/dist/shared/lib/router-context.shared-runtime'
 import { createMocks } from 'node-mocks-http'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { createMockRouter } from '@/__tests__/utils/mock-factories'
+import prisma from '@/lib/db'
+import type { WinLossTransport } from '@/lib/hooks/use-win-loss'
 import ProfilePage, { getServerSideProps } from '@/pages/[username]'
 
-const prismaMocks = vi.hoisted(() => ({
-  groupBy: vi.fn(),
-  matchesFindMany: vi.fn(),
-  userFindFirst: vi.fn(),
-}))
+const winLoss = await import('@/lib/hooks/use-win-loss')
+const homepage = await import('@/components/Homepage/homepage-shell')
+const subscriptions = await import('@/utils/subscription')
+const overview = await import('@/components/profile-match-overview')
+const commandCards = await import('@/components/Dashboard/Features/commands-card')
 
-const socketState = vi.hoisted(() => {
-  const handlers = new Map<string, (...args: unknown[]) => void>()
-  const socket = {
+const createPageContext = (username = 'Streamer') => {
+  const { req, res } = createMocks<
+    GetServerSidePropsContext['req'],
+    GetServerSidePropsContext['res']
+  >()
+  return { params: { username }, query: {}, req, res, resolvedUrl: `/${username}` }
+}
+
+// Exercise the real win/loss hook and its event subscriptions without opening a connection.
+const createProfileSocket = () => {
+  const listeners = new Map<string, Parameters<WinLossTransport['on']>[1]>()
+  const disconnect = vi.fn<WinLossTransport['disconnect']>()
+  const socket: WinLossTransport = {
     connected: true,
-    disconnect: vi.fn(),
-    emit: vi.fn((event: string, _request: unknown, callback: (response: unknown) => void) => {
-      if (event !== 'request-wl') {
-        return
-      }
-      callback({
-        records: [{ lose: 3, type: 'R', win: 8 }],
-        statsDays: 14,
-        statsDaysTotal: 30,
-      })
-    }),
-    off: vi.fn(),
-    on: vi.fn((event: string, handler: (...args: unknown[]) => void) => {
-      handlers.set(event, handler)
-      return socket
-    }),
-  }
-
-  return { handlers, io: vi.fn(() => socket), socket }
-})
-
-vi.mock('socket.io-client', () => ({
-  default: socketState.io,
-  io: socketState.io,
-}))
-
-vi.mock('@/lib/db', () => ({
-  default: {
-    matches: {
-      findMany: prismaMocks.matchesFindMany,
-      groupBy: prismaMocks.groupBy,
+    disconnect,
+    emit: (_event, _options, acknowledge) => {
+      acknowledge({ records: [{ lose: 3, type: 'R', win: 8 }], statsDays: 14, statsDaysTotal: 30 })
     },
-    user: { findFirst: prismaMocks.userFindFirst },
-  },
-}))
-
-vi.mock('@/utils/subscription', () => ({
-  getSubscription: vi.fn().mockResolvedValue(null),
-}))
-
-vi.mock('@/components/Homepage/homepage-shell', () => ({
-  default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-}))
-
-vi.mock('@/components/Dashboard/Features/commands-card', () => ({
-  default: () => null,
-}))
-
-vi.mock('@/lib/hooks/use-update-setting', () => ({
-  useGetSettingsByUsername: () => ({ data: null, error: null, loading: false, notFound: false }),
-}))
-
-vi.mock('next/router', () => ({
-  useRouter: () => ({ push: vi.fn(), query: { username: 'streamer' } }),
-}))
-
-vi.mock('swr', () => ({
-  default: () => ({ data: null, isLoading: false }),
-}))
+    off: (event, listener) => {
+      if (listeners.get(event) === listener) {
+        listeners.delete(event)
+      }
+    },
+    on: (event, listener) => {
+      listeners.set(event, listener)
+    },
+  }
+  const openSocket = vi.fn<() => WinLossTransport>(() => socket)
+  const { useWinLoss } = winLoss
+  const useProfileWinLoss: typeof useWinLoss = (options) => useWinLoss({ ...options, openSocket })
+  vi.spyOn(winLoss, 'useWinLoss').mockImplementation(useProfileWinLoss)
+  return { disconnect, listeners, openSocket }
+}
 
 const heroPerformance = [
   {
@@ -182,38 +157,51 @@ const baseProps = {
   username: 'streamer',
 }
 
-afterEach(() => {
-  socketState.handlers.clear()
-  socketState.io.mockClear()
-  socketState.socket.disconnect.mockClear()
-  socketState.socket.emit.mockClear()
-  socketState.socket.off.mockClear()
-  socketState.socket.on.mockClear()
-})
-
 describe('public profile match overview', () => {
+  const users: {
+    findFirst: () => Promise<Pick<
+      User,
+      'displayName' | 'id' | 'image' | 'name' | 'mmr' | 'stream_online' | 'createdAt'
+    > | null>
+  } = prisma.user
+  const history: {
+    findMany: () => Promise<Partial<matches>[]>
+  } = prisma.matches
+
+  beforeEach(() => {
+    vi.spyOn(homepage, 'default').mockImplementation(({ children }) => <main>{children}</main>)
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it.each(['[username]', '[UserName]'])(
+    'redirects the literal %s placeholder before caching or looking up a profile',
+    async (username) => {
+      const context = createPageContext(username)
+      const findFirst = vi.spyOn(users, 'findFirst').mockResolvedValue(null)
+      await expect(getServerSideProps(context)).resolves.toStrictEqual({
+        redirect: { destination: '/login', permanent: false },
+      })
+      expect(context.res.getHeader('Cache-Control')).toBeUndefined()
+      expect(findFirst).not.toHaveBeenCalled()
+    },
+  )
+
   it('distinguishes missing profiles from temporary lookup failures', async () => {
-    const { req, res } = createMocks<
-      GetServerSidePropsContext['req'],
-      GetServerSidePropsContext['res']
-    >()
-    const context = {
-      params: { username: 'Streamer' },
-      query: {},
-      req,
-      res,
-      resolvedUrl: '/Streamer',
-    }
-    prismaMocks.userFindFirst.mockResolvedValueOnce(null)
+    const context = createPageContext()
+    const findFirst = vi.spyOn(users, 'findFirst')
+    findFirst.mockResolvedValueOnce(null)
     await expect(getServerSideProps(context)).resolves.toStrictEqual({ notFound: true })
 
-    prismaMocks.userFindFirst.mockRejectedValueOnce(new Error('Database unavailable'))
+    findFirst.mockRejectedValueOnce(new Error('Database unavailable'))
     await expect(getServerSideProps(context)).rejects.toThrow('Database unavailable')
-    expect(res.getHeader('Cache-Control')).toBe('private, no-store')
+    expect(context.res.getHeader('Cache-Control')).toBe('private, no-store')
   })
 
   it('loads all-time hero performance and the five latest resolved matches', async () => {
-    prismaMocks.userFindFirst.mockResolvedValue({
+    const streamer = {
       Account: { providerAccountId: 'channel-1' },
       cosmeticLoadouts: [],
       createdAt: new Date('2025-01-01T00:00:00.000Z'),
@@ -224,12 +212,17 @@ describe('public profile match overview', () => {
       name: 'streamer',
       settings: [],
       stream_online: false,
-    })
-    prismaMocks.groupBy.mockResolvedValue([
+    }
+    vi.spyOn(users, 'findFirst').mockResolvedValue(streamer)
+    vi.spyOn(subscriptions, 'getSubscription').mockResolvedValue(null)
+    const groups = [
       { _count: { _all: 3 }, hero_name: 'npc_dota_hero_axe', won: true },
       { _count: { _all: 1 }, hero_name: 'npc_dota_hero_axe', won: false },
-    ])
-    prismaMocks.matchesFindMany.mockResolvedValue([
+    ]
+    vi.mocked(vi.spyOn(prisma.matches, 'groupBy'), { deep: true, partial: true }).mockResolvedValue(
+      groups,
+    )
+    vi.spyOn(history, 'findMany').mockResolvedValue([
       {
         created_at: new Date('2026-08-24T18:30:00.000Z'),
         dire_score: 33,
@@ -246,10 +239,7 @@ describe('public profile match overview', () => {
       },
     ])
 
-    const result = await getServerSideProps({
-      params: { username: 'Streamer' },
-      res: { setHeader: vi.fn() },
-    } as never)
+    const result = await getServerSideProps(createPageContext())
 
     expect(result).toMatchObject({
       props: {
@@ -282,18 +272,26 @@ describe('public profile match overview', () => {
   })
 
   it('shows the configured WL window and updates the counter after a match', () => {
-    render(<ProfilePage {...baseProps} userData={{ ...baseProps.userData, stream_online: true }} />)
+    const { disconnect, listeners, openSocket } = createProfileSocket()
+    const { unmount } = render(
+      <ProfilePage {...baseProps} userData={{ ...baseProps.userData, stream_online: true }} />,
+    )
 
     expect(screen.getByLabelText('Win/loss record')).toHaveTextContent('WL8 W - 3 L14 of 30 days')
 
     act(() => {
-      socketState.handlers.get('update-wl')?.([{ lose: 3, type: 'R', win: 9 }], 14, 30)
+      listeners.get('update-wl')?.([{ lose: 3, type: 'R', win: 9 }], 14, 30)
     })
 
     expect(screen.getByLabelText('Win/loss record')).toHaveTextContent('WL9 W - 3 L14 of 30 days')
+    unmount()
+    expect(listeners.size).toBe(0)
+    expect(openSocket).toHaveBeenCalledOnce()
+    expect(disconnect).toHaveBeenCalledOnce()
   })
 
   it('does not show a redundant connection indicator for online streamers', () => {
+    createProfileSocket()
     render(<ProfilePage {...baseProps} userData={{ ...baseProps.userData, stream_online: true }} />)
 
     expect(screen.getByLabelText('Win/loss record')).toBeInTheDocument()
@@ -315,17 +313,20 @@ describe('public profile match overview', () => {
     expect(screen.getByRole('heading', { name: 'Most played heroes' })).toBeInTheDocument()
     expect(screen.getByText('All time')).toBeInTheDocument()
 
+    expect(screen.getByRole('link', { name: 'View all hero win rates' })).toHaveAttribute(
+      'href',
+      '/streamer/matches?view=heroes',
+    )
+  })
+
+  it('limits the hero table to five results and shows the record and win rate', () => {
+    render(<ProfilePage {...baseProps} />)
     const heroTable = screen.getByRole('table', { name: 'Most played heroes' })
     expect(within(heroTable).getByText('Axe')).toBeInTheDocument()
     expect(within(heroTable).getByText('7')).toBeInTheDocument()
     expect(within(heroTable).getByText('5W / 2L')).toBeInTheDocument()
     expect(within(heroTable).getByText('71%')).toBeInTheDocument()
     expect(within(heroTable).queryByText('Drow Ranger')).not.toBeInTheDocument()
-
-    expect(screen.getByRole('link', { name: 'View all hero win rates' })).toHaveAttribute(
-      'href',
-      '/streamer/matches?view=heroes',
-    )
   })
 
   it('shows the newest matches first with their result and recorded details', () => {
@@ -337,9 +338,15 @@ describe('public profile match overview', () => {
     expect(within(rows[1]).getByText('Axe')).toBeInTheDocument()
     expect(within(rows[1]).getByText('Win')).toBeInTheDocument()
     expect(within(rows[1]).getByText('Ranked · Double down')).toBeInTheDocument()
+    expect(within(rows[1]).getByText('Aug 24, 2026')).toBeInTheDocument()
+  })
+
+  it('includes KDA, score, OpenDota and full history links', () => {
+    render(<ProfilePage {...baseProps} />)
+    const table = screen.getByRole('table', { name: 'Latest matches' })
+    const rows = within(table).getAllByRole('row')
     expect(within(rows[1]).getByText('8 / 3 / 12')).toBeInTheDocument()
     expect(within(rows[1]).getByText('64–33')).toBeInTheDocument()
-    expect(within(rows[1]).getByText('Aug 24, 2026')).toBeInTheDocument()
     expect(
       within(rows[1]).getByRole('link', { name: 'Open match 8964010929 on OpenDota' }),
     ).toHaveAttribute('href', 'https://www.opendota.com/matches/8964010929')
@@ -348,6 +355,85 @@ describe('public profile match overview', () => {
       'href',
       '/streamer/matches',
     )
+  })
+
+  it('filters the streamer’s commands without rerendering the match overview', () => {
+    const matchOverview = vi.spyOn(overview, 'ProfileMatchOverview')
+    const router = createMockRouter({ query: { username: 'streamer' } })
+    render(
+      <RouterContext.Provider value={router}>
+        <ProfilePage
+          {...baseProps}
+          userData={{ ...baseProps.userData, settings: [{ key: 'commandAPM', value: false }] }}
+        />
+      </RouterContext.Provider>,
+    )
+    const input = screen.getByLabelText('Search commands')
+    fireEvent.change(input, { target: { value: '!apm' } })
+    expect(screen.getByText('APM')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('radio', { name: 'Enabled' }))
+    expect(
+      screen.getByText('Streamer has no enabled commands matching your search.'),
+    ).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('radio', { name: 'Disabled' }))
+    expect(screen.getByText('APM')).toBeInTheDocument()
+    expect(matchOverview).toHaveBeenCalledOnce()
+  })
+
+  it('reuses open command cards that still match while typing', () => {
+    const renderCard = vi.spyOn(commandCards, 'default')
+    render(<ProfilePage {...baseProps} />)
+    const disclosure = screen.getByText('APM').closest('button')
+    if (!disclosure) {
+      throw new Error('Missing APM command')
+    }
+    expect(renderCard.mock.calls.length).toBeGreaterThan(0)
+    fireEvent.click(disclosure)
+    expect(disclosure).toHaveAttribute('aria-expanded', 'true')
+    renderCard.mockClear()
+    const input = screen.getByLabelText('Search commands')
+    fireEvent.change(input, { target: { value: '!ap' } })
+    fireEvent.change(input, { target: { value: '!apm' } })
+    expect(disclosure).toBeInTheDocument()
+    expect(disclosure).toHaveAttribute('aria-expanded', 'true')
+    expect(renderCard).not.toHaveBeenCalled()
+  })
+
+  it('falls back when the avatar fails and accepts a later profile image', () => {
+    const { rerender } = render(
+      <ProfilePage
+        {...baseProps}
+        userData={{ ...baseProps.userData, image: 'https://cdn.example/missing.png' }}
+      />,
+    )
+    const avatar = screen.getByAltText('Profile')
+    fireEvent.error(avatar)
+    expect(avatar).toHaveAttribute('src', '/images/hero/default.png')
+    rerender(
+      <ProfilePage
+        {...baseProps}
+        userData={{ ...baseProps.userData, image: 'https://cdn.example/updated.png' }}
+      />,
+    )
+    expect(avatar).toHaveAttribute('src', 'https://cdn.example/updated.png')
+  })
+
+  it('only rerenders the selected card when opening and closing a popular command', () => {
+    const renderCard = vi.spyOn(commandCards, 'default')
+    render(<ProfilePage {...baseProps} />)
+    const popular = screen.getByRole('region', { name: 'Popular commands' })
+    const disclosure = screen.getByText('MMR').closest('button')
+    if (!disclosure) {
+      throw new Error('Missing MMR command')
+    }
+    renderCard.mockClear()
+    fireEvent.click(within(popular).getByRole('button', { name: /!mmr/u }))
+    expect(disclosure).toHaveAttribute('aria-expanded', 'true')
+    expect(renderCard).toHaveBeenCalledOnce()
+    renderCard.mockClear()
+    fireEvent.click(disclosure)
+    expect(disclosure).toHaveAttribute('aria-expanded', 'false')
+    expect(renderCard).toHaveBeenCalledOnce()
   })
 
   it('keeps both overview destinations discoverable before matches have been recorded', () => {

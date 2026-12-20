@@ -1,41 +1,23 @@
-// @ts-nocheck
-import type { Prisma } from '@prisma/client'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { PrismaClient } from '@prisma/client'
+import type Stripe from 'stripe'
+import { describe, expect, it, vi } from 'vitest'
 
 import { stripe } from '@/lib/stripe-server'
 import { CustomerService } from '@/lib/stripe/services/customer-service'
 
-vi.mock('@/lib/stripe-server', () => ({
-  stripe: {
-    customers: {
-      create: vi.fn(),
-      list: vi.fn(),
-      retrieve: vi.fn(),
-    },
-  },
-}))
-
 describe('CustomerService.ensureCustomer', () => {
-  const mockTx: Pick<Prisma.TransactionClient, 'subscription'> = {
-    subscription: {
-      findFirst: vi.fn(),
-      updateMany: vi.fn(),
-    },
-  }
-
-  beforeEach(() => {
-    vi.clearAllMocks()
-  })
-
   it('creates a Stripe customer when user email is missing', async () => {
-    mockTx.subscription.findFirst.mockResolvedValue(null)
-    mockTx.subscription.updateMany.mockResolvedValue({ count: 0 })
+    vi.stubEnv('STRIPE_SECRET_KEY', 'sk_test_dummy')
+    const tx = new PrismaClient()
+    vi.spyOn(tx.subscription, 'findFirst').mockResolvedValue(null)
+    vi.spyOn(tx.subscription, 'updateMany').mockResolvedValue({ count: 0 })
 
-    vi.mocked(stripe.customers.create).mockResolvedValue({
-      id: 'cus_no_email',
-    } as Stripe.Customer)
-
-    const service = new CustomerService(mockTx)
+    const customers: {
+      create: (params: Stripe.CustomerCreateParams) => Promise<Pick<Stripe.Customer, 'id'>>
+    } = stripe.customers
+    const list = vi.spyOn(stripe.customers, 'list').mockRejectedValue(new Error('Email is absent'))
+    const create = vi.spyOn(customers, 'create').mockResolvedValue({ id: 'cus_no_email' })
+    const service = new CustomerService(tx)
 
     const customerId = await service.ensureCustomer({
       email: null,
@@ -44,9 +26,9 @@ describe('CustomerService.ensureCustomer', () => {
     })
 
     expect(customerId).toBe('cus_no_email')
-    expect(stripe.customers.list).not.toHaveBeenCalled()
-    expect(stripe.customers.create).toHaveBeenCalledWith({
-      email: undefined,
+    expect(list).not.toHaveBeenCalled()
+    expect(create.mock.calls[0][0].email).toBeUndefined()
+    expect(create.mock.calls[0][0]).toMatchObject({
       metadata: {
         email: '',
         image: '',

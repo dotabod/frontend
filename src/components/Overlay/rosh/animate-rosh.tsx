@@ -2,7 +2,7 @@ import { RoshCounter } from '@/components/Overlay/rosh/rosh-counter'
 import { Settings } from '@/lib/default-settings'
 import type { blockType } from '@/lib/dev-consts'
 import { useIsDevMode } from '@/lib/hooks/use-is-dev-mode'
-import { useUpdateSetting } from '@/lib/hooks/use-update-setting'
+import { useSettingEnabled } from '@/lib/hooks/use-setting-enabled'
 
 interface AnimateRoshProps {
   block: blockType
@@ -17,11 +17,7 @@ interface AnimateRoshProps {
 
 export const AnimateRosh = ({ onComplete, paused, block, roshan }: AnimateRoshProps) => {
   const isDevMode = useIsDevMode()
-  const { data: isEnabled } = useUpdateSetting(Settings.rosh)
-
-  if (!roshan) {
-    return null
-  }
+  const isEnabled = useSettingEnabled(Settings.rosh)
 
   const props = {
     color: roshan.minS ? 'red' : 'yellow',

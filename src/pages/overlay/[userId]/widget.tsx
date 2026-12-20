@@ -1,51 +1,47 @@
 import { clsx } from 'clsx'
+import { domAnimation, LazyMotion } from 'framer-motion'
 import { useRouter } from 'next/router'
-import { useEffect, useState } from 'react'
+import { useEffect, useEffectEvent, useState } from 'react'
+import type { EffectCallback } from 'react'
 import { io } from 'socket.io-client'
 
 import { AnimatedRankBadge } from '@/components/Overlay/rank/animated-rank-badge'
+import { useOverlayRank } from '@/components/Overlay/rank/use-overlay-rank'
 import { AnimatedWL } from '@/components/Overlay/wl/animated-wl'
 import { RestrictFeature } from '@/components/restrict-feature'
 import { Settings } from '@/lib/default-settings'
 import { isDev } from '@/lib/dev-consts'
 import { useOverlayPositions } from '@/lib/hooks/use-overlay-positions'
+import { useSettingEnabled } from '@/lib/hooks/use-setting-enabled'
 import type { WLRecord, wlType } from '@/lib/hooks/use-socket'
 import { useTransformRes } from '@/lib/hooks/use-transform-res'
 import { useUpdateSetting } from '@/lib/hooks/use-update-setting'
-import { getRankDetail, getRankImage } from '@/lib/ranks'
+import { getRankImage } from '@/lib/ranks'
 import type { RankType } from '@/lib/ranks'
 
 const isMaintenanceMode = process.env.NEXT_PUBLIC_IS_IN_MAINTENANCE_MODE === 'true'
 
 const WidgetPage = () => {
-  const { mutate } = useUpdateSetting(Settings.commandWL)
   const router = useRouter()
   const { userId } = router.query
-  const { original } = useUpdateSetting()
+  const { mutate, original } = useUpdateSetting()
   const res = useTransformRes()
   const { wlPosition } = useOverlayPositions()
-  const { data: isRight } = useUpdateSetting(Settings.minimapRight)
+  const isRight = useSettingEnabled(Settings.minimapRight)
   const [wl, setWL] = useState<wlType>({
     records: [{ lose: 0, type: 'U', win: 0 }],
     statsDays: null,
   })
-  const [rankImageDetails, setRankImageDetails] = useState<{
-    image: string | null
-    rank: number | null
-    leaderboard: number | null | undefined
-    notLoaded?: boolean
-  }>({
-    image: '0.png',
-    leaderboard: 0,
-    notLoaded: true,
-    rank: 0,
+  const { rankImageDetails, setRankImageDetails } = useOverlayRank(original)
+  const refreshSettings = useEffectEvent(mutate)
+  const updateMedal = useEffectEvent((details: RankType) => {
+    if (!isDev()) {
+      setRankImageDetails(getRankImage(details))
+    }
   })
 
-  useEffect(() => {
-    if (isMaintenanceMode) {
-      return
-    }
-    if (!userId) {
+  useEffect((): ReturnType<EffectCallback> => {
+    if (isMaintenanceMode || userId === undefined || userId === '') {
       return
     }
 
@@ -68,20 +64,10 @@ const WidgetPage = () => {
     )
 
     socket.on('refresh-settings', () => {
-      mutate()
+      refreshSettings()
     })
-
-    socket.on('update-medal', (deets: RankType) => {
-      if (isDev()) {
-        return
-      }
-      const rankDetails = getRankImage(deets)
-      setRankImageDetails({
-        image: rankDetails.image,
-        leaderboard: rankDetails.leaderboard,
-        notLoaded: false,
-        rank: rankDetails.rank,
-      })
+    socket.on('update-medal', (details: RankType) => {
+      updateMedal(details)
     })
 
     return () => {
@@ -92,48 +78,12 @@ const WidgetPage = () => {
     }
   }, [userId])
 
-  useEffect(() => {
-    if (isMaintenanceMode) {
-      return
-    }
-    if (!original) {
-      return
-    }
-
-    const steamAccount = original.SteamAccount?.[0]
-    const rank = getRankDetail(
-      steamAccount?.mmr ?? original.mmr ?? 0,
-      steamAccount?.leaderboard_rank ?? null,
-    )
-
-    if (!rank) {
-      return
-    }
-
-    const leaderboard =
-      'standing' in rank ? rank.standing : (steamAccount?.leaderboard_rank ?? null)
-
-    const rankDetails: {
-      image: string
-      rank: number
-      leaderboard: number | null
-      notLoaded: boolean
-    } = {
-      image: rank.myRank?.image ?? '0.png',
-      leaderboard,
-      notLoaded: false,
-      rank: rank.mmr,
-    }
-
-    setRankImageDetails(rankDetails)
-  }, [original])
-
   if (isMaintenanceMode) {
     return null
   }
 
   return (
-    <div>
+    <LazyMotion features={domAnimation}>
       <div
         className={clsx('absolute flex items-end justify-end', isRight && 'justify-start!')}
         id='ingame-wl-mmr-card'
@@ -155,14 +105,11 @@ const WidgetPage = () => {
           <AnimatedRankBadge
             className={clsx('block', isRight && 'order-1')}
             key='animate-rank-badge-class'
-            rankImageDetails={{
-              ...rankImageDetails,
-              leaderboard: rankImageDetails.leaderboard ?? null,
-            }}
+            rankImageDetails={rankImageDetails}
           />
         </RestrictFeature>
       </div>
-    </div>
+    </LazyMotion>
   )
 }
 export default WidgetPage

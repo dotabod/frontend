@@ -1,15 +1,7 @@
 import { render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import WinLossCard from '@/components/Overlay/wl/win-loss-card'
-
-vi.mock('@/lib/hooks/use-transform-res', () => ({
-  useTransformRes: () => (params: Record<string, number>) => params.h,
-}))
-
-vi.mock('@/lib/hooks/use-update-setting', () => ({
-  useUpdateSetting: () => ({ data: true }),
-}))
 
 describe(WinLossCard, () => {
   it('shows the stats window once beside ranked and unranked records', () => {

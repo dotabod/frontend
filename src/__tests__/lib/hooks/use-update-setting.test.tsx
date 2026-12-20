@@ -1,169 +1,134 @@
-import * as Sentry from '@sentry/nextjs'
-import { act, render, renderHook, waitFor } from '@testing-library/react'
-import useSWR from 'swr'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { NodeClient, defaultStackParser, getCurrentScope, getIsolationScope } from '@sentry/nextjs'
+import { act, renderHook, screen } from '@testing-library/react'
+import { App, ConfigProvider } from 'antd'
+import { RouterContext } from 'next/dist/shared/lib/router-context.shared-runtime'
+import type { PropsWithChildren } from 'react'
+import { SWRConfig } from 'swr'
+import type { State } from 'swr'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { createMockRouter } from '@/__tests__/utils/mock-factories'
+import { SubscriptionProviderMain } from '@/hooks/subscription-provider'
+import { SubscriptionContext } from '@/hooks/use-subscription'
+import type { SubscriptionContextType } from '@/hooks/use-subscription'
+import { Settings } from '@/lib/default-settings'
+import type { defaultSettings } from '@/lib/default-settings'
+import { useSettingEnabled } from '@/lib/hooks/use-setting-enabled'
 import { useUpdate, useUpdateAccount, useUpdateSetting } from '@/lib/hooks/use-update-setting'
+import type { SettingsSteamAccount } from '@/lib/hooks/use-update-setting'
 
-const mutateMock = vi.hoisted(() => vi.fn())
-const messageOpenMock = vi.hoisted(() => vi.fn())
+const path = '/api/settings'
+const accountPath = '/api/settings/accounts'
+const pro = { status: 'ACTIVE', tier: 'PRO' }
 
-vi.mock('next/router', () => ({
-  useRouter: () => ({ isReady: true, pathname: '/dashboard', query: {} }),
-}))
+type Snapshot =
+  | { value: boolean }
+  | (ReturnType<typeof useUpdateSetting>['original'] & { subscription?: typeof pro })
 
-vi.mock('antd', () => ({
-  App: {
-    useApp: () => ({
-      message: {
-        open: messageOpenMock,
-      },
-    }),
-  },
-}))
+const setup = (initial: Snapshot, accounts?: SettingsSteamAccount[]) => {
+  const router = createMockRouter()
+  const cache = new Map<string, State<unknown, Error>>()
+  cache.set(path, { data: initial })
+  if (accounts) {
+    cache.set(accountPath, { data: { accounts } })
+  }
 
-vi.mock('swr', () => ({
-  default: vi.fn(),
-  useSWRConfig: () => ({
-    mutate: mutateMock,
-  }),
-}))
+  const save = Promise.withResolvers<Response>()
+  const request = vi.fn<typeof fetch>().mockReturnValue(save.promise)
+  vi.stubGlobal('fetch', request)
 
-// oxlint-disable-next-line anti-slop/no-module-mocking -- Extend the existing Sentry test seam to distinguish recoverable network failures from reportable exceptions.
-vi.mock(import('@sentry/nextjs'), () => ({
-  addBreadcrumb: vi.fn<typeof Sentry.addBreadcrumb>(),
-  captureException: vi.fn<typeof Sentry.captureException>(),
-}))
+  const subscriptionRenders = vi
+    .fn<(value: SubscriptionContextType | null) => null>()
+    .mockReturnValue(null)
+  const wrapper = ({ children }: PropsWithChildren) => (
+    <RouterContext.Provider value={router}>
+      <SWRConfig value={{ provider: () => cache }}>
+        <ConfigProvider theme={{ token: { motion: false } }}>
+          <App>
+            <SubscriptionProviderMain>
+              <SubscriptionContext.Consumer>{subscriptionRenders}</SubscriptionContext.Consumer>
+              {children}
+            </SubscriptionProviderMain>
+          </App>
+        </ConfigProvider>
+      </SWRConfig>
+    </RouterContext.Provider>
+  )
+  const finish = async (status = 200) => {
+    await act(async () => {
+      save.resolve(new Response(null, { status }))
+      await save.promise
+    })
+  }
 
-// useUpdateSetting gates writes on tier access via useSubscription; stub it. tip is
-// a FREE chatter, so access is granted regardless of the value returned here.
-vi.mock('@/hooks/use-subscription', () => ({
-  useSubscription: () => ({ subscription: null }),
-}))
+  return { cache, finish, request, save, subscriptionRenders, wrapper }
+}
 
-describe(useUpdate, () => {
-  beforeEach(() => {
-    mutateMock.mockResolvedValue(undefined)
+const observeFailures = () => {
+  const scope = getCurrentScope()
+  // Sentry records breadcrumbs only with a client. Keep transport disabled and restore the scope.
+  const client = new NodeClient({
+    enabled: false,
+    integrations: [],
+    stackParser: defaultStackParser,
+    transport: () => {
+      throw new Error('No Sentry transport in unit tests')
+    },
   })
+  vi.spyOn(scope, 'getClient').mockReturnValue(client)
+  const capture = vi.spyOn(scope, 'captureException').mockReturnValue('failed-mutation')
+  const isolation = getIsolationScope()
+  const breadcrumb = vi.spyOn(isolation, 'addBreadcrumb').mockReturnValue(isolation)
+  return { breadcrumb, capture }
+}
 
+describe('settings updates', () => {
   afterEach(() => {
     vi.restoreAllMocks()
-    mutateMock.mockReset()
-    messageOpenMock.mockReset()
-    vi.mocked(Sentry.captureException).mockReset()
-    vi.mocked(Sentry.addBreadcrumb).mockReset()
+    vi.unstubAllGlobals()
   })
 
-  it('patches custom setting endpoints while mutating the main settings cache', () => {
-    const updateRef: {
-      current?: ReturnType<
-        typeof useUpdate<Record<string, unknown>, { value: boolean }>
-      >['updateSetting']
-    } = {}
-
-    vi.mocked(useSWR).mockReturnValue({
-      data: { settings: [{ key: 'showRankImage', value: true }] },
-      error: undefined,
-    } as ReturnType<typeof useSWR>)
-
-    global.fetch = vi.fn().mockResolvedValue({ ok: true })
-
-    const TestComponent = () => {
-      const { updateSetting } = useUpdate<Record<string, unknown>, { value: boolean }>({
-        dataTransform: (data, newValue) => ({
-          ...data,
-          settings: [{ key: 'showRankImage', value: newValue.value }],
-        }),
-        path: '/api/settings',
-      })
-      updateRef.current = updateSetting
-      return null
-    }
-
-    render(<TestComponent />)
-
+  it('patches the custom endpoint and commits the same optimistic snapshot to the settings cache', async () => {
+    const initial = { settings: [{ key: 'showRankImage', value: true }] }
+    const { cache, finish, request, wrapper } = setup(initial)
+    const transform = vi.fn<
+      (data: typeof initial | undefined, change: { value: boolean }) => typeof initial
+    >((data, change) => ({
+      ...data,
+      settings: [{ key: 'showRankImage', value: change.value }],
+    }))
+    const { result } = renderHook(
+      () => useUpdate<typeof initial, { value: boolean }>({ dataTransform: transform, path }),
+      { wrapper },
+    )
     act(() => {
-      updateRef.current?.({ value: false }, '/api/settings/showRankImage')
+      result.current.updateSetting({ value: false }, '/api/settings/showRankImage')
     })
+    const optimistic = cache.get(path)?.data
 
-    expect(global.fetch).toHaveBeenCalledWith(
-      '/api/settings/showRankImage',
-      expect.objectContaining({
-        body: JSON.stringify({ value: false }),
-        method: 'PATCH',
-        signal: expect.any(AbortSignal),
-      }),
-    )
-    expect(mutateMock).toHaveBeenCalledWith(
-      '/api/settings',
-      expect.any(Promise),
-      expect.objectContaining({
-        optimisticData: {
-          settings: [{ key: 'showRankImage', value: false }],
-        },
-      }),
-    )
+    expect(request.mock.calls).toMatchObject([
+      ['/api/settings/showRankImage', { body: JSON.stringify({ value: false }), method: 'PATCH' }],
+    ])
+    expect(request.mock.calls[0][1]?.signal).toBeInstanceOf(AbortSignal)
+    expect(optimistic).toStrictEqual({ settings: [{ key: 'showRankImage', value: false }] })
+    await finish()
+    expect(cache.get(path)?.data).toBe(optimistic)
+    expect(transform).toHaveBeenCalledOnce()
   })
 
-  it('toggles isSaving while a mutation is in flight', async () => {
-    const refs: {
-      updateSetting?: ReturnType<
-        typeof useUpdate<Record<string, unknown>, { value: boolean }>
-      >['updateSetting']
-      isSaving?: boolean
-    } = {}
-    const savingHistory: boolean[] = []
-
-    vi.mocked(useSWR).mockReturnValue({
-      data: { settings: [] },
-      error: undefined,
-    } as ReturnType<typeof useSWR>)
-
-    let resolveFetch: ((value: Response) => void) | undefined
-    global.fetch = vi.fn(
-      async () =>
-        new Promise<Response>((resolve) => {
-          resolveFetch = resolve
-        }),
+  it('keeps isSaving true while the mutation is in flight', async () => {
+    const { finish, wrapper } = setup({ value: false })
+    const { result } = renderHook(
+      () => useUpdate<{ value: boolean }, { value: boolean }>({ path }),
+      { wrapper },
     )
-
-    // SWR's mutate awaits the updateFn promise; we mimic that so the finally block runs.
-    mutateMock.mockImplementation(async (_path, promise) => {
-      await promise
-    })
-
-    const TestComponent = () => {
-      const result = useUpdate<Record<string, unknown>, { value: boolean }>({
-        dataTransform: (data, newValue) => ({ ...data, value: newValue.value }),
-        path: '/api/settings',
-      })
-      refs.updateSetting = result.updateSetting
-      refs.isSaving = result.isSaving
-      savingHistory.push(result.isSaving)
-      return null
-    }
-
-    render(<TestComponent />)
-
-    expect(refs.isSaving).toBeFalsy()
-
+    expect(result.current.isSaving).toBeFalsy()
     act(() => {
-      refs.updateSetting?.({ value: true }, '/api/settings/bets')
+      result.current.updateSetting({ value: true }, '/api/settings/bets')
     })
-
-    await waitFor(() => {
-      expect(refs.isSaving).toBeTruthy()
-    })
-
-    await act(async () => {
-      resolveFetch?.({ ok: true } as Response)
-    })
-
-    await waitFor(() => {
-      expect(refs.isSaving).toBeFalsy()
-    })
-
-    expect(savingHistory).toContain(true)
+    expect(result.current.isSaving).toBeTruthy()
+    await finish()
+    expect(result.current.isSaving).toBeFalsy()
   })
 
   it.each([
@@ -172,115 +137,62 @@ describe(useUpdate, () => {
     { error: new TypeError('NetworkError when attempting to fetch resource.'), report: false },
     { error: new TypeError('Cannot convert circular structure to JSON'), report: true },
   ])(
-    'rolls back a rejected mutation and preserves actionable errors: $error.message',
+    'rolls back a rejected mutation and preserves actionable errors ($error.message)',
     async ({ error, report }) => {
-      vi.mocked(useSWR).mockReturnValue({
-        data: { value: false },
-        error: null,
-        isLoading: false,
-        isValidating: false,
-        mutate: async () => {
-          await Promise.resolve()
-        },
+      const { breadcrumb, capture } = observeFailures()
+      const initial = { value: false }
+      const { save, wrapper } = setup(initial)
+      const { result } = renderHook(() => useUpdate<typeof initial, typeof initial>({ path }), {
+        wrapper,
       })
-      vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockRejectedValue(error))
-      let pending: Promise<unknown> | null = null
-      mutateMock.mockImplementation(async (_path: string, promise: Promise<unknown>) => {
-        pending = promise
-        return await promise
-      })
-      const { result } = renderHook(() =>
-        useUpdate<{ value: boolean }, { value: boolean }>({ path: '/api/settings' }),
-      )
-      await act(async () => {
+
+      act(() => {
         result.current.updateSetting({ value: true })
-        await expect(pending).rejects.toBe(error)
       })
-      expect(global.fetch).toHaveBeenCalledOnce()
-      expect(mutateMock).toHaveBeenCalledWith(
-        '/api/settings',
-        expect.any(Promise),
-        expect.objectContaining({ rollbackOnError: true }),
-      )
-      expect(messageOpenMock).toHaveBeenCalledWith({
-        content: "Couldn't reach the server. Check your connection.",
-        type: 'error',
+      expect(result.current.data).toStrictEqual({ value: true })
+      await act(async () => {
+        save.reject(error)
+        await expect(save.promise).rejects.toBe(error)
       })
-      expect(Sentry.captureException).toHaveBeenCalledTimes(report ? 1 : 0)
-      expect(Sentry.addBreadcrumb).toHaveBeenCalledTimes(report ? 0 : 1)
-      vi.unstubAllGlobals()
+
+      expect(result.current.data).toBe(initial)
+      expect(
+        screen.getByText("Couldn't reach the server. Check your connection."),
+      ).toBeInTheDocument()
+      expect(capture).toHaveBeenCalledTimes(report ? 1 : 0)
+      expect(breadcrumb).toHaveBeenCalledTimes(report ? 0 : 1)
     },
   )
 
-  it('reports failed mutations to Sentry and shows a status-aware toast', async () => {
-    const updateRef: {
-      current?: ReturnType<
-        typeof useUpdate<Record<string, unknown>, { value: boolean }>
-      >['updateSetting']
-    } = {}
-
-    vi.mocked(useSWR).mockReturnValue({
-      data: { settings: [] },
-      error: undefined,
-    } as ReturnType<typeof useSWR>)
-
-    global.fetch = vi.fn().mockResolvedValue({ ok: false, status: 403 })
-
-    let updatePromise: Promise<unknown> | undefined
-    mutateMock.mockImplementation(async (_path, promise) => {
-      updatePromise = promise
-      await promise.catch(() => {})
-    })
-
-    const TestComponent = () => {
-      const { updateSetting } = useUpdate<Record<string, unknown>, { value: boolean }>({
-        dataTransform: (data, newValue) => ({ ...data, value: newValue.value }),
-        path: '/api/settings',
-      })
-      updateRef.current = updateSetting
-      return null
-    }
-
-    render(<TestComponent />)
-
+  it('reports a failed PATCH to Sentry and shows a status-aware toast', async () => {
+    const { capture } = observeFailures()
+    const { finish, wrapper } = setup({ value: false })
+    const { result } = renderHook(
+      () => useUpdate<{ value: boolean }, { value: boolean }>({ path }),
+      { wrapper },
+    )
     act(() => {
-      updateRef.current?.({ value: true }, '/api/settings/bets')
+      result.current.updateSetting({ value: true }, '/api/settings/bets')
     })
-
-    await act(async () => {
-      await updatePromise?.catch(() => {})
-    })
-
-    expect(Sentry.captureException).toHaveBeenCalledWith(
-      expect.any(Error),
-      expect.objectContaining({
-        extra: expect.objectContaining({ status: 403, path: '/api/settings/bets' }),
-        tags: expect.objectContaining({ feature: 'settings-mutation' }),
-      }),
-    )
-    expect(messageOpenMock).toHaveBeenCalledWith(
-      expect.objectContaining({
-        content: expect.stringContaining('permission'),
-        type: 'error',
-      }),
-    )
-  })
-})
-
-describe(useUpdateAccount, () => {
-  beforeEach(() => {
-    mutateMock.mockResolvedValue(undefined)
-    global.fetch = vi.fn().mockResolvedValue({ ok: true })
+    await finish(403)
+    expect(capture.mock.calls).toMatchObject([
+      [
+        new Error('Settings PATCH 403'),
+        {
+          captureContext: {
+            extra: { path: '/api/settings/bets', status: 403 },
+            tags: { feature: 'settings-mutation' },
+          },
+        },
+      ],
+    ])
+    expect(
+      screen.getByText("You don't have permission to change this setting."),
+    ).toBeInTheDocument()
+    expect(result.current.data).toStrictEqual({ value: false })
   })
 
-  afterEach(() => {
-    vi.restoreAllMocks()
-    mutateMock.mockReset()
-    messageOpenMock.mockReset()
-  })
-
-  it('retains read-only accounts during an optimistic update', () => {
-    const refs: { update?: ReturnType<typeof useUpdateAccount>['update'] } = {}
+  it('retains read-only accounts during an optimistic update', async () => {
     const ownedAccount = {
       canEdit: true,
       connectedUserIds: [],
@@ -297,103 +209,97 @@ describe(useUpdateAccount, () => {
       name: 'Linked account',
       steam32Id: 222,
     }
-
-    vi.mocked(useSWR).mockReturnValue({
-      data: { accounts: [ownedAccount, linkedAccount] },
-      error: undefined,
-    } as ReturnType<typeof useSWR>)
-
-    const TestComponent = () => {
-      refs.update = useUpdateAccount().update
-      return null
-    }
-
-    render(<TestComponent />)
-
+    const { finish, wrapper } = setup({}, [ownedAccount, linkedAccount])
+    const { result } = renderHook(useUpdateAccount, { wrapper })
+    const updated = { ...ownedAccount, mmr: 6000 }
     act(() => {
-      refs.update?.([{ ...ownedAccount, mmr: 6000 }])
+      result.current.update([updated])
     })
-
-    expect(mutateMock).toHaveBeenCalledWith(
-      '/api/settings/accounts',
-      expect.any(Promise),
-      expect.objectContaining({
-        optimisticData: {
-          accounts: [{ ...ownedAccount, mmr: 6000 }, linkedAccount],
-        },
-      }),
-    )
-  })
-})
-
-describe('useUpdateSetting (chatters)', () => {
-  beforeEach(() => {
-    mutateMock.mockResolvedValue(undefined)
-    global.fetch = vi.fn().mockResolvedValue({ ok: true })
+    expect(result.current.data?.accounts).toStrictEqual([updated, linkedAccount])
+    await finish()
+    expect(result.current.data?.accounts?.[1]).toBe(linkedAccount)
   })
 
-  afterEach(() => {
-    vi.restoreAllMocks()
-    mutateMock.mockReset()
-    messageOpenMock.mockReset()
-  })
-
-  it('optimistically flips the toggled chatter so the switch reflects the new state', () => {
-    const refs: { updateSetting?: (value: boolean | null) => void; value?: unknown } = {}
-
-    vi.mocked(useSWR).mockReturnValue({
-      data: {
-        settings: [
-          {
-            key: 'chatters',
-            value: { smoke: { enabled: true }, tip: { enabled: false } },
-          },
-        ],
-      },
-      error: undefined,
-    } as ReturnType<typeof useSWR>)
-
-    const TestComponent = () => {
-      const { data, updateSetting } = useUpdateSetting<boolean | null>('chatters.tip')
-      refs.updateSetting = updateSetting
-      refs.value = data
-      return null
-    }
-
-    render(<TestComponent />)
-
-    // Sanity: the switch starts in the stored (disabled) state.
-    expect(refs.value).toBeFalsy()
-
+  it('flips a stored chatter through its parent endpoint while retaining sibling chatters', async () => {
+    const { finish, request, wrapper } = setup({
+      settings: [{ key: 'chatters', value: { smoke: { enabled: true }, tip: { enabled: false } } }],
+    })
+    const { result } = renderHook(() => useUpdateSetting('chatters.tip'), { wrapper })
+    expect(result.current.data).toBeFalsy()
     act(() => {
-      refs.updateSetting?.(true)
+      result.current.updateSetting(true)
     })
+    expect(result.current.data).toBeTruthy()
+    expect(request.mock.calls).toMatchObject([
+      [
+        '/api/settings/chatters',
+        { body: JSON.stringify({ value: { tip: { enabled: true } } }), method: 'PATCH' },
+      ],
+    ])
+    expect(result.current.original.settings).toStrictEqual([
+      { key: 'chatters', value: { smoke: { enabled: true }, tip: { enabled: true } } },
+    ])
+    await finish()
+    expect(result.current.data).toBeTruthy()
+  })
 
-    // The PATCH targets the parent `chatters` key with the nested {enabled} shape.
-    expect(global.fetch).toHaveBeenCalledWith(
-      '/api/settings/chatters',
-      expect.objectContaining({
-        body: JSON.stringify({ value: { tip: { enabled: true } } }),
-        method: 'PATCH',
-      }),
-    )
+  it('creates a missing chatter parent when disabling a default-on chatter', async () => {
+    const { finish, request, wrapper } = setup({ settings: [] })
+    const { result } = renderHook(() => useUpdateSetting('chatters.tip'), { wrapper })
+    expect(result.current.data).toBeTruthy()
+    act(() => {
+      result.current.updateSetting(false)
+    })
+    expect(result.current.data).toBeFalsy()
+    const value = { tip: { enabled: false } }
+    expect(request.mock.calls).toMatchObject([
+      ['/api/settings/chatters', { body: JSON.stringify({ value }), method: 'PATCH' }],
+    ])
+    await finish()
+    expect(result.current.original.settings).toStrictEqual([{ key: 'chatters', value }])
+  })
 
-    // Regression: with revalidate off, the optimistic cache update is the only thing the UI
-    // reads, so it must flip tip to enabled (leaving other chatters intact) rather
-    // than stashing the payload under a stray `value` key.
-    expect(mutateMock).toHaveBeenCalledWith(
-      '/api/settings',
-      expect.any(Promise),
-      expect.objectContaining({
-        optimisticData: {
-          settings: [
-            {
-              key: 'chatters',
-              value: { smoke: { enabled: true }, tip: { enabled: true } },
-            },
-          ],
-        },
-      }),
+  it('sends the complete PRO rank filter and commits it without a second settings snapshot', async () => {
+    const { cache, finish, request, wrapper } = setup({ settings: [], subscription: pro })
+    const { result } = renderHook(
+      () => useUpdateSetting<typeof defaultSettings.rankOnly>(Settings.rankOnly),
+      { wrapper },
     )
+    const value = { enabled: true, minimumRank: 'Archon', minimumRankTier: 41 }
+    expect(result.current.tierAccess).toStrictEqual({ hasAccess: true, requiredTier: 'PRO' })
+    act(() => {
+      result.current.updateSetting(value)
+    })
+    const optimistic = result.current.original
+    expect(request.mock.calls).toMatchObject([
+      ['/api/settings/rankOnly', { body: JSON.stringify({ value }), method: 'PATCH' }],
+    ])
+    expect(result.current.data).toStrictEqual(value)
+    await finish()
+    expect(cache.get(path)?.data).toBe(optimistic)
+    expect(result.current.original.settings).toStrictEqual([{ key: 'rankOnly', value }])
+  })
+
+  it('updates settings readers without rendering subscription-only consumers', async () => {
+    const { finish, subscriptionRenders, wrapper } = setup({
+      settings: [{ key: 'bets', value: true }],
+      subscription: pro,
+    })
+    const { result } = renderHook(
+      () => ({
+        bets: useSettingEnabled(Settings.bets),
+        write: useUpdateSetting(Settings.bets).updateSetting,
+      }),
+      { wrapper },
+    )
+    expect(result.current.bets).toBeTruthy()
+    const initialCount = subscriptionRenders.mock.calls.length
+    expect(initialCount).toBeGreaterThan(0)
+    act(() => {
+      result.current.write(false)
+    })
+    expect(result.current.bets).toBeFalsy()
+    await finish()
+    expect(subscriptionRenders).toHaveBeenCalledTimes(initialCount)
   })
 })

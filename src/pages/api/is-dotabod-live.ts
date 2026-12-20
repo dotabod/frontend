@@ -6,29 +6,23 @@ import prisma from '@/lib/db'
 
 const handler = async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== 'GET') {
-    return res.status(500).end()
+    res.status(500).end()
+    return
   }
 
   try {
-    prisma.user
-      .findFirst({
-        select: {
-          stream_online: true,
-        },
-        where: {
-          name: 'dotabod',
-        },
-      })
-      .then((data) => {
-        res.json(data?.stream_online ?? false)
-      })
-      .catch((error) => {
-        captureException(error)
-        return res.status(500).end()
-      })
+    const data = await prisma.user.findFirst({
+      select: {
+        stream_online: true,
+      },
+      where: {
+        name: 'dotabod',
+      },
+    })
+    res.json(data?.stream_online ?? false)
   } catch (error) {
     captureException(error)
-    return res.status(500).end()
+    res.status(500).end()
   }
 }
 

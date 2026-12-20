@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMockRouter } from '@/__tests__/utils/mock-factories'
 import CommandDetail from '@/components/Dashboard/command-detail'
 import { matchesCommand } from '@/components/Dashboard/matches-command'
-import { SubscriptionContext } from '@/hooks/subscription-provider'
+import { SubscriptionContext } from '@/hooks/use-subscription'
 
 const subscription = { isLoading: false, isSubscribed: false, subscription: null }
 const commands = Object.values(CommandDetail)

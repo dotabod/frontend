@@ -1,85 +1,61 @@
-import type { NextApiHandler } from 'next'
-import type { Session } from 'next-auth'
-import { createMocks } from 'node-mocks-http'
+import type { Prisma, SteamAccount, User } from '@prisma/client'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { getServerSession } from '@/lib/api/get-server-session'
 import prisma from '@/lib/db'
-import handler from '@/pages/api/settings/accounts'
 
-vi.mock('@/lib/auth', () => ({
-  authOptions: {},
-}))
+import { createApiMocks } from './api-fixtures'
+import { apiSession, getServerSession } from './session-fixture'
 
-vi.mock('@/lib/db', () => ({
-  default: {
-    $transaction: vi.fn(),
-    steamAccount: {
-      delete: vi.fn(),
-      findMany: vi.fn(),
-      update: vi.fn(),
-    },
-  },
-}))
-
-vi.mock('@sentry/nextjs', () => ({
-  captureException: vi.fn(),
-}))
-
-vi.mock('@/lib/api-middlewares/with-methods', () => ({
-  withMethods: (_methods: string[], handler: NextApiHandler) => handler,
-}))
-
-vi.mock('@/lib/api-middlewares/with-authentication', () => ({
-  withAuthentication: (handler: NextApiHandler) => handler,
-}))
-
-vi.mock('@/lib/api/get-server-session', () => ({
-  getServerSession: vi.fn(),
-}))
-
+const { default: handler } = await import('@/pages/api/settings/accounts')
 const USER_ID = 'session-user'
 const VICTIM_ID = 'victim-user'
-
-const mockSession = function mockSession(userId?: string) {
-  vi.mocked(getServerSession).mockResolvedValue(
-    userId ? ({ user: { id: userId } } as Session) : null,
-  )
+const mockSession = (userId?: string) => {
+  getServerSession.mockResolvedValue(userId === undefined ? null : apiSession({ id: userId }))
 }
 
-const patchRequest = function patchRequest(updates: unknown, query: Record<string, string> = {}) {
-  return createMocks({
-    body: JSON.stringify(updates) as never,
-    method: 'PATCH',
-    query,
-  })
+type AccountUpdate = Pick<SteamAccount, 'steam32Id' | 'mmr'> & { name?: string; delete?: boolean }
+type SelectedAccount = Pick<SteamAccount, 'steam32Id'> &
+  Partial<SteamAccount> & { user?: Pick<User, 'id' | 'name'> }
+const patchRequest = (updates: AccountUpdate[], query?: { id: string }) => {
+  const request = createApiMocks({ method: 'PATCH', query })
+  request.req.body = JSON.stringify(updates)
+  return request
 }
 
 describe('settings/accounts API', () => {
+  const accounts: {
+    findMany: () => Promise<SelectedAccount[]>
+    update: (args: Prisma.SteamAccountUpdateArgs) => Promise<SelectedAccount>
+    delete: (args: Prisma.SteamAccountDeleteArgs) => Promise<SelectedAccount>
+  } = prisma.steamAccount
+  const findMany = vi.spyOn(accounts, 'findMany')
+  const update = vi.spyOn(accounts, 'update')
+  const remove = vi.spyOn(accounts, 'delete')
+  const transaction = vi.spyOn(prisma, '$transaction')
+
   beforeEach(() => {
-    vi.resetAllMocks()
-    vi.mocked(prisma.$transaction).mockResolvedValue([] as never)
+    transaction.mockResolvedValue([])
   })
 
   it('returns 401 instead of accepting query-string identity without a session', async () => {
     mockSession()
-    const { req, res } = createMocks({ method: 'GET', query: { id: VICTIM_ID } })
+    const { req, res } = createApiMocks({ method: 'GET', query: { id: VICTIM_ID } })
 
     await handler(req, res)
 
     expect(res.statusCode).toBe(401)
-    expect(prisma.steamAccount.findMany).not.toHaveBeenCalled()
+    expect(findMany).not.toHaveBeenCalled()
   })
 
   it('ignores an id query parameter when an authenticated session is present', async () => {
     mockSession(USER_ID)
-    vi.mocked(prisma.steamAccount.findMany).mockResolvedValue([])
-    const { req, res } = createMocks({ method: 'GET', query: { id: VICTIM_ID } })
+    findMany.mockResolvedValue([])
+    const { req, res } = createApiMocks({ method: 'GET', query: { id: VICTIM_ID } })
 
     await handler(req, res)
 
     expect(res.statusCode).toBe(200)
-    expect(prisma.steamAccount.findMany).toHaveBeenCalledWith(
+    expect(findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
           OR: [{ userId: USER_ID }, { connectedUserIds: { has: USER_ID } }],
@@ -90,26 +66,26 @@ describe('settings/accounts API', () => {
 
   it('uses the session owner for PATCH authorization even when id targets another user', async () => {
     mockSession(USER_ID)
-    vi.mocked(prisma.steamAccount.findMany).mockResolvedValue([])
+    findMany.mockResolvedValue([])
     const { req, res } = patchRequest([{ mmr: 7000, steam32Id: 222 }], { id: VICTIM_ID })
 
     await handler(req, res)
 
     expect(res.statusCode).toBe(403)
-    expect(prisma.steamAccount.findMany).toHaveBeenCalledWith({
+    expect(findMany).toHaveBeenCalledWith({
       select: { steam32Id: true },
       where: {
         steam32Id: { in: [222] },
         userId: USER_ID,
       },
     })
-    expect(prisma.steamAccount.update).not.toHaveBeenCalled()
-    expect(prisma.$transaction).not.toHaveBeenCalled()
+    expect(update).not.toHaveBeenCalled()
+    expect(transaction).not.toHaveBeenCalled()
   })
 
   it('marks owned accounts editable and linked accounts read-only', async () => {
     mockSession(USER_ID)
-    vi.mocked(prisma.steamAccount.findMany).mockResolvedValue([
+    findMany.mockResolvedValue([
       {
         connectedUserIds: ['another-user'],
         leaderboard_rank: 10,
@@ -126,43 +102,42 @@ describe('settings/accounts API', () => {
         steam32Id: 222,
         user: { id: VICTIM_ID, name: 'victim-name' },
       },
-    ] as never)
-    const { req, res } = createMocks({ method: 'GET' })
+    ])
+    const { req, res } = createApiMocks({ method: 'GET' })
 
     await handler(req, res)
 
     expect(res.statusCode).toBe(200)
-    expect(res._getJSONData().accounts).toStrictEqual([
-      {
-        canEdit: true,
-        leaderboard_rank: 10,
-        mmr: 5000,
-        name: 'Owned account',
-        steam32Id: 111,
-      },
-      {
-        canEdit: false,
-        connectedUserIds: ['victim-name'],
-        leaderboard_rank: null,
-        mmr: 4000,
-        name: 'Shared account',
-        steam32Id: 222,
-      },
-    ])
+    expect(res._getJSONData()).toStrictEqual({
+      accounts: [
+        {
+          canEdit: true,
+          leaderboard_rank: 10,
+          mmr: 5000,
+          name: 'Owned account',
+          steam32Id: 111,
+        },
+        {
+          canEdit: false,
+          connectedUserIds: ['victim-name'],
+          leaderboard_rank: null,
+          mmr: 4000,
+          name: 'Shared account',
+          steam32Id: 222,
+        },
+      ],
+    })
   })
 
   it('updates and hard-deletes accounts owned by the session user', async () => {
     mockSession(USER_ID)
-    vi.mocked(prisma.steamAccount.findMany).mockResolvedValue([
-      { steam32Id: 111 },
-      { steam32Id: 222 },
-    ] as never)
-    vi.mocked(prisma.steamAccount.update).mockResolvedValue({
+    findMany.mockResolvedValue([{ steam32Id: 111 }, { steam32Id: 222 }])
+    update.mockResolvedValue({
       mmr: 6000,
       name: 'Owned account',
       steam32Id: 111,
-    } as never)
-    vi.mocked(prisma.steamAccount.delete).mockResolvedValue({ steam32Id: 222 } as never)
+    })
+    remove.mockResolvedValue({ steam32Id: 222 })
     const { req, res } = patchRequest([
       { mmr: 6000, name: 'Owned account', steam32Id: 111 },
       { delete: true, mmr: 4000, name: 'Second account', steam32Id: 222 },
@@ -171,23 +146,21 @@ describe('settings/accounts API', () => {
     await handler(req, res)
 
     expect(res.statusCode).toBe(200)
-    expect(prisma.steamAccount.findMany).toHaveBeenCalledWith({
+    expect(findMany).toHaveBeenCalledWith({
       select: { steam32Id: true },
       where: {
         steam32Id: { in: [111, 222] },
         userId: USER_ID,
       },
     })
-    expect(prisma.steamAccount.update).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { steam32Id: 111 } }),
-    )
-    expect(prisma.steamAccount.delete).toHaveBeenCalledWith({ where: { steam32Id: 222 } })
-    expect(prisma.$transaction).toHaveBeenCalledOnce()
+    expect(update).toHaveBeenCalledWith(expect.objectContaining({ where: { steam32Id: 111 } }))
+    expect(remove).toHaveBeenCalledWith({ where: { steam32Id: 222 } })
+    expect(transaction).toHaveBeenCalledOnce()
   })
 
   it('rejects a mixed owned and non-owned PATCH before making any writes', async () => {
     mockSession(USER_ID)
-    vi.mocked(prisma.steamAccount.findMany).mockResolvedValue([{ steam32Id: 111 }] as never)
+    findMany.mockResolvedValue([{ steam32Id: 111 }])
     const { req, res } = patchRequest([
       { mmr: 6000, steam32Id: 111 },
       { mmr: 7000, steam32Id: 222 },
@@ -196,20 +169,20 @@ describe('settings/accounts API', () => {
     await handler(req, res)
 
     expect(res.statusCode).toBe(403)
-    expect(prisma.steamAccount.update).not.toHaveBeenCalled()
-    expect(prisma.steamAccount.delete).not.toHaveBeenCalled()
-    expect(prisma.$transaction).not.toHaveBeenCalled()
+    expect(update).not.toHaveBeenCalled()
+    expect(remove).not.toHaveBeenCalled()
+    expect(transaction).not.toHaveBeenCalled()
   })
 
   it.each(['linked-only', 'unrelated'])('rejects a %s account update', async () => {
     mockSession(USER_ID)
-    vi.mocked(prisma.steamAccount.findMany).mockResolvedValue([])
+    findMany.mockResolvedValue([])
     const { req, res } = patchRequest([{ mmr: 7000, steam32Id: 222 }])
 
     await handler(req, res)
 
     expect(res.statusCode).toBe(403)
-    expect(prisma.steamAccount.update).not.toHaveBeenCalled()
-    expect(prisma.$transaction).not.toHaveBeenCalled()
+    expect(update).not.toHaveBeenCalled()
+    expect(transaction).not.toHaveBeenCalled()
   })
 })

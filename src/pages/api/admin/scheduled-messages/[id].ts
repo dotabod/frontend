@@ -1,19 +1,94 @@
+import type { Prisma } from '@prisma/client'
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { getServerSession } from 'next-auth/next'
+import { z } from 'zod'
 
 import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/db'
 
+const NOT_FOUND = 'Scheduled message not found'
+const messageUpdate = z.object({
+  isForAllUsers: z.boolean().optional(),
+  message: z.string().nullish(),
+  sendAt: z.union([z.string(), z.number()]).nullish(),
+  userId: z.string().nullish(),
+})
+
+const buildUpdate = function buildUpdate({
+  message,
+  sendAt,
+  userId,
+  isForAllUsers,
+}: z.infer<typeof messageUpdate>) {
+  const updateData: Prisma.ScheduledMessageUncheckedUpdateInput = {}
+  if (message !== null && message !== undefined && message !== '') {
+    updateData.message = message
+  }
+  if (sendAt !== null && sendAt !== undefined && sendAt !== 0 && sendAt !== '') {
+    updateData.sendAt = new Date(sendAt)
+  }
+
+  // Handle the isForAllUsers and userId logic
+  if (isForAllUsers !== undefined) {
+    updateData.isForAllUsers = isForAllUsers
+    if (isForAllUsers) {
+      updateData.userId = null
+    } else if (userId !== null && userId !== undefined && userId !== '') {
+      updateData.userId = userId
+    }
+  } else if (userId !== undefined) {
+    updateData.userId = userId
+    updateData.isForAllUsers = false
+  }
+
+  return updateData
+}
+
+const updateMessage = async function updateMessage(
+  req: NextApiRequest,
+  res: NextApiResponse,
+  id: string,
+) {
+  const parsed = messageUpdate.safeParse(req.body)
+  const updateData = parsed.success ? buildUpdate(parsed.data) : {}
+  if (Object.keys(updateData).length === 0) {
+    res.status(400).json({ error: 'No fields to update' })
+    return
+  }
+
+  const existingMessage = await prisma.scheduledMessage.findUnique({
+    where: { id },
+  })
+
+  if (!existingMessage) {
+    res.status(404).json({ error: NOT_FOUND })
+    return
+  }
+
+  // Don't allow editing messages that have already been sent
+  if (existingMessage.status === 'DELIVERED') {
+    res.status(400).json({ error: 'Cannot edit a message that has already been sent' })
+    return
+  }
+
+  const updatedMessage = await prisma.scheduledMessage.update({
+    data: { ...updateData, updatedAt: new Date() },
+    where: { id },
+  })
+
+  res.status(200).json(updatedMessage)
+}
+
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   const session = await getServerSession(req, res, authOptions)
-  if (!session?.user?.role?.includes('admin')) {
+  if (session?.user?.role?.includes('admin') !== true) {
     res.status(401).json({ error: 'Unauthorized' })
     return
   }
 
   const { id } = req.query
 
-  if (typeof id !== 'string') {
+  if (id === undefined || Array.isArray(id)) {
     res.status(400).json({ error: 'Invalid ID' })
     return
   }
@@ -34,7 +109,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     })
 
     if (!scheduledMessage) {
-      res.status(404).json({ error: 'Scheduled message not found' })
+      res.status(404).json({ error: NOT_FOUND })
       return
     }
 
@@ -53,10 +128,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       cancelled: 0,
       delivered: 0,
       pending: 0,
-    }
-
-    for (const stat of deliveryStats) {
-      stats[stat.status as keyof typeof stats] = stat._count.status
+      ...Object.fromEntries(deliveryStats.map((stat) => [stat.status, stat._count.status])),
     }
 
     // Get total user count for percentage calculations
@@ -78,57 +150,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   // UPDATE a scheduled message
   if (req.method === 'PUT') {
-    const { message, sendAt, userId, isForAllUsers } = req.body
-
-    if (!message && !sendAt && userId === undefined && isForAllUsers === undefined) {
-      res.status(400).json({ error: 'No fields to update' })
-      return
-    }
-
-    const existingMessage = await prisma.scheduledMessage.findUnique({
-      where: { id },
-    })
-
-    if (!existingMessage) {
-      res.status(404).json({ error: 'Scheduled message not found' })
-      return
-    }
-
-    // Don't allow editing messages that have already been sent
-    if (existingMessage.status === 'DELIVERED') {
-      res.status(400).json({ error: 'Cannot edit a message that has already been sent' })
-      return
-    }
-
-    const updateData: Record<string, unknown> = {}
-    if (message) {
-      updateData.message = message
-    }
-    if (sendAt) {
-      updateData.sendAt = new Date(sendAt)
-    }
-
-    // Handle the isForAllUsers and userId logic
-    if (isForAllUsers !== undefined) {
-      updateData.isForAllUsers = isForAllUsers
-      if (isForAllUsers) {
-        updateData.userId = null
-      } else if (userId) {
-        updateData.userId = userId
-      }
-    } else if (userId !== undefined) {
-      updateData.userId = userId
-      updateData.isForAllUsers = false
-    }
-
-    updateData.updatedAt = new Date()
-
-    const updatedMessage = await prisma.scheduledMessage.update({
-      data: updateData,
-      where: { id },
-    })
-
-    res.status(200).json(updatedMessage)
+    await updateMessage(req, res, id)
     return
   }
 
@@ -139,7 +161,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     })
 
     if (!existingMessage) {
-      res.status(404).json({ error: 'Scheduled message not found' })
+      res.status(404).json({ error: NOT_FOUND })
       return
     }
 
@@ -148,24 +170,26 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       await prisma.scheduledMessage.delete({
         where: { id },
       })
-    } else {
-      // If the message is already being processed, mark it and its pending
-      // deliveries as cancelled atomically.
-      await prisma.$transaction(async (tx) => {
-        await tx.scheduledMessage.update({
-          data: { status: 'CANCELLED', updatedAt: new Date() },
-          where: { id },
-        })
-
-        await tx.messageDelivery.updateMany({
-          data: { status: 'CANCELLED', updatedAt: new Date() },
-          where: {
-            scheduledMessageId: id,
-            status: 'PENDING',
-          },
-        })
-      })
+      res.status(200).json({ success: true })
+      return
     }
+
+    // If the message is already being processed, mark it and its pending
+    // deliveries as cancelled atomically.
+    await prisma.$transaction(async (tx) => {
+      await tx.scheduledMessage.update({
+        data: { status: 'CANCELLED', updatedAt: new Date() },
+        where: { id },
+      })
+
+      await tx.messageDelivery.updateMany({
+        data: { status: 'CANCELLED', updatedAt: new Date() },
+        where: {
+          scheduledMessageId: id,
+          status: 'PENDING',
+        },
+      })
+    })
 
     res.status(200).json({ success: true })
     return

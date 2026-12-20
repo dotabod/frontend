@@ -1,28 +1,24 @@
-import { sendGTMEvent } from '@next/third-parties/google'
+import { useCallbackRef } from '@mantine/hooks'
 import { useSession } from 'next-auth/react'
-import { useCallback } from 'react'
 
-import { useCookiePreferences } from './cookie-manager'
+import { analyticsEnabled } from './cookie-manager'
+
+type EventProperties = Record<string, string | number | boolean | null | undefined>
+
+const queueEvent = (properties: EventProperties) => {
+  window.dataLayer ??= []
+  window.dataLayer.push(properties)
+}
 
 export const useTrack = () => {
-  const session = useSession()
-  const { preferences } = useCookiePreferences()
-
-  const track = useCallback(
-    (event: string, properties?: Record<string, unknown>) => {
-      // Only track if analytics is enabled
-      if (!preferences.analytics) {
-        return
-      }
-
-      const user = session?.data?.user
-      sendGTMEvent({
-        event,
-        user: user?.twitchId ?? '',
-        ...properties,
-      })
-    },
-    [session, preferences.analytics],
-  )
-  return track
+  const twitchId = useSession().data?.user?.twitchId
+  // Check the latest consent at dispatch time. A settings change shouldn't
+  // restart every socket listener or replay an old analytics event.
+  return useCallbackRef((event: string, properties?: EventProperties) => {
+    if (!analyticsEnabled()) {
+      return
+    }
+    // The same default GTM queue is initialized by ConsentScripts in _app.
+    queueEvent({ event, user: twitchId ?? '', ...properties })
+  })
 }

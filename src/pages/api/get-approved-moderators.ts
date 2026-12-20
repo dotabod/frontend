@@ -12,7 +12,7 @@ const getApprovedModerators = async function getApprovedModerators(
 ) {
   const session = await getServerSession(req, res, authOptions)
 
-  if (!session?.user?.id) {
+  if (!session?.user || !session.user.id) {
     res.status(403).json({ message: 'Forbidden' })
     return
   }
@@ -46,8 +46,10 @@ const getApprovedModerators = async function getApprovedModerators(
       },
     })
     res.status(200).json(moderators)
-  } catch (error) {
-    res.status(500).json({ error: `Failed to fetch approved moderators: ${error.message}` })
+  } catch (error: unknown) {
+    res.status(500).json({
+      error: `Failed to fetch approved moderators: ${error instanceof Error ? error.message : String(error)}`,
+    })
   }
 }
 

@@ -84,7 +84,7 @@ BlogIndex.getLayout = function getLayout(page: ReactElement) {
   )
 }
 
-export const getStaticProps: GetStaticProps = async () => ({
+export const getStaticProps: GetStaticProps<BlogIndexProps> = () => ({
   props: {
     posts: getAllPosts(),
   },

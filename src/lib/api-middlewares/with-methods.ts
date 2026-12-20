@@ -2,7 +2,7 @@ import type { NextApiHandler, NextApiRequest, NextApiResponse } from 'next'
 
 export const withMethods = function withMethods(methods: string[], handler: NextApiHandler) {
   return async (req: NextApiRequest, res: NextApiResponse) => {
-    if (!req.method || !methods.includes(req.method)) {
+    if (req.method === undefined || req.method === '' || !methods.includes(req.method)) {
       res.status(405).end()
       return
     }

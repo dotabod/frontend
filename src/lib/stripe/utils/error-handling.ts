@@ -6,7 +6,8 @@ export const withErrorHandling = async function withErrorHandling<T>(
   try {
     return await operation()
   } catch (error) {
-    console.error(`Error in ${context}${userId ? ` for user ${userId}` : ''}:`, error)
+    const userContext = userId === undefined || userId === '' ? '' : ` for user ${userId}`
+    console.error(`Error in ${context}${userContext}:`, error)
     // Optional: Log to monitoring service
     return null
   }

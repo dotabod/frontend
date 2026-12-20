@@ -1,194 +1,16 @@
+import { Fragment } from 'react'
 import type { ReactElement } from 'react'
 
 import { Container } from '@/components/container'
 import HomepageShell from '@/components/Homepage/homepage-shell'
 import type { NextPageWithLayout } from '@/pages/_app'
 
-const TermsOfService: NextPageWithLayout = () => (
-  <Container className='py-24'>
-    <div>
-      <div>
-        <div>
-          <strong>TERMS OF SERVICE</strong>
-        </div>
-        <div>
-          <strong>Last updated</strong> <strong>February 23, 2025</strong>
-        </div>
-        <br />
-        <br />
-        <div>
-          <strong>
-            <span>AGREEMENT TO OUR LEGAL TERMS</span>
-          </strong>
-        </div>
-        <div>
-          We are Dotabod (&quot;<strong>Company</strong>,&quot; &quot;<strong>we</strong>,&quot;
-          &quot;<strong>us</strong>
-          ,&quot; &quot;<strong>our</strong>&quot;), a company registered in Texas, United States at
-          501 Brazos St, Austin, TX 78701.
-        </div>
-        <br />
-        <div>
-          We operate the website{' '}
-          <a href='https://dotabod.com' target='_blank' rel='noreferrer'>
-            https://dotabod.com
-          </a>{' '}
-          (the &quot;<strong>Site</strong>&quot;), as well as any other related products and
-          services that refer or link to these legal terms (the &quot;<strong>Legal Terms</strong>
-          &quot;) (collectively, the &quot;<strong>Services</strong>&quot;).
-        </div>
-        <br />
-        <div>
-          Dotabod is an open-source toolkit designed to enhance the Dota 2 streaming experience
-          through automated game integration and Twitch chat interaction. Built for streamers and
-          their audiences, it solves key streaming challenges.
-        </div>
-        <br />
-        <div>
-          You can contact us by email at <a href='mailto:tos@dotabod.com'>tos@dotabod.com</a> or by
-          mail to 501 Brazos St, Austin, TX 78701, United States.
-        </div>
-        <br />
-        <div>
-          These Legal Terms constitute a legally binding agreement made between you, whether
-          personally or on behalf of an entity (&quot;<strong>you</strong>
-          &quot;), and Dotabod, concerning your access to and use of the Services. You agree that by
-          accessing the Services, you have read, understood, and agreed to be bound by all of these
-          Legal Terms. IF YOU DO NOT AGREE WITH ALL OF THESE LEGAL TERMS, THEN YOU ARE EXPRESSLY
-          PROHIBITED FROM USING THE SERVICES AND YOU MUST DISCONTINUE USE IMMEDIATELY.
-        </div>
-        <br />
-        <div>
-          Supplemental terms and conditions or documents that may be posted on the Services from
-          time to time are hereby expressly incorporated herein by reference. We reserve the right,
-          in our sole discretion, to make changes or modifications to these Legal Terms from time to
-          time. We will alert you about any changes by updating the &quot;Last updated&quot; date of
-          these Legal Terms, and you waive any right to receive specific notice of each such change.
-          It is your responsibility to periodically review these Legal Terms to stay informed of
-          updates. You will be subject to, and will be deemed to have been made aware of and to have
-          accepted, the changes in any revised Legal Terms by your continued use of the Services
-          after the date such revised Legal Terms are posted.
-        </div>
-        <br />
-        <div>
-          The Services are intended for users who are at least 18 years old. Persons under the age
-          of 18 are not permitted to use or register for the Services.
-        </div>
-        <br />
-        <div>We recommend that you print a copy of these Legal Terms for your records.</div>
-        <br />
-        <div>
-          <strong>TABLE OF CONTENTS</strong>
-        </div>
-        <div>
-          <a href='#services'>
-            <span>1. OUR SERVICES</span>
-          </a>
-          <br />
-          <a href='#ip'>
-            <span>2. INTELLECTUAL PROPERTY RIGHTS</span>
-          </a>
-          <br />
-          <a href='#userreps'>
-            <span>3. USER REPRESENTATIONS</span>
-          </a>
-          <br />
-          <a href='#userreg'>
-            <span>4. USER REGISTRATION</span>
-          </a>
-          <br />
-          <a href='#purchases'>
-            <span>5. PURCHASES AND PAYMENT</span>
-          </a>
-          <br />
-          <a href='#subscriptions'>
-            <span>6. SUBSCRIPTIONS</span>
-          </a>
-          <br />
-          <a href='#prohibited'>
-            <span>7. PROHIBITED ACTIVITIES</span>
-          </a>
-          <br />
-          <a href='#ugc'>
-            <span>8. USER GENERATED CONTRIBUTIONS</span>
-          </a>
-          <br />
-          <a href='#license'>
-            <span>9. CONTRIBUTION LICENSE</span>
-          </a>
-          <br />
-          <a href='#socialmedia'>
-            <span>10. SOCIAL MEDIA</span>
-          </a>
-          <br />
-          <a href='#thirdparty'>
-            <span>11. THIRD-PARTY WEBSITES AND CONTENT</span>
-          </a>
-          <br />
-          <a href='#sitemanage'>
-            <span>12. SERVICES MANAGEMENT</span>
-          </a>
-          <br />
-          <a href='#ppyes'>
-            <span>13. PRIVACY POLICY</span>
-          </a>
-          <br />
-          <a href='#terms'>
-            <span>14. TERM AND TERMINATION</span>
-          </a>
-          <br />
-          <a href='#modifications'>
-            <span>15. MODIFICATIONS AND INTERRUPTIONS</span>
-          </a>
-          <br />
-          <a href='#law'>
-            <span>16. GOVERNING LAW</span>
-          </a>
-          <br />
-          <a href='#disputes'>
-            <span>17. DISPUTE RESOLUTION</span>
-          </a>
-          <br />
-          <a href='#corrections'>
-            <span>18. CORRECTIONS</span>
-          </a>
-          <br />
-          <a href='#disclaimer'>
-            <span>19. DISCLAIMER</span>
-          </a>
-          <br />
-          <a href='#liability'>
-            <span>20. LIMITATIONS OF LIABILITY</span>
-          </a>
-          <br />
-          <a href='#indemnification'>
-            <span>21. INDEMNIFICATION</span>
-          </a>
-          <br />
-          <a href='#userdata'>
-            <span>22. USER DATA</span>
-          </a>
-          <br />
-          <a href='#electronic'>
-            <span>23. ELECTRONIC COMMUNICATIONS, TRANSACTIONS, AND SIGNATURES</span>
-          </a>
-          <br />
-          <a href='#california'>
-            <span>24. CALIFORNIA USERS AND RESIDENTS</span>
-          </a>
-          <br />
-          <a href='#misc'>
-            <span>25. MISCELLANEOUS</span>
-          </a>
-          <br />
-          <a href='#contact'>
-            <span>26. CONTACT US</span>
-          </a>
-        </div>
-        <br />
-        <div id='services'>
-          <strong>1. OUR SERVICES</strong>
-        </div>
+const sections = [
+  {
+    heading: '1. OUR SERVICES',
+    id: 'services',
+    text: (
+      <>
         <div>
           The information provided when using the Services is not intended for distribution to or
           use by any person or entity in any jurisdiction or country where such distribution or use
@@ -207,9 +29,14 @@ const TermsOfService: NextPageWithLayout = () => (
           Gramm-Leach-Bliley Act (GLBA).
         </div>
         <br />
-        <div id='ip'>
-          <strong>2. INTELLECTUAL PROPERTY RIGHTS</strong>
-        </div>
+      </>
+    ),
+  },
+  {
+    heading: '2. INTELLECTUAL PROPERTY RIGHTS',
+    id: 'ip',
+    text: (
+      <>
         <div>
           <strong>Our intellectual property</strong>
         </div>
@@ -325,9 +152,14 @@ const TermsOfService: NextPageWithLayout = () => (
           any third party&apos;s intellectual property rights, or (c) applicable law.
         </div>
         <br />
-        <div id='userreps'>
-          <strong>3. USER REPRESENTATIONS</strong>
-        </div>
+      </>
+    ),
+  },
+  {
+    heading: '3. USER REPRESENTATIONS',
+    id: 'userreps',
+    text: (
+      <>
         <div>
           By using the Services, you represent and warrant that: (1) all registration information
           you submit will be true, accurate, current, and complete; (2) you will maintain the
@@ -345,9 +177,14 @@ const TermsOfService: NextPageWithLayout = () => (
           future use of the Services (or any portion thereof).
         </div>
         <br />
-        <div id='userreg'>
-          <strong>4. USER REGISTRATION</strong>
-        </div>
+      </>
+    ),
+  },
+  {
+    heading: '4. USER REGISTRATION',
+    id: 'userreg',
+    text: (
+      <>
         <div>
           You may be required to register to use the Services. You agree to keep your password
           confidential and will be responsible for all use of your account and password. We reserve
@@ -355,9 +192,14 @@ const TermsOfService: NextPageWithLayout = () => (
           discretion, that such username is inappropriate, obscene, or otherwise objectionable.
         </div>
         <br />
-        <div id='purchases'>
-          <strong>5. PURCHASES AND PAYMENT</strong>
-        </div>
+      </>
+    ),
+  },
+  {
+    heading: '5. PURCHASES AND PAYMENT',
+    id: 'purchases',
+    text: (
+      <>
         <div>We accept the following forms of payment:</div>
         <ul className='list-inside list-disc'>
           <li>- Visa</li>
@@ -392,9 +234,14 @@ const TermsOfService: NextPageWithLayout = () => (
           placed by dealers, resellers, or distributors.
         </div>
         <br />
-        <div id='subscriptions'>
-          <strong>6. SUBSCRIPTIONS</strong>
-        </div>
+      </>
+    ),
+  },
+  {
+    heading: '6. SUBSCRIPTIONS',
+    id: 'subscriptions',
+    text: (
+      <>
         <div>
           <strong>Billing and Renewal</strong>
         </div>
@@ -432,9 +279,14 @@ const TermsOfService: NextPageWithLayout = () => (
           price changes to you in accordance with applicable law.
         </div>
         <br />
-        <div id='prohibited'>
-          <strong>7. PROHIBITED ACTIVITIES</strong>
-        </div>
+      </>
+    ),
+  },
+  {
+    heading: '7. PROHIBITED ACTIVITIES',
+    id: 'prohibited',
+    text: (
+      <>
         <div>
           You may not access or use the Services for any purpose other than that for which we make
           the Services available. The Services may not be used in connection with any commercial
@@ -533,9 +385,14 @@ const TermsOfService: NextPageWithLayout = () => (
           <li>Sell or otherwise transfer your profile.</li>
         </ul>
         <br />
-        <div id='ugc'>
-          <strong>8. USER GENERATED CONTRIBUTIONS</strong>
-        </div>
+      </>
+    ),
+  },
+  {
+    heading: '8. USER GENERATED CONTRIBUTIONS',
+    id: 'ugc',
+    text: (
+      <>
         <div>
           The Services does not offer users to submit or post content. We may provide you with the
           opportunity to create, submit, post, display, transmit, perform, publish, distribute, or
@@ -605,9 +462,14 @@ const TermsOfService: NextPageWithLayout = () => (
           Services.
         </div>
         <br />
-        <div id='license'>
-          <strong>9. CONTRIBUTION LICENSE</strong>
-        </div>
+      </>
+    ),
+  },
+  {
+    heading: '9. CONTRIBUTION LICENSE',
+    id: 'license',
+    text: (
+      <>
         <div>
           You and Services agree that we may access, store, process, and use any information and
           personal data that you provide following the terms of the Privacy Policy and your choices
@@ -629,9 +491,14 @@ const TermsOfService: NextPageWithLayout = () => (
           us regarding your Contributions.
         </div>
         <br />
-        <div id='socialmedia'>
-          <strong>10. SOCIAL MEDIA</strong>
-        </div>
+      </>
+    ),
+  },
+  {
+    heading: '10. SOCIAL MEDIA',
+    id: 'socialmedia',
+    text: (
+      <>
         <div>
           As part of the functionality of the Services, you may link your account with online
           accounts you have with third-party service providers (each such account, a &quot;
@@ -672,9 +539,14 @@ const TermsOfService: NextPageWithLayout = () => (
           profile picture that become associated with your account.
         </div>
         <br />
-        <div id='thirdparty'>
-          <strong>11. THIRD-PARTY WEBSITES AND CONTENT</strong>
-        </div>
+      </>
+    ),
+  },
+  {
+    heading: '11. THIRD-PARTY WEBSITES AND CONTENT',
+    id: 'thirdparty',
+    text: (
+      <>
         <div>
           The Services may contain (or you may be sent via the Site) links to other websites (&quot;
           <strong>Third-Party Websites</strong>&quot;) as well as articles, photographs, text,
@@ -703,9 +575,14 @@ const TermsOfService: NextPageWithLayout = () => (
           Content or any contact with Third-Party Websites.
         </div>
         <br />
-        <div id='sitemanage'>
-          <strong>12. SERVICES MANAGEMENT</strong>
-        </div>
+      </>
+    ),
+  },
+  {
+    heading: '12. SERVICES MANAGEMENT',
+    id: 'sitemanage',
+    text: (
+      <>
         <div>
           We reserve the right, but not the obligation, to: (1) monitor the Services for violations
           of these Legal Terms; (2) take appropriate legal action against anyone who, in our sole
@@ -720,9 +597,14 @@ const TermsOfService: NextPageWithLayout = () => (
           the Services.
         </div>
         <br />
-        <div id='ppyes'>
-          <strong>13. PRIVACY POLICY</strong>
-        </div>
+      </>
+    ),
+  },
+  {
+    heading: '13. PRIVACY POLICY',
+    id: 'ppyes',
+    text: (
+      <>
         <div>
           We care about data privacy and security. Please review our Privacy Policy:{' '}
           <strong>
@@ -739,9 +621,14 @@ const TermsOfService: NextPageWithLayout = () => (
           data transferred to and processed in the United States.
         </div>
         <br />
-        <div id='terms'>
-          <strong>14. TERM AND TERMINATION</strong>
-        </div>
+      </>
+    ),
+  },
+  {
+    heading: '14. TERM AND TERMINATION',
+    id: 'terms',
+    text: (
+      <>
         <div>
           These Legal Terms shall remain in full force and effect while you use the Services.
           WITHOUT LIMITING ANY OTHER PROVISION OF THESE LEGAL TERMS, WE RESERVE THE RIGHT TO, IN OUR
@@ -762,9 +649,14 @@ const TermsOfService: NextPageWithLayout = () => (
           injunctive redress.
         </div>
         <br />
-        <div id='modifications'>
-          <strong>15. MODIFICATIONS AND INTERRUPTIONS</strong>
-        </div>
+      </>
+    ),
+  },
+  {
+    heading: '15. MODIFICATIONS AND INTERRUPTIONS',
+    id: 'modifications',
+    text: (
+      <>
         <div>
           We reserve the right to change, modify, or remove the contents of the Services at any time
           or for any reason at our sole discretion without notice. However, we have no obligation to
@@ -784,18 +676,28 @@ const TermsOfService: NextPageWithLayout = () => (
           corrections, updates, or releases in connection therewith.
         </div>
         <br />
-        <div id='law'>
-          <strong>16. GOVERNING LAW</strong>
-        </div>
+      </>
+    ),
+  },
+  {
+    heading: '16. GOVERNING LAW',
+    id: 'law',
+    text: (
+      <>
         <div>
           These Legal Terms and your use of the Services are governed by and construed in accordance
           with the laws of the State of Texas applicable to agreements made and to be entirely
           performed within the State of Texas, without regard to its conflict of law principles.
         </div>
         <br />
-        <div id='disputes'>
-          <strong>17. DISPUTE RESOLUTION</strong>
-        </div>
+      </>
+    ),
+  },
+  {
+    heading: '17. DISPUTE RESOLUTION',
+    id: 'disputes',
+    text: (
+      <>
         <div>
           <strong>Binding Arbitration</strong>
         </div>
@@ -808,7 +710,7 @@ const TermsOfService: NextPageWithLayout = () => (
           (&quot;AAA&quot;) and, where appropriate, the AAA&apos;s Supplementary Procedures for
           Consumer Related Disputes (&quot;AAA Consumer Rules&quot;), both of which are available at
           the{' '}
-          <a href='http://www.adr.org' target='_blank' rel='noreferrer'>
+          <a href='https://www.adr.org' target='_blank' rel='noreferrer'>
             American Arbitration Association (AAA) website
           </a>
           . Your arbitration fees and your share of arbitrator compensation shall be governed by the
@@ -870,9 +772,14 @@ const TermsOfService: NextPageWithLayout = () => (
           jurisdiction of that court.
         </div>
         <br />
-        <div id='corrections'>
-          <strong>18. CORRECTIONS</strong>
-        </div>
+      </>
+    ),
+  },
+  {
+    heading: '18. CORRECTIONS',
+    id: 'corrections',
+    text: (
+      <>
         <div>
           There may be information on the Services that contains typographical errors, inaccuracies,
           or omissions, including descriptions, pricing, availability, and various other
@@ -880,9 +787,14 @@ const TermsOfService: NextPageWithLayout = () => (
           change or update the information on the Services at any time, without prior notice.
         </div>
         <br />
-        <div id='disclaimer'>
-          <strong>19. DISCLAIMER</strong>
-        </div>
+      </>
+    ),
+  },
+  {
+    heading: '19. DISCLAIMER',
+    id: 'disclaimer',
+    text: (
+      <>
         <div>
           THE SERVICES ARE PROVIDED ON AN AS-IS AND AS-AVAILABLE BASIS. YOU AGREE THAT YOUR USE OF
           THE SERVICES WILL BE AT YOUR SOLE RISK. TO THE FULLEST EXTENT PERMITTED BY LAW, WE
@@ -909,9 +821,14 @@ const TermsOfService: NextPageWithLayout = () => (
           WHERE APPROPRIATE.
         </div>
         <br />
-        <div id='liability'>
-          <strong>20. LIMITATIONS OF LIABILITY</strong>
-        </div>
+      </>
+    ),
+  },
+  {
+    heading: '20. LIMITATIONS OF LIABILITY',
+    id: 'liability',
+    text: (
+      <>
         <div>
           IN NO EVENT WILL WE OR OUR DIRECTORS, EMPLOYEES, OR AGENTS BE LIABLE TO YOU OR ANY THIRD
           PARTY FOR ANY DIRECT, INDIRECT, CONSEQUENTIAL, EXEMPLARY, INCIDENTAL, SPECIAL, OR PUNITIVE
@@ -926,9 +843,14 @@ const TermsOfService: NextPageWithLayout = () => (
           AND YOU MAY HAVE ADDITIONAL RIGHTS.
         </div>
         <br />
-        <div id='indemnification'>
-          <strong>21. INDEMNIFICATION</strong>
-        </div>
+      </>
+    ),
+  },
+  {
+    heading: '21. INDEMNIFICATION',
+    id: 'indemnification',
+    text: (
+      <>
         <div>
           You agree to defend, indemnify, and hold us harmless, including our subsidiaries,
           affiliates, and all of our respective officers, agents, partners, and employees, from and
@@ -945,9 +867,14 @@ const TermsOfService: NextPageWithLayout = () => (
           proceeding which is subject to this indemnification upon becoming aware of it.
         </div>
         <br />
-        <div id='userdata'>
-          <strong>22. USER DATA</strong>
-        </div>
+      </>
+    ),
+  },
+  {
+    heading: '22. USER DATA',
+    id: 'userdata',
+    text: (
+      <>
         <div>
           We will maintain certain data that you transmit to the Services for the purpose of
           managing the performance of the Services, as well as data relating to your use of the
@@ -958,9 +885,14 @@ const TermsOfService: NextPageWithLayout = () => (
           such loss or corruption of such data.
         </div>
         <br />
-        <div id='electronic'>
-          <strong>23. ELECTRONIC COMMUNICATIONS, TRANSACTIONS, AND SIGNATURES</strong>
-        </div>
+      </>
+    ),
+  },
+  {
+    heading: '23. ELECTRONIC COMMUNICATIONS, TRANSACTIONS, AND SIGNATURES',
+    id: 'electronic',
+    text: (
+      <>
         <div>
           Visiting the Services, sending us emails, and completing online forms constitute
           electronic communications. You consent to receive electronic communications, and you agree
@@ -975,9 +907,14 @@ const TermsOfService: NextPageWithLayout = () => (
           electronic means.
         </div>
         <br />
-        <div id='california'>
-          <strong>24. CALIFORNIA USERS AND RESIDENTS</strong>
-        </div>
+      </>
+    ),
+  },
+  {
+    heading: '24. CALIFORNIA USERS AND RESIDENTS',
+    id: 'california',
+    text: (
+      <>
         <div>
           If any complaint with us is not satisfactorily resolved, you can contact the Complaint
           Assistance Unit of the Division of Consumer Services of the California Department of
@@ -985,9 +922,14 @@ const TermsOfService: NextPageWithLayout = () => (
           California 95834 or by telephone at (800) 952-5210 or (916) 445-1254.
         </div>
         <br />
-        <div id='misc'>
-          <strong>25. MISCELLANEOUS</strong>
-        </div>
+      </>
+    ),
+  },
+  {
+    heading: '25. MISCELLANEOUS',
+    id: 'misc',
+    text: (
+      <>
         <div>
           These Legal Terms and any policies or operating rules posted by us on the Services or in
           respect to the Services constitute the entire agreement and understanding between you and
@@ -1007,9 +949,14 @@ const TermsOfService: NextPageWithLayout = () => (
           Terms.
         </div>
         <br />
-        <div id='contact'>
-          <strong>26. CONTACT US</strong>
-        </div>
+      </>
+    ),
+  },
+  {
+    heading: '26. CONTACT US',
+    id: 'contact',
+    text: (
+      <>
         <div>
           In order to resolve a complaint regarding the Services or to receive further information
           regarding use of the Services, please contact us at:
@@ -1028,6 +975,108 @@ const TermsOfService: NextPageWithLayout = () => (
             <a href='mailto:tos@dotabod.com'>tos@dotabod.com</a>
           </strong>
         </div>
+      </>
+    ),
+  },
+]
+
+const contents = sections.map(({ heading, id }, index) => (
+  <Fragment key={id}>
+    {index > 0 && <br />}
+    <a href={`#${id}`}>
+      <span>{heading}</span>
+    </a>
+  </Fragment>
+))
+
+const terms = sections.map(({ heading, id, text }) => (
+  <Fragment key={id}>
+    <div id={id}>
+      <strong>{heading}</strong>
+    </div>
+    {text}
+  </Fragment>
+))
+
+const TermsOfService: NextPageWithLayout = () => (
+  <Container className='py-24'>
+    <div>
+      <div>
+        <div>
+          <strong>TERMS OF SERVICE</strong>
+        </div>
+        <div>
+          <strong>Last updated</strong> <strong>February 23, 2025</strong>
+        </div>
+        <br />
+        <br />
+        <div>
+          <strong>
+            <span>AGREEMENT TO OUR LEGAL TERMS</span>
+          </strong>
+        </div>
+        <div>
+          We are Dotabod (&quot;<strong>Company</strong>,&quot; &quot;<strong>we</strong>,&quot;
+          &quot;<strong>us</strong>
+          ,&quot; &quot;<strong>our</strong>&quot;), a company registered in Texas, United States at
+          501 Brazos St, Austin, TX 78701.
+        </div>
+        <br />
+        <div>
+          We operate the website{' '}
+          <a href='https://dotabod.com' target='_blank' rel='noreferrer'>
+            https://dotabod.com
+          </a>{' '}
+          (the &quot;<strong>Site</strong>&quot;), as well as any other related products and
+          services that refer or link to these legal terms (the &quot;<strong>Legal Terms</strong>
+          &quot;) (collectively, the &quot;<strong>Services</strong>&quot;).
+        </div>
+        <br />
+        <div>
+          Dotabod is an open-source toolkit designed to enhance the Dota 2 streaming experience
+          through automated game integration and Twitch chat interaction. Built for streamers and
+          their audiences, it solves key streaming challenges.
+        </div>
+        <br />
+        <div>
+          You can contact us by email at <a href='mailto:tos@dotabod.com'>tos@dotabod.com</a> or by
+          mail to 501 Brazos St, Austin, TX 78701, United States.
+        </div>
+        <br />
+        <div>
+          These Legal Terms constitute a legally binding agreement made between you, whether
+          personally or on behalf of an entity (&quot;<strong>you</strong>
+          &quot;), and Dotabod, concerning your access to and use of the Services. You agree that by
+          accessing the Services, you have read, understood, and agreed to be bound by all of these
+          Legal Terms. IF YOU DO NOT AGREE WITH ALL OF THESE LEGAL TERMS, THEN YOU ARE EXPRESSLY
+          PROHIBITED FROM USING THE SERVICES AND YOU MUST DISCONTINUE USE IMMEDIATELY.
+        </div>
+        <br />
+        <div>
+          Supplemental terms and conditions or documents that may be posted on the Services from
+          time to time are hereby expressly incorporated herein by reference. We reserve the right,
+          in our sole discretion, to make changes or modifications to these Legal Terms from time to
+          time. We will alert you about any changes by updating the &quot;Last updated&quot; date of
+          these Legal Terms, and you waive any right to receive specific notice of each such change.
+          It is your responsibility to periodically review these Legal Terms to stay informed of
+          updates. You will be subject to, and will be deemed to have been made aware of and to have
+          accepted, the changes in any revised Legal Terms by your continued use of the Services
+          after the date such revised Legal Terms are posted.
+        </div>
+        <br />
+        <div>
+          The Services are intended for users who are at least 18 years old. Persons under the age
+          of 18 are not permitted to use or register for the Services.
+        </div>
+        <br />
+        <div>We recommend that you print a copy of these Legal Terms for your records.</div>
+        <br />
+        <div>
+          <strong>TABLE OF CONTENTS</strong>
+        </div>
+        <div>{contents}</div>
+        <br />
+        {terms}
       </div>
     </div>
   </Container>

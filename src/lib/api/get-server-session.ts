@@ -9,20 +9,21 @@ export const getServerSession = async (...args: [NextApiRequest, NextApiResponse
     return null
   }
 
-  if (!process.env.NEXTAUTH_SECRET) {
+  const secret = process.env.NEXTAUTH_SECRET
+  if (secret === undefined || secret === '') {
     throw new Error('NEXTAUTH_SECRET is not set')
   }
 
-  let authenticatedUserId: string | null = session?.user?.id
-  if (session?.user?.isImpersonating) {
+  let authenticatedUserId: string | null = session.user?.id ?? null
+  if (session.user?.isImpersonating) {
     const decryptedId = await decode({
-      secret: process.env.NEXTAUTH_SECRET,
-      token: session?.user?.id,
+      secret,
+      token: session.user.id,
     })
     authenticatedUserId = decryptedId?.id ?? null
   }
 
-  if (!authenticatedUserId) {
+  if (authenticatedUserId === null || authenticatedUserId === '') {
     return null
   }
 

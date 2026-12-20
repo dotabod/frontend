@@ -5,8 +5,41 @@ import type Stripe from 'stripe'
 import { stripe } from '@/lib/stripe-server'
 import { getSubscriptionTier } from '@/utils/subscription'
 
+import { billingMetadata, normalizeStripeId } from '../utils/billing-facts'
 import { debugLog } from '../utils/debug-log'
 import { withErrorHandling } from '../utils/error-handling'
+
+const mapStripeStatus = function mapStripeStatus(status: string): SubscriptionStatus {
+  debugLog('Mapping Stripe status', { status })
+  let mappedStatus: SubscriptionStatus
+  switch (status) {
+    case 'active': {
+      mappedStatus = SubscriptionStatus.ACTIVE
+      break
+    }
+    case 'trialing': {
+      mappedStatus = SubscriptionStatus.TRIALING
+      break
+    }
+    case 'canceled': {
+      mappedStatus = SubscriptionStatus.CANCELED
+      break
+    }
+    case 'incomplete':
+    case 'incomplete_expired':
+    case 'past_due':
+    case 'unpaid': {
+      mappedStatus = SubscriptionStatus.PAST_DUE
+      break
+    }
+    default: {
+      mappedStatus = SubscriptionStatus.CANCELED
+      break
+    }
+  }
+  debugLog('Finished mapping Stripe status', { mappedStatus, status })
+  return mappedStatus
+}
 
 export const handleSubscriptionEvent = async function handleSubscriptionEvent(
   subscription: Stripe.Subscription,
@@ -16,19 +49,22 @@ export const handleSubscriptionEvent = async function handleSubscriptionEvent(
     status: subscription.status,
     subscriptionId: subscription.id,
   })
-  const customerId = subscription.customer as string
+  const customerId = normalizeStripeId(subscription.customer)
+  if (customerId === null || customerId === '') {
+    return false
+  }
   let customer: Stripe.Customer | Stripe.DeletedCustomer | null = null
   try {
     customer = await stripe.customers.retrieve(customerId)
     debugLog('Retrieved customer', { customerId })
   } catch (error) {
     console.error(`Failed to retrieve customer ${customerId}:`, error)
-    debugLog('Failed to retrieve customer', { customerId, error })
+    debugLog('Failed to retrieve customer', { customerId })
     // Cannot proceed without customer
     return false
   }
 
-  if (!customer || customer.deleted) {
+  if (customer === null || customer.deleted === true) {
     debugLog('Customer not found or deleted, exiting handleSubscriptionEvent', {
       customerId,
       deleted: customer?.deleted,
@@ -167,7 +203,7 @@ export const handleSubscriptionDeleted = async function handleSubscriptionDelete
         data: {
           cancelAtPeriodEnd: true,
           metadata: {
-            ...(existingSubscription.metadata as Record<string, unknown>),
+            ...billingMetadata(existingSubscription.metadata),
             canceledAt: new Date().toISOString(),
           },
           status: SubscriptionStatus.CANCELED,
@@ -194,36 +230,4 @@ export const handleSubscriptionDeleted = async function handleSubscriptionDelete
   const finalResult = result !== null
   debugLog('Exiting handleSubscriptionDeleted', { finalResult, subscriptionId: subscription.id })
   return finalResult
-}
-
-const mapStripeStatus = function mapStripeStatus(status: string): SubscriptionStatus {
-  debugLog('Mapping Stripe status', { status })
-  let mappedStatus: SubscriptionStatus
-  switch (status) {
-    case 'active': {
-      mappedStatus = SubscriptionStatus.ACTIVE
-      break
-    }
-    case 'trialing': {
-      mappedStatus = SubscriptionStatus.TRIALING
-      break
-    }
-    case 'canceled': {
-      mappedStatus = SubscriptionStatus.CANCELED
-      break
-    }
-    case 'incomplete':
-    case 'incomplete_expired':
-    case 'past_due':
-    case 'unpaid': {
-      mappedStatus = SubscriptionStatus.PAST_DUE
-      break
-    }
-    default: {
-      mappedStatus = SubscriptionStatus.CANCELED
-      break
-    }
-  }
-  debugLog('Finished mapping Stripe status', { mappedStatus, status })
-  return mappedStatus
 }

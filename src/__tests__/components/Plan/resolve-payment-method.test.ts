@@ -3,15 +3,12 @@ import { describe, expect, it } from 'vitest'
 import {
   isRussianLocale,
   resolvePaymentMethod,
-  restoredPaymentMethod,
+  restoredSelection,
+  signInCallback,
 } from '@/components/Plan/resolve-payment-method'
 
 const base = {
-  cardsLikelyDeclined: false,
   cryptoEnabled: true,
-  isProTier: true,
-  paidWithCrypto: false,
-  paidWithPaypal: false,
   paypalEnabled: true,
   userPicked: null,
 } as const
@@ -35,57 +32,52 @@ describe(isRussianLocale, () => {
 })
 
 describe(resolvePaymentMethod, () => {
-  it('defaults to card', () => {
+  it('defaults to card for a new subscription', () => {
     expect(resolvePaymentMethod(base)).toBe('card')
   })
 
-  it('defaults to crypto when cards are likely declined', () => {
-    expect(resolvePaymentMethod({ ...base, cardsLikelyDeclined: true })).toBe('crypto')
-  })
+  it.each(['crypto', 'paypal'] as const)(
+    'keeps an existing %s plan unless the user chooses a method',
+    (current) => {
+      expect(resolvePaymentMethod({ ...base, current })).toBe(current)
+      expect(resolvePaymentMethod({ ...base, current, userPicked: 'card' })).toBe('card')
+    },
+  )
 
-  it('keeps card when cards are likely declined but crypto is disabled', () => {
-    expect(resolvePaymentMethod({ ...base, cardsLikelyDeclined: true, cryptoEnabled: false })).toBe(
-      'card',
-    )
-  })
-
-  it('respects an explicit card pick over the crypto default', () => {
-    expect(resolvePaymentMethod({ ...base, cardsLikelyDeclined: true, userPicked: 'card' })).toBe(
-      'card',
-    )
-  })
-
-  it('keeps an existing PayPal subscription on PayPal', () => {
-    expect(resolvePaymentMethod({ ...base, cardsLikelyDeclined: true, paidWithPaypal: true })).toBe(
-      'paypal',
-    )
-  })
-
-  it('uses card for tiers other than Pro', () => {
-    expect(resolvePaymentMethod({ ...base, cardsLikelyDeclined: true, isProTier: false })).toBe(
-      'card',
-    )
-  })
-
-  it('falls back from a disabled pick to the derived method', () => {
+  it('only offers enabled methods, even for a previous pick or subscription', () => {
     expect(
       resolvePaymentMethod({
         ...base,
-        paidWithCrypto: true,
+        current: 'crypto',
         paypalEnabled: false,
         userPicked: 'paypal',
       }),
     ).toBe('crypto')
+    expect(resolvePaymentMethod({ ...base, cryptoEnabled: false, current: 'crypto' })).toBe('card')
   })
 })
 
-describe(restoredPaymentMethod, () => {
-  it('restores the method the sign-in callback URL carried', () => {
-    expect(restoredPaymentMethod({ crypto: 'true' })).toBe('crypto')
-    expect(restoredPaymentMethod({ paypal: 'true' })).toBe('paypal')
-  })
+describe(restoredSelection, () => {
+  it.each(['monthly', 'annual', 'lifetime'] as const)(
+    'preserves every explicit payment choice for %s through Twitch sign-in',
+    (period) => {
+      for (const method of ['card', 'crypto', 'paypal'] as const) {
+        const selection = { method, period }
+        const callback = new URL(signInCallback('PRO', selection), 'https://example.test')
+        expect(callback.pathname).toBe('/dashboard/billing')
+        const query = Object.fromEntries(callback.searchParams)
+        expect(restoredSelection(query, 'PRO')).toStrictEqual(selection)
+        expect(restoredSelection(query, 'FREE')).toBeNull()
+      }
+    },
+  )
 
-  it('restores card when the URL carried no method', () => {
-    expect(restoredPaymentMethod({})).toBe('card')
+  it('recognizes existing callback URLs while ignoring payment status and malformed callbacks', () => {
+    const callback = { period: 'annual', plan: 'PRO' }
+    expect(restoredSelection(callback, 'PRO')).toStrictEqual({ method: 'card', period: 'annual' })
+    expect(restoredSelection({ crypto: 'true' }, 'PRO')).toBeNull()
+    expect(restoredSelection({ ...callback, period: 'other' }, 'PRO')).toBeNull()
+    expect(restoredSelection({ ...callback, paypal: ['true', 'false'] }, 'PRO')).toBeNull()
+    expect(restoredSelection({ ...callback, crypto: 'true', paypal: 'true' }, 'PRO')).toBeNull()
   })
 })

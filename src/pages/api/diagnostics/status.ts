@@ -14,7 +14,7 @@ const diagnosticKeys = [
 
 const handler = async function handler(req: NextApiRequest, res: NextApiResponse) {
   const session = await getServerSession(req, res, authOptions)
-  if (!session?.user?.id) {
+  if (!session?.user || !session.user.id) {
     res.status(403).json({ message: 'Unauthorized' })
     return
   }

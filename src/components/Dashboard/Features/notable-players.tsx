@@ -2,18 +2,19 @@ import { clsx } from 'clsx'
 import Image from 'next/image'
 
 import { Settings } from '@/lib/default-settings'
-import { useUpdateSetting } from '@/lib/hooks/use-update-setting'
+import { useSettingEnabled } from '@/lib/hooks/use-setting-enabled'
 import { Card } from '@/ui/card'
 
 import { TierSwitch } from './tier-switch'
 
 const NotablePlayersCard = () => {
-  const { data: isEnabled } = useUpdateSetting(Settings.notablePlayersOverlay)
+  const isEnabled = useSettingEnabled(Settings.notablePlayersOverlay)
 
+  const flagClassName = clsx('flex items-center', !isEnabled && 'opacity-40')
   return (
     <Card title='Notable players' feature='notablePlayersOverlay'>
       <div className='subtitle'>Show notable players for 2 minutes under the hero top bar.</div>
-      <div className={clsx('pt-4 pb-12 transition-all')}>
+      <div className='pt-4 pb-12'>
         <div className='flex flex-col items-start space-y-2 md:space-y-3'>
           <div className='flex items-center'>
             <TierSwitch
@@ -22,14 +23,14 @@ const NotablePlayersCard = () => {
               label='Enable overlay under hero top bar'
             />
           </div>
-          <div className={clsx('flex items-center', !isEnabled && 'opacity-40')}>
+          <div className={flagClassName}>
             <TierSwitch
               hideTierBadge
               settingKey={Settings.notablePlayersOverlayFlags}
               label='Show country flags in overlay'
             />
           </div>
-          <div className={clsx('flex items-center', !isEnabled && 'opacity-40')}>
+          <div className={flagClassName}>
             <TierSwitch
               hideTierBadge
               settingKey={Settings.notablePlayersOverlayFlagsCmd}
@@ -53,10 +54,13 @@ const NotablePlayersCard = () => {
         </div>
       </div>
       <div
-        className={clsx('flex flex-col items-center transition-all', !isEnabled && 'opacity-40')}
+        className={clsx(
+          'flex flex-col items-center transition-opacity',
+          !isEnabled && 'opacity-40',
+        )}
       >
         <Image
-          className={clsx('rounded-xl border-2 border-transparent transition-all')}
+          className='rounded-xl border-2 border-transparent'
           alt='minimap blocker'
           width={413}
           height={50}

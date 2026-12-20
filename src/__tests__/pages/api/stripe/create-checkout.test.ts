@@ -1,171 +1,112 @@
-import type { NextApiRequest, NextApiResponse } from 'next'
-import { createMocks } from 'node-mocks-http'
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Subscription } from '@prisma/client'
+import type Stripe from 'stripe'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 
-vi.stubEnv('NOWPAYMENTS_API_KEY', 'test-api-key')
-vi.stubEnv('NOWPAYMENTS_IPN_SECRET', 'test-ipn-secret')
-vi.stubEnv('NEXTAUTH_URL', 'https://dotabod.com')
-vi.stubEnv('NEXT_PUBLIC_STRIPE_PRO_ANNUAL_PRICE_ID', 'price_yr')
-vi.stubEnv('NEXT_PUBLIC_STRIPE_PRO_LIFETIME_PRICE_ID', 'price_life')
-vi.stubEnv('NEXT_PUBLIC_STRIPE_PRO_MONTHLY_PRICE_ID', 'price_mo')
+import prisma from '@/lib/db'
+import { featureFlags } from '@/lib/feature-flags'
+import { stripe } from '@/lib/stripe-server'
+import type { CustomerMatch } from '@/lib/stripe/holiday-offer-service'
 
-type ExistingSubscription = { stripeCustomerId: string } | null
-interface StoredSubscriptionRow {
-  status: string
-  stripeSubscriptionId: string
-}
-interface StripeCustomerCreateInput {
-  email?: string
-  metadata: Record<string, string>
-}
-interface StripeInvoiceItemCreateInput {
-  customer: string
-  invoice: string
-  price_data: {
-    currency: string
-    product: string
-    unit_amount: number
-  }
-}
-interface StripePriceResult {
-  active?: boolean
-  currency?: string
-  id?: string
-  product?: string
-  recurring?: { interval: string; interval_count: number }
-  type?: string
-  unit_amount?: number | null
-}
+import { createApiMocks } from '../api-fixtures'
+import { configureCheckout, createInvoice, finalizeInvoice, saveInvoice } from './checkout-fixture'
 
-const mocks = vi.hoisted(() => ({
-  createNowPaymentsInvoice: vi.fn(),
-  featureFlags: { enableCryptoPayments: true },
-  getServerSession: vi.fn(),
-  getSubscription: vi.fn(),
-  prisma: {
-    $transaction: vi.fn(),
-    nowPaymentsInvoice: {
-      create: vi.fn(),
-      findUnique: vi.fn(),
-    },
-    subscription: {
-      findFirst: vi.fn<() => Promise<ExistingSubscription>>(),
-      findMany: vi.fn<() => Promise<StoredSubscriptionRow[]>>(),
-      updateMany: vi.fn<() => Promise<{ count: number }>>(),
-    },
-  },
-  stripe: {
-    checkout: {
-      sessions: {
-        create:
-          vi.fn<
-            (params: {
-              subscription_data?: { trial_period_days?: number }
-            }) => Promise<{ url: string }>
-          >(),
-      },
-    },
-    customers: {
-      create: vi.fn<(params: StripeCustomerCreateInput) => Promise<{ id: string }>>(),
-      list: vi.fn<
-        (params: { email: string; limit: number }) => Promise<{ data: { id: string }[] }>
-      >(),
-      retrieve: vi.fn<(customerId: string) => Promise<{ id: string }>>(),
-    },
-    invoiceItems: {
-      create: vi.fn<(params: StripeInvoiceItemCreateInput) => Promise<Record<string, never>>>(),
-    },
-    invoices: {
-      create: vi.fn(),
-      finalizeInvoice: vi.fn(),
-      markUncollectible: vi.fn(),
-      retrieve: vi.fn(),
-      update: vi.fn(),
-      voidInvoice: vi.fn(),
-    },
-    prices: { retrieve: vi.fn<(priceId: string) => Promise<StripePriceResult>>() },
-    subscriptions: {
-      list: vi.fn<
-        (params: {
-          customer: string
-          limit: number
-          status: 'all'
-        }) => Promise<{ data: { id: string }[] }>
-      >(),
-    },
-  },
-}))
-
-vi.mock('@/lib/db', () => ({ default: mocks.prisma }))
-vi.mock('@/lib/stripe-server', () => ({ stripe: mocks.stripe }))
-vi.mock('@/lib/api/get-server-session', () => ({ getServerSession: mocks.getServerSession }))
-vi.mock('@/lib/auth', () => ({ authOptions: {} }))
-vi.mock('@/lib/feature-flags', () => ({ featureFlags: mocks.featureFlags }))
-vi.mock('@/lib/nowpayments', () => ({
-  createNowPaymentsInvoice: mocks.createNowPaymentsInvoice,
-}))
-vi.mock('@/utils/subscription', () => ({
-  GRACE_PERIOD_END: new Date('2099-01-01'),
-  getCurrentPeriod: () => 'monthly',
-  getSubscription: mocks.getSubscription,
-  isInGracePeriod: () => false,
-}))
-
-let handler: typeof import('@/pages/api/stripe/create-checkout').default
-
+const { apiSession, getServerSession, subscriptions } = await import('../session-fixture')
+const { default: handler } = await import('@/pages/api/stripe/create-checkout')
 const checkoutResponseSchema = z.object({ url: z.string().url() })
-
-beforeAll(async () => {
-  ;({ default: handler } = await import('@/pages/api/stripe/create-checkout'))
+const session = apiSession({
+  email: 'user@example.com',
+  id: 'user_1',
+  image: '',
+  isImpersonating: false,
+  locale: 'en',
+  name: 'Test User',
+  twitchId: 'twitch_1',
 })
-
-const session = {
-  user: {
-    email: 'user@example.com',
-    id: 'user_1',
-    image: '',
-    isImpersonating: false,
-    locale: 'en',
-    name: 'Test User',
-    twitchId: 'twitch_1',
-  },
-}
-
-const buildReq = function buildReq(body: Record<string, unknown> = { priceId: 'price_mo' }) {
-  return createMocks<NextApiRequest, NextApiResponse>({
-    body,
+const buildReq = (body?: { paymentMethod?: string; priceId?: string }) =>
+  createApiMocks({
+    body: body ?? { priceId: 'price_mo' },
     headers: { referer: 'https://dotabod.com/dashboard/billing' },
     method: 'POST',
   })
-}
 
-const arrangeTransaction = function arrangeTransaction(timeline: string[]) {
-  const tx = {
-    subscription: {
-      findFirst: vi.fn<() => Promise<ExistingSubscription>>().mockResolvedValue(null),
-      updateMany: vi.fn<() => Promise<{ count: number }>>().mockResolvedValue({ count: 0 }),
-    },
+const plans: {
+  findFirst: () => Promise<Pick<Subscription, 'stripeCustomerId'> | null>
+  findMany: () => Promise<Pick<Subscription, 'status' | 'stripeSubscriptionId'>[]>
+} = prisma.subscription
+const {
+  customers,
+  invoices,
+  invoiceItems,
+}: {
+  customers: {
+    list: (params: Stripe.CustomerListParams) => Promise<CustomerMatch>
+    retrieve: (id: string) => Promise<Pick<Stripe.Customer, 'id'>>
   }
-  mocks.prisma.$transaction.mockImplementation(async (callback: (tx: unknown) => unknown) => {
-    timeline.push('tx:start')
-    const result = await callback(tx)
-    timeline.push('tx:end')
-    return result
-  })
-  return tx
-}
+  invoices: {
+    create: (params: Stripe.InvoiceCreateParams) => Promise<Pick<Stripe.Invoice, 'id'>>
+    update: (id: string, params: Stripe.InvoiceUpdateParams) => Promise<Partial<Stripe.Invoice>>
+  }
+  invoiceItems: {
+    create: (params: Stripe.InvoiceItemCreateParams) => Promise<Partial<Stripe.InvoiceItem>>
+  }
+} = stripe
+const sessions: {
+  create: (
+    params: Stripe.Checkout.SessionCreateParams,
+  ) => Promise<Pick<Stripe.Checkout.Session, 'url'>>
+} = stripe.checkout.sessions
+const customerPlans: {
+  list: (
+    params: Stripe.SubscriptionListParams,
+  ) => Promise<{ data: Pick<Stripe.Subscription, 'id'>[] }>
+} = stripe.subscriptions
+type CheckoutPrice = Partial<
+  Pick<Stripe.Price, 'active' | 'currency' | 'id' | 'product' | 'type' | 'unit_amount'>
+> & { recurring?: Pick<Stripe.Price.Recurring, 'interval' | 'interval_count'> | null }
+const prices: { retrieve: (id: string) => Promise<CheckoutPrice> } = stripe.prices
+
+const getSubscription = vi.spyOn(subscriptions, 'getSubscription')
+const transaction = vi.spyOn(prisma, '$transaction')
+const findCustomer = vi.spyOn(plans, 'findFirst')
+const findPlans = vi.spyOn(plans, 'findMany')
+const listCustomers = vi.spyOn(customers, 'list')
+const retrieveCustomer = vi.spyOn(customers, 'retrieve')
+const retrievePrice = vi.spyOn(prices, 'retrieve')
+const listSubscriptions = vi.spyOn(customerPlans, 'list')
+const newInvoice = vi.spyOn(invoices, 'create')
+const addInvoiceItem = vi.spyOn(invoiceItems, 'create')
+const updateInvoice = vi.spyOn(invoices, 'update')
+const createSession = vi.spyOn(sessions, 'create')
+
+const transactionClosed = vi.fn<() => void>()
 
 describe('POST /api/stripe/create-checkout', () => {
   beforeEach(() => {
-    vi.clearAllMocks()
-    mocks.featureFlags.enableCryptoPayments = true
-    mocks.getServerSession.mockResolvedValue(session)
-    mocks.getSubscription.mockResolvedValue(null)
-    mocks.prisma.subscription.findMany.mockResolvedValue([])
-    mocks.stripe.customers.list.mockResolvedValue({ data: [{ id: 'cus_1' }] })
-    mocks.stripe.customers.retrieve.mockResolvedValue({ id: 'cus_1' })
-    mocks.stripe.prices.retrieve.mockResolvedValue({
+    configureCheckout()
+    transaction.mockImplementation(async (operation) => {
+      const result = await operation(prisma)
+      transactionClosed()
+      return result
+    })
+    findCustomer.mockResolvedValue(null)
+    vi.spyOn(prisma.subscription, 'updateMany').mockResolvedValue({ count: 0 })
+    vi.spyOn(stripe.customers, 'create').mockRejectedValue(
+      new Error('Unexpected Stripe customer creation'),
+    )
+    createSession.mockRejectedValue(new Error('Unexpected checkout'))
+    newInvoice.mockRejectedValue(new Error('Unexpected invoice'))
+    createInvoice.mockRejectedValue(new Error('Unexpected NOWPayments request'))
+    saveInvoice.mockRejectedValue(new Error('Unexpected invoice write'))
+    getServerSession.mockResolvedValue(session)
+    getSubscription.mockResolvedValue(null)
+    findPlans.mockResolvedValue([])
+    listCustomers.mockResolvedValue({
+      data: [{ balance: 0, id: 'cus_1', metadata: {} }],
+      has_more: false,
+    })
+    retrieveCustomer.mockResolvedValue({ id: 'cus_1' })
+    retrievePrice.mockResolvedValue({
       active: true,
       currency: 'usd',
       id: 'price_mo',
@@ -174,113 +115,88 @@ describe('POST /api/stripe/create-checkout', () => {
       type: 'recurring',
       unit_amount: 1300,
     })
-    mocks.stripe.subscriptions.list.mockResolvedValue({ data: [] })
+    listSubscriptions.mockResolvedValue({ data: [] })
+  })
+
+  afterEach(() => {
+    featureFlags.enableCryptoPayments = true
   })
 
   describe('connection pool deadlock regression', () => {
-    // Production runs with connection_limit=1. If the crypto flow's
-    // Prisma.nowPaymentsInvoice.create() runs inside the outer $transaction it
-    // Tries to grab a second pool connection while the tx still holds the only
-    // One → P2024/P2028 deadlock. These tests pin the transaction boundary.
-
-    it('runs prisma.nowPaymentsInvoice.create after the outer $transaction has closed', async () => {
-      const timeline: string[] = []
-      arrangeTransaction(timeline)
-
-      mocks.stripe.invoices.create.mockResolvedValue({ id: 'in_1' })
-      mocks.stripe.invoiceItems.create.mockResolvedValue({})
-      mocks.stripe.invoices.finalizeInvoice.mockResolvedValue({
+    // With a one-connection pool, a second Prisma write before the transaction closes deadlocks.
+    it('creates the Stripe invoice, contacts NOWPayments and saves the invoice after the transaction closes', async () => {
+      newInvoice.mockResolvedValue({ id: 'in_1' })
+      addInvoiceItem.mockResolvedValue({})
+      finalizeInvoice.mockResolvedValue({
         amount_remaining: 1300,
         currency: 'usd',
         customer: 'cus_1',
         id: 'in_1',
       })
-      mocks.stripe.invoices.update.mockResolvedValue({})
-      mocks.createNowPaymentsInvoice.mockResolvedValue({
+      updateInvoice.mockResolvedValue({})
+      createInvoice.mockResolvedValue({
         id: 9001,
         invoice_url: 'https://nowpayments.io/payment/?iid=9001',
       })
-      mocks.prisma.nowPaymentsInvoice.create.mockImplementation(async () => {
-        timeline.push('prisma.nowPaymentsInvoice.create')
-        return {}
-      })
-
+      saveInvoice.mockResolvedValue({})
       const { req, res } = buildReq({ paymentMethod: 'crypto', priceId: 'price_mo' })
       await handler(req, res)
 
       expect(res._getStatusCode()).toBe(200)
-      const txEnd = timeline.indexOf('tx:end')
-      const npCreate = timeline.indexOf('prisma.nowPaymentsInvoice.create')
-      expect(txEnd).toBeGreaterThanOrEqual(0)
-      expect(npCreate).toBeGreaterThan(txEnd)
+      expect(transactionClosed).toHaveBeenCalledOnce()
+      expect(newInvoice).toHaveBeenCalledAfter(transactionClosed)
+      expect(createInvoice).toHaveBeenCalledAfter(transactionClosed)
+      expect(saveInvoice).toHaveBeenCalledAfter(transactionClosed)
     })
 
-    it('makes external API calls (Stripe invoice + NOWPayments) outside the $transaction', async () => {
-      const timeline: string[] = []
-      arrangeTransaction(timeline)
-
-      mocks.stripe.invoices.create.mockImplementation(async () => {
-        timeline.push('stripe.invoices.create')
-        return { id: 'in_1' }
-      })
-      mocks.stripe.invoiceItems.create.mockResolvedValue({})
-      mocks.stripe.invoices.finalizeInvoice.mockResolvedValue({
-        amount_remaining: 1300,
-        currency: 'usd',
-        customer: 'cus_1',
-        id: 'in_1',
-      })
-      mocks.stripe.invoices.update.mockResolvedValue({})
-      mocks.createNowPaymentsInvoice.mockImplementation(async () => {
-        timeline.push('nowpayments.createInvoice')
-        return { id: 9002, invoice_url: 'https://nowpayments.io/payment/?iid=9002' }
-      })
-      mocks.prisma.nowPaymentsInvoice.create.mockResolvedValue({})
-
-      const { req, res } = buildReq({ paymentMethod: 'crypto', priceId: 'price_mo' })
+    it('releases the database connection before looking up a customer in Stripe', async () => {
+      createSession.mockResolvedValue({ url: 'https://checkout.stripe.com/x' })
+      const { req, res } = buildReq()
       await handler(req, res)
 
       expect(res._getStatusCode()).toBe(200)
-      const txEnd = timeline.indexOf('tx:end')
-      expect(timeline.indexOf('stripe.invoices.create')).toBeGreaterThan(txEnd)
-      expect(timeline.indexOf('nowpayments.createInvoice')).toBeGreaterThan(txEnd)
+      expect(listCustomers).toHaveBeenCalledAfter(transactionClosed)
+      expect(listSubscriptions).toHaveBeenCalledAfter(transactionClosed)
     })
 
-    it('does not call stripe.checkout.sessions.create until the $transaction closes (non-crypto path)', async () => {
-      const timeline: string[] = []
-      arrangeTransaction(timeline)
-
-      mocks.stripe.checkout.sessions.create.mockImplementation(async () => {
-        timeline.push('stripe.checkout.sessions.create')
-        return { url: 'https://checkout.stripe.com/x' }
-      })
-
-      const { req, res } = buildReq({ priceId: 'price_mo' })
+    it('checks an existing Stripe customer only after releasing the database connection', async () => {
+      findCustomer.mockResolvedValue({ stripeCustomerId: 'cus_returning' })
+      createSession.mockResolvedValue({ url: 'https://checkout.stripe.com/x' })
+      const { req, res } = buildReq()
       await handler(req, res)
 
       expect(res._getStatusCode()).toBe(200)
-      const txEnd = timeline.indexOf('tx:end')
-      expect(timeline.indexOf('stripe.checkout.sessions.create')).toBeGreaterThan(txEnd)
+      expect(retrieveCustomer).toHaveBeenCalledAfter(transactionClosed)
+      expect(retrieveCustomer).toHaveBeenCalledExactlyOnceWith('cus_returning')
+    })
+
+    it('creates the Stripe checkout session after the transaction closes', async () => {
+      createSession.mockResolvedValue({ url: 'https://checkout.stripe.com/x' })
+      const { req, res } = buildReq()
+      await handler(req, res)
+
+      expect(res._getStatusCode()).toBe(200)
+      expect(transactionClosed).toHaveBeenCalledOnce()
+      expect(createSession).toHaveBeenCalledAfter(transactionClosed)
     })
   })
 
   describe('happy paths', () => {
     it('returns the NOWPayments hosted invoice URL for a crypto checkout', async () => {
-      arrangeTransaction([])
-      mocks.stripe.invoices.create.mockResolvedValue({ id: 'in_2' })
-      mocks.stripe.invoiceItems.create.mockResolvedValue({})
-      mocks.stripe.invoices.finalizeInvoice.mockResolvedValue({
+      newInvoice.mockResolvedValue({ id: 'in_2' })
+      addInvoiceItem.mockResolvedValue({})
+      finalizeInvoice.mockResolvedValue({
         amount_remaining: 1300,
         currency: 'usd',
         customer: 'cus_1',
         id: 'in_2',
       })
-      mocks.stripe.invoices.update.mockResolvedValue({})
-      mocks.createNowPaymentsInvoice.mockResolvedValue({
+      updateInvoice.mockResolvedValue({})
+      createInvoice.mockResolvedValue({
         id: 7777,
         invoice_url: 'https://nowpayments.io/payment/?iid=7777',
       })
-      mocks.prisma.nowPaymentsInvoice.create.mockResolvedValue({})
+      saveInvoice.mockResolvedValue({})
 
       const { req, res } = buildReq({ paymentMethod: 'crypto', priceId: 'price_mo' })
       await handler(req, res)
@@ -289,18 +205,15 @@ describe('POST /api/stripe/create-checkout', () => {
       expect(checkoutResponseSchema.parse(res._getJSONData()).url).toBe(
         'https://nowpayments.io/payment/?iid=7777',
       )
-      expect(mocks.prisma.nowPaymentsInvoice.create).toHaveBeenCalledWith({
-        data: expect.objectContaining({
-          nowPaymentsId: '7777',
-          stripeInvoiceId: 'in_2',
-          userId: 'user_1',
-        }),
+      expect(saveInvoice.mock.calls[0][0].data).toMatchObject({
+        nowPaymentsId: '7777',
+        stripeInvoiceId: 'in_2',
+        userId: 'user_1',
       })
     })
 
     it('returns the Stripe checkout URL for a card checkout', async () => {
-      arrangeTransaction([])
-      mocks.stripe.checkout.sessions.create.mockResolvedValue({
+      createSession.mockResolvedValue({
         url: 'https://checkout.stripe.com/abc',
       })
 
@@ -311,16 +224,15 @@ describe('POST /api/stripe/create-checkout', () => {
       expect(checkoutResponseSchema.parse(res._getJSONData()).url).toBe(
         'https://checkout.stripe.com/abc',
       )
-      expect(mocks.createNowPaymentsInvoice).not.toHaveBeenCalled()
-      expect(mocks.prisma.nowPaymentsInvoice.create).not.toHaveBeenCalled()
-      const checkoutParams = mocks.stripe.checkout.sessions.create.mock.calls[0]?.[0]
+      expect(createInvoice).not.toHaveBeenCalled()
+      expect(saveInvoice).not.toHaveBeenCalled()
+      const checkoutParams = createSession.mock.calls[0]?.[0]
       expect(checkoutParams?.subscription_data?.trial_period_days).toBe(14)
     })
 
     it('does not grant a trial when Stripe has a prior subscription missing from the database', async () => {
-      arrangeTransaction([])
-      mocks.stripe.subscriptions.list.mockResolvedValue({ data: [{ id: 'sub_previous' }] })
-      mocks.stripe.checkout.sessions.create.mockResolvedValue({
+      listSubscriptions.mockResolvedValue({ data: [{ id: 'sub_previous' }] })
+      createSession.mockResolvedValue({
         url: 'https://checkout.stripe.com/returning',
       })
 
@@ -328,15 +240,14 @@ describe('POST /api/stripe/create-checkout', () => {
       await handler(req, res)
 
       expect(res._getStatusCode()).toBe(200)
-      expect(mocks.stripe.subscriptions.list).toHaveBeenCalledOnce()
-      const checkoutParams = mocks.stripe.checkout.sessions.create.mock.calls[0]?.[0]
+      expect(listSubscriptions).toHaveBeenCalledOnce()
+      const checkoutParams = createSession.mock.calls[0]?.[0]
       expect(checkoutParams?.subscription_data).not.toHaveProperty('trial_period_days')
     })
 
     it('does not grant a trial to an account with local subscription history', async () => {
-      const tx = arrangeTransaction([])
-      tx.subscription.findFirst.mockResolvedValue({ stripeCustomerId: 'cus_1' })
-      mocks.stripe.checkout.sessions.create.mockResolvedValue({
+      findCustomer.mockResolvedValue({ stripeCustomerId: 'cus_1' })
+      createSession.mockResolvedValue({
         url: 'https://checkout.stripe.com/returning',
       })
 
@@ -344,17 +255,16 @@ describe('POST /api/stripe/create-checkout', () => {
       await handler(req, res)
 
       expect(res._getStatusCode()).toBe(200)
-      expect(mocks.stripe.subscriptions.list).not.toHaveBeenCalled()
-      const checkoutParams = mocks.stripe.checkout.sessions.create.mock.calls[0]?.[0]
+      expect(listSubscriptions).not.toHaveBeenCalled()
+      const checkoutParams = createSession.mock.calls[0]?.[0]
       expect(checkoutParams?.subscription_data).not.toHaveProperty('trial_period_days')
     })
 
     it('fails closed on trial eligibility lookup errors without blocking checkout', async () => {
-      arrangeTransaction([])
-      mocks.stripe.subscriptions.list.mockImplementation(() => {
+      listSubscriptions.mockImplementation(() => {
         throw new Error('Stripe unavailable')
       })
-      mocks.stripe.checkout.sessions.create.mockResolvedValue({
+      createSession.mockResolvedValue({
         url: 'https://checkout.stripe.com/no-trial',
       })
 
@@ -362,57 +272,47 @@ describe('POST /api/stripe/create-checkout', () => {
       await handler(req, res)
 
       expect(res._getStatusCode()).toBe(200)
-      const checkoutParams = mocks.stripe.checkout.sessions.create.mock.calls[0]?.[0]
+      const checkoutParams = createSession.mock.calls[0]?.[0]
       expect(checkoutParams?.subscription_data).not.toHaveProperty('trial_period_days')
     })
-
-    it('falls back to a card checkout when the crypto feature flag is off', async () => {
-      mocks.featureFlags.enableCryptoPayments = false
-      arrangeTransaction([])
-      mocks.stripe.checkout.sessions.create.mockResolvedValue({
-        url: 'https://checkout.stripe.com/no-crypto',
-      })
-
-      const { req, res } = buildReq({ paymentMethod: 'crypto', priceId: 'price_mo' })
-      await handler(req, res)
-
-      expect(res._getStatusCode()).toBe(200)
-      expect(checkoutResponseSchema.parse(res._getJSONData()).url).toBe(
-        'https://checkout.stripe.com/no-crypto',
-      )
-      expect(mocks.createNowPaymentsInvoice).not.toHaveBeenCalled()
-    })
   })
+
+  it.each(['crypto', 'paypal', 'unknown'])(
+    'never substitutes a card for unavailable %s checkout',
+    async (paymentMethod) => {
+      featureFlags.enableCryptoPayments = false
+      const { req, res } = buildReq({ paymentMethod, priceId: 'price_mo' })
+      await handler(req, res)
+      expect(res._getStatusCode()).toBe(400)
+      expect(retrievePrice).not.toHaveBeenCalled()
+      expect(createSession).not.toHaveBeenCalled()
+      expect(createInvoice).not.toHaveBeenCalled()
+    },
+  )
 
   describe('live subscription guard', () => {
     // A renewal that was declined, followed by a fresh checkout, left two card plans billing the
     // Same customer. A user with a live card plan is sent to the billing portal instead.
 
-    it.each(['ACTIVE', 'TRIALING', 'PAST_DUE'])(
+    it.each(['ACTIVE', 'TRIALING', 'PAST_DUE'] as const)(
       'refuses a second card subscription while a %s plan is live',
       async (status) => {
-        arrangeTransaction([])
-        mocks.prisma.subscription.findMany.mockResolvedValue([
-          { status, stripeSubscriptionId: 'sub_live' },
-        ])
+        findPlans.mockResolvedValue([{ status, stripeSubscriptionId: 'sub_live' }])
 
         const { req, res } = buildReq({ priceId: 'price_mo' })
         await handler(req, res)
 
         expect(res._getStatusCode()).toBe(409)
         expect(res._getJSONData()).toMatchObject({ code: 'LIVE_SUBSCRIPTION_EXISTS' })
-        expect(mocks.stripe.checkout.sessions.create).not.toHaveBeenCalled()
-        expect(mocks.stripe.invoices.create).not.toHaveBeenCalled()
-        expect(mocks.prisma.$transaction).not.toHaveBeenCalled()
+        expect(createSession).not.toHaveBeenCalled()
+        expect(newInvoice).not.toHaveBeenCalled()
+        expect(transaction).not.toHaveBeenCalled()
       },
     )
 
     it('lets a user with only canceled card plans subscribe again', async () => {
-      arrangeTransaction([])
-      mocks.prisma.subscription.findMany.mockResolvedValue([
-        { status: 'CANCELED', stripeSubscriptionId: 'sub_old' },
-      ])
-      mocks.stripe.checkout.sessions.create.mockResolvedValue({
+      findPlans.mockResolvedValue([{ status: 'CANCELED', stripeSubscriptionId: 'sub_old' }])
+      createSession.mockResolvedValue({
         url: 'https://checkout.stripe.com/resubscribe',
       })
 
@@ -420,15 +320,12 @@ describe('POST /api/stripe/create-checkout', () => {
       await handler(req, res)
 
       expect(res._getStatusCode()).toBe(200)
-      expect(mocks.stripe.checkout.sessions.create).toHaveBeenCalledOnce()
+      expect(createSession).toHaveBeenCalledOnce()
     })
 
     it('lets a crypto plan switch to a card subscription', async () => {
-      arrangeTransaction([])
-      mocks.prisma.subscription.findMany.mockResolvedValue([
-        { status: 'ACTIVE', stripeSubscriptionId: 'crypto_cs_1' },
-      ])
-      mocks.stripe.checkout.sessions.create.mockResolvedValue({
+      findPlans.mockResolvedValue([{ status: 'ACTIVE', stripeSubscriptionId: 'crypto_cs_1' }])
+      createSession.mockResolvedValue({
         url: 'https://checkout.stripe.com/from-crypto',
       })
 
@@ -436,15 +333,12 @@ describe('POST /api/stripe/create-checkout', () => {
       await handler(req, res)
 
       expect(res._getStatusCode()).toBe(200)
-      expect(mocks.stripe.checkout.sessions.create).toHaveBeenCalledOnce()
+      expect(createSession).toHaveBeenCalledOnce()
     })
 
     it('lets a live card plan upgrade to lifetime', async () => {
-      arrangeTransaction([])
-      mocks.prisma.subscription.findMany.mockResolvedValue([
-        { status: 'PAST_DUE', stripeSubscriptionId: 'sub_live' },
-      ])
-      mocks.stripe.prices.retrieve.mockResolvedValue({
+      findPlans.mockResolvedValue([{ status: 'PAST_DUE', stripeSubscriptionId: 'sub_live' }])
+      retrievePrice.mockResolvedValue({
         active: true,
         currency: 'usd',
         id: 'price_life',
@@ -452,7 +346,7 @@ describe('POST /api/stripe/create-checkout', () => {
         type: 'one_time',
         unit_amount: 9900,
       })
-      mocks.stripe.checkout.sessions.create.mockResolvedValue({
+      createSession.mockResolvedValue({
         url: 'https://checkout.stripe.com/lifetime',
       })
 
@@ -460,63 +354,58 @@ describe('POST /api/stripe/create-checkout', () => {
       await handler(req, res)
 
       expect(res._getStatusCode()).toBe(200)
-      expect(mocks.stripe.checkout.sessions.create).toHaveBeenCalledOnce()
-      expect(mocks.prisma.subscription.findMany).not.toHaveBeenCalled()
+      expect(createSession).toHaveBeenCalledOnce()
+      expect(findPlans).not.toHaveBeenCalled()
     })
 
     it('lets a live card plan switch to a crypto invoice', async () => {
-      arrangeTransaction([])
-      mocks.prisma.subscription.findMany.mockResolvedValue([
-        { status: 'ACTIVE', stripeSubscriptionId: 'sub_live' },
-      ])
-      mocks.stripe.invoices.create.mockResolvedValue({ id: 'in_3' })
-      mocks.stripe.invoiceItems.create.mockResolvedValue({})
-      mocks.stripe.invoices.finalizeInvoice.mockResolvedValue({
+      findPlans.mockResolvedValue([{ status: 'ACTIVE', stripeSubscriptionId: 'sub_live' }])
+      newInvoice.mockResolvedValue({ id: 'in_3' })
+      addInvoiceItem.mockResolvedValue({})
+      finalizeInvoice.mockResolvedValue({
         amount_remaining: 1300,
         currency: 'usd',
         customer: 'cus_1',
         id: 'in_3',
       })
-      mocks.stripe.invoices.update.mockResolvedValue({})
-      mocks.createNowPaymentsInvoice.mockResolvedValue({
+      updateInvoice.mockResolvedValue({})
+      createInvoice.mockResolvedValue({
         id: 4242,
         invoice_url: 'https://nowpayments.io/payment/?iid=4242',
       })
-      mocks.prisma.nowPaymentsInvoice.create.mockResolvedValue({})
+      saveInvoice.mockResolvedValue({})
 
       const { req, res } = buildReq({ paymentMethod: 'crypto', priceId: 'price_mo' })
       await handler(req, res)
 
       expect(res._getStatusCode()).toBe(200)
-      expect(mocks.createNowPaymentsInvoice).toHaveBeenCalledOnce()
-      expect(mocks.prisma.subscription.findMany).not.toHaveBeenCalled()
+      expect(createInvoice).toHaveBeenCalledOnce()
+      expect(findPlans).not.toHaveBeenCalled()
     })
   })
 
   describe('auth guards', () => {
     it('rejects unauthenticated requests', async () => {
-      mocks.getServerSession.mockResolvedValue(null)
+      getServerSession.mockResolvedValue(null)
       const { req, res } = buildReq()
       await handler(req, res)
       expect(res._getStatusCode()).toBe(401)
-      expect(mocks.prisma.$transaction).not.toHaveBeenCalled()
+      expect(transaction).not.toHaveBeenCalled()
     })
 
     it('rejects impersonated sessions', async () => {
-      mocks.getServerSession.mockResolvedValue({
-        user: { ...session.user, isImpersonating: true },
-      })
+      getServerSession.mockResolvedValue(apiSession({ ...session.user, isImpersonating: true }))
       const { req, res } = buildReq()
       await handler(req, res)
       expect(res._getStatusCode()).toBe(403)
-      expect(mocks.prisma.$transaction).not.toHaveBeenCalled()
+      expect(transaction).not.toHaveBeenCalled()
     })
 
     it('rejects requests missing priceId', async () => {
       const { req, res } = buildReq({})
       await handler(req, res)
       expect(res._getStatusCode()).toBe(400)
-      expect(mocks.prisma.$transaction).not.toHaveBeenCalled()
+      expect(transaction).not.toHaveBeenCalled()
     })
 
     it('rejects price IDs outside the configured checkout allowlist', async () => {
@@ -525,12 +414,12 @@ describe('POST /api/stripe/create-checkout', () => {
       await handler(req, res)
 
       expect(res._getStatusCode()).toBe(400)
-      expect(mocks.stripe.prices.retrieve).not.toHaveBeenCalled()
-      expect(mocks.prisma.$transaction).not.toHaveBeenCalled()
+      expect(retrievePrice).not.toHaveBeenCalled()
+      expect(transaction).not.toHaveBeenCalled()
     })
 
     it('rejects configured prices whose Stripe attributes do not match', async () => {
-      mocks.stripe.prices.retrieve.mockResolvedValue({
+      retrievePrice.mockResolvedValue({
         active: false,
         currency: 'usd',
         recurring: { interval: 'month', interval_count: 1 },
@@ -541,7 +430,7 @@ describe('POST /api/stripe/create-checkout', () => {
       await handler(req, res)
 
       expect(res._getStatusCode()).toBe(400)
-      expect(mocks.prisma.$transaction).not.toHaveBeenCalled()
+      expect(transaction).not.toHaveBeenCalled()
     })
   })
 })

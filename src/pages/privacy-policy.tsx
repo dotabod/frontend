@@ -4,183 +4,12 @@ import { Container } from '@/components/container'
 import HomepageShell from '@/components/Homepage/homepage-shell'
 import type { NextPageWithLayout } from '@/pages/_app'
 
-const PrivacyPolicy: NextPageWithLayout = () => (
-  <Container className='py-24'>
-    <div>
-      <header>
-        <h1>PRIVACY POLICY</h1>
-        <div>
-          <strong>Last updated</strong> <strong>February 23, 2025</strong>
-        </div>
-      </header>
-      <section>
-        <p>
-          This Privacy Notice for Dotabod (&quot;we,&quot; &quot;us,&quot; or &quot;our&quot;)
-          describes how and why we might access, collect, store, use, and/or share
-          (&quot;process&quot;) your personal information when you use our services
-          (&quot;Services&quot;), including when you:
-        </p>
-        <ul className='list-inside list-disc'>
-          <li>
-            Visit our website at{' '}
-            <a href='https://dotabod.com' target='_blank' rel='noreferrer'>
-              https://dotabod.com
-            </a>
-            , or any website of ours that links to this Privacy Notice
-          </li>
-          <li>
-            Use Dotabod. Dotabod is an open-source toolkit designed to enhance the Dota 2 streaming
-            experience through automated game integration and Twitch chat interaction. Built for
-            streamers and their audiences, it solves key streaming challenges.
-          </li>
-          <li>Engage with us in other related ways, including any sales, marketing, or events</li>
-        </ul>
-        <p>
-          <strong>Questions or concerns?</strong> Reading this Privacy Notice will help you
-          understand your privacy rights and choices. We are responsible for making decisions about
-          how your personal information is processed. If you do not agree with our policies and
-          practices, please do not use our Services. If you still have any questions or concerns,
-          please contact us at <a href='mailto:privacy@dotabod.com'>privacy@dotabod.com</a>.
-        </p>
-      </section>
-      <section>
-        <h2>SUMMARY OF KEY POINTS</h2>
-        <p>
-          <strong>
-            <em>
-              This summary provides key points from our Privacy Notice, but you can find out more
-              details about any of these topics by clicking the link following each key point or by
-              using our{' '}
-            </em>
-          </strong>
-          <a href='#toc' aria-label='table of contents'>
-            <strong>
-              <em>table of contents</em>
-            </strong>
-          </a>
-          <strong>
-            <em> below to find the section you are looking for.</em>
-          </strong>
-        </p>
-        <ul className='list-inside list-disc'>
-          <li>
-            <strong>What personal information do we process?</strong> When you visit, use, or
-            navigate our Services, we may process personal information depending on how you interact
-            with us and the Services, the choices you make, and the products and features you use.
-            Learn more about
-            <a href='#personalinfo'>personal information you disclose to us</a>.
-          </li>
-          <li>
-            <strong>Do we process any sensitive personal information?</strong> We do not process
-            sensitive personal information.
-          </li>
-          <li>
-            <strong>Do we collect any information from third parties?</strong> We do not collect any
-            information from third parties.
-          </li>
-          <li>
-            <strong>How do we process your information?</strong> We process your information to
-            provide, improve, and administer our Services, communicate with you, for security and
-            fraud prevention, and to comply with law. We may also process your information for other
-            purposes with your consent. We process your information only when we have a valid legal
-            reason to do so. Learn more about
-            <a href='#infouse'>how we process your information</a>.
-          </li>
-          <li>
-            <strong>
-              In what situations and with which parties do we share personal information?
-            </strong>{' '}
-            We may share information in specific situations and with specific third parties. Learn
-            more about
-            <a href='#whoshare'>when and with whom we share your personal information</a>.
-          </li>
-          <li>
-            <strong>How do we keep your information safe?</strong> We have organizational and
-            technical processes and procedures in place to protect your personal information.
-            However, no electronic transmission over the internet or information storage technology
-            can be guaranteed to be 100% secure, so we cannot promise or guarantee that hackers,
-            cybercriminals, or other unauthorized third parties will not be able to defeat our
-            security and improperly collect, access, steal, or modify your information. Learn more
-            about
-            <a href='#infosafe'>how we keep your information safe</a>.
-          </li>
-          <li>
-            <strong>What are your rights?</strong> Depending on where you are located
-            geographically, the applicable privacy law may mean you have certain rights regarding
-            your personal information. Learn more about
-            <a href='#privacyrights'>your privacy rights</a>.
-          </li>
-          <li>
-            <strong>How do you exercise your rights?</strong> The easiest way to exercise your
-            rights is by visiting
-            <a href='https://dotabod.com/dashboard/data' target='_blank' rel='noreferrer'>
-              https://dotabod.com/dashboard/data
-            </a>
-            , or by contacting us. We will consider and act upon any request in accordance with
-            applicable data protection laws.
-          </li>
-          <li>
-            Want to learn more about what we do with any information we collect?
-            <a href='#toc'>Review the Privacy Notice in full</a>.
-          </li>
-        </ul>
-      </section>
-      <section id='toc'>
-        <h2>TABLE OF CONTENTS</h2>
-        <ol>
-          <li>
-            <a href='#infocollect'>WHAT INFORMATION DO WE COLLECT?</a>
-          </li>
-          <li>
-            <a href='#infouse'>HOW DO WE PROCESS YOUR INFORMATION?</a>
-          </li>
-          <li>
-            <a href='#legalbases'>
-              WHAT LEGAL BASES DO WE RELY ON TO PROCESS YOUR PERSONAL INFORMATION?
-            </a>
-          </li>
-          <li>
-            <a href='#whoshare'>WHEN AND WITH WHOM DO WE SHARE YOUR PERSONAL INFORMATION?</a>
-          </li>
-          <li>
-            <a href='#cookies'>DO WE USE COOKIES AND OTHER TRACKING TECHNOLOGIES?</a>
-          </li>
-          <li>
-            <a href='#sociallogins'>HOW DO WE HANDLE YOUR SOCIAL LOGINS?</a>
-          </li>
-          <li>
-            <a href='#inforetain'>HOW LONG DO WE KEEP YOUR INFORMATION?</a>
-          </li>
-          <li>
-            <a href='#infosafe'>HOW DO WE KEEP YOUR INFORMATION SAFE?</a>
-          </li>
-          <li>
-            <a href='#infominors'>DO WE COLLECT INFORMATION FROM MINORS?</a>
-          </li>
-          <li>
-            <a href='#privacyrights'>WHAT ARE YOUR PRIVACY RIGHTS?</a>
-          </li>
-          <li>
-            <a href='#DNT'>CONTROLS FOR DO-NOT-TRACK FEATURES</a>
-          </li>
-          <li>
-            <a href='#uslaws'>DO UNITED STATES RESIDENTS HAVE SPECIFIC PRIVACY RIGHTS?</a>
-          </li>
-          <li>
-            <a href='#policyupdates'>DO WE MAKE UPDATES TO THIS NOTICE?</a>
-          </li>
-          <li>
-            <a href='#contact'>HOW CAN YOU CONTACT US ABOUT THIS NOTICE?</a>
-          </li>
-          <li>
-            <a href='#request'>
-              HOW CAN YOU REVIEW, UPDATE, OR DELETE THE DATA WE COLLECT FROM YOU?
-            </a>
-          </li>
-        </ol>
-      </section>
-      <section id='infocollect'>
-        <h2>1. WHAT INFORMATION DO WE COLLECT?</h2>
+const sections = [
+  {
+    heading: 'WHAT INFORMATION DO WE COLLECT?',
+    id: 'infocollect',
+    text: (
+      <>
         <h3 id='personalinfo'>Personal information you disclose to us</h3>
         <p>
           <strong>
@@ -281,9 +110,14 @@ const PrivacyPolicy: NextPageWithLayout = () => (
           </a>
           .
         </p>
-      </section>
-      <section id='infouse'>
-        <h2>2. HOW DO WE PROCESS YOUR INFORMATION?</h2>
+      </>
+    ),
+  },
+  {
+    heading: 'HOW DO WE PROCESS YOUR INFORMATION?',
+    id: 'infouse',
+    text: (
+      <>
         <p>
           <strong>
             <em>In Short:</em>
@@ -355,9 +189,15 @@ const PrivacyPolicy: NextPageWithLayout = () => (
             such as to prevent harm.
           </li>
         </ul>
-      </section>
-      <section id='legalbases'>
-        <h2>3. WHAT LEGAL BASES DO WE RELY ON TO PROCESS YOUR INFORMATION?</h2>
+      </>
+    ),
+  },
+  {
+    heading: 'WHAT LEGAL BASES DO WE RELY ON TO PROCESS YOUR INFORMATION?',
+    id: 'legalbases',
+    linkLabel: 'WHAT LEGAL BASES DO WE RELY ON TO PROCESS YOUR PERSONAL INFORMATION?',
+    text: (
+      <>
         <p>
           <strong>
             <em>In Short:</em>
@@ -471,9 +311,14 @@ const PrivacyPolicy: NextPageWithLayout = () => (
           <li>If the collection is solely for journalistic, artistic, or literary purposes</li>
           <li>If the information is publicly available and is specified by the regulations</li>
         </ul>
-      </section>
-      <section id='whoshare'>
-        <h2>4. WHEN AND WITH WHOM DO WE SHARE YOUR PERSONAL INFORMATION?</h2>
+      </>
+    ),
+  },
+  {
+    heading: 'WHEN AND WITH WHOM DO WE SHARE YOUR PERSONAL INFORMATION?',
+    id: 'whoshare',
+    text: (
+      <>
         <p>
           <strong>
             <em>In Short:</em>
@@ -493,9 +338,14 @@ const PrivacyPolicy: NextPageWithLayout = () => (
             partners to offer you certain products, services, or promotions.
           </li>
         </ul>
-      </section>
-      <section id='cookies'>
-        <h2>5. DO WE USE COOKIES AND OTHER TRACKING TECHNOLOGIES?</h2>
+      </>
+    ),
+  },
+  {
+    heading: 'DO WE USE COOKIES AND OTHER TRACKING TECHNOLOGIES?',
+    id: 'cookies',
+    text: (
+      <>
         <p>
           <strong>
             <em>In Short:</em>
@@ -545,16 +395,16 @@ const PrivacyPolicy: NextPageWithLayout = () => (
             Ads Settings
           </a>{' '}
           and Ad Settings for mobile apps. Other opt out means include
-          <a href='http://optout.networkadvertising.org/' target='_blank' rel='noreferrer'>
-            http://optout.networkadvertising.org/
+          <a href='https://optout.networkadvertising.org/' target='_blank' rel='noreferrer'>
+            https://optout.networkadvertising.org/
           </a>{' '}
           and
           <a
-            href='http://www.networkadvertising.org/mobile-choice'
+            href='https://www.networkadvertising.org/mobile-choice'
             target='_blank'
             rel='noreferrer'
           >
-            http://www.networkadvertising.org/mobile-choice
+            https://www.networkadvertising.org/mobile-choice
           </a>
           . For more information on the privacy practices of Google, please visit the
           <a href='https://policies.google.com/privacy' target='_blank' rel='noreferrer'>
@@ -562,9 +412,14 @@ const PrivacyPolicy: NextPageWithLayout = () => (
           </a>
           .
         </p>
-      </section>
-      <section id='sociallogins'>
-        <h2>6. HOW DO WE HANDLE YOUR SOCIAL LOGINS?</h2>
+      </>
+    ),
+  },
+  {
+    heading: 'HOW DO WE HANDLE YOUR SOCIAL LOGINS?',
+    id: 'sociallogins',
+    text: (
+      <>
         <p>
           <strong>
             <em>In Short:</em>
@@ -588,9 +443,14 @@ const PrivacyPolicy: NextPageWithLayout = () => (
           privacy notice to understand how they collect, use, and share your personal information,
           and how you can set your privacy preferences on their sites and apps.
         </p>
-      </section>
-      <section id='inforetain'>
-        <h2>7. HOW LONG DO WE KEEP YOUR INFORMATION?</h2>
+      </>
+    ),
+  },
+  {
+    heading: 'HOW LONG DO WE KEEP YOUR INFORMATION?',
+    id: 'inforetain',
+    text: (
+      <>
         <p>
           <strong>
             <em>In Short:</em>
@@ -612,9 +472,14 @@ const PrivacyPolicy: NextPageWithLayout = () => (
           will securely store your personal information and isolate it from any further processing
           until deletion is possible.
         </p>
-      </section>
-      <section id='infosafe'>
-        <h2>8. HOW DO WE KEEP YOUR INFORMATION SAFE?</h2>
+      </>
+    ),
+  },
+  {
+    heading: 'HOW DO WE KEEP YOUR INFORMATION SAFE?',
+    id: 'infosafe',
+    text: (
+      <>
         <p>
           <strong>
             <em>In Short:</em>
@@ -633,9 +498,14 @@ const PrivacyPolicy: NextPageWithLayout = () => (
           information, transmission of personal information to and from our Services is at your own
           risk. You should only access the Services within a secure environment.
         </p>
-      </section>
-      <section id='infominors'>
-        <h2>9. DO WE COLLECT INFORMATION FROM MINORS?</h2>
+      </>
+    ),
+  },
+  {
+    heading: 'DO WE COLLECT INFORMATION FROM MINORS?',
+    id: 'infominors',
+    text: (
+      <>
         <p>
           <strong>
             <em>In Short:</em>
@@ -653,9 +523,14 @@ const PrivacyPolicy: NextPageWithLayout = () => (
           contact us at
           <a href='mailto:dpo@dotabod.com'>dpo@dotabod.com</a>.
         </p>
-      </section>
-      <section id='privacyrights'>
-        <h2>10. WHAT ARE YOUR PRIVACY RIGHTS?</h2>
+      </>
+    ),
+  },
+  {
+    heading: 'WHAT ARE YOUR PRIVACY RIGHTS?',
+    id: 'privacyrights',
+    text: (
+      <>
         <p>
           <strong>
             <em>In Short:</em>
@@ -754,9 +629,14 @@ const PrivacyPolicy: NextPageWithLayout = () => (
           If you have questions or comments about your privacy rights, you may email us at
           <a href='mailto:privacy@dotabod.com'>privacy@dotabod.com</a>.
         </p>
-      </section>
-      <section id='DNT'>
-        <h2>11. CONTROLS FOR DO-NOT-TRACK FEATURES</h2>
+      </>
+    ),
+  },
+  {
+    heading: 'CONTROLS FOR DO-NOT-TRACK FEATURES',
+    id: 'DNT',
+    text: (
+      <>
         <p>
           Most web browsers and some mobile operating systems and mobile applications include a
           Do-Not-Track (&quot;DNT&quot;) feature or setting you can activate to signal your privacy
@@ -772,9 +652,14 @@ const PrivacyPolicy: NextPageWithLayout = () => (
           Because there currently is not an industry or legal standard for recognizing or honoring
           DNT signals, we do not respond to them at this time.
         </p>
-      </section>
-      <section id='uslaws'>
-        <h2>12. DO UNITED STATES RESIDENTS HAVE SPECIFIC PRIVACY RIGHTS?</h2>
+      </>
+    ),
+  },
+  {
+    heading: 'DO UNITED STATES RESIDENTS HAVE SPECIFIC PRIVACY RIGHTS?',
+    id: 'uslaws',
+    text: (
+      <>
         <p>
           <strong>
             <em>In Short:</em>
@@ -1049,9 +934,14 @@ const PrivacyPolicy: NextPageWithLayout = () => (
           section
           <a href='#contact'>HOW CAN YOU CONTACT US ABOUT THIS NOTICE?</a>
         </p>
-      </section>
-      <section id='policyupdates'>
-        <h2>13. DO WE MAKE UPDATES TO THIS NOTICE?</h2>
+      </>
+    ),
+  },
+  {
+    heading: 'DO WE MAKE UPDATES TO THIS NOTICE?',
+    id: 'policyupdates',
+    text: (
+      <>
         <p>
           <strong>
             <em>In Short:</em>
@@ -1066,9 +956,14 @@ const PrivacyPolicy: NextPageWithLayout = () => (
           review this Privacy Notice frequently to be informed of how we are protecting your
           information.
         </p>
-      </section>
-      <section id='contact'>
-        <h2>14. HOW CAN YOU CONTACT US ABOUT THIS NOTICE?</h2>
+      </>
+    ),
+  },
+  {
+    heading: 'HOW CAN YOU CONTACT US ABOUT THIS NOTICE?',
+    id: 'contact',
+    text: (
+      <>
         <p>
           If you have questions or comments about this notice, you may contact our Data Protection
           Officer (DPO) by email at
@@ -1085,21 +980,167 @@ const PrivacyPolicy: NextPageWithLayout = () => (
           <br />
           United States
         </address>
-      </section>
-      <section id='request'>
-        <h2>15. HOW CAN YOU REVIEW, UPDATE, OR DELETE THE DATA WE COLLECT FROM YOU?</h2>
+      </>
+    ),
+  },
+  {
+    heading: 'HOW CAN YOU REVIEW, UPDATE, OR DELETE THE DATA WE COLLECT FROM YOU?',
+    id: 'request',
+    text: (
+      <p>
+        You have the right to request access to the personal information we collect from you,
+        details about how we have processed it, correct inaccuracies, or delete your personal
+        information. You may also have the right to withdraw your consent to our processing of your
+        personal information. These rights may be limited in some circumstances by applicable law.
+        To request to review, update, or delete your personal information, please visit:
+        <a href='https://dotabod.com/dashboard/data' target='_blank' rel='noreferrer'>
+          https://dotabod.com/dashboard/data
+        </a>
+        .
+      </p>
+    ),
+  },
+]
+
+const contents = sections.map(({ heading, id, linkLabel }) => (
+  <li key={id}>
+    <a href={`#${id}`}>{linkLabel ?? heading}</a>
+  </li>
+))
+
+const policy = sections.map(({ heading, id, text }, index) => (
+  <section key={id} id={id}>
+    <h2>{`${index + 1}. ${heading}`}</h2>
+    {text}
+  </section>
+))
+
+const PrivacyPolicy: NextPageWithLayout = () => (
+  <Container className='py-24'>
+    <div>
+      <header>
+        <h1>PRIVACY POLICY</h1>
+        <div>
+          <strong>Last updated</strong> <strong>February 23, 2025</strong>
+        </div>
+      </header>
+      <section>
         <p>
-          You have the right to request access to the personal information we collect from you,
-          details about how we have processed it, correct inaccuracies, or delete your personal
-          information. You may also have the right to withdraw your consent to our processing of
-          your personal information. These rights may be limited in some circumstances by applicable
-          law. To request to review, update, or delete your personal information, please visit:
-          <a href='https://dotabod.com/dashboard/data' target='_blank' rel='noreferrer'>
-            https://dotabod.com/dashboard/data
-          </a>
-          .
+          This Privacy Notice for Dotabod (&quot;we,&quot; &quot;us,&quot; or &quot;our&quot;)
+          describes how and why we might access, collect, store, use, and/or share
+          (&quot;process&quot;) your personal information when you use our services
+          (&quot;Services&quot;), including when you:
+        </p>
+        <ul className='list-inside list-disc'>
+          <li>
+            Visit our website at{' '}
+            <a href='https://dotabod.com' target='_blank' rel='noreferrer'>
+              https://dotabod.com
+            </a>
+            , or any website of ours that links to this Privacy Notice
+          </li>
+          <li>
+            Use Dotabod. Dotabod is an open-source toolkit designed to enhance the Dota 2 streaming
+            experience through automated game integration and Twitch chat interaction. Built for
+            streamers and their audiences, it solves key streaming challenges.
+          </li>
+          <li>Engage with us in other related ways, including any sales, marketing, or events</li>
+        </ul>
+        <p>
+          <strong>Questions or concerns?</strong> Reading this Privacy Notice will help you
+          understand your privacy rights and choices. We are responsible for making decisions about
+          how your personal information is processed. If you do not agree with our policies and
+          practices, please do not use our Services. If you still have any questions or concerns,
+          please contact us at <a href='mailto:privacy@dotabod.com'>privacy@dotabod.com</a>.
         </p>
       </section>
+      <section>
+        <h2>SUMMARY OF KEY POINTS</h2>
+        <p>
+          <strong>
+            <em>
+              This summary provides key points from our Privacy Notice, but you can find out more
+              details about any of these topics by clicking the link following each key point or by
+              using our{' '}
+            </em>
+          </strong>
+          <a href='#toc' aria-label='table of contents'>
+            <strong>
+              <em>table of contents</em>
+            </strong>
+          </a>
+          <strong>
+            <em> below to find the section you are looking for.</em>
+          </strong>
+        </p>
+        <ul className='list-inside list-disc'>
+          <li>
+            <strong>What personal information do we process?</strong> When you visit, use, or
+            navigate our Services, we may process personal information depending on how you interact
+            with us and the Services, the choices you make, and the products and features you use.
+            Learn more about
+            <a href='#personalinfo'>personal information you disclose to us</a>.
+          </li>
+          <li>
+            <strong>Do we process any sensitive personal information?</strong> We do not process
+            sensitive personal information.
+          </li>
+          <li>
+            <strong>Do we collect any information from third parties?</strong> We do not collect any
+            information from third parties.
+          </li>
+          <li>
+            <strong>How do we process your information?</strong> We process your information to
+            provide, improve, and administer our Services, communicate with you, for security and
+            fraud prevention, and to comply with law. We may also process your information for other
+            purposes with your consent. We process your information only when we have a valid legal
+            reason to do so. Learn more about
+            <a href='#infouse'>how we process your information</a>.
+          </li>
+          <li>
+            <strong>
+              In what situations and with which parties do we share personal information?
+            </strong>{' '}
+            We may share information in specific situations and with specific third parties. Learn
+            more about
+            <a href='#whoshare'>when and with whom we share your personal information</a>.
+          </li>
+          <li>
+            <strong>How do we keep your information safe?</strong> We have organizational and
+            technical processes and procedures in place to protect your personal information.
+            However, no electronic transmission over the internet or information storage technology
+            can be guaranteed to be 100% secure, so we cannot promise or guarantee that hackers,
+            cybercriminals, or other unauthorized third parties will not be able to defeat our
+            security and improperly collect, access, steal, or modify your information. Learn more
+            about
+            <a href='#infosafe'>how we keep your information safe</a>.
+          </li>
+          <li>
+            <strong>What are your rights?</strong> Depending on where you are located
+            geographically, the applicable privacy law may mean you have certain rights regarding
+            your personal information. Learn more about
+            <a href='#privacyrights'>your privacy rights</a>.
+          </li>
+          <li>
+            <strong>How do you exercise your rights?</strong> The easiest way to exercise your
+            rights is by visiting
+            <a href='https://dotabod.com/dashboard/data' target='_blank' rel='noreferrer'>
+              https://dotabod.com/dashboard/data
+            </a>
+            , or by contacting us. We will consider and act upon any request in accordance with
+            applicable data protection laws.
+          </li>
+          <li>
+            Want to learn more about what we do with any information we collect?
+            <a href='#toc'>Review the Privacy Notice in full</a>.
+          </li>
+        </ul>
+      </section>
+      <section id='toc'>
+        <h2>TABLE OF CONTENTS</h2>
+        <ol>{contents}</ol>
+      </section>
+      {policy}
     </div>
   </Container>
 )

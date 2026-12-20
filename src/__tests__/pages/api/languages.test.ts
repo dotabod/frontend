@@ -1,34 +1,22 @@
-import { captureException } from '@sentry/nextjs'
-import { createMocks } from 'node-mocks-http'
+import { getCurrentScope } from '@sentry/nextjs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import handler from '@/pages/api/languages'
 
-// Mock fetch
-global.fetch = vi.fn()
-
-// Mock Sentry
-vi.mock('@sentry/nextjs', () => ({
-  captureException: vi.fn(),
-}))
-
-// Import the mocked modules
-
-// Mock environment variables
-beforeEach(() => {
-  vi.stubEnv('CROWDIN_TOKEN', 'mock-token')
-})
-afterEach(() => {
-  vi.unstubAllEnvs()
-})
+import { createApiMocks } from './api-fixtures'
 
 describe('languages API', () => {
+  const fetchProgress = vi.fn<typeof fetch>()
+  const captureException = vi.spyOn(getCurrentScope(), 'captureException')
+
   beforeEach(() => {
-    vi.resetAllMocks()
+    vi.stubEnv('CROWDIN_TOKEN', 'mock-token')
+    vi.stubGlobal('fetch', fetchProgress)
+    captureException.mockReturnValue('language-error')
   })
 
   afterEach(() => {
-    vi.clearAllMocks()
+    vi.unstubAllGlobals()
   })
 
   it('fetches language progress successfully', async () => {
@@ -44,12 +32,9 @@ describe('languages API', () => {
     }
 
     // Mock successful fetch response
-    global.fetch = vi.fn().mockResolvedValueOnce({
-      json: async () => Promise.resolve(mockResponse),
-      ok: true,
-    })
+    fetchProgress.mockResolvedValueOnce(Response.json(mockResponse))
 
-    const { req, res } = createMocks({
+    const { req, res } = createApiMocks({
       method: 'GET',
       query: {
         languageId: 'test-language',
@@ -60,7 +45,7 @@ describe('languages API', () => {
     await handler(req, res)
 
     // Verify fetch was called with correct parameters
-    expect(global.fetch).toHaveBeenCalledWith(
+    expect(fetchProgress).toHaveBeenCalledWith(
       'https://api.crowdin.com/api/v2/projects/test-project/languages/test-language/progress?limit=1&offset=0',
       {
         headers: {
@@ -81,9 +66,9 @@ describe('languages API', () => {
     const mockError = new Error('Fetch error')
 
     // Mock failed fetch response
-    global.fetch = vi.fn().mockRejectedValueOnce(mockError)
+    fetchProgress.mockRejectedValueOnce(mockError)
 
-    const { req, res } = createMocks({
+    const { req, res } = createApiMocks({
       method: 'GET',
       query: {
         languageId: 'test-language',
@@ -94,19 +79,16 @@ describe('languages API', () => {
     await handler(req, res)
 
     // Verify error handling
-    expect(captureException).toHaveBeenCalledWith(mockError)
+    expect(captureException.mock.calls[0][0]).toBe(mockError)
     expect(res.statusCode).toBe(500)
     expect(res._getJSONData()).toStrictEqual({ error: 'Fetch error' })
   })
 
   it('handles non-OK fetch responses correctly', async () => {
     // Mock non-OK fetch response
-    global.fetch = vi.fn().mockResolvedValueOnce({
-      ok: false,
-      status: 404,
-    })
+    fetchProgress.mockResolvedValueOnce(new Response(null, { status: 404 }))
 
-    const { req, res } = createMocks({
+    const { req, res } = createApiMocks({
       method: 'GET',
       query: {
         languageId: 'test-language',
@@ -125,7 +107,7 @@ describe('languages API', () => {
   })
 
   it('handles missing query parameters', async () => {
-    const { req, res } = createMocks({
+    const { req, res } = createApiMocks({
       method: 'GET',
       query: {
         // Missing projectId and languageId

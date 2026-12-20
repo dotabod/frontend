@@ -2,13 +2,13 @@ import { clsx } from 'clsx'
 import Image from 'next/image'
 
 import { Settings } from '@/lib/default-settings'
-import { useUpdateSetting } from '@/lib/hooks/use-update-setting'
+import { useSettingEnabled } from '@/lib/hooks/use-setting-enabled'
 import { Card } from '@/ui/card'
 
 import { TierSwitch } from '../Dashboard/Features/tier-switch'
 
 const BetsOverlay = () => {
-  const { data: showLivePolls } = useUpdateSetting(Settings.livePolls)
+  const showLivePolls = useSettingEnabled(Settings.livePolls)
 
   return (
     <Card title='Twitch predictions' feature='livePolls'>

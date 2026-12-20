@@ -27,7 +27,7 @@ export const CommandRow = ({ command }: { command: Command }) => {
             className='size-4 shrink-0 text-gray-400 group-aria-expanded:rotate-180'
           />
           <span className='flex min-w-0 flex-1 flex-col gap-1 lg:flex-row lg:items-center lg:gap-4'>
-            {command.cmd && (
+            {command.cmd !== '' && (
               <code className='[overflow-wrap:anywhere] text-purple-300 lg:w-40'>
                 {command.cmd}
               </code>
@@ -79,7 +79,7 @@ const PublicCommandCard = ({
   const visible = isOpen || expanded
   return (
     <div
-      className={`rounded-lg! border border-transparent bg-gray-900 text-sm text-gray-300 shadow-lg transition-all hover:border hover:border-gray-600 hover:shadow-xs hover:shadow-gray-500${
+      className={`rounded-lg! border border-transparent bg-gray-900 text-sm text-gray-300 shadow-lg transition-[border-color,box-shadow] hover:border-gray-600 hover:shadow-xs hover:shadow-gray-500${
         isEnabled ? '' : ' opacity-50'
       }`}
     >
@@ -124,8 +124,8 @@ const PublicCommandCard = ({
       {visible && (
         <div className='px-4 pb-4'>
           <div className='subtitle'>{command.description}</div>
-          {command.response && <command.response dark />}
-          {command.cmd && (
+          <command.response dark />
+          {command.cmd !== '' && (
             <div className='py-1'>
               <p className='ms-1'>Command</p>
               <div className='flex flex-wrap gap-2'>
@@ -135,7 +135,7 @@ const PublicCommandCard = ({
               </div>
             </div>
           )}
-          {command.alias?.length ? (
+          {command.alias && command.alias.length > 0 ? (
             <div className='py-1'>
               <p className='ms-1'>Alias</p>
               <div className='flex flex-wrap gap-2'>

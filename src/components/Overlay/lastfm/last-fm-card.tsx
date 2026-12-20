@@ -1,11 +1,11 @@
 import { Typography } from 'antd'
 import { clsx } from 'clsx'
-import { AnimatePresence, motion, useAnimationControls } from 'framer-motion'
+import { AnimatePresence, m, useReducedMotion } from 'framer-motion'
 import { useEffect, useRef, useState } from 'react'
 
 import { Settings } from '@/lib/default-settings'
+import { useSettingEnabled } from '@/lib/hooks/use-setting-enabled'
 import { useTransformRes } from '@/lib/hooks/use-transform-res'
-import { useUpdateSetting } from '@/lib/hooks/use-update-setting'
 
 const { Text } = Typography
 
@@ -25,102 +25,71 @@ interface LastFmCardProps {
   compact?: boolean
 }
 
-const ScrollingText = ({ text, className }: { text: string; className?: string }) => {
+// ResizeObserver supplies both dimensions after layout. Native transform
+// keyframes handle the pauses and animation without timers or repeated reads.
+const observeOverflow = (container: HTMLDivElement, label: HTMLDivElement) => {
+  let containerWidth = 0
+  let labelWidth = 0
+  let animation: Animation | undefined
+  const observer = new ResizeObserver((entries) => {
+    for (const entry of entries) {
+      if (entry.target === container) {
+        containerWidth = entry.contentRect.width
+      } else {
+        labelWidth = entry.contentRect.width
+      }
+    }
+    animation?.cancel()
+    if (containerWidth <= 0 || labelWidth <= containerWidth) {
+      return
+    }
+    const travel = labelWidth * 15
+    const duration = 3500 + 2 * travel
+    const start = 'translateX(0)'
+    const end = `translateX(${containerWidth - labelWidth}px)`
+    animation = label.animate(
+      [
+        { offset: 0, transform: start },
+        { easing: 'ease-in-out', offset: 2000 / duration, transform: start },
+        { offset: (2000 + travel) / duration, transform: end },
+        { easing: 'ease-in-out', offset: (3500 + travel) / duration, transform: end },
+        { offset: 1, transform: start },
+      ],
+      { duration, iterations: Number.POSITIVE_INFINITY },
+    )
+  })
+  observer.observe(container)
+  observer.observe(label)
+  return () => {
+    observer.disconnect()
+    animation?.cancel()
+  }
+}
+
+const ScrollingText = ({ text }: { text: string }) => {
+  const reducedMotion = useReducedMotion()
   const containerRef = useRef<HTMLDivElement>(null)
   const textRef = useRef<HTMLDivElement>(null)
-  const textContentRef = useRef(text)
-  const [isOverflowing, setIsOverflowing] = useState(false)
-  const controls = useAnimationControls()
-
-  // Check for overflow and update measurements when text changes
   useEffect(() => {
-    textContentRef.current = text
-
-    // Recalculate on next frame to ensure DOM is updated
-    requestAnimationFrame(() => {
-      if (textRef.current && containerRef.current) {
-        const isTextOverflowing = textRef.current.scrollWidth > containerRef.current.clientWidth
-        setIsOverflowing(isTextOverflowing)
-      }
-    })
-  }, [text])
-
-  // Handle the animation
-  useEffect(() => {
-    let animationCancelled = false
-
-    const startAnimation = async () => {
-      if (!isOverflowing || !textRef.current || !containerRef.current) {
-        return
-      }
-
-      const textElement = textRef.current
-      const containerElement = containerRef.current
-      // Slightly faster animation
-      const animateDuration = textElement.scrollWidth * 0.015
-
-      const animate = async () => {
-        if (animationCancelled) {
-          return
-        }
-
-        // Pause at start
-        await new Promise((resolve) => setTimeout(resolve, 2000))
-        if (animationCancelled) {
-          return
-        }
-
-        // Scroll to end
-        await controls.start({
-          transition: { duration: animateDuration, ease: 'easeInOut' },
-          x: containerElement.clientWidth - textElement.scrollWidth,
-        })
-        if (animationCancelled) {
-          return
-        }
-
-        // Pause at end
-        await new Promise((resolve) => setTimeout(resolve, 1500))
-        if (animationCancelled) {
-          return
-        }
-
-        // Scroll back to start
-        await controls.start({
-          transition: { duration: animateDuration, ease: 'easeInOut' },
-          x: 0,
-        })
-
-        if (!animationCancelled) {
-          // Repeat animation
-          void animate()
-        }
-      }
-
-      void animate()
-    }
-
-    void startAnimation()
-
-    return () => {
-      animationCancelled = true
-      controls.stop()
-    }
-  }, [controls, isOverflowing])
+    const container = containerRef.current
+    const label = textRef.current
+    return reducedMotion !== true && container && label
+      ? observeOverflow(container, label)
+      : undefined
+  }, [reducedMotion])
 
   return (
-    <div ref={containerRef} className={clsx('overflow-hidden', className)}>
-      <motion.div ref={textRef} animate={controls} className='inline-block whitespace-nowrap'>
+    <div ref={containerRef} className='overflow-hidden'>
+      <div ref={textRef} className='inline-block whitespace-nowrap'>
         {text}
-      </motion.div>
+      </div>
     </div>
   )
 }
 
 const FALLBACK_IMAGE = 'https://cdn.7tv.app/emote/01FWR6BNTR0007SGPMW6AKG0Q9/4x.avif'
 
-const isValidImageUrl = (url?: string | null) =>
-  Boolean(url) && (url?.startsWith('http://') ?? url?.startsWith('https://'))
+const isValidImageUrl = (url: string) => url.startsWith('https://') || url.startsWith('http://')
 
 const AlbumArtImage = ({
   albumArt,
@@ -136,7 +105,7 @@ const AlbumArtImage = ({
   const src = imageError || !isValidImageUrl(albumArt) ? FALLBACK_IMAGE : albumArt
 
   return (
-    <motion.img
+    <m.img
       src={src}
       alt={`${album ?? 'Album'} cover`}
       width={imageSize}
@@ -163,10 +132,11 @@ const LastFmCard = ({
   className = '',
   transparent = true,
 }: LastFmCardProps) => {
-  const { data: isEnabled } = useUpdateSetting(Settings.lastFmOverlay)
+  const isEnabled = useSettingEnabled(Settings.lastFmOverlay)
   const res = useTransformRes()
   const fontSize = res({ h: 14 })
   const imageSize = res({ h: 54 })
+  const albumArt = track?.albumArt ?? ''
 
   if (!isEnabled || !track) {
     return null
@@ -186,46 +156,28 @@ const LastFmCard = ({
     >
       <div className={clsx('flex items-center gap-2')}>
         <AnimatePresence mode='wait'>
-          <motion.div
-            key={track.albumArt ?? 'no-art'}
-            className='flex-shrink-0 overflow-hidden rounded-md shadow-md'
-            initial={{ opacity: 0, scale: 0.8 }}
-            animate={{
-              marginRight: track.albumArt ? undefined : 0,
-              opacity: 1,
-              scale: 1,
-              width: track.albumArt ? imageSize : 0,
-            }}
-            exit={{ marginRight: 0, opacity: 0, scale: 0.8, width: 0 }}
-            transition={{
-              duration: 0.4,
-              ease: [0.4, 0, 0.2, 1],
-              width: {
-                duration: 0.3,
-                ease: 'easeInOut',
-              },
-            }}
-          >
-            {track.albumArt && (
-              <div className='relative'>
-                <AlbumArtImage
-                  key={track.albumArt}
-                  albumArt={track.albumArt}
-                  album={track.album}
-                  imageSize={imageSize}
-                />
-              </div>
-            )}
-          </motion.div>
+          {albumArt.length > 0 && (
+            <m.div
+              key={albumArt}
+              className='flex-shrink-0 overflow-hidden rounded-md shadow-md'
+              initial={{ opacity: 0, scale: 0.8 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.8 }}
+              transition={{ duration: 0.4, ease: [0.4, 0, 0.2, 1] }}
+              style={{ width: imageSize }}
+            >
+              <AlbumArtImage albumArt={albumArt} album={track.album} imageSize={imageSize} />
+            </m.div>
+          )}
         </AnimatePresence>
         <div className='flex-1 overflow-hidden' style={{ fontSize }}>
           <AnimatePresence mode='wait'>
-            <motion.div
+            <m.div
               key={`${track.title}-${track.artist}`}
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
-              transition={{ duration: 0.4, staggerChildren: 0.1 }}
+              transition={{ duration: 0.4 }}
               className='space-y-1'
             >
               <Text
@@ -245,7 +197,7 @@ const LastFmCard = ({
               >
                 <ScrollingText text={track.artist} />
               </Text>
-            </motion.div>
+            </m.div>
           </AnimatePresence>
         </div>
       </div>

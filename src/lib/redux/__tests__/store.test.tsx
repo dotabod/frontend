@@ -20,6 +20,16 @@ import store, {
 
 const wrapper = ({ children }: PropsWithChildren) => <Provider store={store}>{children}</Provider>
 
+const unit = (unitname: string) => ({
+  image: unitname,
+  name: unitname,
+  teamP: 'radiant',
+  unitname,
+  xposP: 10,
+  yaw: 0,
+  yposP: 20,
+})
+
 describe('minimap collection subscriptions', () => {
   beforeEach(() => {
     store.dispatch(setMinimapDataBuildings(null))
@@ -33,8 +43,8 @@ describe('minimap collection subscriptions', () => {
   afterEach(cleanup)
 
   it('hides Brewmaster only while at least three brewlings are present', () => {
-    const brewling = { unitname: 'npc_dota_brewmaster_fire_1' }
-    const pair = [brewling, brewling, { unitname: 'warlock_golem' }]
+    const brewling = unit('npc_dota_brewmaster_fire_1')
+    const pair = [brewling, brewling, unit('warlock_golem')]
     store.dispatch(setMinimapDataHeroUnits(pair))
     expect(selectHasBrewlings(store.getState())).toBeFalsy()
     store.dispatch(setMinimapDataHeroUnits([...pair, brewling]))

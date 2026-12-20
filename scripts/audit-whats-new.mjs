@@ -1,6 +1,13 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
 
+import { z } from 'zod'
+
+/**
+ * @param {string} name - CLI flag without its leading dashes.
+ * @param {string} fallback - Configured value when the flag is absent.
+ */
 const option = function option(name, fallback) {
   const index = process.argv.indexOf(`--${name}`)
   return index === -1 ? fallback : process.argv[index + 1]
@@ -14,7 +21,7 @@ const cdpUrl = option('cdp-url', process.env.FRONTEND_CDP_URL ?? 'http://127.0.0
   /\/$/u,
   '',
 )
-const axeScriptPath = option('axe-script', process.env.FRONTEND_AXE_SCRIPT ?? null)
+const axeScriptPath = option('axe-script', process.env.FRONTEND_AXE_SCRIPT ?? '')
 const outputDir = path.resolve(
   option('output-dir', process.env.FRONTEND_OUTPUT_DIR ?? 'artifacts/whats-new'),
 )
@@ -22,23 +29,38 @@ const outputDir = path.resolve(
 await fs.mkdir(outputDir, { recursive: true })
 const axeSource = axeScriptPath ? await fs.readFile(axeScriptPath, 'utf-8') : null
 
-const tabs = await fetch(`${cdpUrl}/json/list`).then(async (response) => response.json())
+const targetsSchema = z.array(
+  z.object({ type: z.string(), webSocketDebuggerUrl: z.string().optional() }),
+)
+const response = await fetch(`${cdpUrl}/json/list`)
+const tabs = targetsSchema.parse(await response.json())
 const tab = tabs.find((candidate) => candidate.type === 'page')
-if (!tab) {
+if (tab?.webSocketDebuggerUrl === undefined) {
   throw new Error(`No Chromium page target found at ${cdpUrl}`)
 }
 
 const socket = new WebSocket(tab.webSocketDebuggerUrl)
+/** @type {Map<number, PromiseWithResolvers<unknown>>} */
 const pending = new Map()
 let commandId = 0
 
-await new Promise((resolve, reject) => {
-  socket.addEventListener('open', resolve, { once: true })
-  socket.addEventListener('error', reject, { once: true })
+const connection = Promise.withResolvers()
+socket.addEventListener('open', connection.resolve, { once: true })
+socket.addEventListener('error', connection.reject, { once: true })
+await connection.promise
+
+const replySchema = z.object({
+  error: z.object({ message: z.string() }).optional(),
+  id: z.number().optional(),
+  result: z.unknown(),
 })
 
 socket.addEventListener('message', (event) => {
-  const message = JSON.parse(event.data)
+  const message = replySchema.parse(JSON.parse(z.string().parse(event.data)))
+  // CDP also publishes events without a request ID.
+  if (message.id === undefined) {
+    return
+  }
   const request = pending.get(message.id)
   if (!request) {
     return
@@ -51,16 +73,37 @@ socket.addEventListener('message', (event) => {
   }
 })
 
+/**
+ * @param {string} method - CDP command.
+ * @param {object} params - Command parameters.
+ */
 const send = async function send(method, params = {}) {
   commandId += 1
+  /** @type {PromiseWithResolvers<unknown>} */
+  const request = Promise.withResolvers()
+  pending.set(commandId, request)
   socket.send(JSON.stringify({ id: commandId, method, params }))
-  return new Promise((resolve, reject) => pending.set(commandId, { reject, resolve }))
+  return await request.promise
 }
 
-const delay = async (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds))
+const evaluationSchema = z.object({
+  exceptionDetails: z
+    .object({
+      exception: z.object({ description: z.string().optional() }).optional(),
+      text: z.string().optional(),
+    })
+    .optional(),
+  result: z.object({ value: z.unknown() }),
+})
 
+/**
+ * @param {string} expression - JavaScript to run in the page.
+ * @param {boolean} awaitPromise - Wait for the expression's promise to settle.
+ */
 const evaluate = async function evaluate(expression, awaitPromise = false) {
-  const result = await send('Runtime.evaluate', { awaitPromise, expression, returnByValue: true })
+  const result = evaluationSchema.parse(
+    await send('Runtime.evaluate', { awaitPromise, expression, returnByValue: true }),
+  )
   if (result.exceptionDetails) {
     const description = result.exceptionDetails.exception?.description
     throw new Error(description ?? result.exceptionDetails.text ?? 'Browser evaluation failed')
@@ -68,25 +111,57 @@ const evaluate = async function evaluate(expression, awaitPromise = false) {
   return result.result.value
 }
 
-const waitFor = async function waitFor(expression, label) {
-  for (let attempt = 0; attempt < 60; attempt += 1) {
-    if (await evaluate(expression)) {
-      return
-    }
-    await delay(200)
+/**
+ * @param {string} expression - A boolean condition in the page.
+ * @param {string} label - Condition to report on timeout.
+ * @param {number} remaining - Number of attempts left.
+ */
+const waitFor = async function waitFor(expression, label, remaining = 60) {
+  if (remaining === 0) {
+    throw new Error(`Timed out waiting for ${label}`)
   }
-  throw new Error(`Timed out waiting for ${label}`)
+  if ((await evaluate(expression)) === true) {
+    return
+  }
+  await delay(200)
+  await waitFor(expression, label, remaining - 1)
 }
 
-const assert = function assert(condition, message, failures) {
+/** @type {string[]} */
+const failures = []
+
+/**
+ * @param {boolean} condition - Whether the check passed.
+ * @param {string} message - Failure to include in the audit report.
+ */
+const assert = function assert(condition, message) {
   if (!condition) {
     failures.push(message)
   }
 }
 
-const pressTab = async function pressTab() {
+const focusSchema = z
+  .object({ label: z.string(), outlineStyle: z.string(), outlineWidth: z.string() })
+  .nullable()
+
+/** @returns {Promise<z.infer<typeof focusSchema>>} Focus styles or null after 40 tabs. */
+const findFilterFocus = async function findFilterFocus(remaining = 40) {
+  if (remaining === 0) {
+    return null
+  }
   await send('Input.dispatchKeyEvent', { code: 'Tab', key: 'Tab', type: 'keyDown' })
   await send('Input.dispatchKeyEvent', { code: 'Tab', key: 'Tab', type: 'keyUp' })
+  const focus = await evaluate(`(() => {
+    const active = document.activeElement
+    if (active?.getAttribute('aria-label') !== 'All updates') return null
+    const styles = getComputedStyle(active)
+    return {
+      label: active.getAttribute('aria-label'),
+      outlineStyle: styles.outlineStyle,
+      outlineWidth: styles.outlineWidth,
+    }
+  })()`)
+  return focusSchema.parse(focus) ?? (await findFilterFocus(remaining - 1))
 }
 
 await send('Page.enable')
@@ -103,14 +178,24 @@ await send('Network.setCookie', {
   }),
 })
 
-const viewports = [
-  { height: 1000, name: 'desktop', width: 1440 },
-  { height: 844, name: 'mobile', width: 390 },
-]
-const failures = []
-const audits = []
+const initialSchema = z.object({
+  articleCount: z.number(),
+  filterCount: z.number(),
+  firstArticleWidth: z.number().nullable(),
+  h1: z.string().nullable(),
+  latest: z.boolean(),
+  overflow: z.object({ document: z.number(), viewport: z.number() }),
+  selectedFilter: z.string().nullable(),
+  updateCount: z.string().nullable(),
+})
+const filteredSchema = z.object({
+  articleCount: z.number(),
+  categories: z.array(z.string()),
+  selected: z.string().nullish(),
+})
 
-for (const viewport of viewports) {
+/** @param {{height: number, name: string, width: number}} viewport - Browser dimensions to audit. */
+const auditViewport = async function auditViewport(viewport) {
   await send('Emulation.setDeviceMetricsOverride', {
     deviceScaleFactor: 1,
     height: viewport.height,
@@ -136,7 +221,7 @@ for (const viewport of viewports) {
     true,
   )
 
-  const initial = await evaluate(`(() => {
+  const initialState = await evaluate(`(() => {
     const main = document.querySelector('main')
     const allButton = document.querySelector('button[aria-label="All updates"]')
     const articles = [...document.querySelectorAll('main article')]
@@ -157,18 +242,20 @@ for (const viewport of viewports) {
     }
   })()`)
 
+  const initial = initialSchema.parse(initialState)
   await evaluate(`document.querySelector('button[aria-label="Chat & commands"]')?.click()`)
   await waitFor(
     `document.querySelector('main [aria-live="polite"]')?.textContent.trim() === '10 updates'`,
     `${viewport.name} filtered updates`,
   )
-  const filtered = await evaluate(`(() => ({
+  const filteredState = await evaluate(`(() => ({
     articleCount: document.querySelectorAll('main article').length,
     selected: document.querySelector('button[aria-label="Chat & commands"]')?.getAttribute('aria-pressed'),
     categories: [...document.querySelectorAll('main article > div:first-child > span:first-child')]
       .map((node) => node.textContent.trim()),
   }))()`)
 
+  const filtered = filteredSchema.parse(filteredState)
   await evaluate(`document.querySelector('button[aria-label="All updates"]')?.click()`)
   await waitFor(
     `document.querySelector('main [aria-live="polite"]')?.textContent.trim() === '24 updates'`,
@@ -176,28 +263,12 @@ for (const viewport of viewports) {
   )
 
   await evaluate(`document.body.focus()`)
-  let keyboardFocus = null
-  for (let index = 0; index < 40; index += 1) {
-    await pressTab()
-    keyboardFocus = await evaluate(`(() => {
-      const active = document.activeElement
-      if (active?.getAttribute('aria-label') !== 'All updates') return null
-      const styles = getComputedStyle(active)
-      return {
-        label: active.getAttribute('aria-label'),
-        outlineStyle: styles.outlineStyle,
-        outlineWidth: styles.outlineWidth,
-      }
-    })()`)
-    if (keyboardFocus) {
-      break
-    }
-  }
+  const keyboardFocus = await findFilterFocus()
 
   let violations = []
-  if (axeSource) {
+  if (axeSource !== null && axeSource !== '') {
     await evaluate(axeSource)
-    violations = await evaluate(
+    const axeResult = await evaluate(
       `axe.run(document.querySelector('main'), {
         runOnly: {
           type: 'tag',
@@ -212,6 +283,7 @@ for (const viewport of viewports) {
       })))`,
       true,
     )
+    violations = z.array(z.unknown()).parse(axeResult)
   }
 
   await evaluate(`window.scrollTo(0, 0)`)
@@ -233,51 +305,43 @@ for (const viewport of viewports) {
   })
   await fs.writeFile(
     path.join(outputDir, `whats-new-${viewport.name}.png`),
-    Buffer.from(screenshot.data, 'base64'),
+    Buffer.from(z.object({ data: z.string() }).parse(screenshot).data, 'base64'),
   )
 
-  assert(initial.h1 === "What's new", `${viewport.name}: page heading changed`, failures)
-  assert(initial.articleCount === 24, `${viewport.name}: expected 24 releases`, failures)
-  assert(initial.filterCount === 5, `${viewport.name}: expected five release filters`, failures)
-  assert(initial.selectedFilter === 'true', `${viewport.name}: all filter not selected`, failures)
-  assert(initial.updateCount === '24 updates', `${viewport.name}: wrong update count`, failures)
-  assert(initial.latest, `${viewport.name}: latest release is not identified`, failures)
-  assert(
-    filtered.articleCount === 10,
-    `${viewport.name}: chat filter returned wrong count`,
-    failures,
-  )
-  assert(filtered.selected === 'true', `${viewport.name}: chat filter not selected`, failures)
+  assert(initial.h1 === "What's new", `${viewport.name}: page heading changed`)
+  assert(initial.articleCount === 24, `${viewport.name}: expected 24 releases`)
+  assert(initial.filterCount === 5, `${viewport.name}: expected five release filters`)
+  assert(initial.selectedFilter === 'true', `${viewport.name}: all filter not selected`)
+  assert(initial.updateCount === '24 updates', `${viewport.name}: wrong update count`)
+  assert(initial.latest, `${viewport.name}: latest release is not identified`)
+  assert(filtered.articleCount === 10, `${viewport.name}: chat filter returned wrong count`)
+  assert(filtered.selected === 'true', `${viewport.name}: chat filter not selected`)
   assert(
     filtered.categories.every((category) => ['Chat', 'Commands'].includes(category)),
     `${viewport.name}: chat filter leaked another category`,
-    failures,
   )
   assert(
     initial.overflow.document <= initial.overflow.viewport,
     `${viewport.name}: page overflows horizontally`,
-    failures,
   )
   assert(
-    viewport.name === 'mobile'
-      ? initial.firstArticleWidth <= 358
-      : initial.firstArticleWidth <= 860,
+    (initial.firstArticleWidth ?? 0) <= (viewport.name === 'mobile' ? 358 : 860),
     `${viewport.name}: release card width is unexpected`,
-    failures,
   )
   assert(
     keyboardFocus?.outlineStyle !== 'none' && keyboardFocus?.outlineWidth !== '0px',
     `${viewport.name}: filter lacks visible keyboard focus`,
-    failures,
   )
-  assert(
-    violations.length === 0,
-    `${viewport.name}: axe violations ${JSON.stringify(violations)}`,
-    failures,
-  )
+  assert(violations.length === 0, `${viewport.name}: axe violations ${JSON.stringify(violations)}`)
 
-  audits.push({ filtered, initial, keyboardFocus, viewport: viewport.name, violations })
+  return { filtered, initial, keyboardFocus, viewport: viewport.name, violations }
 }
+
+// Both viewports share a single browser tab.
+const audits = [
+  await auditViewport({ height: 1000, name: 'desktop', width: 1440 }),
+  await auditViewport({ height: 844, name: 'mobile', width: 390 }),
+]
 
 await fs.writeFile(
   path.join(outputDir, 'whats-new-audit.json'),
@@ -289,4 +353,4 @@ if (failures.length > 0) {
   throw new Error(`What's New verification failed:\n${failures.join('\n')}`)
 }
 
-console.log(`What's New verification passed for ${viewports.length} viewports`)
+console.log(`What's New verification passed for ${audits.length} viewports`)

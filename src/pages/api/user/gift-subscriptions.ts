@@ -13,7 +13,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   try {
     // Get the current user session
     const session = await getServerSession(req, res, authOptions)
-    if (!session?.user?.id) {
+    if (!session?.user || !session.user.id) {
       res.status(401).json({ error: 'Unauthorized' })
       return
     }
@@ -58,25 +58,19 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }))
 
     // Find the latest gift expiration date
-    const latestGift = giftSubscriptions.reduce(
-      (latest, current) => {
-        if (!latest.currentPeriodEnd) {
-          return current
-        }
-        if (!current.currentPeriodEnd) {
-          return latest
-        }
-        return current.currentPeriodEnd > latest.currentPeriodEnd ? current : latest
-      },
-      { currentPeriodEnd: null } as (typeof giftSubscriptions)[0],
-    )
+    let latestExpiration: Date | null = null
+    for (const { currentPeriodEnd } of giftSubscriptions) {
+      if (currentPeriodEnd && (!latestExpiration || currentPeriodEnd > latestExpiration)) {
+        latestExpiration = currentPeriodEnd
+      }
+    }
 
     // Create a message based on the gift status
     let giftMessage = ''
     if (hasLifetime) {
       giftMessage = 'You have a lifetime subscription!'
-    } else if (hasGifts && latestGift.currentPeriodEnd) {
-      const expirationDate = new Date(latestGift.currentPeriodEnd)
+    } else if (hasGifts && latestExpiration) {
+      const expirationDate = new Date(latestExpiration)
       giftMessage = `Your Pro subscription is active until ${expirationDate.toLocaleDateString()}`
     } else if (hasGifts) {
       giftMessage = 'You have active gift subscriptions!'
@@ -89,10 +83,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       hasGifts,
       hasLifetime,
     })
-    return
   } catch (error) {
     console.error('Error fetching gift subscriptions:', error)
     res.status(500).json({ error: 'Failed to fetch gift subscriptions' })
-    return
   }
 }

@@ -29,13 +29,13 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
   try {
     const session = await getServerSession(req, res, authOptions)
 
-    if (!session?.user?.id || !session?.user?.twitchId) {
+    if (!session?.user || !session.user.id || !session?.user?.twitchId) {
       res.status(401).json({ error: 'Unauthorized' })
       return
     }
 
-    const id = req.query.id as string
-    if (!id) {
+    const { id } = req.query
+    if (id === undefined || id === '' || Array.isArray(id)) {
       res.status(400).json({ error: 'Missing player ID' })
       return
     }
@@ -68,11 +68,11 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
     if (req.method === 'DELETE') {
       await deleteNotablePlayer(id)
 
-      return res.status(204).end()
+      res.status(204).end()
+      return
     }
 
     res.status(405).json({ error: 'Method not allowed' })
-    return
   } catch (error) {
     if (error instanceof z.ZodError) {
       res.status(400).json({ error: error.errors })
@@ -82,7 +82,6 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
     console.error('Error in notable-players/[id] API:', error)
     captureException(error)
     res.status(500).json({ error: 'Internal server error' })
-    return
   }
 }
 

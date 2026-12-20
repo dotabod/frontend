@@ -1,7 +1,7 @@
-import { hexA, RARITY_META } from './cosmetics'
+import { hexA, rarityMeta } from './cosmetics'
 
 export const RarityChip = ({ rarity, count }: { rarity: string; count: number }) => {
-  const r = RARITY_META[rarity]
+  const r = rarityMeta(rarity)
   if (!r) {
     return null
   }

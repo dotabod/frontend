@@ -1,6 +1,4 @@
 import { clsx } from 'clsx'
-import { AnimatePresence, motion } from 'framer-motion'
-import { useState } from 'react'
 
 import { LockedFeatureOverlay } from '@/components/Dashboard/Features/locked-feature-overlay'
 import { TierBadge } from '@/components/Dashboard/Features/tier-badge'
@@ -18,42 +16,25 @@ interface FeatureWrapperProps extends React.HTMLAttributes<HTMLDivElement> {
 }
 
 export const FeatureWrapper = ({ feature, children, className, ...props }: FeatureWrapperProps) => {
-  const [isHovered, setIsHovered] = useState(false)
   const { hasAccess, requiredTier } = useFeatureAccess(feature)
 
   return (
     <div
       tabIndex={hasAccess ? undefined : 0}
-      className={clsx('relative', className)}
-      onMouseEnter={() => !hasAccess && setIsHovered(true)}
-      onMouseLeave={() => {
-        setIsHovered(false)
-      }}
-      onFocus={() => !hasAccess && setIsHovered(true)}
-      onBlur={() => {
-        setIsHovered(false)
-      }}
+      className={clsx('relative', !hasAccess && 'group/feature', className)}
       {...props}
     >
-      {!hasAccess && !isHovered && requiredTier && (
-        <div className='pointer-events-none absolute end-2 top-2 z-10'>
+      {!hasAccess && requiredTier && (
+        <div className='pointer-events-none absolute end-2 top-2 z-10 group-focus-within/feature:invisible group-hover/feature:invisible'>
           <TierBadge tooltip={false} requiredTier={requiredTier} />
         </div>
       )}
       {children}
-      <AnimatePresence>
-        {!hasAccess && isHovered && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            className='absolute inset-0'
-          >
-            <LockedFeatureOverlay requiredTier={requiredTier} />
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {!hasAccess && (
+        <div className='invisible absolute inset-0 opacity-0 transition-[opacity,visibility] duration-200 group-focus-within/feature:visible group-focus-within/feature:opacity-100 group-hover/feature:visible group-hover/feature:opacity-100 motion-reduce:transition-none'>
+          <LockedFeatureOverlay requiredTier={requiredTier} />
+        </div>
+      )}
     </div>
   )
 }
@@ -63,12 +44,12 @@ export const Card = ({ className, feature, title, children, ...props }: CardProp
     feature={feature}
     className={clsx(
       'dotabod-card duration-200',
-      'min-w-0 rounded-lg border border-transparent bg-gray-900 p-5 text-sm text-gray-300 shadow-lg transition-all hover:border hover:border-gray-600 hover:shadow-gray-500/10',
+      'min-w-0 rounded-lg border border-transparent bg-gray-900 p-5 text-sm text-gray-300 shadow-lg transition-[border-color,box-shadow] hover:border-gray-600 hover:shadow-gray-500/10',
       className,
     )}
     {...props}
   >
-    {title && (
+    {Boolean(title) && (
       <div className='title'>
         <h3>{title}</h3>
       </div>
@@ -77,9 +58,11 @@ export const Card = ({ className, feature, title, children, ...props }: CardProp
   </FeatureWrapper>
 )
 
-interface CardFooterProps extends React.HTMLAttributes<HTMLDivElement> {}
-
-Card.Footer = function CardFooter({ className, children, ...props }: CardFooterProps) {
+Card.Footer = function Footer({
+  className,
+  children,
+  ...props
+}: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div className={clsx('block text-sm font-medium sm:rounded-b-lg', className)} {...props}>
       <div className='grid w-full border-t border-solid border-gray-700 pt-4' />

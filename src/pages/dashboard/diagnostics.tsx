@@ -2,12 +2,12 @@ import { Alert, Button, Card, Tag } from 'antd'
 import { Activity, CircleCheck, CircleX, LoaderCircle } from 'lucide-react'
 import { useSession } from 'next-auth/react'
 import type { ReactElement } from 'react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { io } from 'socket.io-client'
+import { useEffect, useState } from 'react'
 import useSWR from 'swr'
 
 import DashboardShell from '@/components/Dashboard/dashboard-shell'
-import { diagnoseSetup, isCompleteDiagnosticPayload } from '@/lib/diagnostics/diagnose-setup'
+import { startBrowserProbe } from '@/components/Dashboard/start-browser-probe'
+import { diagnoseSetup } from '@/lib/diagnostics/diagnose-setup'
 import type { BrowserProbeStatus } from '@/lib/diagnostics/diagnose-setup'
 import { fetcher } from '@/lib/fetcher'
 import { requireDashboardAccess } from '@/lib/server/dashboard-access'
@@ -54,117 +54,81 @@ const diagnosisCopy = {
   },
 } as const
 
-const formatSeen = function formatSeen(value: string | null): string {
-  if (!value) {
-    return 'Never'
+const seenDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'medium' })
+const formatSeen = (value: string | null) =>
+  value === null ? 'Never' : seenDate.format(new Date(value))
+const statusLabels = {
+  failed: 'Blocked',
+  idle: 'Checking',
+  passed: 'Connected',
+  running: 'Checking',
+}
+const statusIcon = (pending: boolean, failed: boolean) => {
+  if (pending) {
+    return { Icon: LoaderCircle, className: 'animate-spin text-blue-400', color: 'blue' }
   }
-  return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'medium' }).format(
-    new Date(value),
-  )
+  if (failed) {
+    return { Icon: CircleX, className: 'text-red-400', color: 'red' }
+  }
+  return { Icon: CircleCheck, className: 'text-green-400', color: 'green' }
 }
 
-const DiagnosticsPage = () => {
-  const session = useSession()
-  const [browserProbe, setBrowserProbe] = useState<BrowserProbeStatus>('idle')
+const DiagnosticChecks = ({ token, endpoint }: { token: string; endpoint: string }) => {
+  const [result, setResult] = useState<BrowserProbeStatus>('running')
   const { data, mutate } = useSWR<DiagnosticStatus>('/api/diagnostics/status', fetcher, {
     refreshInterval: 10_000,
   })
 
-  const runProbe = useCallback(async () => {
-    const token = session.data?.user?.id
-    const endpoint = process.env.NEXT_PUBLIC_GSI_WEBSOCKET_URL
-    if (!token || !endpoint) {
-      return
-    }
-
-    setBrowserProbe('running')
-    const controller = new AbortController()
-    const timeout = window.setTimeout(() => {
-      controller.abort()
-    }, 15_000)
-
-    try {
-      const payloadCheck = fetch(`${endpoint.replace(/\/$/u, '')}/diagnostics/payload`, {
-        cache: 'no-store',
-        signal: controller.signal,
-      }).then(async (response) => {
-        if (!response.ok) {
-          throw new Error('Payload request failed')
-        }
-        const payload = await response.arrayBuffer()
-        if (!isCompleteDiagnosticPayload(payload.byteLength)) {
-          throw new Error('Payload was truncated')
-        }
-      })
-
-      const socketCheck = new Promise<void>((resolve, reject) => {
-        const socket = io(endpoint, {
-          auth: { client: 'setup-diagnostic', token },
-          forceNew: true,
-          reconnection: false,
-          timeout: 12_000,
-          transports: ['polling', 'websocket'],
-        })
-        socket.once('diagnostic-ready', () => {
-          socket.disconnect()
-          resolve()
-        })
-        socket.once('connect_error', (error) => {
-          socket.disconnect()
-          reject(error)
-        })
-      })
-
-      await Promise.all([payloadCheck, socketCheck])
-      setBrowserProbe('passed')
-      void mutate()
-    } catch {
-      setBrowserProbe('failed')
-    } finally {
-      window.clearTimeout(timeout)
-    }
-  }, [mutate, session.data?.user?.id])
-
   useEffect(() => {
-    void runProbe()
-  }, [runProbe])
+    let stop: (() => void) | undefined
+    if (token && endpoint && result === 'running') {
+      stop = startBrowserProbe({
+        endpoint,
+        onComplete: (status) => {
+          setResult(status)
+          if (status === 'passed') {
+            void mutate()
+          }
+        },
+        token,
+      })
+    }
+    return stop
+  }, [endpoint, mutate, result, token])
 
-  const diagnosis = useMemo(
-    () =>
-      diagnoseSetup({
-        browserProbe,
-        gsiLastSeenAt: data?.gsiLastSeenAt ?? null,
-        overlayPageLastSeenAt: data?.overlayPageLastSeenAt ?? null,
-        overlaySocketLastSeenAt: data?.overlaySocketLastSeenAt ?? null,
-      }),
-    [browserProbe, data],
-  )
+  const browserProbe = token && endpoint ? result : 'idle'
+  const {
+    gsiLastSeenAt = null,
+    overlayPageLastSeenAt = null,
+    overlaySocketLastSeenAt = null,
+  } = data ?? {}
+  const diagnosis = diagnoseSetup({
+    browserProbe,
+    gsiLastSeenAt,
+    overlayPageLastSeenAt,
+    overlaySocketLastSeenAt,
+  })
   const copy = diagnosisCopy[diagnosis.code]
   const rows = [
     {
       label: 'This browser → live server',
-      status:
-        browserProbe === 'passed'
-          ? 'Connected'
-          : browserProbe === 'failed'
-            ? 'Blocked'
-            : 'Checking',
+      status: statusLabels[browserProbe],
       value: null,
     },
     {
       label: 'OBS overlay page',
-      status: data?.overlayPageLastSeenAt ? 'Reached' : 'Not seen',
-      value: data?.overlayPageLastSeenAt ?? null,
+      status: overlayPageLastSeenAt === null ? 'Not seen' : 'Reached',
+      value: overlayPageLastSeenAt,
     },
     {
       label: 'OBS live connection',
-      status: data?.overlaySocketLastSeenAt ? 'Connected before' : 'Not seen',
-      value: data?.overlaySocketLastSeenAt ?? null,
+      status: overlaySocketLastSeenAt === null ? 'Not seen' : 'Connected before',
+      value: overlaySocketLastSeenAt,
     },
     {
       label: 'Dota game-state data',
-      status: data?.gsiLastSeenAt ? 'Received before' : 'Not seen',
-      value: data?.gsiLastSeenAt ?? null,
+      status: gsiLastSeenAt === null ? 'Not seen' : 'Received before',
+      value: gsiLastSeenAt,
     },
   ]
 
@@ -187,7 +151,12 @@ const DiagnosticsPage = () => {
       <Card
         title='Live checks'
         extra={
-          <Button loading={browserProbe === 'running'} onClick={() => void runProbe()}>
+          <Button
+            loading={browserProbe === 'running'}
+            onClick={() => {
+              setResult('running')
+            }}
+          >
             Run again
           </Button>
         }
@@ -195,25 +164,16 @@ const DiagnosticsPage = () => {
         <div className='divide-y divide-white/10'>
           {rows.map((row, index) => {
             const pending = index === 0 && (browserProbe === 'idle' || browserProbe === 'running')
-            const failed = index === 0 ? browserProbe === 'failed' : !row.value
-            const Icon = pending ? LoaderCircle : failed ? CircleX : CircleCheck
+            const failed = index === 0 ? browserProbe === 'failed' : row.value === null
+            const { Icon, className, color } = statusIcon(pending, failed)
             return (
               <div className='grid grid-cols-[1fr_auto] items-center gap-3 py-4' key={row.label}>
                 <div className='flex items-center gap-3'>
-                  <Icon
-                    className={
-                      pending
-                        ? 'animate-spin text-blue-400'
-                        : failed
-                          ? 'text-red-400'
-                          : 'text-green-400'
-                    }
-                    size={20}
-                  />
+                  <Icon className={className} size={20} />
                   <span>{row.label}</span>
                 </div>
                 <div className='shrink-0 text-end'>
-                  <Tag className='m-0!' color={failed ? 'red' : pending ? 'blue' : 'green'}>
+                  <Tag className='m-0!' color={color}>
                     {row.status}
                   </Tag>
                   {index > 0 && (
@@ -232,6 +192,12 @@ const DiagnosticsPage = () => {
       />
     </div>
   )
+}
+
+const DiagnosticsPage = () => {
+  const token = useSession().data?.user?.id ?? ''
+  const endpoint = process.env.NEXT_PUBLIC_GSI_WEBSOCKET_URL ?? ''
+  return <DiagnosticChecks key={token} token={token} endpoint={endpoint} />
 }
 
 DiagnosticsPage.getLayout = function getLayout(page: ReactElement) {

@@ -13,14 +13,26 @@ export type LnaPermissionState = 'granted' | 'denied' | 'prompt' | 'unsupported'
 /**
  * Address space type for targetAddressSpace option
  */
-export type TargetAddressSpace = 'local' | 'loopback'
+type TargetAddressSpace = 'local' | 'loopback'
 
 /**
  * Extended RequestInit with targetAddressSpace support
  */
-export interface LocalFetchOptions extends RequestInit {
+interface LocalFetchOptions extends RequestInit {
   targetAddressSpace?: TargetAddressSpace
 }
+
+// Chromium accepts the LNA descriptor before it appears in the DOM types.
+// Older browsers reject the query, which queryLnaPermission handles below.
+interface BrowserPermissions extends Permissions {
+  query: (
+    descriptor: PermissionDescriptor | { name: 'local-network-access' },
+  ) => Promise<PermissionStatus>
+}
+
+const hasPermissions = (
+  browser: Navigator,
+): browser is Navigator & { permissions: BrowserPermissions } => 'permissions' in browser
 
 const isSecureContext = function isSecureContext(): boolean {
   if (typeof window === 'undefined') {
@@ -43,12 +55,12 @@ const getChromeVersion = function getChromeVersion(): number | null {
   }
 
   const ua = navigator.userAgent
-  const match = /Chrome\/(\d+)/u.exec(ua)
+  const match = /Chrome\/(?<major>\d+)/u.exec(ua)
   if (!match) {
     return null
   }
 
-  const version = Math.trunc(Number(match[1]))
+  const version = Math.trunc(Number(match.groups?.major))
   return Number.isNaN(version) ? null : version
 }
 
@@ -64,14 +76,13 @@ export const queryLnaPermission = async function queryLnaPermission(): Promise<L
   }
 
   // Check if Permissions API is available
-  if (typeof navigator === 'undefined' || !('permissions' in navigator)) {
+  if (typeof navigator === 'undefined' || !hasPermissions(navigator)) {
     return 'unsupported'
   }
 
   try {
-    // Type assertion needed because TypeScript doesn't know about 'local-network-access' yet
     const result = await navigator.permissions.query({
-      name: 'local-network-access' as PermissionName,
+      name: 'local-network-access',
     })
     return result.state
   } catch {

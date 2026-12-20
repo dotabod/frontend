@@ -1,7 +1,9 @@
 import { clsx } from 'clsx'
 import type { ReactNode } from 'react'
 
-type Tone = 'success' | 'info' | 'warning' | 'error' | 'neutral'
+import type { StatusTone } from '@/components/Subscription/types'
+
+type Tone = StatusTone | 'neutral'
 
 const toneClasses: Record<Tone, { container: string; icon: string }> = {
   error: {
@@ -35,6 +37,8 @@ interface BillingNoticeProps {
   className?: string
 }
 
+const hasContent = (node: ReactNode) => node !== undefined && node !== null && node !== false
+
 // One inline callout language for the billing page: a full 1px border, a tinted
 // Surface, and a leading icon. No side stripes, no 2px borders, no AntD skin.
 export const BillingNotice = ({
@@ -55,14 +59,14 @@ export const BillingNotice = ({
         className,
       )}
     >
-      <div className='flex items-start gap-3'>
-        {icon && <span className={clsx('mt-0.5 shrink-0', t.icon)}>{icon}</span>}
-        <div className='space-y-1'>
+      <div className='flex min-w-0 items-start gap-3'>
+        {hasContent(icon) && <span className={clsx('mt-0.5 shrink-0', t.icon)}>{icon}</span>}
+        <div className='min-w-0 space-y-1'>
           <div className='text-sm font-medium'>{title}</div>
-          {children && <div className='text-sm leading-6 opacity-90'>{children}</div>}
+          {hasContent(children) && <div className='text-sm leading-6 opacity-90'>{children}</div>}
         </div>
       </div>
-      {action && <div className='shrink-0 sm:ps-4'>{action}</div>}
+      {hasContent(action) && <div className='shrink-0 sm:ps-4'>{action}</div>}
     </div>
   )
 }

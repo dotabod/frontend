@@ -1,6 +1,7 @@
 import { Select } from 'antd'
 
 import { Settings } from '@/lib/default-settings'
+import { useSettingEnabled } from '@/lib/hooks/use-setting-enabled'
 import { useUpdateSetting } from '@/lib/hooks/use-update-setting'
 import { localePatchSchema } from '@/lib/validations/setting'
 import { Card } from '@/ui/card'
@@ -8,18 +9,19 @@ import { Card } from '@/ui/card'
 import { TierSwitch } from './tier-switch'
 
 // Convert locale schema to options for the Select component
+const languageNames = new Intl.DisplayNames(['en'], { type: 'language' })
 const LANGUAGE_OPTIONS = localePatchSchema.options.map((locale) => ({
-  label: new Intl.DisplayNames(['en'], { type: 'language' }).of(locale.split('-')[0]) ?? locale,
+  label: languageNames.of(locale.split('-')[0]) ?? locale,
   value: locale,
 }))
 
 const AutoTranslateCard = (): React.ReactNode => {
-  const { data: isChatTranslateEnabled } = useUpdateSetting(Settings.autoTranslate)
+  const isChatTranslateEnabled = useSettingEnabled(Settings.autoTranslate)
   const { data: targetLanguage, updateSetting: updateLanguage } = useUpdateSetting<string>(
     Settings.translationLanguage,
   )
 
-  const { data: isOverlayTranslateEnabled } = useUpdateSetting(Settings.translateOnOverlay)
+  const isOverlayTranslateEnabled = useSettingEnabled(Settings.translateOnOverlay)
 
   const handleLanguageChange = (value: string) => {
     updateLanguage(value)

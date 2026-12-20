@@ -1,6 +1,7 @@
 import { Form, Input } from 'antd'
 import { clsx } from 'clsx'
-import { useEffect, useRef, useState } from 'react'
+import { domAnimation, LazyMotion } from 'framer-motion'
+import { useState } from 'react'
 
 import { Settings } from '@/lib/default-settings'
 import { useUpdateSetting } from '@/lib/hooks/use-update-setting'
@@ -9,36 +10,30 @@ import { Card } from '@/ui/card'
 import { TierSwitch } from '../Dashboard/Features/tier-switch'
 import LastFmCard from './lastfm/last-fm-card'
 
+const sampleTrack = {
+  album: 'Album Name',
+  albumArt: 'https://cdn.7tv.app/emote/01FWR6BNTR0007SGPMW6AKG0Q9/4x.avif',
+  artist: 'Artist Name',
+  title: 'Track Title',
+}
+
 const LastFmOverlay = () => {
   const { data: username, updateSetting } = useUpdateSetting<string>(Settings.lastFmUsername)
-  const [inputValue, setInputValue] = useState('')
-  const initializedRef = useRef(false)
-  const sampleTrack = {
-    album: 'Album Name',
-    albumArt: 'https://cdn.7tv.app/emote/01FWR6BNTR0007SGPMW6AKG0Q9/4x.avif',
-    artist: 'Artist Name',
-    title: 'Track Title',
-  }
-
-  // Set input value only once when username is first loaded
-  useEffect(() => {
-    if (username !== undefined && !initializedRef.current) {
-      setInputValue(username)
-      initializedRef.current = true
-    }
-  }, [username])
+  const [draft, setDraft] = useState<string | null>(null)
+  const inputValue = draft ?? username ?? ''
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setInputValue(e.target.value)
+    setDraft(e.target.value)
   }
 
   const handleInputBlur = () => {
-    if (inputValue !== username) {
-      updateSetting(inputValue)
+    if (draft !== null && draft !== username) {
+      updateSetting(draft)
     }
+    setDraft(null)
   }
 
-  const hasUsername = username && username.trim() !== ''
+  const hasUsername = Boolean(username?.trim())
 
   return (
     <Card title='Spotify / Youtube' className='w-full' feature='lastFmOverlay'>
@@ -123,7 +118,9 @@ const LastFmOverlay = () => {
       </div>
 
       <div className='my-6 flex justify-center'>
-        <LastFmCard track={sampleTrack} />
+        <LazyMotion features={domAnimation}>
+          <LastFmCard track={sampleTrack} />
+        </LazyMotion>
       </div>
     </Card>
   )

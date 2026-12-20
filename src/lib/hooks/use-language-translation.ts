@@ -82,7 +82,7 @@ interface NotificationSettings {
   managerLanguageCompleted: boolean
 }
 
-export interface CrowdinLanguage {
+interface CrowdinLanguage {
   data: {
     languageId: string
     words: {
@@ -98,23 +98,6 @@ export interface CrowdinLanguage {
     translationProgress: number
     approvalProgress: number
   }
-}
-
-export const getLanguageProgress = (
-  data:
-    | {
-        languageProgress: CrowdinLanguage[]
-        project: Project
-        total: number
-        percentage: number
-      }
-    | undefined,
-  locale: string,
-) => {
-  const language = data?.project?.targetLanguages?.find((x) => x.locale === locale)
-  const progress = data?.languageProgress?.find((x) => x.data.languageId === language?.id)
-
-  return progress
 }
 
 export const getLanguageProgressUrl = (languageId: string) =>

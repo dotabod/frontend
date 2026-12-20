@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import {
   filterNav,
@@ -7,11 +7,6 @@ import {
   navConfig,
   navItemToMenuItem,
 } from '@/components/Dashboard/navigation'
-
-// The nav module pulls in antd + next/link only for navItemToMenuItem's JSX label.
-// Stub them so these pure-data/pure-function tests don't depend on real antd.
-vi.mock('antd', () => ({ Tag: () => null }))
-vi.mock('next/link', () => ({ default: () => null }))
 
 describe('navConfig regions', () => {
   it('exposes a flat 8-item primary rail in IA order, each with name + href + icon', () => {
@@ -35,30 +30,31 @@ describe('navConfig regions', () => {
   })
 
   it('only Setup is hidden from impersonators in the primary rail', () => {
-    const hidden = navConfig.primary.filter((item) => item.hideForImpersonator).map((i) => i.name)
+    const hidden = navConfig.primary
+      .filter((item) => item.hideForImpersonator === true)
+      .map((i) => i.name)
     expect(hidden).toStrictEqual(['Setup'])
   })
 
   it('bottom region holds diagnostics, Team access, Help center, and the Admin accordion', () => {
-    const [diagnostics, teamAccess, helpCenter, admin] = navConfig.bottom
+    const [diagnostics, teamAccess, helpCenter] = navConfig.bottom
 
-    expect(diagnostics.href).toBe('/dashboard/diagnostics')
-    expect(diagnostics.name).toBe('Diagnostics')
-
-    expect(teamAccess.href).toBe('/dashboard/managers')
-    expect(teamAccess.hideForImpersonator).toBeTruthy()
+    expect(diagnostics).toMatchObject({ href: '/dashboard/diagnostics', name: 'Diagnostics' })
+    expect(teamAccess).toMatchObject({ hideForImpersonator: true, href: '/dashboard/managers' })
     expect(teamAccess.children).toBeUndefined()
+    expect(helpCenter).toMatchObject({ href: '/dashboard/help', name: 'Help center' })
+  })
 
-    // Help center is pinned in the rail and visible to everyone (no impersonator gate).
-    expect(helpCenter.href).toBe('/dashboard/help')
-    expect(helpCenter.name).toBe('Help center')
+  it('keeps help ungated and restricts the admin menu', () => {
+    const [helpCenter, admin] = navConfig.bottom.slice(2)
     expect(helpCenter.hideForImpersonator).toBeUndefined()
     expect(helpCenter.adminOnly).toBeUndefined()
-
-    expect(admin.name).toBe('Admin')
-    expect(admin.adminOnly).toBeTruthy()
-    expect(admin.hideForImpersonator).toBeTruthy()
-    expect(admin.key).toBe('admin-menu')
+    expect(admin).toMatchObject({
+      adminOnly: true,
+      hideForImpersonator: true,
+      key: 'admin-menu',
+      name: 'Admin',
+    })
     expect(admin.children?.map((c) => c.href)).toStrictEqual([
       '/dashboard/admin',
       '/dashboard/admin/manage-channel',
@@ -69,7 +65,7 @@ describe('navConfig regions', () => {
   it('account region (avatar dropdown) gates Billing + Your data for impersonators only', () => {
     expect(navConfig.account.map((i) => i.name)).toStrictEqual(['Billing', 'Gift Pro', 'Your data'])
 
-    const gated = navConfig.account.filter((i) => i.hideForImpersonator).map((i) => i.name)
+    const gated = navConfig.account.filter((i) => i.hideForImpersonator === true).map((i) => i.name)
     expect(gated).toStrictEqual(['Billing', 'Your data'])
   })
 
@@ -146,13 +142,12 @@ describe(navItemToMenuItem, () => {
   it('keys items by href and carries an icon', () => {
     const item = navItemToMenuItem(navConfig.primary[0])
     expect(item).toMatchObject({ key: '/dashboard' })
-    expect((item as { icon: unknown }).icon).toBeTruthy()
+    expect(item.icon).toBeTruthy()
   })
 
   it('keys the Admin accordion by its stable key and maps children', () => {
-    const admin = navConfig.bottom.find((i) => i.adminOnly)
-    const item = navItemToMenuItem(admin as NonNullable<typeof admin>)
+    const item = navItemToMenuItem(navConfig.bottom[3])
     expect(item).toMatchObject({ key: 'admin-menu' })
-    expect((item as { children: unknown[] }).children).toHaveLength(3)
+    expect('children' in item && item.children).toHaveLength(3)
   })
 })

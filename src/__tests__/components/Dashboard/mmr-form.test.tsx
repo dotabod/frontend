@@ -1,80 +1,51 @@
-import { fireEvent, render, waitFor } from '@testing-library/react'
-import useSWR from 'swr'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import MmrForm from '@/components/Dashboard/Features/mmr-form'
-import { useUpdateAccount } from '@/lib/hooks/use-update-setting'
 
-vi.mock('next/image', () => ({
-  default: ({ alt = '', ...props }: React.ImgHTMLAttributes<HTMLImageElement>) => (
-    <img alt={alt} {...props} />
-  ),
-}))
-
-vi.mock('swr', () => ({
-  default: vi.fn(),
-}))
-
-vi.mock('@/components/Overlay/rank/mmr-badge', () => ({
-  MMRBadge: () => <div data-testid='mmr-badge' />,
-}))
-
-vi.mock('@/lib/hooks/use-update-setting', () => ({
-  SETTINGS_SWR_OPTIONS: {},
-  STABLE_SWR_OPTIONS: {},
-  useUpdateAccount: vi.fn(),
-  useUpdateSetting: () => ({ data: 0, loading: false, updateSetting: vi.fn() }),
-}))
+import { renderDashboard } from './render-dashboard'
 
 describe(MmrForm, () => {
-  beforeEach(() => {
-    vi.resetAllMocks()
-    vi.mocked(useSWR).mockReturnValue({ data: { data: [] } } as ReturnType<typeof useSWR>)
+  afterEach(() => {
+    vi.unstubAllGlobals()
   })
 
   it('submits only editable Steam accounts', async () => {
-    const update = vi.fn()
-    vi.mocked(useUpdateAccount).mockReturnValue({
-      data: {
-        accounts: [
-          {
-            canEdit: true,
-            connectedUserIds: [],
-            leaderboard_rank: null,
-            mmr: 5000,
-            name: 'Owned account',
-            steam32Id: 111,
-          },
-          {
-            canEdit: false,
-            connectedUserIds: ['owner-name'],
-            leaderboard_rank: null,
-            mmr: 4000,
-            name: 'Linked account',
-            steam32Id: 222,
-          },
-        ],
+    const owned = {
+      canEdit: true,
+      connectedUserIds: [],
+      leaderboard_rank: null,
+      mmr: 5000,
+      name: 'Owned account',
+      steam32Id: 111,
+    }
+    const linked = {
+      ...owned,
+      canEdit: false,
+      connectedUserIds: ['owner-name'],
+      mmr: 4000,
+      name: 'Linked account',
+      steam32Id: 222,
+    }
+    const request = vi.fn<typeof fetch>().mockResolvedValue(Response.json({}))
+    vi.stubGlobal('fetch', request)
+    renderDashboard(<MmrForm />, {
+      fallback: {
+        '/api/settings/accounts': { accounts: [owned, linked] },
+        '/api/steam/111/222': { data: [] },
       },
-      isSaving: false,
-      loading: false,
-      update,
     })
-
-    const { container } = render(<MmrForm />)
-
+    expect(screen.getByDisplayValue('4000')).toBeDisabled()
+    fireEvent.change(screen.getByDisplayValue('5000'), { target: { value: '6000' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save account' }))
     await waitFor(() => {
-      expect(container.querySelector('[id="111-mmr"]')).not.toBeNull()
-    })
-
-    fireEvent.change(container.querySelector('[id="111-mmr"]') as HTMLInputElement, {
-      target: { value: '6000' },
-    })
-    fireEvent.submit(container.querySelector('form') as HTMLFormElement)
-
-    await waitFor(() => {
-      expect(update).toHaveBeenCalledWith([
-        expect.objectContaining({ canEdit: true, mmr: 6000, steam32Id: 111 }),
-      ])
+      expect(request).toHaveBeenCalledWith(
+        '/api/settings/accounts',
+        expect.objectContaining({
+          body: JSON.stringify([{ ...owned, mmr: 6000 }]),
+          method: 'PATCH',
+        }),
+      )
     })
   })
 })

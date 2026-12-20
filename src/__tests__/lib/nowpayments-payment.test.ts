@@ -1,42 +1,12 @@
 import type { NowPaymentsInvoice } from '@prisma/client'
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { getCurrentScope } from '@sentry/nextjs'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
-vi.stubEnv('NOWPAYMENTS_API_KEY', 'test-api-key')
-vi.stubEnv('NOWPAYMENTS_IPN_SECRET', 'test-ipn-secret')
+import prisma from '@/lib/db'
+import type { NowPaymentsPaymentStatus } from '@/lib/nowpayments'
+import { processConfirmedNowPaymentsPayment } from '@/lib/nowpayments-payment'
 
-const mocks = vi.hoisted(() => {
-  const tx = {}
-  return {
-    handleInvoiceEvent: vi.fn(),
-    prisma: {
-      $transaction: vi.fn(
-        async (callback: (tx: unknown) => Promise<unknown>) => await callback(tx),
-      ),
-      nowPaymentsInvoice: { update: vi.fn() },
-      subscription: { findFirst: vi.fn() },
-    },
-    stripe: {
-      invoices: {
-        pay: vi.fn(),
-        retrieve: vi.fn(),
-      },
-    },
-    tx,
-  }
-})
-
-vi.mock('@/lib/db', () => ({ default: mocks.prisma }))
-vi.mock('@/lib/stripe-server', () => ({ stripe: mocks.stripe }))
-vi.mock('@/lib/stripe/handlers/invoice-events', () => ({
-  handleInvoiceEvent: mocks.handleInvoiceEvent,
-}))
-
-type NowPaymentsPaymentStatus = import('@/lib/nowpayments').NowPaymentsPaymentStatus
-let processConfirmedNowPaymentsPayment: typeof import('@/lib/nowpayments-payment').processConfirmedNowPaymentsPayment
-
-beforeAll(async () => {
-  ;({ processConfirmedNowPaymentsPayment } = await import('@/lib/nowpayments-payment'))
-})
+import { mockInvoicePayment } from './crypto-payment-fixtures'
 
 const baseInvoice: NowPaymentsInvoice = {
   actuallyPaid: null,
@@ -58,10 +28,14 @@ const baseInvoice: NowPaymentsInvoice = {
   userId: 'user_1',
 }
 
-const basePayment = {
+const basePayment: NowPaymentsPaymentStatus = {
   actually_paid: 13.05,
+  created_at: '2026-05-18T00:05:00.000Z',
   invoice_id: 1234,
+  order_description: 'Dotabod monthly subscription',
   order_id: 'in_1',
+  outcome_amount: 13,
+  outcome_currency: 'usdttrc20',
   pay_address: 'TXYZ',
   pay_amount: 13.05,
   pay_currency: 'usdttrc20',
@@ -69,71 +43,88 @@ const basePayment = {
   payment_status: 'finished',
   price_amount: 13,
   price_currency: 'usd',
-} as NowPaymentsPaymentStatus
+  purchase_id: 1,
+  updated_at: '2026-05-18T00:06:00.000Z',
+}
 
-describe('processConfirmedNowPaymentsPayment', () => {
-  beforeEach(() => {
-    vi.stubEnv('NOWPAYMENTS_API_KEY', 'test-api-key')
-    vi.stubEnv('NOWPAYMENTS_IPN_SECRET', 'test-ipn-secret')
-    mocks.prisma.$transaction.mockImplementation(async (cb) => await cb(mocks.tx))
-    mocks.handleInvoiceEvent.mockResolvedValue(true)
-    mocks.prisma.subscription.findFirst.mockResolvedValue({ id: 'sub_1' })
+const paidInvoice = {
+  customer: 'cus_1',
+  id: 'in_1',
+  metadata: { isCryptoPayment: 'true', paymentProvider: 'nowpayments' },
+  status: 'paid' as const,
+}
+
+const setup = () => {
+  vi.stubEnv('NOWPAYMENTS_API_KEY', 'test-api-key')
+  vi.stubEnv('NOWPAYMENTS_IPN_SECRET', 'test-ipn-secret')
+  const update = vi.spyOn(prisma.nowPaymentsInvoice, 'update').mockResolvedValue(baseInvoice)
+  vi.spyOn(getCurrentScope(), 'captureMessage').mockReturnValue('test-message')
+  return { ...mockInvoicePayment(), update }
+}
+
+describe(processConfirmedNowPaymentsPayment, () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
   })
 
   it('marks an open Stripe invoice paid and runs the invoice handler', async () => {
-    const paidInvoice = {
-      customer: 'cus_1',
-      id: 'in_1',
-      metadata: { isCryptoPayment: 'true', paymentProvider: 'nowpayments' },
-      status: 'paid',
-    }
-    mocks.stripe.invoices.retrieve.mockResolvedValue({ ...paidInvoice, status: 'open' })
-    mocks.stripe.invoices.pay.mockResolvedValue(paidInvoice)
+    const mocks = setup()
+    mocks.retrieve.mockResolvedValue({ ...paidInvoice, status: 'open' })
+    mocks.pay.mockResolvedValue(paidInvoice)
 
     const result = await processConfirmedNowPaymentsPayment(baseInvoice, basePayment)
 
-    expect(result.reason).toBe('processed')
-    expect(result.stripeInvoiceMarkedPaid).toBeTruthy()
-    expect(result.subscriptionCreated).toBeTruthy()
-    expect(mocks.stripe.invoices.pay).toHaveBeenCalledWith(
+    expect(result).toStrictEqual({
+      processed: true,
+      reason: 'processed',
+      stripeInvoiceMarkedPaid: true,
+      subscriptionCreated: true,
+    })
+    expect(mocks.pay).toHaveBeenCalledWith(
       'in_1',
       { paid_out_of_band: true },
       { idempotencyKey: 'nowpayments-np_inv_1' },
     )
     expect(mocks.handleInvoiceEvent).toHaveBeenCalledWith(paidInvoice, mocks.tx)
-    expect(mocks.prisma.nowPaymentsInvoice.update).toHaveBeenCalledOnce()
-    expect(mocks.prisma.nowPaymentsInvoice.update).toHaveBeenCalledWith({
-      data: expect.objectContaining({
-        lastWebhookAt: expect.any(Date),
-        metadata: expect.objectContaining({
-          invoiceId: 'in_1',
-          nowPaymentsId: 'np_inv_1',
-          paymentId: '9999',
-          processedSuccessfully: true,
-        }),
-        payCurrency: 'usdttrc20',
-        paymentId: '9999',
-        status: 'finished',
-      }),
+    const lastWebhookAt: unknown = expect.any(Date)
+    const metadata: unknown = expect.objectContaining({
+      invoiceId: 'in_1',
+      nowPaymentsId: 'np_inv_1',
+      paymentId: '9999',
+      processedSuccessfully: true,
+    })
+    const data: unknown = expect.objectContaining({
+      lastWebhookAt,
+      metadata,
+      payCurrency: 'usdttrc20',
+      paymentId: '9999',
+      status: 'finished',
+    })
+    expect(mocks.update).toHaveBeenCalledExactlyOnceWith({
+      data,
       where: { nowPaymentsId: 'np_inv_1' },
     })
   })
 
   it('does not flip status to finished when Stripe work fails', async () => {
-    mocks.stripe.invoices.retrieve.mockResolvedValue({ id: 'in_1', status: 'open' })
-    mocks.stripe.invoices.pay.mockResolvedValue({ id: 'in_1', status: 'paid' })
+    const mocks = setup()
+    mocks.retrieve.mockResolvedValue({ id: 'in_1', status: 'open' })
+    mocks.pay.mockResolvedValue({ id: 'in_1', status: 'paid' })
     mocks.handleInvoiceEvent.mockResolvedValue(false)
 
-    await expect(processConfirmedNowPaymentsPayment(baseInvoice, basePayment)).rejects.toThrow()
+    await expect(processConfirmedNowPaymentsPayment(baseInvoice, basePayment)).rejects.toThrow(
+      'Invoice handler returned false for in_1',
+    )
 
     // Failure update should NOT set status — it must only record metadata so the
     // Row remains at its prior status for the next webhook to retry against.
-    const failureCall = mocks.prisma.nowPaymentsInvoice.update.mock.calls.at(-1)?.[0]
+    const failureCall = mocks.update.mock.calls.at(-1)?.[0]
     expect(failureCall?.data?.status).toBeUndefined()
     expect(failureCall?.data?.metadata).toMatchObject({ processedSuccessfully: false })
   })
 
   it('skips work that was already processed successfully', async () => {
+    const mocks = setup()
     const processed: NowPaymentsInvoice = {
       ...baseInvoice,
       lastWebhookAt: new Date('2026-05-18T01:00:00.000Z'),
@@ -143,52 +134,43 @@ describe('processConfirmedNowPaymentsPayment', () => {
     const result = await processConfirmedNowPaymentsPayment(processed, basePayment)
 
     expect(result.reason).toBe('already_processed')
-    expect(mocks.stripe.invoices.pay).not.toHaveBeenCalled()
+    expect(mocks.pay).not.toHaveBeenCalled()
     expect(mocks.handleInvoiceEvent).not.toHaveBeenCalled()
-    expect(mocks.prisma.nowPaymentsInvoice.update).not.toHaveBeenCalled()
+    expect(mocks.update).not.toHaveBeenCalled()
   })
 
   it('skips an unconfirmed status without touching Stripe', async () => {
+    const mocks = setup()
     const result = await processConfirmedNowPaymentsPayment(baseInvoice, {
       ...basePayment,
       payment_status: 'waiting',
     })
     expect(result.reason).toBe('not_confirmed')
-    expect(mocks.stripe.invoices.retrieve).not.toHaveBeenCalled()
+    expect(mocks.retrieve).not.toHaveBeenCalled()
   })
 
   it('handles an invoice that Stripe already marked paid', async () => {
-    const paidInvoice = {
-      customer: 'cus_1',
-      id: 'in_1',
-      metadata: { isCryptoPayment: 'true', paymentProvider: 'nowpayments' },
-      status: 'paid',
-    }
-    mocks.stripe.invoices.retrieve.mockResolvedValue(paidInvoice)
+    const mocks = setup()
+    mocks.retrieve.mockResolvedValue(paidInvoice)
 
     const result = await processConfirmedNowPaymentsPayment(baseInvoice, basePayment)
 
     expect(result.reason).toBe('processed')
     expect(result.stripeInvoiceMarkedPaid).toBeFalsy()
-    expect(mocks.stripe.invoices.pay).not.toHaveBeenCalled()
+    expect(mocks.pay).not.toHaveBeenCalled()
     expect(mocks.handleInvoiceEvent).toHaveBeenCalledWith(paidInvoice, mocks.tx)
   })
 
   it('reports no subscription when nothing was credited for this invoice', async () => {
-    const paidInvoice = {
-      customer: 'cus_1',
-      id: 'in_1',
-      metadata: { isCryptoPayment: 'true', paymentProvider: 'nowpayments' },
-      status: 'paid',
-    }
-    mocks.stripe.invoices.retrieve.mockResolvedValue(paidInvoice)
-    mocks.prisma.subscription.findFirst.mockResolvedValue(null)
+    const mocks = setup()
+    mocks.retrieve.mockResolvedValue(paidInvoice)
+    mocks.findFirst.mockResolvedValue(null)
 
     const result = await processConfirmedNowPaymentsPayment(baseInvoice, basePayment)
 
     expect(result.reason).toBe('processed')
     expect(result.subscriptionCreated).toBeFalsy()
-    expect(mocks.prisma.subscription.findFirst).toHaveBeenCalledExactlyOnceWith({
+    expect(mocks.findFirst).toHaveBeenCalledExactlyOnceWith({
       select: { id: true },
       where: {
         OR: [
@@ -202,21 +184,19 @@ describe('processConfirmedNowPaymentsPayment', () => {
   })
 
   it('writes failure metadata and rethrows when the invoice handler fails', async () => {
-    mocks.stripe.invoices.retrieve.mockResolvedValue({ id: 'in_1', status: 'open' })
-    mocks.stripe.invoices.pay.mockResolvedValue({ id: 'in_1', status: 'paid' })
+    const mocks = setup()
+    mocks.retrieve.mockResolvedValue({ id: 'in_1', status: 'open' })
+    mocks.pay.mockResolvedValue({ id: 'in_1', status: 'paid' })
     mocks.handleInvoiceEvent.mockResolvedValue(false)
 
     await expect(processConfirmedNowPaymentsPayment(baseInvoice, basePayment)).rejects.toThrow(
       /Invoice handler returned false/u,
     )
 
-    expect(mocks.prisma.nowPaymentsInvoice.update).toHaveBeenLastCalledWith({
-      data: {
-        metadata: expect.objectContaining({
-          lastError: expect.stringContaining('Invoice handler returned false'),
-          processedSuccessfully: false,
-        }),
-      },
+    const lastError: unknown = expect.stringContaining('Invoice handler returned false')
+    const metadata: unknown = expect.objectContaining({ lastError, processedSuccessfully: false })
+    expect(mocks.update).toHaveBeenLastCalledWith({
+      data: { metadata },
       where: { nowPaymentsId: 'np_inv_1' },
     })
   })

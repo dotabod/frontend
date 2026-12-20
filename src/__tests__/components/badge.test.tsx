@@ -1,24 +1,11 @@
-// @ts-nocheck
 import { render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import { Badge } from '@/components/badge'
 
-// Mock the useTransformRes hook
-vi.mock('@/lib/hooks/use-transform-res', () => ({
-  useTransformRes: () => (params: Record<string, number>) => params.w || params.h,
-}))
-
-// Mock next/image
-vi.mock('next/image', () => ({
-  default: (props: React.HTMLAttributes<HTMLImageElement> & { 'data-testid'?: string }) => (
-    <img data-testid={props['data-testid'] ?? 'mock-image'} alt='' {...props} />
-  ),
-}))
-
 describe(Badge, () => {
   it('renders correctly with image prop', () => {
-    render(<Badge image='test-image.png' alt='rank badge' data-testid='badge' />)
+    render(<Badge unoptimized image='test-image.png' alt='rank badge' data-testid='badge' />)
 
     const image = screen.getByTestId('badge')
     expect(image).toBeInTheDocument()

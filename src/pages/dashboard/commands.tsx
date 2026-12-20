@@ -1,6 +1,6 @@
 import { Empty, Input, Segmented } from 'antd'
 import Head from 'next/head'
-import { useState } from 'react'
+import { useContext, useState } from 'react'
 import type { ReactElement } from 'react'
 
 import DashboardShell from '@/components/Dashboard/dashboard-shell'
@@ -8,46 +8,51 @@ import { CommandRow } from '@/components/Dashboard/Features/commands-card'
 import Header from '@/components/Dashboard/header'
 import { matchesCommand } from '@/components/Dashboard/matches-command'
 import ErrorBoundary from '@/components/error-boundary'
-import { useUpdate } from '@/lib/hooks/use-update-setting'
+import { SettingsListContext } from '@/lib/hooks/use-setting-enabled'
 import { requireDashboardAccess } from '@/lib/server/dashboard-access'
 import { getValueOrDefault } from '@/lib/settings'
 
 import CommandDetail from '../../components/Dashboard/command-detail'
 
-const commandKeys = Object.keys(CommandDetail) as (keyof typeof CommandDetail)[]
+const statusOptions = ['All', 'Enabled', 'Disabled']
+const audienceOptions = ['All', 'Mods', 'Everyone']
 
 // Filtering should not tear down switches, abort pending saves or rebuild the
 // same row subtrees. Settings and tier changes still flow through their hooks.
-const rows = commandKeys.map((key) => ({ key, row: <CommandRow command={CommandDetail[key]} /> }))
+const rows = Object.entries(CommandDetail).map(([key, command]) => {
+  const row = <CommandRow command={command} />
+  return {
+    command,
+    hidden: (
+      <div key={key} hidden>
+        {row}
+      </div>
+    ),
+    visible: <div key={key}>{row}</div>,
+  }
+})
 
 const CommandsPage = () => {
   const [permission, setPermission] = useState('All')
   const [enabled, setEnabled] = useState('All')
-  const { data } = useUpdate({ path: '/api/settings' })
-  const settings = data?.settings as { key: string; value: unknown }[] | undefined
-
   const [searchTerm, setSearchTerm] = useState('')
-
-  const filteredCommands = new Set(
-    commandKeys.filter((key) => {
-      const command = CommandDetail[key]
-      const active =
-        enabled === 'All' || !command.key || getValueOrDefault(command.key, settings) === true
-      if (enabled === 'Enabled' && !active) {
-        return false
-      }
-      if (enabled === 'Disabled' && active) {
-        return false
-      }
-      if (permission === 'Mods' && command.allowed !== 'mods') {
-        return false
-      }
-      if (permission === 'Everyone' && command.allowed !== 'all') {
-        return false
-      }
-      return matchesCommand(command, searchTerm)
-    }),
-  )
+  const settings = useContext(SettingsListContext)
+  let count = 0
+  const commandRows: ReactElement[] = []
+  for (const { command, hidden, visible } of rows) {
+    const matchesPermission =
+      permission === 'All' ||
+      (permission === 'Mods' ? command.allowed === 'mods' : command.allowed === 'all')
+    const active =
+      enabled === 'All' || !command.key || getValueOrDefault(command.key, settings) === true
+    const matchesStatus = enabled === 'All' || (enabled === 'Enabled') === active
+    if (matchesPermission && matchesStatus && matchesCommand(command, searchTerm)) {
+      count += 1
+      commandRows.push(visible)
+    } else {
+      commandRows.push(hidden)
+    }
+  }
 
   const hasFilters = searchTerm.length > 0 || permission !== 'All' || enabled !== 'All'
 
@@ -83,7 +88,7 @@ const CommandsPage = () => {
             aria-label='Status'
             value={enabled}
             onChange={setEnabled}
-            options={['All', 'Enabled', 'Disabled']}
+            options={statusOptions}
           />
         </div>
         <div className='min-w-0 grow basis-64 space-y-2'>
@@ -93,13 +98,13 @@ const CommandsPage = () => {
             aria-label='Audience'
             value={permission}
             onChange={setPermission}
-            options={['All', 'Mods', 'Everyone']}
+            options={audienceOptions}
           />
         </div>
       </div>
       <div className='flex items-center justify-between text-sm text-gray-300'>
         <output>
-          {filteredCommands.size} of {commandKeys.length} commands
+          {count} of {rows.length} commands
         </output>
         {hasFilters && (
           <button
@@ -115,14 +120,10 @@ const CommandsPage = () => {
           </button>
         )}
       </div>
-      {filteredCommands.size === 0 && <Empty description='No matching commands' />}
+      {count === 0 && <Empty description='No matching commands' />}
       <ErrorBoundary>
         <div className='divide-y divide-white/8 rounded-xl border border-white/10 bg-gray-900'>
-          {rows.map(({ key, row }) => (
-            <div key={key} hidden={!filteredCommands.has(key)}>
-              {row}
-            </div>
-          ))}
+          {commandRows}
         </div>
       </ErrorBoundary>
     </>

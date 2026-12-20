@@ -6,24 +6,28 @@ import themeConfig from '@/lib/theme/theme-config'
 type Oklch = [lightness: number, chroma: number, hue?: number]
 type Rgba = [red: number, green: number, blue: number, alpha: number]
 
-const cssColorValues: Record<string, Oklch> = {
-  '--color-gray-200': [0.922, 0, 0],
-  '--color-gray-300': [0.87, 0, 0],
-  '--color-gray-400': [0.708, 0, 0],
-  '--color-gray-500': [0.556, 0, 0],
-  '--color-gray-600': [0.439, 0, 0],
-  '--color-gray-700': [0.371, 0, 0],
-  '--color-gray-800': [0.269, 0, 0],
-  '--color-gray-900': [0.205, 0, 0],
-  '--color-purple-200': [0.902, 0.063, 306.703],
-  '--color-purple-300': [0.827, 0.119, 306.383],
-  '--color-purple-400': [0.714, 0.203, 305.504],
-  '--color-purple-500': [0.627, 0.265, 303.9],
-  '--color-purple-700': [0.496, 0.265, 301.924],
-  '--color-purple-800': [0.438, 0.218, 303.724],
-  '--color-purple-900': [0.381, 0.176, 304.987],
-  '--color-purple-950': [0.291, 0.149, 302.717],
-}
+const cssColorValues = new Map<string, Oklch>([
+  ['--color-gray-200', [0.922, 0, 0]],
+  ['--color-gray-300', [0.87, 0, 0]],
+  ['--color-gray-400', [0.708, 0, 0]],
+  ['--color-gray-500', [0.556, 0, 0]],
+  ['--color-gray-600', [0.439, 0, 0]],
+  ['--color-gray-700', [0.371, 0, 0]],
+  ['--color-gray-800', [0.269, 0, 0]],
+  ['--color-gray-900', [0.205, 0, 0]],
+  ['--color-purple-200', [0.902, 0.063, 306.703]],
+  ['--color-purple-300', [0.827, 0.119, 306.383]],
+  ['--color-purple-400', [0.714, 0.203, 305.504]],
+  ['--color-purple-500', [0.627, 0.265, 303.9]],
+  ['--color-purple-700', [0.496, 0.265, 301.924]],
+  ['--color-purple-800', [0.438, 0.218, 303.724]],
+  ['--color-purple-900', [0.381, 0.176, 304.987]],
+  ['--color-purple-950', [0.291, 0.149, 302.717]],
+])
+
+const clamp = (value: number) => Math.max(0, Math.min(1, value))
+const toSrgb = (value: number) =>
+  value <= 0.0031308 ? 12.92 * value : 1.055 * value ** (1 / 2.4) - 0.055
 
 const oklchToRgba = function oklchToRgba([lightness, chroma, hue = 0]: Oklch): Rgba {
   const radians = (hue * Math.PI) / 180
@@ -32,9 +36,6 @@ const oklchToRgba = function oklchToRgba([lightness, chroma, hue = 0]: Oklch): R
   const l = (lightness + 0.3963377774 * a + 0.2158037573 * b) ** 3
   const m = (lightness - 0.1055613458 * a - 0.0638541728 * b) ** 3
   const s = (lightness - 0.0894841775 * a - 1.291485548 * b) ** 3
-  const clamp = (value: number) => Math.max(0, Math.min(1, value))
-  const toSrgb = (value: number) =>
-    value <= 0.0031308 ? 12.92 * value : 1.055 * value ** (1 / 2.4) - 0.055
 
   return [
     clamp(toSrgb(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s)),
@@ -45,20 +46,21 @@ const oklchToRgba = function oklchToRgba([lightness, chroma, hue = 0]: Oklch): R
 }
 
 const parseColor = function parseColor(value: string): Rgba {
-  const variable = /^var\((--[^)]+)\)$/u.exec(value)?.[1]
-  if (variable) {
-    const resolved = cssColorValues[variable]
-    if (!resolved) {
+  const variable = /^var\((?<variable>--[^)]+)\)$/u.exec(value)?.groups?.variable
+  if (variable !== undefined) {
+    const resolved = cssColorValues.get(variable)
+    if (resolved === undefined) {
       throw new Error(`Missing test color value for ${variable}`)
     }
     return oklchToRgba(resolved)
   }
 
-  const shorthandHex = /^#([\da-f]{3})$/iu.exec(value)?.[1]
-  const hex = shorthandHex
-    ? [...shorthandHex].map((character) => `${character}${character}`).join('')
-    : /^#([\da-f]{6})$/iu.exec(value)?.[1]
-  if (hex) {
+  const shorthandHex = /^#(?<hex>[\da-f]{3})$/iu.exec(value)?.groups?.hex
+  const hex =
+    shorthandHex === undefined
+      ? /^#(?<hex>[\da-f]{6})$/iu.exec(value)?.groups?.hex
+      : Array.from(shorthandHex, (character) => `${character}${character}`).join('')
+  if (hex !== undefined) {
     return [
       Number.parseInt(hex.slice(0, 2), 16) / 255,
       Number.parseInt(hex.slice(2, 4), 16) / 255,
@@ -67,7 +69,7 @@ const parseColor = function parseColor(value: string): Rgba {
     ]
   }
 
-  const rgb = /^rgba?\(([^)]+)\)$/u.exec(value)?.[1]?.split(',').map(Number)
+  const rgb = /^rgba?\((?<channels>[^)]+)\)$/u.exec(value)?.groups?.channels?.split(',').map(Number)
   if (rgb?.length === 3 || rgb?.length === 4) {
     return [rgb[0] / 255, rgb[1] / 255, rgb[2] / 255, rgb[3] ?? 1]
   }

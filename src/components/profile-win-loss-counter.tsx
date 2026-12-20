@@ -9,7 +9,7 @@ const getWindowLabel = function getWindowLabel(
   if (statsDays === null) {
     return 'This stream'
   }
-  if (statsDaysTotal) {
+  if (statsDaysTotal !== null && statsDaysTotal !== undefined && statsDaysTotal !== 0) {
     return `${statsDays} of ${statsDaysTotal} days`
   }
   return `Last ${statsDays} ${statsDays === 1 ? 'day' : 'days'}`
@@ -18,7 +18,8 @@ const getWindowLabel = function getWindowLabel(
 export const ProfileWinLossCounter = ({ twitchId }: { twitchId?: string | null }) => {
   const { error, loading, wl } = useWinLoss({ twitchId })
 
-  if (!twitchId || error) {
+  const hasError = error !== null && error !== ''
+  if (twitchId === undefined || twitchId === null || twitchId === '' || hasError) {
     return null
   }
   if (loading || !wl) {

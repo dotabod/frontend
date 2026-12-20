@@ -1,36 +1,46 @@
-import { useEffect, useState } from 'react'
+import { useSyncExternalStore } from 'react'
 
-interface Size {
-  width: number | undefined
-  height: number | undefined
+const defaultSize = { height: 1080, width: 1920 }
+let currentSize = defaultSize
+let frame: number | null = null
+const listeners = new Set<() => void>()
+
+const update = () => {
+  frame = null
+  const { innerWidth: width, innerHeight: height } = window
+  // A hidden OBS browser source can report a zero-sized viewport.
+  if (width <= 0 || height <= 0 || (width === currentSize.width && height === currentSize.height)) {
+    return
+  }
+  currentSize = { height, width }
+  for (const notify of listeners) {
+    notify()
+  }
 }
 
-export const useWindowSize = (): Size => {
-  // Initialize state with undefined width/height so server and client renders match
-  // Learn more here: https://joshwcomeau.com/react/the-perils-of-rehydration/
-  const [windowSize, setWindowSize] = useState<Size>({
-    height: 1080,
-    width: 1920,
-  })
-  useEffect(() => {
-    // Handler to call on window resize
-    const handleResize = function handleResize() {
-      // Set window width/height to state
-      setWindowSize({
-        height: window.innerHeight,
-        width: window.innerWidth,
-      })
-    }
-
-    // Add event listener
-    window.addEventListener('resize', handleResize)
-    // Call handler right away so state gets updated with initial window size
-    handleResize()
-    // Remove event listener on cleanup
-    return () => {
-      window.removeEventListener('resize', handleResize)
-    }
-    // Empty array ensures that effect is only run on mount
-  }, [])
-  return windowSize
+const scheduleUpdate = () => {
+  frame ??= window.requestAnimationFrame(update)
 }
+
+const subscribe = (notify: () => void) => {
+  listeners.add(notify)
+  if (listeners.size === 1) {
+    window.addEventListener('resize', scheduleUpdate)
+    update()
+  }
+  return () => {
+    listeners.delete(notify)
+    if (listeners.size === 0) {
+      window.removeEventListener('resize', scheduleUpdate)
+      if (frame !== null) {
+        window.cancelAnimationFrame(frame)
+        frame = null
+      }
+    }
+  }
+}
+
+const getSnapshot = () => currentSize
+const getServerSnapshot = () => defaultSize
+
+export const useWindowSize = () => useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot)

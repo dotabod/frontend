@@ -142,8 +142,10 @@ async function audit(result, mobile) {
       hash: location.hash, titleVisible: title.top >= 0 && title.bottom <= innerHeight,
       menuClosed: document.querySelector('${toggle}')?.getAttribute('aria-expanded') === 'false',
       selected: document.querySelector('${billing} input:checked')?.value,
-      annualPrice: [...document.querySelectorAll('#pricing span[aria-hidden="false"]')]
-        .some(element => element.textContent.includes('/ year') && element.checkVisibility({ opacityProperty: true })),
+      annualPrice: [...document.querySelectorAll('#pricing section:has(input[value="annual"]:checked) span')]
+        .some(element => element.textContent.trim() === '/ year'
+          && element.previousElementSibling?.textContent.trim() === '$57'
+          && element.checkVisibility({ opacityProperty: true, visibilityProperty: true })),
     }
   })()`)
   failures.push(...checkPricing(result.pricing))

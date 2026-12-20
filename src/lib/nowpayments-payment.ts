@@ -6,6 +6,7 @@ import { isNowPaymentsConfirmed } from '@/lib/nowpayments'
 import type { NowPaymentsPaymentStatus } from '@/lib/nowpayments'
 import { stripe } from '@/lib/stripe-server'
 import { handleInvoiceEvent } from '@/lib/stripe/handlers/invoice-events'
+import { billingMetadata } from '@/lib/stripe/utils/billing-facts'
 import { hasCryptoInvoiceBeenCredited } from '@/lib/stripe/utils/crypto-invoice-credit'
 
 export interface NowPaymentsProcessResult {
@@ -13,14 +14,6 @@ export interface NowPaymentsProcessResult {
   reason: 'not_confirmed' | 'already_processed' | 'processed'
   stripeInvoiceMarkedPaid: boolean
   subscriptionCreated: boolean
-}
-
-const getMetadata = function getMetadata(invoice: NowPaymentsInvoice): Record<string, unknown> {
-  return invoice.metadata &&
-    typeof invoice.metadata === 'object' &&
-    !Array.isArray(invoice.metadata)
-    ? invoice.metadata
-    : {}
 }
 
 export const processConfirmedNowPaymentsPayment = async function processConfirmedNowPaymentsPayment(
@@ -36,7 +29,7 @@ export const processConfirmedNowPaymentsPayment = async function processConfirme
     }
   }
 
-  const existingMetadata = getMetadata(invoice)
+  const existingMetadata = billingMetadata(invoice.metadata)
 
   if (
     invoice.lastWebhookAt &&

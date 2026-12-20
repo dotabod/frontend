@@ -1,4 +1,4 @@
-const DOTA_FINDING_MATCH_LABELS: Readonly<Record<string, string>> = {
+const DOTA_FINDING_MATCH_LABELS = {
   'cs-CZ': 'Vyhledávání zápasu',
   'da-DK': 'Finder kamp',
   'de-DE': 'Partie wird gesucht',
@@ -27,8 +27,15 @@ const DOTA_FINDING_MATCH_LABELS: Readonly<Record<string, string>> = {
   'zh-TW': '搜尋比賽中',
 }
 
+const hasLabel = (locale: string): locale is keyof typeof DOTA_FINDING_MATCH_LABELS =>
+  Object.hasOwn(DOTA_FINDING_MATCH_LABELS, locale)
+
 export const getDotaFindingMatchLabel = function getDotaFindingMatchLabel(
   locale?: string | null,
 ): string {
-  return (locale && DOTA_FINDING_MATCH_LABELS[locale]) ?? DOTA_FINDING_MATCH_LABELS.en
+  if (locale === '') {
+    return locale
+  }
+  const key = locale ?? 'en'
+  return hasLabel(key) ? DOTA_FINDING_MATCH_LABELS[key] : DOTA_FINDING_MATCH_LABELS.en
 }

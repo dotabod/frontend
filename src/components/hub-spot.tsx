@@ -1,104 +1,116 @@
 import { useSession } from 'next-auth/react'
 import { useRouter } from 'next/router'
 import Script from 'next/script'
-import { useEffect, useRef } from 'react'
+import { useEffect, useEffectEvent, useRef } from 'react'
+import { z } from 'zod'
+
+const visitorIdentity = z.object({ email: z.string(), token: z.string().min(1) })
+
+const prepareWidget = () => {
+  window._hsq ??= []
+  window.hsConversationsOnReady ??= []
+  window.hsConversationsSettings = { ...window.hsConversationsSettings, loadImmediately: false }
+  return window.hsConversationsOnReady
+}
 
 const HubSpot = () => {
   const { data, status } = useSession()
-  const router = useRouter()
-  // Never load the support chat or sync contacts inside OBS overlay browser sources.
-  // /overlay still renders the dashboard UI; only /overlay/[userId] is the OBS source.
-  const isOverlay = router.pathname.startsWith('/overlay/[userId]')
-  // Conversations requires HTTPS, including on localhost. Don't request an
-  // identification token on a page where the widget cannot use it safely.
+  const { pathname } = useRouter()
+  // /overlay is a dashboard page. Only /overlay/[userId] and its children run in OBS.
   const enabled =
-    !isOverlay && typeof window !== 'undefined' && window.location.protocol === 'https:'
-  // Tracks whether widget.load() has already run, so a later login re-identifies.
-  const loadedRef = useRef(false)
+    status !== 'loading' &&
+    !pathname.startsWith('/overlay/[userId]') &&
+    typeof window !== 'undefined' &&
+    window.location.protocol === 'https:'
+  const email = status === 'authenticated' ? (data.user.email ?? '') : ''
+  // null means the widget hasn't loaded yet. An empty email means it loaded anonymously.
+  const loadedEmail = useRef<string | null>(null)
+
+  // A display-name change doesn't invalidate an in-flight token for this email.
+  const identify = useEffectEvent(() => {
+    // The installed tracker handles one command at a time. identify is transmitted
+    // on the next page view.
+    for (const command of [['identify', { email, name: data?.user.name }], ['trackPageView']]) {
+      window._hsq.push(command)
+    }
+  })
 
   useEffect(() => {
-    if (!enabled || status === 'loading') {
-      return
+    const ready = enabled && loadedEmail.current !== email ? prepareWidget() : null
+    const controller = new AbortController()
+
+    const requestVisitorToken = async () => {
+      try {
+        const response = await fetch('/api/hubspot/visitor-token', { signal: controller.signal })
+        if (!response.ok || response.status === 204 || controller.signal.aborted) {
+          return null
+        }
+        const identity = visitorIdentity.safeParse(await response.json())
+        return identity.success && identity.data.email === email ? identity.data.token : null
+      } catch {
+        // Identification is optional. A failed request must not block support chat.
+        return null
+      }
     }
 
-    window._hsq = window._hsq || []
-    window.hsConversationsOnReady = window.hsConversationsOnReady ?? []
-    // Keep the widget from auto-loading before identity resolves, but preserve any
-    // Identification already set on a previous run so we don't transiently drop it.
-    window.hsConversationsSettings = {
-      ...window.hsConversationsSettings,
-      loadImmediately: false,
-    }
-
-    // Each effect run owns its own `cancelled` flag; the cleanup flips it so any
-    // Queued onReady callback from a superseded run becomes a no-op.
-    let cancelled = false
-
-    const loadWith = (identity?: { email: string; token: string }) => {
-      if (cancelled) {
+    const loadWidget = () => {
+      const api = window.HubSpotConversations
+      if (controller.signal.aborted || !api) {
         return
       }
+      if (loadedEmail.current !== null) {
+        api.clear?.({ resetWidget: true })
+      }
+      api.widget.load()
+      loadedEmail.current = window.hsConversationsSettings?.identificationEmail ?? ''
+    }
 
-      window.hsConversationsSettings = identity
-        ? {
-            identificationEmail: identity.email,
-            identificationToken: identity.token,
-            loadImmediately: false,
-          }
-        : { loadImmediately: false }
-
-      const run = () => {
-        if (cancelled) {
-          return
+    const configure = async () => {
+      if (!ready || controller.signal.aborted) {
+        return
+      }
+      const token = email === '' ? null : await requestVisitorToken()
+      if (controller.signal.aborted) {
+        return
+      }
+      if (token !== null) {
+        identify()
+        window.hsConversationsSettings = {
+          identificationEmail: email,
+          identificationToken: token,
+          loadImmediately: false,
         }
-        // Re-identifying (login/logout without a full reload) requires resetting
-        // The widget before it reloads with the new identity.
-        if (loadedRef.current) {
-          window.HubSpotConversations?.clear?.({ resetWidget: true })
-        }
-        window.HubSpotConversations?.widget?.load()
-        loadedRef.current = true
+      } else if (loadedEmail.current === '') {
+        return
+      } else {
+        window.hsConversationsSettings = { loadImmediately: false }
       }
 
       if (window.HubSpotConversations) {
-        run()
+        loadWidget()
       } else {
-        window.hsConversationsOnReady?.push(run)
+        ready.push(loadWidget)
       }
     }
 
-    if (status === 'authenticated' && data?.user?.email) {
-      fetch('/api/hubspot/visitor-token')
-        .then((res) => (res.ok && res.status !== 204 ? res.json() : null))
-        .then((payload: { email?: string; token?: string } | null) => {
-          if (cancelled) {
-            return
-          }
-          if (payload?.email && payload?.token) {
-            window._hsq.push(['identify', { email: payload.email, name: data.user?.name }])
-            // Identify is only transmitted to HubSpot on the next trackPageView.
-            window._hsq.push(['trackPageView'])
-            loadWith({ email: payload.email, token: payload.token })
-          } else if (!loadedRef.current) {
-            // No identity available and nothing loaded yet — still show the widget.
-            loadWith()
-          }
-        })
-        .catch(() => {
-          // Don't downgrade an already-identified widget; only load if nothing has.
-          if (!cancelled && !loadedRef.current) {
-            loadWith()
-          }
-        })
-    } else {
-      // Anonymous visitor: load the widget without identification.
-      loadWith()
+    if (email === '') {
+      void configure()
+    } else if (ready) {
+      // Let a discarded mount clean up before starting the server-side contact sync.
+      queueMicrotask(() => {
+        void configure()
+      })
     }
-
     return () => {
-      cancelled = true
+      controller.abort()
+      if (ready) {
+        const index = ready.indexOf(loadWidget)
+        if (index !== -1) {
+          ready.splice(index, 1)
+        }
+      }
     }
-  }, [enabled, status, data?.user?.email, data?.user?.name])
+  }, [enabled, email])
 
   if (!enabled) {
     return null

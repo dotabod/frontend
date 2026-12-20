@@ -1,5 +1,3 @@
-import * as Sentry from '@sentry/nextjs'
-
 export const register = async function register() {
   if (process.env.NEXT_RUNTIME === 'nodejs') {
     await import('../sentry.server.config')
@@ -9,4 +7,4 @@ export const register = async function register() {
     await import('../sentry.edge.config')
   }
 }
-export const onRequestError = Sentry.captureRequestError
+export { captureRequestError as onRequestError } from '@sentry/nextjs'

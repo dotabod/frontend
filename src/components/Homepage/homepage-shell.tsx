@@ -34,6 +34,13 @@ const HomepageShell = ({
     <>
       <Head>
         <title>{title}</title>
+        <link
+          rel='preload'
+          href='/fonts/Inter-roman.var.woff2'
+          as='font'
+          type='font/woff2'
+          crossOrigin='anonymous'
+        />
         <meta name='description' content={description} />
         {noindex && <meta name='robots' content='noindex' />}
         {canonicalUrl !== undefined && <link rel='canonical' href={canonicalUrl} />}

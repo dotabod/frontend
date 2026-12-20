@@ -1,19 +1,19 @@
-import { motion } from 'framer-motion'
+import { m } from 'framer-motion'
 import { useEffect, useState } from 'react'
 import { zeroPad } from 'react-countdown'
 
 import { Settings } from '@/lib/default-settings'
+import { useSettingValue } from '@/lib/hooks/use-setting-enabled'
 import type { TransformRes } from '@/lib/hooks/use-transform-res'
-import { useUpdateSetting } from '@/lib/hooks/use-update-setting'
 import { motionProps } from '@/ui/utils'
 
 export const MatchTimer = ({ res }: { res: TransformRes }) => {
   const [duration, setDuration] = useState(0)
-  const { data: findMatchText } = useUpdateSetting(Settings.queueBlockerFindMatchText)
+  const findMatchText = useSettingValue(Settings.queueBlockerFindMatchText)
 
   useEffect(() => {
     const timer = setInterval(() => {
-      setDuration((duration) => duration + 1)
+      setDuration((previous) => previous + 1)
     }, 1000)
 
     return () => {
@@ -25,7 +25,7 @@ export const MatchTimer = ({ res }: { res: TransformRes }) => {
   const seconds = duration % 60
 
   return (
-    <motion.div
+    <m.div
       key='match-counter'
       {...motionProps}
       style={{
@@ -43,6 +43,6 @@ export const MatchTimer = ({ res }: { res: TransformRes }) => {
       <span className='align-bottom font-[Radiance] text-base font-thin tracking-[1px] text-white transition-opacity duration-[0.3s] ease-[ease-in]'>
         {minutes}:{zeroPad(seconds)}
       </span>
-    </motion.div>
+    </m.div>
   )
 }

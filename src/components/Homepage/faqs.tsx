@@ -72,7 +72,7 @@ export const Faqs: FC = () => (
   <section
     id='faqs'
     aria-labelledby='faqs-title'
-    className='border-t border-white/10 py-14 sm:py-20'
+    className='border-t border-white/10 py-14 [contain-intrinsic-block-size:auto_52rem] [content-visibility:auto] sm:py-20 lg:[contain-intrinsic-block-size:auto_38rem]'
   >
     <Container className='grid gap-8 lg:grid-cols-[2fr_3fr] lg:gap-16'>
       <div>

@@ -1,7 +1,8 @@
 import { StyleProvider } from '@ant-design/cssinjs'
+import '@ant-design/v5-patch-for-react-19'
 import { MantineProvider } from '@mantine/core'
 import { GoogleAnalytics } from '@next/third-parties/google'
-import { App as AntProvider, ConfigProvider, unstableSetRender } from 'antd'
+import { App as AntProvider, ConfigProvider } from 'antd'
 import type { NextPage } from 'next'
 import type { Session } from 'next-auth'
 
@@ -21,78 +22,28 @@ import type { ReactElement, ReactNode } from 'react'
 
 import 'antd/dist/reset.css'
 import 'focus-visible'
-import { useEffect } from 'react'
-import { createRoot } from 'react-dom/client'
-import type { Root } from 'react-dom/client'
 
 import ErrorBoundary from '@/components/error-boundary'
 import { HydratedContent } from '@/components/hydrated-content'
-import SentrySession from '@/components/sentry-session'
+import { useSentrySession } from '@/components/sentry-session'
 import { SubscriptionProvider } from '@/contexts/subscription-context'
 import { SubscriptionProviderMain } from '@/hooks/subscription-provider'
 import { useCookiePreferences } from '@/lib/cookie-manager'
 import themeConfig from '@/lib/theme/theme-config'
 
-// Define a type for the container with _reactRoot property
-interface ContainerWithRoot extends Element {
-  _reactRoot?: Root
-}
-
-// Add the unstableSetRender implementation
-unstableSetRender((node, container) => {
-  // Use the specific type instead of any
-  const containerWithRoot = container as ContainerWithRoot
-  containerWithRoot._reactRoot ??= createRoot(container)
-  const root = containerWithRoot._reactRoot
-  root.render(node)
-  return async () => {
-    await new Promise((resolve) => setTimeout(resolve, 0))
-    root.unmount()
-  }
-})
-
-export type NextPageWithLayout<P = Record<string, unknown>, IP = P> = NextPage<P, IP> & {
+export type NextPageWithLayout<P = object, IP = P> = NextPage<P, IP> & {
   getLayout?: (page: ReactElement) => ReactNode
 }
 
-type AppPropsWithLayout = AppProps & {
+type AppPropsWithLayout = AppProps<{ session?: Session | null }> & {
   Component: NextPageWithLayout
-  session: Session
 }
 
-// Use of the <SessionProvider> is mandatory to allow components that call
-// `useSession()` anywhere in your application to access the `session` object.
-const App = ({ Component, pageProps: { session, ...pageProps } }: AppPropsWithLayout) => {
-  const router = useRouter()
-
-  const isPublicOverlayRoute = router.pathname === '/overlay/[userId]'
-
-  useEffect(() => {
-    const pathOnly = router.asPath.split('?')[0].toLowerCase()
-
-    if (pathOnly === '/[username]') {
-      void router.replace('/login')
-    }
-  }, [router])
-
-  // Get cookie preferences
+// Consent changes update scripts without re-rendering the route and every UI provider.
+const ConsentScripts = () => {
   const { preferences: cookieConsent, hasConsented } = useCookiePreferences()
-
-  // Guard against undefined Component
-  if (!Component) {
-    return <div>Loading...</div>
-  }
-
-  // Use the layout defined at the page level, if available
-  const getLayout = Component.getLayout ?? ((page) => page)
-
-  const content = (
-    <ConfigProvider theme={themeConfig}>
-      <Head>
-        <meta name='viewport' content='width=device-width, initial-scale=1, viewport-fit=cover' />
-      </Head>
-      {!isPublicOverlayRoute && <SentrySession />}
-
+  return (
+    <>
       {/* Only load Google Analytics if explicit consent has been given */}
       {hasConsented && cookieConsent.analytics && (
         <GoogleAnalytics gaId={process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID ?? ''} />
@@ -113,6 +64,31 @@ const App = ({ Component, pageProps: { session, ...pageProps } }: AppPropsWithLa
           `}
         </Script>
       )}
+    </>
+  )
+}
+
+const SessionScripts = () => {
+  useSentrySession()
+  return <ConsentScripts />
+}
+
+// Use of the <SessionProvider> is mandatory to allow components that call
+// `useSession()` anywhere in your application to access the `session` object.
+const App = ({ Component, pageProps: { session, ...pageProps } }: AppPropsWithLayout) => {
+  const router = useRouter()
+
+  const isPublicOverlayRoute = router.pathname === '/overlay/[userId]'
+
+  // Use the layout defined at the page level, if available
+  const getLayout = Component.getLayout ?? ((page) => page)
+
+  const content = (
+    <ConfigProvider theme={themeConfig}>
+      <Head>
+        <meta name='viewport' content='width=device-width, initial-scale=1, viewport-fit=cover' />
+      </Head>
+      {isPublicOverlayRoute ? <ConsentScripts /> : <SessionScripts />}
 
       <MantineProvider>
         <AntProvider className='min-w-0'>
@@ -128,7 +104,12 @@ const App = ({ Component, pageProps: { session, ...pageProps } }: AppPropsWithLa
         {/* Match the build-time stylesheet. Other controls install their own rules
             before HydratedContent reveals the page. */}
         <StyleProvider hashPriority='high'>
-          {isPublicOverlayRoute ? content : <HydratedContent>{content}</HydratedContent>}
+          {/* The homepage ships its above-the-fold styles in the initial CSS. */}
+          {isPublicOverlayRoute || router.pathname === '/' ? (
+            content
+          ) : (
+            <HydratedContent>{content}</HydratedContent>
+          )}
         </StyleProvider>
       </SubscriptionProvider>
     </SubscriptionProviderMain>

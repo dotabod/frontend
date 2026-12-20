@@ -1,5 +1,6 @@
 import { captureException } from '@sentry/nextjs'
 import type { NextApiRequest, NextApiResponse } from 'next'
+import { z } from 'zod'
 
 import { withAuthentication } from '@/lib/api-middlewares/with-authentication'
 import { withMethods } from '@/lib/api-middlewares/with-methods'
@@ -12,7 +13,7 @@ const addModerator = async function addModerator(
   broadcasterId: string | undefined,
   accessToken: string,
 ) {
-  if (!broadcasterId) {
+  if (broadcasterId === undefined || broadcasterId === '') {
     throw new Error('Broadcaster ID is required')
   }
 
@@ -28,8 +29,10 @@ const addModerator = async function addModerator(
     if (!checkResponse.ok) {
       throw new Error(`Failed to get moderators: ${checkResponse.statusText}`)
     }
-    const checkData = await checkResponse.json()
-    if (checkData.data && checkData.data.length > 0) {
+    const checkData = z
+      .object({ data: z.array(z.unknown()).nullish() })
+      .parse(await checkResponse.json())
+    if ((checkData.data?.length ?? 0) > 0) {
       // The user is already a moderator
       return { message: 'User is already a moderator', status: 'OK' }
     }
@@ -40,24 +43,28 @@ const addModerator = async function addModerator(
     if (!response.ok) {
       throw new Error(`Failed to add moderator: ${response.statusText}`)
     }
-    if (response.status === 204) {
-      return { message: 'Added Dotabod as moderator', status: 'OK' }
-    }
-  } catch (error) {
+    return response.status === 204
+      ? { message: 'Added Dotabod as moderator', status: 'OK' }
+      : undefined
+  } catch (error: unknown) {
     captureException(error)
     console.error(error)
     // Handle error gracefully
-    return { error: error.message, message: 'Error', status: 'ERROR' }
+    return {
+      error: error instanceof Error ? error.message : String(error),
+      message: 'Error',
+      status: 'ERROR',
+    }
   }
 }
 
 const handler = async function handler(req: NextApiRequest, res: NextApiResponse) {
   const session = await getServerSession(req, res, authOptions)
-  if (session?.user?.isImpersonating) {
+  if (session?.user?.isImpersonating === true) {
     res.status(403).json({ message: 'Forbidden' })
     return
   }
-  if (!session?.user?.id) {
+  if (!session?.user || !session.user.id) {
     res.status(403).json({ message: 'Forbidden' })
     return
   }
@@ -71,19 +78,20 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
   }
 
   try {
-    const { providerAccountId, accessToken, error } = await getTwitchTokens(session.user.id)
-    if (error) {
+    const tokens = await getTwitchTokens(session.user.id)
+    if ('error' in tokens) {
       res.status(403).json({ message: 'Forbidden' })
       return
     }
-    const response = await addModerator(providerAccountId, accessToken)
+    const response = await addModerator(tokens.providerAccountId, tokens.accessToken)
     res.status(200).json(response)
-    return
-  } catch (error) {
+  } catch (error: unknown) {
     captureException(error)
     console.error('Failed to update mod:', error)
-    res.status(500).json({ error: error.message, message: 'Failed to update mod' })
-    return
+    res.status(500).json({
+      error: error instanceof Error ? error.message : String(error),
+      message: 'Failed to update mod',
+    })
   }
 }
 

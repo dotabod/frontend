@@ -1,19 +1,21 @@
 import type { SteamAccount, SubscriptionTier } from '@prisma/client'
-import * as Sentry from '@sentry/nextjs'
+import { addBreadcrumb, captureException } from '@sentry/nextjs'
 import { App } from 'antd'
 import { useRouter } from 'next/router'
 import { useEffect, useRef, useState } from 'react'
 import useSWR, { useSWRConfig } from 'swr'
 import type { MutatorOptions } from 'swr'
+import { z } from 'zod'
 
 import { useSubscription } from '@/hooks/use-subscription'
 import { Settings } from '@/lib/default-settings'
 import type { SettingKeys } from '@/lib/default-settings'
-import { canAccessFeature } from '@/utils/subscription'
-import type { ChatterSettingKeys, FeatureTier } from '@/utils/subscription'
+import { canAccessFeature, SUBSCRIPTION_TIERS } from '@/utils/subscription'
+import type { ChatterSettingKeys } from '@/utils/subscription'
 
 import { fetcher } from '../fetcher'
 import { getValueOrDefault } from '../settings'
+import { settingsPath, SETTINGS_SWR_OPTIONS } from '../settings-swr'
 
 const describeMutationFailure = function describeMutationFailure(status?: number): string {
   if (status === 403) {
@@ -34,10 +36,21 @@ const describeMutationFailure = function describeMutationFailure(status?: number
   return "Couldn't save. Try again in a moment."
 }
 
+const scalar = z.union([z.string(), z.number()])
+const describeChange = ({ change }: { change: object | string }) => {
+  const value = change instanceof Object && 'enabled' in change ? change.enabled : change
+  if (value === true) {
+    return 'enabled'
+  }
+  if (value === false) {
+    return 'disabled'
+  }
+  return scalar.safeParse(value).data ?? 'updated'
+}
+
 interface UpdateProps {
   path?: string | null
   revalidate?: boolean
-  dataTransform?: (data: unknown, newValue: unknown) => unknown
 }
 
 interface SettingEntry {
@@ -49,7 +62,6 @@ interface SettingsData {
   settings?: SettingEntry[]
   locale?: string | null
   mmr?: number | null
-  rankOnly?: RankOnlyInfo
   Account?: {
     providerAccountId?: string
   }
@@ -61,20 +73,6 @@ interface SettingsData {
   stream_online?: boolean
   beta_tester?: boolean
   error?: unknown
-  [key: string]: unknown
-}
-
-interface UserProfileData {
-  displayName: string | null
-  name: string
-  stream_online: boolean
-  image: string | null
-  createdAt: string
-  mmr?: number | null
-  settings: SettingEntry[]
-  twitchId?: string | null
-  error?: unknown
-  [key: string]: unknown
 }
 
 interface MutationValue {
@@ -92,146 +90,150 @@ type AccountMutationValue = SettingsSteamAccount & {
   delete?: boolean
 }
 
-export const SETTINGS_SWR_OPTIONS = {
-  dedupingInterval: 60_000,
-  errorRetryCount: 1,
-  errorRetryInterval: 30_000,
-  focusThrottleInterval: 120_000,
-  revalidateIfStale: false,
-  revalidateOnFocus: false,
-  revalidateOnReconnect: false,
-} as const
+export { SETTINGS_SWR_OPTIONS } from '../settings-swr'
 
-export const useUpdate = <
-  TData extends Record<string, unknown> = Record<string, unknown>,
-  TNewValue = unknown,
->({
+interface PatchOptions {
+  controller: AbortController
+  targetPath: string
+  change: object | string
+  isNow: string | number
+  message: ReturnType<typeof App.useApp>['message']
+}
+
+const patchSetting = async function patchSetting({
+  controller,
+  targetPath,
+  change,
+  isNow,
+  message,
+}: PatchOptions): Promise<void> {
+  let response: Response | undefined
+  try {
+    response = await fetch(targetPath, {
+      body: JSON.stringify(change),
+      method: 'PATCH',
+      signal: controller.signal,
+    })
+    if (!response.ok) {
+      throw new Error(`Settings PATCH ${response.status}`)
+    }
+    message.open({
+      content: `Success! Setting is now ${isNow}`,
+      type: 'success',
+    })
+  } catch (error) {
+    if (controller.signal.aborted) {
+      // The request may have reached the server before unmount; keep the
+      // optimistic value so SWR doesn't roll it back on the user.
+      return
+    }
+    if (
+      response === undefined &&
+      error instanceof TypeError &&
+      /^(?:Failed to fetch|Load failed|NetworkError when attempting to fetch resource\.?)$/u.test(
+        error.message,
+      )
+    ) {
+      addBreadcrumb({
+        category: 'settings-mutation',
+        data: { path: targetPath },
+        level: 'warning',
+        message: 'Network unavailable while saving settings',
+      })
+    } else {
+      captureException(error, {
+        extra: { path: targetPath, status: response?.status },
+        tags: { feature: 'settings-mutation' },
+      })
+    }
+    message.open({
+      content: describeMutationFailure(response?.status),
+      type: 'error',
+    })
+    throw error
+  }
+}
+
+export const useUpdate = <TData extends object, TNewValue extends object | string = TData>({
   path,
   revalidate = false,
-  dataTransform = (_data, newValue) => newValue as TData,
+  dataTransform,
 }: UpdateProps & {
   dataTransform?: (data: TData | undefined, newValue: TNewValue) => TData
 }) => {
   const router = useRouter()
-  const { data, error } = useSWR<TData>(router.isReady ? path : null, fetcher, {
-    ...SETTINGS_SWR_OPTIONS,
-    shouldRetryOnError(err) {
-      if (err.status === 404 || err.status === 403) {
-        return false
-      }
-      return true
+  const { data, error } = useSWR<TData, Error & { status?: number }>(
+    router.isReady ? path : null,
+    fetcher,
+    {
+      ...SETTINGS_SWR_OPTIONS,
+      shouldRetryOnError(err) {
+        return err.status !== 404 && err.status !== 403
+      },
     },
-  })
+  )
   const { mutate } = useSWRConfig()
   const { message } = App.useApp()
 
-  const [pendingCount, setPendingCount] = useState(0)
-  const abortControllersRef = useRef<Set<AbortController>>(new Set())
+  const [isSaving, setIsSaving] = useState(false)
+  const pending = useRef<Set<AbortController> | null>(null)
 
-  useEffect(() => {
-    const controllers = abortControllersRef.current
-    return () => {
-      for (const controller of controllers) {
+  useEffect(
+    () => () => {
+      for (const controller of pending.current ?? []) {
         controller.abort()
       }
-      controllers.clear()
-    }
-  }, [])
+      pending.current?.clear()
+    },
+    [],
+  )
 
   // Update loading logic to consider both data and error
   // This ensures loading becomes false when we get an error response
   const loading = data === undefined && !error
-  const isSaving = pendingCount > 0
 
   const saveSetting = async (newValue: TNewValue, customPath = '') => {
     const targetPath = customPath || path
     const cachePath = path ?? targetPath
-    if (!targetPath) {
+    if (targetPath === null || targetPath === undefined || targetPath === '') {
       return false
     }
 
+    // Two controls can save in the same frame. Transform the visible SWR
+    // snapshot so the second update includes the first, even before rerender.
+    const optimisticData = dataTransform
+      ? (current: TData | undefined, displayed: TData | undefined) =>
+          dataTransform(displayed ?? current ?? data, newValue)
+      : newValue
     const options: MutatorOptions = {
-      optimisticData: dataTransform(data, newValue),
+      optimisticData,
+      // PATCH acknowledges the visible snapshot, so keep its identity on success.
+      populateCache: false,
       revalidate,
       rollbackOnError: true,
     }
 
-    const maybeEnabled = newValue as { enabled?: boolean } | undefined
-    let isNow: string | number =
-      typeof newValue === 'string' || typeof newValue === 'number' ? newValue : 'updated'
-    if (newValue === true || maybeEnabled?.enabled === true) {
-      isNow = 'enabled'
-    }
-    if (newValue === false || maybeEnabled?.enabled === false) {
-      isNow = 'disabled'
-    }
+    const isNow = describeChange({ change: newValue })
 
     const controller = new AbortController()
-    abortControllersRef.current.add(controller)
-    setPendingCount((n) => n + 1)
+    const controllers = pending.current ?? new Set<AbortController>()
+    pending.current = controllers
+    controllers.add(controller)
+    setIsSaving(true)
 
-    const updateFn = async (currentData: TData | undefined) => {
-      let response: Response | undefined
-      try {
-        response = await fetch(targetPath, {
-          body: JSON.stringify(newValue),
-          method: 'PATCH',
-          signal: controller.signal,
-        })
-        if (!response.ok) {
-          throw new Error(`Settings PATCH ${response.status}`)
-        }
-        message.open({
-          content: `Success! Setting is now ${
-            ['string', 'number'].includes(typeof isNow) ? isNow : 'updated'
-          }`,
-          type: 'success',
-        })
-        return dataTransform(currentData, newValue)
-      } catch (error) {
-        if (controller.signal.aborted) {
-          // The request may have reached the server before unmount; keep the
-          // optimistic value so SWR doesn't roll it back on the user.
-          return dataTransform(currentData, newValue)
-        }
-        if (
-          response === undefined &&
-          error instanceof TypeError &&
-          /^(?:Failed to fetch|Load failed|NetworkError when attempting to fetch resource\.?)$/u.test(
-            error.message,
-          )
-        ) {
-          Sentry.addBreadcrumb({
-            category: 'settings-mutation',
-            data: { path: targetPath },
-            level: 'warning',
-            message: 'Network unavailable while saving settings',
-          })
-        } else {
-          Sentry.captureException(error, {
-            extra: { path: targetPath, status: response?.status },
-            tags: { feature: 'settings-mutation' },
-          })
-        }
-        message.open({
-          content: describeMutationFailure(response?.status),
-          type: 'error',
-        })
-        throw error
-      } finally {
-        abortControllersRef.current.delete(controller)
-        setPendingCount((n) => n - 1)
-      }
-    }
+    const request = patchSetting({ change: newValue, controller, isNow, message, targetPath })
 
     // Wait for SWR's commit or rollback before a form starts its next save.
-    // updateFn already reports failures to Sentry and shows the status-aware toast.
+    // patchSetting already reports failures to Sentry and shows the status-aware toast.
+    let saved = true
     try {
-      await mutate(cachePath, updateFn(data), options)
-      return !controller.signal.aborted
+      await mutate(cachePath, request, options)
     } catch {
-      return false
+      saved = false
     }
+    controllers.delete(controller)
+    setIsSaving(controllers.size > 0)
+    return saved && !controller.signal.aborted
   }
 
   const updateSetting = (newValue: TNewValue, customPath?: string) => {
@@ -246,11 +248,11 @@ export const useUpdateAccount = function useUpdateAccount() {
     { accounts?: SettingsSteamAccount[] },
     AccountMutationValue[]
   >({
-    dataTransform: (data, newValue) => {
+    dataTransform: (existing, newValue) => {
       const updatesById = new Map<number, AccountMutationValue>(
         newValue.map((account) => [account.steam32Id, account]),
       )
-      const existingAccounts = data?.accounts ?? []
+      const existingAccounts = existing?.accounts ?? []
       const existingAccountIds = new Set(existingAccounts.map(({ steam32Id }) => steam32Id))
 
       return {
@@ -264,13 +266,13 @@ export const useUpdateAccount = function useUpdateAccount() {
             if (!update) {
               return [account]
             }
-            if (update.delete) {
+            if (update.delete === true) {
               return []
             }
             return [{ ...account, ...update }]
           }),
           ...newValue.filter(
-            (account) => !account.delete && !existingAccountIds.has(account.steam32Id),
+            (account) => account.delete !== true && !existingAccountIds.has(account.steam32Id),
           ),
         ],
       }
@@ -281,21 +283,14 @@ export const useUpdateAccount = function useUpdateAccount() {
   return { data, isSaving, loading, update: updateSetting }
 }
 
-export const useUpdateLocale = (props?: Omit<UpdateProps, 'dataTransform'>) => {
+export const useUpdateLocale = (props?: UpdateProps) => {
   const { data, loading, isSaving, updateSetting } = useUpdate<{ locale?: string }, string>({
-    dataTransform: (data, newValue) => ({ locale: newValue ?? data?.locale }),
+    dataTransform: (_previous, locale) => ({ locale }),
     path: '/api/settings/locale',
     ...props,
   })
 
   return { data, isSaving, loading, update: updateSetting }
-}
-
-// Define type for rankOnly settings
-interface RankOnlyInfo {
-  enabled: boolean
-  minimumRank: string
-  minimumRankTier: number
 }
 
 interface UpdateSettingResult<T = boolean> {
@@ -312,22 +307,43 @@ interface UpdateSettingResult<T = boolean> {
   }
 }
 
-export const useUpdateSetting = function useUpdateSetting<T = boolean>(
+const withSetting = (
+  current: SettingsData,
+  key: SettingKeys | ChatterSettingKeys | undefined,
+  { value }: MutationValue,
+): SettingsData => {
+  if (key === undefined) {
+    return current
+  }
+  if (key === Settings.mmr) {
+    return { ...current, mmr: z.number().parse(value) }
+  }
+  const chatter = key.startsWith('chatters.')
+  const settingKey = chatter ? Settings.chatters : key
+  const settings = [...(current.settings ?? [])]
+  const index = settings.findIndex((entry) => entry.key === settingKey)
+  const previous = settings[index]?.value
+  let nextValue = value
+  if (chatter && previous instanceof Object && value instanceof Object) {
+    nextValue = Object.fromEntries([...Object.entries(previous), ...Object.entries(value)])
+  }
+
+  if (index === -1) {
+    settings.push({ key: settingKey, value: nextValue })
+  } else {
+    settings[index] = { ...settings[index], value: nextValue }
+  }
+  return { ...current, settings }
+}
+
+export function useUpdateSetting<T = boolean>(
   key?: SettingKeys | ChatterSettingKeys,
-): UpdateSettingResult<T> {
+): UpdateSettingResult<T>
+export function useUpdateSetting(key?: SettingKeys | ChatterSettingKeys) {
   const router = useRouter()
   const { subscription } = useSubscription()
 
-  // This is only used to get user settings from the OBS overlay
-  const queryUserId = router.query.userId
-  const userId = Array.isArray(queryUserId) ? queryUserId[0] : queryUserId
-  const routeNeedsSettings =
-    router.pathname.startsWith('/dashboard') || router.pathname.startsWith('/overlay')
-  const url = userId
-    ? `/api/settings?id=${userId}`
-    : router.isReady && routeNeedsSettings
-      ? '/api/settings'
-      : null
+  const url = settingsPath(router.isReady, router.pathname, router.query.userId)
 
   const {
     data,
@@ -337,64 +353,7 @@ export const useUpdateSetting = function useUpdateSetting<T = boolean>(
     error,
     updateSetting: update,
   } = useUpdate<SettingsData, MutationValue>({
-    dataTransform: (data, newValue) => {
-      if (!data) {
-        return {}
-      }
-
-      if (key === Settings.mmr) {
-        return { ...data, mmr: newValue.value }
-      }
-
-      if (key === Settings.rankOnly) {
-        return {
-          ...data,
-          rankOnly: {
-            enabled: newValue.value.enabled,
-            minimumRank: newValue.value.minimumRank,
-            minimumRankTier: newValue.value.minimumRankTier,
-          },
-        }
-      }
-
-      // Handle chatter settings differently
-      if (key?.startsWith('chatters.')) {
-        const chattersData = data?.settings?.find((s) => s.key === Settings.chatters)
-        return {
-          ...data,
-          settings: data?.settings?.map((setting) => {
-            if (setting.key === Settings.chatters) {
-              return {
-                ...setting,
-                // `newValue` is the MutationValue wrapper ({ value: { [chatterKey]: {enabled} } });
-                // merge its inner payload, not the wrapper, so the toggled chatter actually
-                // updates instead of landing under a stray `value` key.
-                value: {
-                  ...chattersData?.value,
-                  ...(newValue.value as Record<string, unknown>),
-                },
-              }
-            }
-            return setting
-          }),
-        }
-      }
-
-      // Regular settings
-      const newData =
-        data?.settings?.map((setting) => {
-          if (setting.key === key) {
-            return { ...setting, ...newValue }
-          }
-          return setting
-        }) ?? []
-
-      if (!newData?.find((setting) => setting.key === key)) {
-        newData.push({ key, ...newValue })
-      }
-
-      return { ...data, settings: newData }
-    },
+    dataTransform: (current, change) => withSetting(current ?? {}, key, change),
     path: url,
   })
 
@@ -406,36 +365,21 @@ export const useUpdateSetting = function useUpdateSetting<T = boolean>(
   // the real per-chatter default (on/off). Don't re-derive here with `?? false` — that showed
   // default-on chatters as off in dotted-key consumers (e.g. the What's New card).
 
-  const tierAccess = canAccessFeature(key as FeatureTier, subscription)
+  const tierAccess =
+    key === undefined
+      ? { hasAccess: false, requiredTier: SUBSCRIPTION_TIERS.PRO }
+      : canAccessFeature(key, subscription)
 
-  const updateSetting = (newValue: unknown) => {
-    if (!tierAccess.hasAccess) {
-      return
-    }
-    if (!url) {
+  const updateSetting = (newValue: MutationValue['value']) => {
+    if (key === undefined || !tierAccess.hasAccess || url === null) {
       return
     }
 
     if (key?.startsWith('chatters.')) {
-      const chatterKey = key.split('.')[1]
+      const [, chatterKey] = key.split('.')
       update(
         { value: { [chatterKey]: { enabled: newValue } } },
         `/api/settings/${Settings.chatters}`,
-      )
-      return
-    }
-
-    if (key === Settings.rankOnly) {
-      const rankInfo = newValue as RankOnlyInfo
-      update(
-        {
-          value: {
-            enabled: rankInfo.enabled,
-            minimumRank: rankInfo.minimumRank,
-            minimumRankTier: rankInfo.minimumRankTier,
-          },
-        },
-        `/api/settings/${Settings.rankOnly}`,
       )
       return
     }
@@ -444,39 +388,17 @@ export const useUpdateSetting = function useUpdateSetting<T = boolean>(
   }
 
   return {
-    data: value as T,
+    data: value,
     error,
     isSaving,
     loading,
-    mutate: () => url && mutate(url),
+    mutate: () => {
+      if (url !== null) {
+        void mutate(url)
+      }
+    },
     original: data ?? {},
     tierAccess,
     updateSetting,
-  }
-}
-
-export const useGetSettings = function useGetSettings() {
-  const router = useRouter()
-
-  // This is only used to get user settings from the OBS overlay
-  const userId = typeof router.query.userId === 'string' ? router.query.userId : ''
-  const url = `/api/settings${userId ? `?id=${userId}` : ''}`
-  const { data, loading } = useUpdate<SettingsData>({ path: url })
-  return { data, loading }
-}
-
-export const useGetSettingsByUsername = function useGetSettingsByUsername(enabled = true) {
-  const router = useRouter()
-
-  const username = typeof router.query.username === 'string' ? router.query.username : ''
-  const url = enabled && username ? `/api/settings?username=${username}` : null
-  const { data, loading, error } = useUpdate<UserProfileData>({ path: url })
-
-  // Return error information to make it easier to handle in the component
-  return {
-    data,
-    error,
-    loading,
-    notFound: error && (error as { status?: number })?.status === 404,
   }
 }

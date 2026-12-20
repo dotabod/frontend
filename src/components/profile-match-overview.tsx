@@ -87,7 +87,7 @@ const HeroOverview = ({ heroes, username }: { heroes: HeroPerformance[]; usernam
                 >
                   <td className='col-start-1 row-start-1 block min-w-0 sm:table-cell sm:px-5 sm:py-3 sm:align-middle'>
                     <div className='flex min-w-0 items-center gap-3'>
-                      {hero.heroImage ? (
+                      {hero.heroImage !== null && hero.heroImage !== '' ? (
                         <Image
                           unoptimized
                           src={hero.heroImage}
@@ -142,7 +142,7 @@ const HeroOverview = ({ heroes, username }: { heroes: HeroPerformance[]; usernam
 }
 
 const MatchOverview = ({ matches, username }: { matches: MatchHistoryRow[]; username: string }) => {
-  const visibleMatches = [...matches]
+  const visibleMatches = matches
     .toSorted((first, second) => Date.parse(second.createdAt) - Date.parse(first.createdAt))
     .slice(0, OVERVIEW_ROW_LIMIT)
 
@@ -197,7 +197,7 @@ const MatchOverview = ({ matches, username }: { matches: MatchHistoryRow[]; user
                   >
                     <td className='col-start-1 row-start-1 block min-w-0 md:table-cell md:px-5 md:py-4 md:align-middle'>
                       <div className='flex min-w-0 items-center gap-3'>
-                        {match.heroImage ? (
+                        {match.heroImage !== null && match.heroImage !== '' ? (
                           <Image
                             unoptimized
                             src={match.heroImage}

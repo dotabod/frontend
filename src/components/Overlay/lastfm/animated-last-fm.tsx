@@ -1,11 +1,9 @@
-import { motion } from 'framer-motion'
+import { m } from 'framer-motion'
 
 import LastFmCard from '@/components/Overlay/lastfm/last-fm-card'
-import { Settings } from '@/lib/default-settings'
 import type { blockType } from '@/lib/dev-consts'
 import { useLastFm } from '@/lib/hooks/use-last-fm'
 import { useTransformRes } from '@/lib/hooks/use-transform-res'
-import { useUpdateSetting } from '@/lib/hooks/use-update-setting'
 import { motionProps } from '@/ui/utils'
 
 export const AnimatedLastFm = ({
@@ -17,10 +15,12 @@ export const AnimatedLastFm = ({
   className?: string
   block: blockType
 }) => {
-  const { data: isEnabled } = useUpdateSetting(Settings.lastFmOverlay)
   const res = useTransformRes()
   const style = mainScreen ? { fontSize: res({ w: 18 }) } : {}
   const { track } = useLastFm()
+  if (!track) {
+    return null
+  }
   const positions: Partial<
     Record<
       NonNullable<blockType['type']>,
@@ -62,27 +62,11 @@ export const AnimatedLastFm = ({
     },
   }
 
-  const position = block.type ? positions[block.type] : undefined
-  let styles: {
-    width?: number
-    height?: number
-    bottom?: number
-    right?: number
-    left?: number
-    zIndex?: number
-  } = position ?? {}
-
-  if (mainScreen || !styles?.width) {
-    styles = {
-      height: res({ h: 59 }),
-      left: undefined,
-      right: res({ w: 0 }),
-      width: res({ w: 305 }),
-    }
-  }
-
-  if (!isEnabled || !track) {
-    return null
+  const position = block.type && !mainScreen ? positions[block.type] : undefined
+  const styles = position ?? {
+    height: res({ h: 59 }),
+    right: res({ w: 0 }),
+    width: res({ w: 305 }),
   }
 
   return (
@@ -92,15 +76,14 @@ export const AnimatedLastFm = ({
       style={{
         bottom: styles.bottom,
         height: styles.height,
-        left: styles.left,
         right: styles.right,
         width: styles.width,
         zIndex: 40,
       }}
     >
-      <motion.div key='mainscreen-lastfm' {...motionProps} className={className} style={style}>
+      <m.div key='mainscreen-lastfm' {...motionProps} className={className} style={style}>
         <LastFmCard track={track} mainScreen={mainScreen} />
-      </motion.div>
+      </m.div>
     </div>
   )
 }

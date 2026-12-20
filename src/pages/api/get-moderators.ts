@@ -1,5 +1,6 @@
 import { captureException } from '@sentry/nextjs'
 import type { NextApiRequest, NextApiResponse } from 'next'
+import { z } from 'zod/v4'
 
 import { withAuthentication } from '@/lib/api-middlewares/with-authentication'
 import { withMethods } from '@/lib/api-middlewares/with-methods'
@@ -10,53 +11,64 @@ import { canAccessFeature, getSubscription } from '@/utils/subscription'
 
 const TWITCH_MODERATED_CHANNELS_URL = 'https://api.twitch.tv/helix/moderation/moderators'
 
+const moderatorPage = z.object({
+  data: z
+    .array(
+      z.looseObject({
+        user_id: z.string(),
+        user_login: z.string(),
+        user_name: z.string(),
+      }),
+    )
+    .optional(),
+  pagination: z.object({ cursor: z.string().optional() }).optional(),
+})
+
+type Moderator = NonNullable<z.infer<typeof moderatorPage>['data']>[number]
+
+const fetchModerators = async function fetchModerators(
+  userId: string,
+  accessToken: string,
+  after?: string,
+): Promise<Moderator[]> {
+  const url = new URL(TWITCH_MODERATED_CHANNELS_URL)
+  url.searchParams.append('broadcaster_id', userId)
+  url.searchParams.append('first', '100')
+  if (after !== undefined && after !== '') {
+    url.searchParams.append('after', after)
+  }
+
+  const response = await fetch(url.toString(), {
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'Client-Id': process.env.TWITCH_CLIENT_ID ?? '',
+    },
+    method: 'GET',
+  })
+
+  if (!response.ok) {
+    throw new Error(`Failed to fetch moderated channels: ${response.statusText}`)
+  }
+
+  const page = moderatorPage.parse(await response.json())
+  const moderators = page.data ?? []
+  const cursor = page.pagination?.cursor
+  if (cursor === undefined || cursor === '') {
+    return moderators
+  }
+  return [...moderators, ...(await fetchModerators(userId, accessToken, cursor))]
+}
+
 export const getModerators = async function getModerators(
   userId: string | undefined,
   accessToken: string,
 ) {
-  if (!userId) {
+  if (userId === undefined || userId === '') {
     throw new Error('User ID is required')
   }
 
   try {
-    const allModerators: {
-      user_id: string
-      user_login: string
-      user_name: string
-    }[] = []
-    let after: string | undefined
-    // Maximum items per page
-    const first = 100
-
-    do {
-      const url = new URL(TWITCH_MODERATED_CHANNELS_URL)
-      url.searchParams.append('broadcaster_id', userId)
-      url.searchParams.append('first', first.toString())
-      if (after) {
-        url.searchParams.append('after', after)
-      }
-
-      const response = await fetch(url.toString(), {
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-          'Client-Id': process.env.TWITCH_CLIENT_ID ?? '',
-        },
-        method: 'GET',
-      })
-
-      if (!response.ok) {
-        throw new Error(`Failed to fetch moderated channels: ${response.statusText}`)
-      }
-
-      const data = await response.json()
-      if (Array.isArray(data.data)) {
-        allModerators.push(...data.data)
-      }
-
-      after = data.pagination?.cursor
-    } while (after)
-
-    return allModerators
+    return await fetchModerators(userId, accessToken)
   } catch (error: unknown) {
     const err = error instanceof Error ? error : new Error(String(error))
     captureException(err)
@@ -68,12 +80,12 @@ export const getModerators = async function getModerators(
 const handler = async function handler(req: NextApiRequest, res: NextApiResponse) {
   const session = await getServerSession(req, res, authOptions)
 
-  if (session?.user?.isImpersonating) {
+  if (session?.user?.isImpersonating === true) {
     res.status(403).json({ message: 'Forbidden' })
     return
   }
 
-  if (!session?.user?.id) {
+  if (!session?.user || !session.user.id) {
     res.status(403).json({ message: 'Forbidden' })
     return
   }
@@ -89,12 +101,12 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
     return
   }
 
-  const { providerAccountId, accessToken, error } = await getTwitchTokens(session.user.id)
-  if (error) {
+  const tokens = await getTwitchTokens(session.user.id)
+  if ('error' in tokens) {
     res.status(403).json({ message: 'Forbidden' })
     return
   }
-  const response = await getModerators(providerAccountId, accessToken)
+  const response = await getModerators(tokens.providerAccountId, tokens.accessToken)
   res.status(200).json(response)
 }
 

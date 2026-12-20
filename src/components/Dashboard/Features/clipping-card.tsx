@@ -5,7 +5,7 @@ import { Settings } from '@/lib/default-settings'
 import { useUpdateSetting } from '@/lib/hooks/use-update-setting'
 import { Card } from '@/ui/card'
 
-import { TierSwitch } from './tier-switch'
+import { ControlledTierSwitch } from './tier-switch'
 
 const EXPLICIT_NOTE_COMMANDS = [
   { cmd: '!np', desc: 'Notable players' },
@@ -42,7 +42,7 @@ const ClippingCard = (): React.ReactNode => {
       </div>
 
       <div className='my-4 flex items-center space-x-2'>
-        <TierSwitch
+        <ControlledTierSwitch
           hideTierBadge
           settingKey={Settings.disableAutoClipping}
           checked={!isDisabled}

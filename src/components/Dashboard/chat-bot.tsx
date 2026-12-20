@@ -17,6 +17,7 @@ import {
   useUpdateAccount,
   useUpdateSetting,
 } from '@/lib/hooks/use-update-setting'
+import { emotesRequired } from '@/lib/required-emotes'
 import { useTrack } from '@/lib/track'
 import { Card } from '@/ui/card'
 
@@ -24,25 +25,7 @@ import MmrForm from './Features/mmr-form'
 import type { SevenTvEmote, SevenTvUser } from './use-seven-tv-setup'
 import { useSevenTvSetup } from './use-seven-tv-setup'
 
-const SevenTVBaseEmoteURL = (id: string) => `https://cdn.7tv.app/emote/${id}/2x.webp`
-
-export const emotesRequired = [
-  { id: '01G4FZG870000487MWX9F93YF7', label: 'HECANT' },
-  { id: '01EZPFKAH8000FNWX000ADZW5H', label: 'Okayeg' },
-  { id: '01H07F15D00002ETD2HQRT8J3Z', label: 'Happi' },
-  { id: '01F6ASPNM00009TPCEMWQTT4XX', label: 'Madge' },
-  { id: '01F6P05NWG0003BH8AEY96655D', label: 'POGGIES' },
-  { id: '01F010F9GR0007E4VV006YKSKN', label: 'PepeLaugh' },
-  { id: '01FSF14EM00007E5TN8YT2AJCS', label: 'ICANT' },
-  { id: '01F031CCA80001TJB3006SVBHS', label: 'BASED' },
-  { id: '01FAK9C8MR0004HKF2ZK1YPQ5A', label: 'Chatting' },
-  { id: '01G0KP1N5R000167A5H0K2MX85', label: 'massivePIDAS' },
-  { id: '01FHNBZRW8000C3ZWT2Z63JS92', label: 'Sadge' },
-  { id: '01F9FS6EEG0006XXD6DX0K9Y04', label: 'EZ' },
-  { id: '01F6NE9AER000CKKT9BSDYGT0J', label: 'Clap' },
-  { id: '01F96A83PG0007ECJ7AZB0NR4S', label: 'peepoGamble' },
-  { id: '01F6QWHR20000EB9BSAR8G1DKZ', label: 'PauseChamp' },
-]
+const sevenTvEmoteUrl = (id: string) => `https://cdn.7tv.app/emote/${id}/2x.webp`
 
 const EmoteList: React.FC<{
   emotes: SevenTvEmote[]
@@ -71,7 +54,7 @@ const EmoteList: React.FC<{
                     )}
                     height={60}
                     width={60}
-                    src={SevenTVBaseEmoteURL(id)}
+                    src={sevenTvEmoteUrl(id)}
                     alt={label}
                   />
                 </Link>
@@ -169,7 +152,7 @@ const SevenTvTabs = ({
                 )}
               </li>
               <li>
-                {user?.hasDotabodEditor ? (
+                {user?.hasDotabodEditor === true ? (
                   'Dotabod is an editor on your 7TV account.'
                 ) : (
                   <>
@@ -267,12 +250,10 @@ const ChatBot = () => {
     )
   }
 
-  const { data: mmr } = useUpdateSetting(Settings.mmr)
-  const accountsWithMmr = accountData?.accounts as { mmr: number }[] | undefined
-
-  const accountCount = accountData?.accounts?.length ?? 0
+  const { data: mmr } = useUpdateSetting<number>(Settings.mmr)
+  const accounts = accountData?.accounts ?? []
   const stepOneComplete =
-    accountCount > 0 ? (accountsWithMmr?.filter((a) => a.mmr > 0).length ?? 0) > 0 : mmr
+    accounts.length > 0 ? accounts.some((account) => account.mmr > 0) : mmr > 0
   const stepModComplete = Boolean(modStatus?.modded)
   return (
     <section

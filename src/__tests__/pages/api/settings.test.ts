@@ -1,54 +1,13 @@
+import type { Setting, User } from '@prisma/client'
 import { Prisma } from '@prisma/client'
-import type { NextApiHandler, NextApiRequest, NextApiResponse } from 'next'
-import { createMocks } from 'node-mocks-http'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { createMockSession } from '@/__tests__/utils/mock-factories'
-import { getServerSession } from '@/lib/api/get-server-session'
 import prisma from '@/lib/db'
-import handler from '@/pages/api/settings'
-import { isSubscriptionActive } from '@/utils/subscription'
 
-vi.mock('@/lib/auth', () => ({
-  authOptions: {},
-}))
+import { createApiMocks } from './api-fixtures'
+import { apiSession, getServerSession, subscriptions } from './session-fixture'
 
-vi.mock('@/lib/db', () => ({
-  default: {
-    setting: {
-      create: vi.fn(),
-    },
-    user: {
-      findFirst: vi.fn(),
-    },
-  },
-}))
-
-vi.mock('@sentry/nextjs', () => ({
-  captureException: vi.fn(),
-}))
-
-vi.mock('@/lib/api-middlewares/with-methods', () => ({
-  withMethods: (_methods: string[], handler: NextApiHandler) => handler,
-}))
-
-vi.mock('@/lib/api/get-server-session', () => ({
-  getServerSession: vi.fn(),
-}))
-
-vi.mock('@/utils/subscription', () => ({
-  FEATURE_TIERS: {},
-  GRACE_PERIOD_END: new Date('2026-01-01T00:00:00.000Z'),
-  SUBSCRIPTION_TIERS: {
-    FREE: 'FREE',
-    PRO: 'PRO',
-  },
-  canAccessFeature: vi.fn(() => ({ hasAccess: true, requiredTier: 'FREE' })),
-  getSubscription: vi.fn(),
-  isInGracePeriod: vi.fn(() => false),
-  isSubscriptionActive: vi.fn(() => false),
-}))
-
+const { default: handler } = await import('@/pages/api/settings')
 const OWNER_ID = 'owner-id'
 const PUBLIC_ID = 'public-id'
 
@@ -69,21 +28,30 @@ const createSettingsResult = function createSettingsResult() {
   }
 }
 
-const queryRaw = vi.fn<() => Promise<object[]>>()
 const mockOwner = () => {
-  const session = createMockSession().data
-  vi.mocked(getServerSession).mockResolvedValue({
-    ...session,
-    user: { ...session.user, id: OWNER_ID },
-  })
+  getServerSession.mockResolvedValue(apiSession({ id: OWNER_ID }))
 }
 
 describe('settings API', () => {
+  const users: { findFirst: () => Promise<Partial<User> | null> } = prisma.user
+  const settings: { create: (args: Prisma.SettingCreateArgs) => Promise<Pick<Setting, 'id'>> } =
+    prisma.setting
+  const findFirst = vi.spyOn(users, 'findFirst')
+  const create = vi.spyOn(settings, 'create')
+  const isSubscriptionActive = vi.spyOn(subscriptions, 'isSubscriptionActive')
+  const queryRaw = vi.spyOn(prisma, '$queryRaw')
+
   beforeEach(() => {
-    vi.resetAllMocks()
-    vi.mocked(prisma.user.findFirst).mockResolvedValue(createSettingsResult() as never)
-    vi.mocked(prisma.setting.create).mockResolvedValue({ id: 'setting-id' } as never)
-    Object.assign(prisma, { $queryRaw: queryRaw })
+    vi.spyOn(subscriptions, 'isInGracePeriod').mockReturnValue(false)
+    vi.spyOn(subscriptions, 'getSubscription').mockResolvedValue(null)
+    vi.spyOn(subscriptions, 'canAccessFeature').mockReturnValue({
+      hasAccess: true,
+      requiredTier: 'FREE',
+    })
+    isSubscriptionActive.mockReturnValue(false)
+    getServerSession.mockResolvedValue(null)
+    findFirst.mockResolvedValue(createSettingsResult())
+    create.mockResolvedValue({ id: 'setting-id' })
     queryRaw.mockResolvedValue([
       { ...createSettingsResult(), settings: [{ key: 'aegis', value: true }] },
     ])
@@ -92,15 +60,15 @@ describe('settings API', () => {
   it.each([{ id: PUBLIC_ID }, { username: 'streamer' }])(
     'skips session work on public GET %o',
     async (query) => {
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({ method: 'GET', query })
+      const { req, res } = createApiMocks({ method: 'GET', query })
       await handler(req, res)
       expect(getServerSession).not.toHaveBeenCalled()
     },
   )
 
   it('redacts the OBS password from an unauthenticated public overlay response', async () => {
-    vi.mocked(getServerSession).mockResolvedValue(null)
-    const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
+    getServerSession.mockResolvedValue(null)
+    const { req, res } = createApiMocks({
       method: 'GET',
       query: { id: PUBLIC_ID },
     })
@@ -117,8 +85,8 @@ describe('settings API', () => {
   })
 
   it('returns the Twitch channel id and public subscription fields for the profile', async () => {
-    vi.mocked(isSubscriptionActive).mockReturnValueOnce(true)
-    vi.mocked(getServerSession).mockResolvedValue(null)
+    isSubscriptionActive.mockReturnValueOnce(true)
+    getServerSession.mockResolvedValue(null)
     const user = {
       Account: { providerAccountId: 'twitch-id' },
       name: 'streamer',
@@ -131,10 +99,8 @@ describe('settings API', () => {
         },
       ],
     }
-    // The selected relation shape differs from Prisma's default full user record.
-    const users: { findFirst: () => Promise<{ name: string } | null> } = prisma.user
-    vi.mocked(users.findFirst).mockResolvedValue(user)
-    const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
+    findFirst.mockResolvedValue(user)
+    const { req, res } = createApiMocks({
       method: 'GET',
       query: { username: 'streamer' },
     })
@@ -151,7 +117,7 @@ describe('settings API', () => {
 
   it('redacts the OBS password when an authenticated user requests a public overlay by id', async () => {
     mockOwner()
-    const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
+    const { req, res } = createApiMocks({
       method: 'GET',
       query: { id: PUBLIC_ID },
     })
@@ -167,7 +133,7 @@ describe('settings API', () => {
   })
 
   it('returns overlay entitlements without exposing billing or gift details', async () => {
-    vi.mocked(isSubscriptionActive).mockReturnValueOnce(true)
+    isSubscriptionActive.mockReturnValueOnce(true)
     queryRaw.mockResolvedValueOnce([
       {
         subscription: [
@@ -186,7 +152,7 @@ describe('settings API', () => {
         ],
       },
     ])
-    const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
+    const { req, res } = createApiMocks({
       method: 'GET',
       query: { id: PUBLIC_ID },
     })
@@ -198,14 +164,14 @@ describe('settings API', () => {
 
   it('keeps missing overlays private and rejects ambiguous ids', async () => {
     queryRaw.mockResolvedValueOnce([])
-    const missing = createMocks<NextApiRequest, NextApiResponse>({
+    const missing = createApiMocks({
       method: 'GET',
       query: { id: PUBLIC_ID },
     })
     await handler(missing.req, missing.res)
     expect(missing.res.statusCode).toBe(404)
     expect(missing.res.getHeader('Cache-Control')).toBe('private, no-store')
-    const duplicate = createMocks<NextApiRequest, NextApiResponse>({
+    const duplicate = createApiMocks({
       method: 'GET',
       query: { id: [PUBLIC_ID, OWNER_ID] },
     })
@@ -216,7 +182,7 @@ describe('settings API', () => {
 
   it('keeps the OBS password private and available to the owning dashboard session', async () => {
     mockOwner()
-    const { req, res } = createMocks<NextApiRequest, NextApiResponse>({ method: 'GET' })
+    const { req, res } = createApiMocks({ method: 'GET' })
 
     await handler(req, res)
 
@@ -227,15 +193,13 @@ describe('settings API', () => {
 
   it('stores the per-stream WL mode as JSON null', async () => {
     mockOwner()
-    const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-      body: JSON.stringify({ key: 'wlStatsDays', value: null }) as never,
-      method: 'POST',
-    })
+    const { req, res } = createApiMocks({ method: 'POST' })
+    req.body = JSON.stringify({ key: 'wlStatsDays', value: null })
 
     await handler(req, res)
 
     expect(res.statusCode).toBe(200)
-    expect(prisma.setting.create).toHaveBeenCalledWith({
+    expect(create).toHaveBeenCalledWith({
       data: { key: 'wlStatsDays', userId: OWNER_ID, value: Prisma.JsonNull },
       select: { id: true },
     })

@@ -1,3 +1,5 @@
+import Image from 'next/image'
+
 import type { MinimapUnitProps } from '@/lib/redux/store'
 
 import { movingPosition } from './moving-position'
@@ -39,7 +41,11 @@ const Hero = ({ data, team, hasBrewlings, mainHero, displayType }: HeroProps) =>
       {!(isBrewmaster && hasBrewlings) && (
         <>
           {displayType === 'custom' && (
-            <img
+            <Image
+              unoptimized
+              loading='eager'
+              width={32}
+              height={32}
               title={data.name}
               alt='hero icon'
               className={['pointer', isEnemy ? 'enemy' : '', isIllusion ? 'illusion' : ''].join(
@@ -49,7 +55,11 @@ const Hero = ({ data, team, hasBrewlings, mainHero, displayType }: HeroProps) =>
               src={pointerIcon}
             />
           )}
-          <img
+          <Image
+            unoptimized
+            loading='eager'
+            width={32}
+            height={32}
             title={data.name}
             alt='hero icon'
             className={['icon', isEnemy ? 'enemy' : '', isIllusion ? 'illusion' : ''].join(' ')}

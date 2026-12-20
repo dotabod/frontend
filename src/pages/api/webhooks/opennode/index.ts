@@ -1,9 +1,10 @@
 import type { NextApiRequest, NextApiResponse } from 'next'
-import type { OpenNodeCharge } from 'opennode/dist/types/v1'
+import { z } from 'zod'
 
 import prisma from '@/lib/db'
 import { verifyOpenNodeWebhook } from '@/lib/opennode'
 import { isOpenNodePaymentConfirmed, processConfirmedOpenNodePayment } from '@/lib/opennode-payment'
+import { billingMetadata } from '@/lib/stripe/utils/billing-facts'
 
 export const runtime = 'nodejs'
 
@@ -36,12 +37,18 @@ export const getDuplicateOpenNodeWebhookAt = ({
   return alreadyProcessedSuccessfully ? existingCharge.lastWebhookAt : null
 }
 
+const chargeSchema = z.object({
+  id: z.string().min(1),
+  metadata: z.object({ stripe_invoice_id: z.string().min(1) }),
+  status: z.string(),
+})
+
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   try {
     // In Next.js, req.body is already parsed for application/json content-type
-    const event: OpenNodeCharge = req.body
+    const event: unknown = req.body
 
-    if (!event || typeof event !== 'object') {
+    if (!(event instanceof Object)) {
       console.error('Invalid webhook body', req.body)
       res.status(400).json({ error: 'Invalid webhook body' })
       return
@@ -61,17 +68,17 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       console.warn('Signature verification failed in development - continuing processing')
     }
 
-    const charge = event || {}
-    const { status } = charge
-    const chargeId: string = charge.id
-    // @ts-expect-error OpenNode charge metadata is not typed
-    const invoiceId: string | undefined = charge.metadata?.stripe_invoice_id
-
-    if (!chargeId || !invoiceId) {
+    const charge = chargeSchema.safeParse(event)
+    if (!charge.success) {
       res.status(200).json({ message: 'OK' })
       return
     }
 
+    const {
+      id: chargeId,
+      metadata: { stripe_invoice_id: invoiceId },
+      status,
+    } = charge.data
     console.log(`Processing OpenNode webhook: charge ${chargeId} status ${status}`)
 
     // Check if already processed (idempotency)
@@ -79,7 +86,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       where: { openNodeChargeId: chargeId },
     })
 
-    const existingMetadata = (existingCharge?.metadata as Record<string, unknown>) || {}
+    const existingMetadata = billingMetadata(existingCharge?.metadata)
     const alreadyProcessedSuccessfully = existingMetadata.processedSuccessfully === true
 
     const duplicateWebhookAt = getDuplicateOpenNodeWebhookAt({
@@ -124,10 +131,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
 
     res.status(200).json({ message: 'OK' })
-    return
   } catch (error) {
     console.error('OpenNode webhook processing failed:', error)
     res.status(500).json({ error: 'Webhook processing failed' })
-    return
   }
 }

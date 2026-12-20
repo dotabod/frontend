@@ -72,13 +72,11 @@ const lookupLeaderRank = function lookupLeaderRank({
   const lowestImmortalRank = leaderRanks.at(-1)
   const defaultNotFound = { mmr, myRank: lowestImmortalRank, standing }
 
-  if (!standing) {
+  if (standing === null || standing === 0 || Number.isNaN(standing)) {
     return defaultNotFound
   }
 
-  const [myRank] = leaderRanks.filter(
-    (rank) => typeof standing === 'number' && standing <= rank.range[1],
-  )
+  const myRank = leaderRanks.find((rank) => standing <= rank.range[1])
   return { mmr, myRank, standing }
 }
 
@@ -95,7 +93,9 @@ export const getRankDetail = function getRankDetail(mmr: string | number, standi
     return lookupLeaderRank({ mmr: mmrNum, standing })
   }
 
-  const [myRank, nextRank] = ranks.filter((rank) => mmrNum <= rank.range[1])
+  const index = ranks.findIndex((rank) => mmrNum <= rank.range[1])
+  const myRank = ranks[index]
+  const nextRank = ranks[index + 1]
 
   // Its not always truthy, nextRank can be beyond the range
   const nextMMR = nextRank?.range[0] || myRank?.range[1]
@@ -141,33 +141,26 @@ const rankTiers = [
 
 type RankTierKey = (typeof rankTiers)[number]['key']
 
-// Maps a tier key to the MMR bounds used for filtering. Immortal has no upper bound
-// and starts one point above Divine☆5. Returns null for an unknown tier.
-const tierMmrRange = function tierMmrRange(key: string): { gte?: number; lte?: number } | null {
+// Resolve the medal bands once, instead of scanning all 35 medals for every
+// tier of each streamer. A zero MMR represents uncalibrated users.
+const tierRanges = rankTiers.flatMap(({ key }, index) => {
   if (key === 'immortal') {
-    const divineMax = ranks.at(-1)?.range[1] ?? 0
-    return { gte: divineMax + 1 }
+    return []
   }
-  const index = rankTiers.findIndex((t) => t.key === key)
-  if (index === -1) {
-    return null
-  }
-  // The tier's 1-based position is the leading medal digit in its `ranks` image filenames.
   const group = ranks.filter((rank) => Number(rank.image[0]) === index + 1)
-  if (group.length === 0) {
-    return null
+  const first = group.at(0)
+  const last = group.at(-1)
+  if (!first || !last) {
+    return []
   }
-  // mmr 0 is the default for users with no tracked MMR (uncalibrated), not a genuine
-  // Herald, so the lowest tier starts at 1 to keep unknown-rank users out of rank buckets.
-  const lo = group[0].range[0]
-  return { gte: lo === 0 ? 1 : lo, lte: group.at(-1)?.range[1] }
-}
+  return [{ gte: Math.max(1, first.range[0]), key, lte: last.range[1] }]
+})
 
 export const getRankTitle = function getRankTitle(rankTier?: string | number): string {
-  if (!rankTier || Number(rankTier) === 0) {
+  const intRankTier = Number(rankTier)
+  if (rankTier === undefined || Number.isNaN(rankTier) || intRankTier === 0) {
     return 'Uncalibrated'
   }
-  const intRankTier = Number(rankTier)
 
   // Immortal rank
   if (intRankTier > 77) {
@@ -179,8 +172,8 @@ export const getRankTitle = function getRankTitle(rankTier?: string | number): s
   // If the stars value is greater than 5, cap it at 5 since ranks only go up to 5 stars
   // For example: rank tier 53 means Legend 3, where 5 is the medal and 3 is the stars
   const stars = intRankTier % 10 > 5 ? 5 : intRankTier % 10
-  const rank = ranks.find((rank) =>
-    rank.image.startsWith(`${Math.floor(intRankTier / 10)}${stars}`),
+  const rank = ranks.find((medal) =>
+    medal.image.startsWith(`${Math.floor(intRankTier / 10)}${stars}`),
   )
 
   return rank?.title ?? 'Unknown'
@@ -237,25 +230,13 @@ export const tierForRank = function tierForRank(
   standing: number | null,
 ): StreamerTier {
   const divineMax = ranks.at(-1)?.range[1] ?? 5629
-  if ((standing && standing > 0) || mmr > divineMax) {
+  if ((standing ?? 0) > 0 || mmr > divineMax) {
     return 'immortal'
   }
   if (!mmr || mmr <= 0) {
     return 'unranked'
   }
-  const tier = rankTiers.find((t) => {
-    if (t.key === 'immortal') {
-      return false
-    }
-    const range = tierMmrRange(t.key)
-    return (
-      range !== null &&
-      range !== undefined &&
-      mmr >= (range.gte ?? 0) &&
-      mmr <= (range.lte ?? Number.POSITIVE_INFINITY)
-    )
-  })
-  return (tier?.key as StreamerTier) ?? 'unranked'
+  return tierRanges.find((range) => mmr >= range.gte && mmr <= range.lte)?.key ?? 'unranked'
 }
 
 // Human-readable MMR band shown under each section header.
@@ -266,9 +247,9 @@ export const tierRangeLabel = function tierRangeLabel(tier: StreamerTier): strin
   if (tier === 'unranked') {
     return 'MMR not tracked'
   }
-  const range = tierMmrRange(tier)
+  const range = tierRanges.find(({ key }) => key === tier)
   if (!range) {
     return ''
   }
-  return `${(range.gte ?? 0).toLocaleString()}–${(range.lte ?? 0).toLocaleString()} MMR`
+  return `${range.gte.toLocaleString()}–${range.lte.toLocaleString()} MMR`
 }

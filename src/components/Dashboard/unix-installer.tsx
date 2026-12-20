@@ -1,28 +1,13 @@
 import { Typography } from 'antd'
 import { useSession } from 'next-auth/react'
-import { useEffect, useState } from 'react'
 
-import { buildGsiConfig } from '@/lib/gsi-config'
 import { useUpdate } from '@/lib/hooks/use-update-setting'
 
 import DownloadButton from './download-button'
 
 const UnixInstaller = () => {
   const user = useSession()?.data?.user
-  const { data } = useUpdate({ path: '/api/settings' })
-  const [url, setUrl] = useState('')
-
-  useEffect(() => {
-    if (!user?.id) {
-      return
-    }
-    const blob = new Blob([buildGsiConfig(user.id)], { type: 'text/plain' })
-    const objectUrl = URL.createObjectURL(blob)
-    setUrl(objectUrl)
-    return () => {
-      URL.revokeObjectURL(objectUrl)
-    }
-  }, [user?.id])
+  const { data } = useUpdate<{ beta_tester?: boolean }>({ path: '/api/settings' })
 
   return (
     <div className='space-y-4'>
@@ -44,7 +29,7 @@ const UnixInstaller = () => {
           </li>
           <li>
             <p>Download the file and drag it into the &quot;gamestate_integration&quot; folder.</p>
-            <DownloadButton url={url} user={user ?? { name: 'dotabod' }} data={data} />
+            {user && <DownloadButton user={user} data={data} />}
           </li>
           <div className='space-y-4'>
             <div className='flex flex-col items-center space-y-4'>

@@ -1,11 +1,9 @@
 import type { Session } from 'next-auth'
 import type { SessionContextValue } from 'next-auth/react'
 import type { NextRouter } from 'next/router'
-import type { SWRResponse } from 'swr'
 import { vi } from 'vitest'
 
 type AuthenticatedSession = Extract<SessionContextValue, { status: 'authenticated' }>
-type StreamStatus = { stream_online: boolean }
 
 export const createMockSession = function createMockSession(
   overrides?: Partial<Session>,
@@ -28,7 +26,7 @@ export const createMockSession = function createMockSession(
   return {
     data: session,
     status: 'authenticated',
-    update: vi.fn<(data?: unknown) => Promise<Session | null>>().mockResolvedValue(session),
+    update: vi.fn<AuthenticatedSession['update']>().mockResolvedValue(session),
   }
 }
 
@@ -37,39 +35,26 @@ export const createMockRouter = function createMockRouter(
 ): NextRouter {
   return {
     asPath: '',
-    back: vi.fn(),
+    back: vi.fn<NextRouter['back']>(),
     basePath: '',
-    beforePopState: vi.fn(),
+    beforePopState: vi.fn<NextRouter['beforePopState']>(),
     events: {
-      emit: vi.fn(),
-      off: vi.fn(),
-      on: vi.fn(),
+      emit: vi.fn<NextRouter['events']['emit']>(),
+      off: vi.fn<NextRouter['events']['off']>(),
+      on: vi.fn<NextRouter['events']['on']>(),
     },
-    forward: vi.fn(),
+    forward: vi.fn<NextRouter['forward']>(),
     isFallback: false,
     isLocaleDomain: false,
     isPreview: false,
     isReady: true,
     pathname: '/dashboard',
-    prefetch: vi.fn(),
-    push: vi.fn(),
+    prefetch: vi.fn<NextRouter['prefetch']>(),
+    push: vi.fn<NextRouter['push']>(),
     query: {},
-    reload: vi.fn(),
-    replace: vi.fn(),
+    reload: vi.fn<NextRouter['reload']>(),
+    replace: vi.fn<NextRouter['replace']>(),
     route: '',
     ...overrides,
   } satisfies NextRouter
-}
-
-export const createMockSWR = function createMockSWR(
-  overrides?: Partial<SWRResponse<StreamStatus, unknown>>,
-): SWRResponse<StreamStatus, unknown> {
-  return {
-    data: { stream_online: false },
-    error: undefined,
-    isLoading: false,
-    isValidating: false,
-    mutate: vi.fn(),
-    ...overrides,
-  } satisfies SWRResponse<StreamStatus, unknown>
 }

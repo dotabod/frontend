@@ -1,30 +1,20 @@
 import { captureException } from '@sentry/nextjs'
-import {
-  EventSubChannelPollBeginEvent,
-  EventSubChannelPollEndEvent,
-  EventSubChannelPollProgressEvent,
-  EventSubChannelPredictionBeginEvent,
-  EventSubChannelPredictionEndEvent,
-  EventSubChannelPredictionLockEvent,
-  EventSubChannelPredictionProgressEvent,
-} from '@twurple/eventsub-base'
-import { useRouter } from 'next/router'
-import { useEffect, useRef } from 'react'
-import type { Dispatch, SetStateAction } from 'react'
-import { useDispatch } from 'react-redux'
+import { useEffect, useEffectEvent } from 'react'
+import type { Dispatch, EffectCallback, SetStateAction } from 'react'
 import { io } from 'socket.io-client'
 import type { Socket } from 'socket.io-client'
+import { z } from 'zod'
 
+import { addChatMessage } from '@/components/Overlay/chat-queue'
+import type { ChatAction } from '@/components/Overlay/chat-queue'
 import type { NotablePlayer } from '@/components/Overlay/notable-players'
 import type { PollData } from '@/components/Overlay/poll-overlay'
-import { Settings } from '@/lib/default-settings'
 import type { blockType } from '@/lib/dev-consts'
 import { reportOverlayPage } from '@/lib/diagnostics/report-overlay-page'
 import { fetcher } from '@/lib/fetcher'
-import { getMatchData } from '@/lib/hooks/open-dota-api'
+import type { getMatchData } from '@/lib/hooks/open-dota-api'
 import type { AegisState, RoshanState } from '@/lib/hooks/rosh'
 import { createHandshakeGuard } from '@/lib/hooks/socket-handshake-guard'
-import { useUpdateSetting } from '@/lib/hooks/use-update-setting'
 import { getRankImage } from '@/lib/ranks'
 import type { RankType } from '@/lib/ranks'
 
@@ -88,37 +78,8 @@ export interface WLData {
 
 export type wlType = WLData
 
-// Add these type definitions
-interface CourierData {
-  // Define courier data structure based on your application
-  id: number
-  position: [number, number]
-  team: number
-  // Add other properties as needed
-}
-
-interface CreepData {
-  // Define creep data structure based on your application
-  id: number
-  position: [number, number]
-  team: number
-  // Add other properties as needed
-}
-
-interface HeroUnitData {
-  // Define hero unit data structure based on your application
-  id: number
-  position: [number, number]
-  team: number
-  // Add other properties as needed
-}
-
-interface MinimapStatusData {
-  // Define status data structure based on your application
-  gameState: string
-  matchId?: string
-  // Add other properties as needed
-}
+type MinimapLayer = Parameters<typeof setMinimapDataHeroes>[0]
+type MinimapStatusData = Parameters<typeof setMinimapStatus>[0]
 
 export interface ChatMessage {
   message: string
@@ -139,6 +100,10 @@ export interface BetData {
 }
 
 interface UseSocketProps {
+  openSocket?: (...args: Parameters<typeof io>) => OverlayTransport
+  dispatch: (action: MinimapAction) => MinimapAction
+  userId: string | string[] | undefined
+  refreshSettings: () => void
   setPollData: Dispatch<SetStateAction<PollData | null>>
   setBetData: Dispatch<SetStateAction<BetData | null>>
   setBlock: Dispatch<SetStateAction<blockType>>
@@ -147,15 +112,23 @@ interface UseSocketProps {
   setNotablePlayers: Dispatch<SetStateAction<NotablePlayer[]>>
   setRoshan: Dispatch<SetStateAction<RoshanState>>
   setConnected: Dispatch<SetStateAction<boolean>>
-  setRankImageDetails: Dispatch<SetStateAction<RankImageDetails>>
+  setRankImageDetails: (details: RankImageDetails) => void
   setWL: Dispatch<SetStateAction<wlType>>
   setRadiantWinChance: Dispatch<SetStateAction<WinChance | null>>
-  setChatMessages: Dispatch<SetStateAction<ChatMessage[]>>
+  dispatchChat: Dispatch<ChatAction>
 }
 
 type WireBlockType = blockType & {
   state?: string
 }
+
+interface HeroDataRequest {
+  allTime: boolean
+  heroId: number
+  steam32Id: number
+}
+
+const heroRecord = z.object({ lose: z.number(), win: z.number() })
 
 interface MatchDataRequest {
   heroSlot: number
@@ -164,43 +137,126 @@ interface MatchDataRequest {
 
 type MatchDataAcknowledge = (data: Awaited<ReturnType<typeof getMatchData>> | null) => void
 
-const socketEventNames = [
-  'connect',
-  'connect_error',
-  'disconnect',
-  'DATA_buildings',
-  'DATA_heroes',
-  'DATA_couriers',
-  'DATA_creeps',
-  'DATA_hero_units',
-  'STATUS',
-  'requestHeroData',
-  'requestMatchData',
-  'block',
-  'paused',
-  'notable-players',
-  'aegis-picked-up',
-  'chatMessage',
-  'roshan-killed',
-  'refresh-settings',
-  'diagnostic-overlay-probe',
-  'channelPollOrBet',
-  'update-medal',
-  'update-wl',
-  'update-radiant-win-chance',
-  'refresh',
-] as const
+const loadMatchData = async (
+  { matchId, heroSlot }: MatchDataRequest,
+  acknowledge: MatchDataAcknowledge,
+) => {
+  try {
+    const { getMatchData: loadMatch } = await import('@/lib/hooks/open-dota-api')
+    acknowledge(await loadMatch(matchId, heroSlot))
+  } catch (error) {
+    captureException(error)
+    acknowledge(null)
+  }
+}
 
+type LayerAction = ReturnType<
+  | typeof setMinimapDataHeroes
+  | typeof setMinimapDataBuildings
+  | typeof setMinimapDataCreeps
+  | typeof setMinimapDataHeroUnits
+  | typeof setMinimapDataCouriers
+>
+
+type MinimapAction = LayerAction | ReturnType<typeof setMinimapStatus>
+
+// Each event replaces an entire layer. Only its latest snapshot before paint
+// needs to reach Redux, and a hidden OBS source retains at most five snapshots.
+const createLayerQueue = (dispatch: UseSocketProps['dispatch']) => {
+  const pending = new Map<string, LayerAction>()
+  let frame: number | null = null
+  const flush = () => {
+    frame = null
+    for (const action of pending.values()) {
+      dispatch(action)
+    }
+    pending.clear()
+  }
+  return {
+    dispose() {
+      if (frame !== null) {
+        window.cancelAnimationFrame(frame)
+      }
+      pending.clear()
+    },
+    queue(action: LayerAction) {
+      pending.set(action.type, action)
+      frame ??= window.requestAnimationFrame(flush)
+    },
+  }
+}
+
+interface OverlayEvents {
+  DATA_buildings: [MinimapLayer]
+  DATA_heroes: [MinimapLayer]
+  DATA_couriers: [MinimapLayer]
+  DATA_creeps: [MinimapLayer]
+  DATA_hero_units: [MinimapLayer]
+  STATUS: [MinimapStatusData]
+  requestHeroData: [HeroDataRequest, (record: z.infer<typeof heroRecord>) => void]
+  requestMatchData: [MatchDataRequest, MatchDataAcknowledge]
+  block: [WireBlockType]
+  paused: [boolean]
+  'notable-players': [NotablePlayer[]]
+  'aegis-picked-up': [AegisState | null | undefined]
+  chatMessage: [ChatMessage]
+  'roshan-killed': [RoshanState | null | undefined]
+  connect: []
+  connect_error: [Error]
+  disconnect: [string]
+  'refresh-settings': []
+  'diagnostic-overlay-probe': []
+  channelPollOrBet: [PollData | BetData, string]
+  'update-medal': [RankType]
+  'update-wl': [WLRecord[], (number | null)?, (number | null)?]
+  'update-radiant-win-chance': [WinChance | null | undefined]
+  refresh: []
+}
 type SocketListener = Parameters<Socket['on']>[1]
 
-type OverlaySocket = Omit<Socket, 'on'> & {
-  on: (
-    event: Exclude<(typeof socketEventNames)[number], 'auth_error'>,
-    listener: (...args: Parameters<SocketListener>) => void | Promise<void>,
-  ) => void
+interface OverlayTransport {
+  connected: boolean
+  connect: () => void
+  disconnect: () => void
+  emit: (event: 'diagnostic-heartbeat') => void
+  io: {
+    on: (event: 'open' | 'close' | 'ping', listener: () => void) => void
+    off: (event: 'open' | 'close' | 'ping', listener: () => void) => void
+  }
+  on: (event: string, listener: SocketListener) => void
+  off: (event: string, listener: SocketListener) => void
+}
+
+const createListeners = (socket: OverlayTransport, onReceive: () => void) => {
+  const subscriptions = new Map<string, SocketListener>()
+  return {
+    add<Event extends keyof OverlayEvents>(
+      event: Event,
+      handle: (...args: OverlayEvents[Event]) => void | Promise<void>,
+    ) {
+      const listener = (...args: OverlayEvents[Event]) => {
+        if (event !== 'disconnect' && event !== 'connect_error') {
+          onReceive()
+        }
+        void handle(...args)
+      }
+      socket.on(event, listener)
+      subscriptions.set(event, listener)
+    },
+    dispose() {
+      for (const [event, listener] of subscriptions) {
+        socket.off(event, listener)
+      }
+      subscriptions.clear()
+    },
+  }
 }
 
 export const useSocket = ({
+  userId,
+  openSocket = io,
+  dispatch,
+  refreshSettings: mutate,
   setPollData,
   setBetData,
   setBlock,
@@ -212,37 +268,15 @@ export const useSocket = ({
   setRankImageDetails,
   setWL,
   setRadiantWinChance,
-  setChatMessages,
+  dispatchChat,
 }: UseSocketProps) => {
-  const router = useRouter()
-  const { userId } = router.query
-  const dispatch = useDispatch()
+  const refreshSettings = useEffectEvent(mutate)
+  const updateRank = useEffectEvent((rank: RankType) => {
+    setRankImageDetails(getRankImage(rank))
+  })
 
-  // Can pass any key here, we just want mutate() function on `api/settings`
-  const { mutate } = useUpdateSetting(Settings.commandWL)
-
-  const refreshSettingsRef = useRef(mutate)
-  useEffect(() => {
-    refreshSettingsRef.current = mutate
-  }, [mutate])
-
-  // Ref to store timeout IDs for chat message cleanup
-  const messageTimeoutsRef = useRef<Map<string, NodeJS.Timeout>>(new Map())
-
-  useEffect(() => {
-    const messageTimeouts = messageTimeoutsRef.current
-
-    return () => {
-      messageTimeouts.forEach((timeoutId) => {
-        clearTimeout(timeoutId)
-      })
-      messageTimeouts.clear()
-    }
-  }, [])
-
-  // oxlint-disable-next-line react-doctor/effect-needs-cleanup -- Chat timers are owned by the unmount-only effect above; this effect cleans its intervals, block, link-loss and resync timers, manager listener, and socket listeners below.
-  useEffect(() => {
-    if (!userId) {
+  useEffect((): ReturnType<EffectCallback> => {
+    if (userId === undefined || userId === '') {
       return
     }
 
@@ -270,7 +304,7 @@ export const useSocket = ({
 
     // The effect owns this transport. A subsequent overlay URL must connect
     // with its own token, and leaving the overlay must stop reconnect attempts.
-    const socket: OverlaySocket = io(process.env.NEXT_PUBLIC_GSI_WEBSOCKET_URL, {
+    const socket = openSocket(process.env.NEXT_PUBLIC_GSI_WEBSOCKET_URL, {
       auth: { token: userId },
       reconnection: true,
       reconnectionAttempts: Number.POSITIVE_INFINITY,
@@ -280,11 +314,11 @@ export const useSocket = ({
     })
     const handshakeGuard = createHandshakeGuard(socket)
 
-    // Use socket.io's built-in ping event to track connection health
-    const handlePing = () => {
+    // All traffic, including socket.io pings, counts toward connection health.
+    const updateLastReceived = () => {
       lastReceivedTime = Date.now()
     }
-    socket.io.on('ping', handlePing)
+    socket.io.on('ping', updateLastReceived)
 
     // Monitor for stale connections
     const connectionMonitor = setInterval(() => {
@@ -302,11 +336,6 @@ export const useSocket = ({
       }
     }, 60_000)
 
-    // Update lastReceivedTime whenever we get any data
-    const updateLastReceived = () => {
-      lastReceivedTime = Date.now()
-    }
-
     const handleTransportOpen = () => {
       updateLastReceived()
       handshakeGuard.opened()
@@ -314,82 +343,44 @@ export const useSocket = ({
     socket.io.on('open', handleTransportOpen)
     socket.io.on('close', handshakeGuard.closed)
 
-    // Add handlers for all existing events
-    socket.on('DATA_buildings', (data) => {
-      updateLastReceived()
-      dispatch(setMinimapDataBuildings(data))
+    const layers = createLayerQueue(dispatch)
+    const listeners = createListeners(socket, updateLastReceived)
+    listeners.add('DATA_buildings', (data) => {
+      layers.queue(setMinimapDataBuildings(data))
     })
 
-    socket.on('DATA_heroes', (data) => {
-      updateLastReceived()
-      dispatch(setMinimapDataHeroes(data))
+    listeners.add('DATA_heroes', (data) => {
+      layers.queue(setMinimapDataHeroes(data))
     })
 
-    socket.on('DATA_couriers', (data: CourierData[]) => {
-      updateLastReceived()
-      dispatch(setMinimapDataCouriers(data))
+    listeners.add('DATA_couriers', (data) => {
+      layers.queue(setMinimapDataCouriers(data))
     })
 
-    socket.on('DATA_creeps', (data: CreepData[]) => {
-      updateLastReceived()
-      dispatch(setMinimapDataCreeps(data))
+    listeners.add('DATA_creeps', (data) => {
+      layers.queue(setMinimapDataCreeps(data))
     })
-    socket.on('DATA_hero_units', (data: HeroUnitData[]) => {
-      updateLastReceived()
-      dispatch(setMinimapDataHeroUnits(data))
+    listeners.add('DATA_hero_units', (data) => {
+      layers.queue(setMinimapDataHeroUnits(data))
     })
-    socket.on('STATUS', (data: MinimapStatusData) => {
-      updateLastReceived()
+    listeners.add('STATUS', (data) => {
       dispatch(setMinimapStatus(data))
     })
 
-    socket.on('requestHeroData', async ({ allTime, heroId, steam32Id }, cb) => {
-      updateLastReceived()
-      const wl = { lose: 0, win: 0 }
-      const response = await fetcher(
+    listeners.add('requestHeroData', async ({ allTime, heroId, steam32Id }, acknowledge) => {
+      const response: unknown = await fetcher(
         `https://api.opendota.com/api/players/${steam32Id}/wl/?hero_id=${heroId}&having=1${
           allTime ? '' : '&date=30'
         }`,
       )
-
-      if (response) {
-        wl.win = response.win
-        wl.lose = response.lose
-      }
-
-      cb(wl)
+      acknowledge(heroRecord.safeParse(response).data ?? { lose: 0, win: 0 })
     })
 
-    const handleRequestMatchData = async (
-      { matchId, heroSlot }: MatchDataRequest,
-      acknowledge: MatchDataAcknowledge,
-    ) => {
-      updateLastReceived()
-      console.log('[MMR] requestMatchData event received', {
-        heroSlot,
-        matchId,
-      })
-      console.log('[MMR] Fetching match data for matchId:', matchId, 'and heroSlot:', heroSlot)
-      try {
-        const data = await getMatchData(matchId, heroSlot)
-        console.log('[MMR] Match data fetched:', data)
-        acknowledge(data)
-      } catch (error) {
-        captureException(error)
-        console.log('[MMR] Error fetching match data', { error })
-        acknowledge(null)
-      }
-    }
+    listeners.add('requestMatchData', (payload, acknowledge) => {
+      void loadMatchData(payload, acknowledge)
+    })
 
-    socket.on(
-      'requestMatchData',
-      (payload: MatchDataRequest, acknowledge: MatchDataAcknowledge) => {
-        void handleRequestMatchData(payload, acknowledge)
-      },
-    )
-
-    socket.on('block', (data: WireBlockType) => {
-      updateLastReceived()
+    listeners.add('block', (data) => {
       isAwaitingResync = false
       clearResyncTimeout()
       const isMainScreenState = [
@@ -421,54 +412,29 @@ export const useSocket = ({
       pendingPlayingBlock = null
       setBlock(normalizedData)
     })
-    socket.on('paused', (data) => {
-      updateLastReceived()
+    listeners.add('paused', (data) => {
       setPaused(data)
     })
-    socket.on('notable-players', (data) => {
-      updateLastReceived()
+    listeners.add('notable-players', (data) => {
       setNotablePlayers(data)
     })
-    socket.on('aegis-picked-up', (data: AegisState | null | undefined) => {
-      updateLastReceived()
+    listeners.add('aegis-picked-up', (data) => {
       if (data === null || data === undefined) {
         return
       }
       setAegis(data)
     })
-    socket.on('chatMessage', (data: ChatMessage) => {
-      updateLastReceived()
-      const messageWithTimestamp = {
-        ...data,
-        timestamp: data.timestamp ?? Date.now(),
-      }
-
-      // Add message to state
-      setChatMessages((prev: ChatMessage[]) => [...prev.slice(-7), messageWithTimestamp])
-
-      // Set up timeout to remove message after 10 seconds
-      const messageId = messageWithTimestamp.timestamp.toString()
-      const timeoutId = setTimeout(() => {
-        setChatMessages((prev: ChatMessage[]) =>
-          prev.filter((msg) => msg.timestamp?.toString() !== messageId),
-        )
-        messageTimeoutsRef.current.delete(messageId)
-        // 10 seconds
-      }, 10_000)
-
-      // Store timeout ID for cleanup
-      messageTimeoutsRef.current.set(messageId, timeoutId)
+    listeners.add('chatMessage', (data) => {
+      dispatchChat(addChatMessage(data))
     })
-    socket.on('roshan-killed', (data: RoshanState | null | undefined) => {
-      updateLastReceived()
+    listeners.add('roshan-killed', (data) => {
       if (data === null || data === undefined) {
         return
       }
       setRoshan(data)
     })
-    socket.on('connect', () => {
+    listeners.add('connect', () => {
       console.log('Socket connected event fired')
-      updateLastReceived()
       handshakeGuard.connected()
       clearLinkLossTimeout()
       if (isAwaitingResync) {
@@ -478,14 +444,14 @@ export const useSocket = ({
           setBlock(noBlock)
         }, RECONNECT_RESYNC_MS)
       }
-      refreshSettingsRef.current()
+      refreshSettings()
       setConnected(true)
     })
-    socket.on('connect_error', (error) => {
-      console.error('Connection error event fired:', error)
+    listeners.add('connect_error', (connectionError) => {
+      console.error('Connection error event fired:', connectionError)
       setConnected(false)
     })
-    socket.on('disconnect', (reason) => {
+    listeners.add('disconnect', (reason) => {
       console.log('Socket disconnected event fired:', reason)
       setConnected(false)
       clearLinkLossTimeout()
@@ -497,19 +463,15 @@ export const useSocket = ({
       }, LINK_LOSS_GRACE_MS)
     })
 
-    socket.on('refresh-settings', (_key: typeof Settings) => {
-      updateLastReceived()
-      refreshSettingsRef.current()
+    listeners.add('refresh-settings', () => {
+      refreshSettings()
     })
 
-    socket.on('diagnostic-overlay-probe', () => {
-      updateLastReceived()
+    listeners.add('diagnostic-overlay-probe', () => {
       handleOverlayDiagnosticProbe(userId)
     })
 
-    socket.on('channelPollOrBet', (data: PollData | BetData, eventName: string) => {
-      updateLastReceived()
-      console.log('twitchEvent', { data, eventName })
+    listeners.add('channelPollOrBet', (data, eventName) => {
       const isEnd = eventName.includes('End') || eventName.includes('Lock')
       if (eventName.includes('Poll')) {
         setPollData(isEnd || !('choices' in data) ? null : data)
@@ -518,40 +480,29 @@ export const useSocket = ({
       }
     })
 
-    socket.on('update-medal', (deets: RankType) => {
-      updateLastReceived()
-      setRankImageDetails(getRankImage(deets))
+    listeners.add('update-medal', (deets) => {
+      updateRank(deets)
     })
 
-    socket.on(
-      'update-wl',
-      (
-        records: WLRecord[],
-        statsDays: number | null = null,
-        statsDaysTotal: number | null = null,
-      ) => {
-        updateLastReceived()
-        setWL({ records, statsDays, statsDaysTotal })
-      },
-    )
+    listeners.add('update-wl', (records, statsDays = null, statsDaysTotal = null) => {
+      setWL({ records, statsDays, statsDaysTotal })
+    })
 
-    socket.on('update-radiant-win-chance', (chanceDetails: WinChance) => {
-      updateLastReceived()
-      // TODO: set setRadiantWinChance(null) on new match to avoid animation between matches
-      if (!chanceDetails) {
-        setRadiantWinChance((prev) => (prev ? { ...prev, visible: false } : null))
+    listeners.add('update-radiant-win-chance', (chanceDetails) => {
+      if (chanceDetails === null || chanceDetails === undefined) {
+        setRadiantWinChance((prev) => (prev?.visible === true ? { ...prev, visible: false } : prev))
         return
       }
       setRadiantWinChance({ ...chanceDetails, visible: true })
     })
 
-    socket.on('refresh', () => {
-      updateLastReceived()
-      refreshSettingsRef.current()
+    listeners.add('refresh', () => {
+      refreshSettings()
     })
 
     // Clean up
     return () => {
+      layers.dispose()
       clearInterval(connectionMonitor)
       clearInterval(diagnosticHeartbeat)
       clearLinkLossTimeout()
@@ -559,40 +510,28 @@ export const useSocket = ({
       if (blockTimeout !== null) {
         clearTimeout(blockTimeout)
       }
-      socket.io.off('ping', handlePing)
+      socket.io.off('ping', updateLastReceived)
       socket.io.off('open', handleTransportOpen)
       socket.io.off('close', handshakeGuard.closed)
       handshakeGuard.dispose()
 
-      for (const eventName of socketEventNames) {
-        socket.off(eventName)
-      }
+      listeners.dispose()
       socket.disconnect()
     }
   }, [
     dispatch,
+    openSocket,
     setAegis,
     setBetData,
     setBlock,
-    setChatMessages,
+    dispatchChat,
     setConnected,
     setNotablePlayers,
     setPaused,
     setPollData,
     setRadiantWinChance,
-    setRankImageDetails,
     setRoshan,
     setWL,
     userId,
   ])
-}
-
-const _events = {
-  subscribeToChannelPollBeginEvents: EventSubChannelPollBeginEvent,
-  subscribeToChannelPollEndEvents: EventSubChannelPollEndEvent,
-  subscribeToChannelPollProgressEvents: EventSubChannelPollProgressEvent,
-  subscribeToChannelPredictionBeginEvents: EventSubChannelPredictionBeginEvent,
-  subscribeToChannelPredictionEndEvents: EventSubChannelPredictionEndEvent,
-  subscribeToChannelPredictionLockEvents: EventSubChannelPredictionLockEvent,
-  subscribeToChannelPredictionProgressEvents: EventSubChannelPredictionProgressEvent,
 }

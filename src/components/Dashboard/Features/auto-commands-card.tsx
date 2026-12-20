@@ -1,13 +1,13 @@
 import { Alert, Checkbox, Collapse, Spin } from 'antd'
 import { clsx } from 'clsx'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 
 import CommandDetail from '@/components/Dashboard/command-detail'
 import { Settings } from '@/lib/default-settings'
 import { useUpdateSetting } from '@/lib/hooks/use-update-setting'
 import { Card } from '@/ui/card'
 
-import { TierSwitch } from './tier-switch'
+import { ControlledTierSwitch } from './tier-switch'
 
 const AUTO_COMMAND_KEYS = [
   'commandNP',
@@ -25,33 +25,24 @@ export const AutoCommandsCard = () => {
     updateSetting,
   } = useUpdateSetting<string[]>(Settings.autoCommandsOnMatchStart)
 
-  const [isEnabled, setIsEnabled] = useState(false)
-  const [localSelected, setLocalSelected] = useState<string[]>([])
-
-  // Initialize local state when data is loaded
-  useEffect(() => {
-    if (selectedCommands) {
-      setIsEnabled(selectedCommands.length > 0)
-      setLocalSelected(selectedCommands)
-    }
-  }, [selectedCommands])
+  // Only enabling an empty selection is a local UI state. Saved selections
+  // already include optimistic updates and rollbacks from the settings cache.
+  const [selecting, setSelecting] = useState(false)
+  const isEnabled = selecting || selectedCommands.length > 0
 
   const handleCommandToggle = (commandKey: string, checked: boolean) => {
     const newSelected = checked
-      ? [...localSelected, commandKey]
-      : localSelected.filter((key) => key !== commandKey)
+      ? [...selectedCommands, commandKey]
+      : selectedCommands.filter((key) => key !== commandKey)
 
-    setLocalSelected(newSelected)
+    setSelecting(false)
     updateSetting(newSelected)
   }
 
   const handleEnableToggle = (enabled: boolean) => {
-    setIsEnabled(enabled)
+    setSelecting(enabled && selectedCommands.length === 0)
     if (!enabled) {
-      setLocalSelected([])
       updateSetting([])
-    } else if (selectedCommands && selectedCommands.length > 0) {
-      setLocalSelected(selectedCommands)
     }
   }
 
@@ -62,17 +53,17 @@ export const AutoCommandsCard = () => {
       <div>Send selected commands to chat when your hero loads into the match.</div>
 
       <div className='mt-5 flex items-center space-x-2'>
-        <TierSwitch
+        <ControlledTierSwitch
           hideTierBadge
           settingKey={Settings.autoCommandsOnMatchStart}
           checked={isEnabled}
           onChange={handleEnableToggle}
-          disabled={isSaving}
+          disabled={loading || isSaving}
           label='Enable auto commands'
         />
       </div>
 
-      {isEnabled && localSelected.length === 0 && (
+      {isEnabled && selectedCommands.length === 0 && (
         <Alert className='mt-4' type='info' showIcon message='Select at least one command.' />
       )}
 
@@ -81,7 +72,7 @@ export const AutoCommandsCard = () => {
           <Collapse bordered={false} className='bg-transparent'>
             {AUTO_COMMAND_KEYS.map((key) => {
               const command = CommandDetail[key]
-              const checked = localSelected.includes(key)
+              const checked = selectedCommands.includes(key)
               return (
                 <Collapse.Panel
                   key={key}
@@ -107,7 +98,7 @@ export const AutoCommandsCard = () => {
                   }
                 >
                   <div className='mb-2 text-sm text-gray-300'>{command.description}</div>
-                  {command.response && <command.response />}
+                  <command.response />
                 </Collapse.Panel>
               )
             })}

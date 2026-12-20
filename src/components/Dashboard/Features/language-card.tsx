@@ -1,55 +1,48 @@
 import { Button, Progress, Select } from 'antd'
 import { clsx } from 'clsx'
-import { forwardRef } from 'react'
 
 import NumberTicker from '@/components/magicui/number-ticker'
-import useLanguageTranslations, { getLanguageProgress } from '@/lib/hooks/use-language-translation'
-import type { CrowdinLanguage } from '@/lib/hooks/use-language-translation'
+import useLanguageTranslations from '@/lib/hooks/use-language-translation'
 import { useUpdateLocale } from '@/lib/hooks/use-update-setting'
 import { languageOptions } from '@/lib/language-options'
 import { Card } from '@/ui/card'
 
-interface ItemProps extends React.ComponentPropsWithoutRef<'div'> {
-  label: string
-  translation?: CrowdinLanguage | undefined
-  code: string
-}
+const SelectItem = ({ label, progress }: { label: string; progress?: number }) => (
+  <div className='flex flex-col sm:flex-row sm:items-center sm:justify-between sm:space-x-2'>
+    <span>{label}</span>
+    {progress !== undefined && Number.isFinite(progress) && (
+      <div style={{ width: 170 }} className='min-w-fit'>
+        <span
+          className={clsx(
+            'w-11',
+            progress === 0 && 'text-gray-600',
+            progress > 0 && progress < 80 && 'text-amber-600',
+            progress > 80 && 'text-green-400',
+          )}
+        >
+          <Progress size='small' percent={progress} />
+        </span>
+      </div>
+    )}
+  </div>
+)
 
-const SelectItem = forwardRef<HTMLDivElement, ItemProps>(function SelectItem(
-  { code: _code, translation, label, ...others }: ItemProps,
-  ref,
-) {
-  return (
-    <div
-      ref={ref}
-      className='flex flex-col sm:flex-row sm:items-center sm:justify-between sm:space-x-2'
-      {...others}
-    >
-      <span>{label}</span>
-      {!Number.isNaN(Number(translation?.data?.translationProgress)) && (
-        <div style={{ width: 170 }} className='min-w-fit'>
-          <span
-            className={clsx(
-              'w-11',
-              !translation?.data?.translationProgress && 'text-gray-600',
-              translation?.data?.translationProgress &&
-                translation?.data?.translationProgress > 0 &&
-                translation?.data?.translationProgress < 80 &&
-                'text-amber-600',
-              translation?.data?.translationProgress &&
-                translation?.data?.translationProgress > 80 &&
-                'text-green-400',
-            )}
-          >
-            <Progress size='small' percent={translation?.data?.translationProgress} />
-          </span>
-        </div>
-      )}
-    </div>
+const indexProgress = (data: ReturnType<typeof useLanguageTranslations>['data']) => {
+  const byId = new Map(
+    data?.languageProgress?.map(({ data: progress }) => [
+      progress.languageId,
+      progress.translationProgress,
+    ]),
   )
-})
-
-SelectItem.displayName = 'SelectItem'
+  const byLocale = new Map<string, number>()
+  for (const { id, locale } of data?.project?.targetLanguages ?? []) {
+    const progress = byId.get(id)
+    if (progress !== undefined && !byLocale.has(locale)) {
+      byLocale.set(locale, progress)
+    }
+  }
+  return byLocale
+}
 
 const LanguageCard = () => {
   const { data: localeOption, loading: loadingLocale, update: updateLocale } = useUpdateLocale()
@@ -58,14 +51,8 @@ const LanguageCard = () => {
   const { isLoading, data } = useLanguageTranslations({
     languageId,
   })
-  const languageProgress = getLanguageProgress(
-    data && {
-      ...data,
-      // Provide default value of 0 for undefined total
-      total: data.total ?? 0,
-    },
-    languageId,
-  )
+  const progress = indexProgress(data)
+  const languageProgress = progress.get(languageId)
 
   return (
     <Card>
@@ -73,44 +60,27 @@ const LanguageCard = () => {
         <h3>Language</h3>
       </div>
       <div className='subtitle mb-2'>Choose the language Dotabod uses in Twitch chat.</div>
-      {languageProgress?.data ? (
+      {languageProgress !== undefined && (
         <div className='mt-4'>
           <div className='flex flex-col sm:flex-row sm:items-center sm:justify-between'>
             <span>
-              <NumberTicker value={languageProgress?.data?.translationProgress || 0} />
+              <NumberTicker value={languageProgress} />
               <span>% translated</span>
             </span>
           </div>
         </div>
-      ) : null}
+      )}
       <div>
         <Select
           showSearch
-          filterOption={(input, option) =>
-            option
-              ? (languageOptions.find((a) => a.value === option.value)?.label ?? '')
-                  .toLowerCase()
-                  .includes(input?.toLowerCase() ?? '')
-              : false
-          }
+          optionFilterProp='name'
           loading={loadingLocale || isLoading}
           placeholder='Language selector'
-          className='w-full transition-all'
-          options={languageOptions.map((x) => ({
-            label: (
-              <SelectItem
-                label={x.label}
-                code={x.value}
-                translation={getLanguageProgress(
-                  data && {
-                    ...data,
-                    total: data.total ?? 0,
-                  },
-                  x.value,
-                )}
-              />
-            ),
-            value: x.value,
+          className='w-full'
+          options={languageOptions.map(({ label, value }) => ({
+            label: <SelectItem label={label} progress={progress.get(value)} />,
+            name: label,
+            value,
           }))}
           value={localeOption?.locale}
           onChange={(value) => {
@@ -126,9 +96,7 @@ const LanguageCard = () => {
           target='_blank'
           type='link'
         >
-          {languageProgress?.data?.translationProgress !== null &&
-          languageProgress?.data?.translationProgress !== undefined &&
-          languageProgress.data.translationProgress < 100
+          {languageProgress !== undefined && languageProgress < 100
             ? 'Help complete on Crowdin'
             : 'Suggest a translation on Crowdin'}
         </Button>

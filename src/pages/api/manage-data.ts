@@ -11,10 +11,26 @@ const requestSchema = z.object({
   action: z.enum(['export', 'delete']),
 })
 
+type ExportValue =
+  | Date
+  | bigint
+  | string
+  | number
+  | boolean
+  | null
+  | undefined
+  | ExportValue[]
+  | { [key: string]: ExportValue }
 type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue }
 
-// Helper function to transform BigInt to String
-const serializeData = function serializeData(data: unknown): JsonValue {
+const exportScalar = z.union([
+  z.string(),
+  z.number(),
+  z.boolean(),
+  z.bigint().transform((value) => value.toString()),
+])
+
+const serializeData = function serializeData(data: ExportValue): JsonValue {
   if (data === null || data === undefined) {
     return null
   }
@@ -23,33 +39,22 @@ const serializeData = function serializeData(data: unknown): JsonValue {
     return data.toISOString()
   }
 
-  if (typeof data === 'bigint') {
-    return data.toString()
-  }
-
   if (Array.isArray(data)) {
     return data.map(serializeData)
   }
 
-  if (typeof data === 'object') {
+  if (data instanceof Object) {
     return Object.fromEntries(
-      Object.entries(data as Record<string, unknown>).map(([key, value]) => [
-        key,
-        serializeData(value),
-      ]),
+      Object.entries(data).map(([key, value]) => [key, serializeData(value)]),
     )
   }
 
-  if (typeof data === 'string' || typeof data === 'number' || typeof data === 'boolean') {
-    return data
-  }
-
-  return null
+  return exportScalar.parse(data)
 }
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   const session = await getServerSession(req, res, authOptions)
-  if (!session?.user?.id) {
+  if (!session?.user || !session.user.id) {
     res.status(401).json({ error: 'Unauthorized' })
     return
   }
@@ -93,18 +98,20 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       const subscription = await getSubscription(session.user.id)
 
       // Cancel Stripe subscription if it exists
-      if (subscription?.stripeSubscriptionId) {
+      const subscriptionId = subscription?.stripeSubscriptionId ?? ''
+      if (subscriptionId) {
         try {
-          await stripe.subscriptions.cancel(subscription.stripeSubscriptionId)
+          await stripe.subscriptions.cancel(subscriptionId)
         } catch (error) {
           console.error('Error canceling Stripe subscription:', error)
         }
       }
 
       // Delete Stripe customer if it exists
-      if (subscription?.stripeCustomerId) {
+      const customerId = subscription?.stripeCustomerId ?? ''
+      if (customerId) {
         try {
-          await stripe.customers.del(subscription.stripeCustomerId)
+          await stripe.customers.del(customerId)
         } catch (error) {
           console.error('Error deleting Stripe customer:', error)
         }
@@ -118,11 +125,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       res.status(200).json({
         message: 'Account deleted successfully',
       })
-      return
     }
   } catch (error) {
     console.error('Error managing data:', error)
     res.status(500).json({ error: 'Failed to process request' })
-    return
   }
 }

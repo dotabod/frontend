@@ -1,3 +1,6 @@
+import { Fragment } from 'react'
+import type { ReactNode } from 'react'
+
 import { useFeatureAccess } from '@/hooks/use-subscription'
 import type { FeatureTier, GenericFeature } from '@/utils/subscription'
 
@@ -6,11 +9,11 @@ export const RestrictFeature = ({
   children,
 }: {
   feature: FeatureTier | GenericFeature
-  children: React.ReactNode
+  children: ReactNode
 }) => {
   const { hasAccess } = useFeatureAccess(feature)
   if (!hasAccess) {
     return null
   }
-  return children
+  return <Fragment key={feature}>{children}</Fragment>
 }

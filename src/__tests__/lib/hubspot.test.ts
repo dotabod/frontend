@@ -1,53 +1,62 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { getCurrentScope } from '@sentry/nextjs'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('@sentry/nextjs', () => ({ captureException: vi.fn() }))
+import { subscriptionToValue } from '@/lib/hubspot'
 
-// Fresh module graph per test so the memoized property-creation promise resets.
-const load = async function load() {
-  const fetchMock = vi.fn<typeof fetch>()
-  vi.stubGlobal('fetch', fetchMock)
-  const sentry = await import('@sentry/nextjs')
-  const mod = await import('@/lib/hubspot')
-  return {
-    captureException: vi.mocked(sentry.captureException),
-    fetchMock,
-    ...mod,
+type ResponseStatus = (request: Request) => number
+
+const PATCH_SUFFIX = `/objects/contacts/${encodeURIComponent('a@b.com')}?idProperty=email`
+const isPatch = ({ url }: Request) => url.endsWith(PATCH_SUFFIX)
+
+const load = async (responseStatus: ResponseStatus = () => 200) => {
+  // Each test needs a fresh memoized property-creation promise.
+  const { syncHubSpotContact } = await import('@/lib/hubspot')
+  const captureException = vi
+    .spyOn(getCurrentScope(), 'captureException')
+    .mockReturnValue('test-error')
+  const requests: Request[] = []
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+    const request = new Request(url, init)
+    requests.push(request)
+    const status = responseStatus(request)
+    return await Promise.resolve(Response.json({}, { status }))
+  })
+  return { captureException, requests, syncHubSpotContact }
+}
+
+const contactRace = (retryStatus: number): ResponseStatus => {
+  let missing = true
+  return ({ url, method }) => {
+    if (url.endsWith(PATCH_SUFFIX)) {
+      const status = missing ? 404 : retryStatus
+      missing = false
+      return status
+    }
+    if (url.endsWith('/objects/contacts') && method === 'POST') {
+      return 409
+    }
+    return 200
   }
 }
 
-const res = (body: unknown = {}, status = 200) =>
-  ({
-    json: async () => body,
-    ok: status >= 200 && status < 300,
-    status,
-    statusText: 'OK',
-    text: async () => (typeof body === 'string' ? body : JSON.stringify(body)),
-  }) as any
-
-const isUrl = (call: unknown[], suffix: string) => String(call[0]).endsWith(suffix)
-const bodyOf = (call: unknown[]) => JSON.parse((call[1] as any).body)
-
 describe('lib/hubspot', () => {
-  beforeEach(() => {
-    vi.resetModules()
-  })
-
-  describe('subscriptionToValue', () => {
-    it('maps tiers and statuses to the enum option values', async () => {
-      const { subscriptionToValue } = await load()
-      expect(subscriptionToValue(null)).toBe('free')
-      expect(subscriptionToValue({ tier: 'FREE' })).toBe('free')
-      expect(subscriptionToValue({})).toBe('free')
-      expect(
-        subscriptionToValue({ status: 'ACTIVE', tier: 'PRO', transactionType: 'LIFETIME' }),
-      ).toBe('pro_lifetime')
-      expect(subscriptionToValue({ status: 'TRIALING', tier: 'PRO' })).toBe('pro_trial')
-      expect(subscriptionToValue({ status: 'PAST_DUE', tier: 'PRO' })).toBe('pro_past_due')
-      expect(subscriptionToValue({ status: 'ACTIVE', tier: 'PRO' })).toBe('pro')
+  describe(subscriptionToValue, () => {
+    it.each([
+      { expected: 'free', sub: null },
+      { expected: 'free', sub: { tier: 'FREE' } },
+      { expected: 'free', sub: {} },
+      {
+        expected: 'pro_lifetime',
+        sub: { status: 'ACTIVE', tier: 'PRO', transactionType: 'LIFETIME' },
+      },
+      { expected: 'pro_trial', sub: { status: 'TRIALING', tier: 'PRO' } },
+      { expected: 'pro_past_due', sub: { status: 'PAST_DUE', tier: 'PRO' } },
+      { expected: 'pro', sub: { status: 'ACTIVE', tier: 'PRO' } },
+    ])('maps $sub to $expected', ({ sub, expected }) => {
+      expect(subscriptionToValue(sub)).toBe(expected)
     })
 
-    it('maps inactive and incomplete Pro rows to free', async () => {
-      const { subscriptionToValue } = await load()
+    it('maps inactive and incomplete Pro rows to free', () => {
       expect(
         subscriptionToValue({ status: 'CANCELED', tier: 'PRO', transactionType: 'LIFETIME' }),
       ).toBe('free')
@@ -57,12 +66,16 @@ describe('lib/hubspot', () => {
   })
 
   describe('syncHubSpotContact', () => {
-    const PATCH_SUFFIX = `/objects/contacts/${encodeURIComponent('a@b.com')}?idProperty=email`
-    const isPatch = (call: unknown[]) => isUrl(call, PATCH_SUFFIX)
+    beforeEach(() => {
+      vi.resetModules()
+    })
+
+    afterEach(() => {
+      vi.restoreAllMocks()
+    })
 
     it('creates both properties and patches the contact by email with the subscription', async () => {
-      const { fetchMock, syncHubSpotContact } = await load()
-      fetchMock.mockResolvedValue(res())
+      const { requests, syncHubSpotContact } = await load()
 
       await expect(
         syncHubSpotContact('tok', {
@@ -72,107 +85,80 @@ describe('lib/hubspot', () => {
         }),
       ).resolves.toBeTruthy()
 
-      const propertyCalls = fetchMock.mock.calls.filter((c) => isUrl(c, '/properties/contacts'))
+      const propertyCalls = requests.filter(({ url }) => url.endsWith('/properties/contacts'))
       expect(propertyCalls).toHaveLength(2)
 
-      const patch = fetchMock.mock.calls.find(isPatch)
+      const patch = requests.find(isPatch)
       expect(patch).toBeDefined()
-      expect((patch as unknown[])[1]).toMatchObject({ method: 'PATCH' })
-      expect(bodyOf(patch as unknown[])).toStrictEqual({
+      expect(patch?.method).toBe('PATCH')
+      await expect(patch?.json()).resolves.toStrictEqual({
         properties: { dotabod_subscription: 'pro', twitch_username: 'gamer' },
       })
     })
 
     it('omits dotabod_subscription when no subscription value is provided', async () => {
-      const { fetchMock, syncHubSpotContact } = await load()
-      fetchMock.mockResolvedValue(res())
+      const { requests, syncHubSpotContact } = await load()
 
       await syncHubSpotContact('tok', { email: 'a@b.com', username: 'gamer' })
 
-      const patch = fetchMock.mock.calls.find(isPatch)
-      expect(bodyOf(patch as unknown[]).properties).toStrictEqual({
-        twitch_username: 'gamer',
+      const patch = requests.find(isPatch)
+      await expect(patch?.json()).resolves.toStrictEqual({
+        properties: { twitch_username: 'gamer' },
       })
     })
 
     it('treats a 409 on property creation as success and still patches', async () => {
-      const { fetchMock, syncHubSpotContact } = await load()
-      fetchMock.mockImplementation(async (url: unknown) =>
-        String(url).endsWith('/properties/contacts') ? res({}, 409) : res(),
+      const { requests, syncHubSpotContact } = await load(({ url }) =>
+        url.endsWith('/properties/contacts') ? 409 : 200,
       )
 
       await syncHubSpotContact('tok', { email: 'a@b.com', subscription: 'pro', username: 'g' })
 
-      expect(fetchMock.mock.calls.some(isPatch)).toBeTruthy()
+      expect(requests.some(isPatch)).toBeTruthy()
     })
 
     it('falls back to creating the contact when PATCH returns 404', async () => {
-      const { fetchMock, syncHubSpotContact } = await load()
-      fetchMock.mockImplementation(async (url: unknown) =>
-        String(url).endsWith(PATCH_SUFFIX) ? res({}, 404) : res(),
+      const { requests, syncHubSpotContact } = await load(({ url }) =>
+        url.endsWith(PATCH_SUFFIX) ? 404 : 200,
       )
 
       await syncHubSpotContact('tok', { email: 'a@b.com', subscription: 'pro', username: 'gamer' })
 
-      const create = fetchMock.mock.calls.find(
-        (c) => isUrl(c, '/objects/contacts') && (c[1] as { method?: string }).method === 'POST',
+      const create = requests.find(
+        ({ url, method }) => url.endsWith('/objects/contacts') && method === 'POST',
       )
       expect(create).toBeDefined()
-      expect(bodyOf(create as unknown[]).properties).toMatchObject({
-        dotabod_subscription: 'pro',
-        email: 'a@b.com',
-        twitch_username: 'gamer',
+      await expect(create?.json()).resolves.toMatchObject({
+        properties: {
+          dotabod_subscription: 'pro',
+          email: 'a@b.com',
+          twitch_username: 'gamer',
+        },
       })
     })
 
     it('retries the PATCH when create-POST returns 409 (race) and does not report', async () => {
-      const { fetchMock, captureException, syncHubSpotContact } = await load()
-      let patchCalls = 0
-      fetchMock.mockImplementation(async (url: unknown, init?: unknown) => {
-        const u = String(url)
-        if (u.endsWith(PATCH_SUFFIX)) {
-          patchCalls += 1
-          // First PATCH: contact missing. Retry PATCH after 409: now exists.
-          return patchCalls === 1 ? res({}, 404) : res()
-        }
-        if (u.endsWith('/objects/contacts') && (init as any)?.method === 'POST') {
-          return res({}, 409)
-        }
-        return res()
-      })
+      const { captureException, requests, syncHubSpotContact } = await load(contactRace(200))
 
       await syncHubSpotContact('tok', { email: 'a@b.com', subscription: 'pro', username: 'g' })
 
-      expect(patchCalls).toBe(2)
+      expect(requests.filter(isPatch)).toHaveLength(2)
       expect(captureException).not.toHaveBeenCalled()
     })
 
     it('reports to Sentry when the create-409 retry PATCH also fails', async () => {
-      const { fetchMock, captureException, syncHubSpotContact } = await load()
-      let patchCalls = 0
-      fetchMock.mockImplementation(async (url: unknown, init?: unknown) => {
-        const u = String(url)
-        if (u.endsWith(PATCH_SUFFIX)) {
-          patchCalls += 1
-          return patchCalls === 1 ? res({}, 404) : res({}, 500)
-        }
-        if (u.endsWith('/objects/contacts') && (init as any)?.method === 'POST') {
-          return res({}, 409)
-        }
-        return res()
-      })
+      const { captureException, requests, syncHubSpotContact } = await load(contactRace(500))
 
       await expect(
         syncHubSpotContact('tok', { email: 'a@b.com', subscription: 'pro', username: 'g' }),
       ).resolves.toBeFalsy()
-      expect(patchCalls).toBe(2)
+      expect(requests.filter(isPatch)).toHaveLength(2)
       expect(captureException).toHaveBeenCalledOnce()
     })
 
     it('never throws and reports to Sentry when the patch fails', async () => {
-      const { fetchMock, captureException, syncHubSpotContact } = await load()
-      fetchMock.mockImplementation(async (url: unknown) =>
-        String(url).endsWith(PATCH_SUFFIX) ? res({}, 500) : res(),
+      const { captureException, syncHubSpotContact } = await load(({ url }) =>
+        url.endsWith(PATCH_SUFFIX) ? 500 : 200,
       )
 
       await expect(
@@ -182,16 +168,15 @@ describe('lib/hubspot', () => {
     })
 
     it('reports a non-409 property-create failure without throwing or upserting', async () => {
-      const { fetchMock, captureException, syncHubSpotContact } = await load()
-      fetchMock.mockImplementation(async (url: unknown) =>
-        String(url).endsWith('/properties/contacts') ? res({}, 400) : res(),
+      const { captureException, requests, syncHubSpotContact } = await load(({ url }) =>
+        url.endsWith('/properties/contacts') ? 400 : 200,
       )
 
       await expect(
         syncHubSpotContact('tok', { email: 'a@b.com', subscription: 'pro', username: 'g' }),
       ).resolves.toBeFalsy()
       expect(captureException).toHaveBeenCalledOnce()
-      expect(fetchMock.mock.calls.some((c) => isUrl(c, '/contacts/batch/upsert'))).toBeFalsy()
+      expect(requests.some(({ url }) => url.endsWith('/contacts/batch/upsert'))).toBeFalsy()
     })
   })
 })

@@ -1,12 +1,12 @@
 import { Prisma } from '@prisma/client'
 import type { NextApiRequest, NextApiResponse } from 'next'
-import { z } from 'zod'
+import { z } from 'zod/v4'
 
 import { withMethods } from '@/lib/api-middlewares/with-methods'
 import prisma from '@/lib/db'
 import { SETUP_SIGNAL_KEYS } from '@/lib/setup-signal-keys'
 
-const bodySchema = z.object({ userId: z.string().uuid() })
+const bodySchema = z.object({ userId: z.guid() })
 
 const handler = async function handler(req: NextApiRequest, res: NextApiResponse) {
   const parsed = bodySchema.safeParse(req.body)
@@ -29,7 +29,7 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
     }
     throw error
   }
-  return res.status(204).end()
+  res.status(204).end()
 }
 
 export default withMethods(['POST'], handler)

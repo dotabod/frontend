@@ -1,449 +1,191 @@
-// @ts-nocheck
-
-import type { GiftSubscription, SubscriptionStatus, SubscriptionTier } from '@prisma/client'
-import { createMocks } from 'node-mocks-http'
+import type { GiftSubscription, Subscription } from '@prisma/client'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { getServerSession } from '@/lib/api/get-server-session'
 import prisma from '@/lib/db'
-import handler from '@/pages/api/test-gift-notification'
 
-// Mock dependencies
-vi.mock('@/lib/api-middlewares/with-authentication', () => ({
-  withAuthentication: (fn) => fn,
-}))
+import { createApiMocks } from './api-fixtures'
+import { apiSession, getServerSession } from './session-fixture'
 
-vi.mock('@/lib/api-middlewares/with-methods', () => ({
-  withMethods: (_methods, fn) => fn,
-}))
+const { default: handler } = await import('@/pages/api/test-gift-notification')
+const now = new Date('2026-07-01T00:00:00Z')
+const subscription: Subscription = {
+  cancelAtPeriodEnd: false,
+  createdAt: now,
+  currentPeriodEnd: now,
+  id: 'sub-123',
+  isGift: true,
+  metadata: null,
+  status: 'ACTIVE',
+  stripeCustomerId: null,
+  stripePriceId: null,
+  stripeSubscriptionId: null,
+  tier: 'PRO',
+  transactionType: 'RECURRING',
+  updatedAt: now,
+  userId: 'user-123',
+}
 
-vi.mock('@/lib/api/get-server-session', () => ({
-  getServerSession: vi.fn(),
-}))
-
-vi.mock('@/lib/auth', () => ({
-  authOptions: {},
-}))
-
-vi.mock('@/lib/db', () => ({
-  default: {
-    giftSubscription: {
-      create: vi.fn(),
-    },
-    notification: {
-      create: vi.fn(),
-    },
-    subscription: {
-      create: vi.fn(),
-      findFirst: vi.fn(),
-      findMany: vi.fn(),
-    },
-  },
-}))
-
-// Import the mocked dependencies
+const gift: GiftSubscription = {
+  createdAt: now,
+  giftMessage: 'This is a test gift message. Enjoy your subscription!',
+  giftQuantity: 1,
+  giftType: 'monthly',
+  gifterId: null,
+  id: 'gift-123',
+  senderName: 'Test Sender',
+  subscriptionId: 'sub-123',
+  updatedAt: now,
+}
 
 describe('test-gift-notification API', () => {
+  const subscriptions: {
+    findMany: () => Promise<(Subscription & { giftDetails?: GiftSubscription })[]>
+  } = prisma.subscription
+  const findMany = vi.spyOn(subscriptions, 'findMany')
+  const findFirst = vi.spyOn(prisma.subscription, 'findFirst')
+  const createSubscription = vi.spyOn(prisma.subscription, 'create')
+  const createGift = vi.spyOn(prisma.giftSubscription, 'create')
+  const createNotification = vi.spyOn(prisma.notification, 'create')
+
   beforeEach(() => {
-    vi.resetAllMocks()
-
-    // Mock process.env
     vi.stubEnv('NODE_ENV', 'development')
-
-    // Setup default mock returns
-    vi.mocked(prisma.subscription.findFirst).mockResolvedValue(null)
-    vi.mocked(prisma.subscription.findMany).mockResolvedValue([])
-
-    const mockDate = new Date()
-    vi.mocked(prisma.subscription.create).mockResolvedValue({
-      cancelAtPeriodEnd: false,
-      createdAt: mockDate,
-      currentPeriodEnd: mockDate,
-      id: 'sub-123',
-      isGift: true,
-      metadata: null,
-      status: 'ACTIVE',
-      stripeCustomerId: null,
-      stripePriceId: null,
-      stripeSubscriptionId: null,
-      tier: 'PRO',
-      transactionType: 'RECURRING',
-      updatedAt: mockDate,
-      userId: 'user-123',
-    })
-
-    vi.mocked(prisma.giftSubscription.create).mockResolvedValue({
-      createdAt: mockDate,
-      giftMessage: 'This is a test gift message. Enjoy your subscription!',
-      giftQuantity: 1,
-      giftType: 'monthly',
-      gifterId: null,
-      id: 'gift-123',
-      senderName: 'Test Sender',
-      subscriptionId: 'sub-123',
-      updatedAt: mockDate,
-    })
-
-    vi.mocked(prisma.notification.create).mockResolvedValue({
-      createdAt: mockDate,
+    getServerSession.mockResolvedValue(apiSession({ role: 'admin' }))
+    findFirst.mockResolvedValue(null)
+    findMany.mockResolvedValue([])
+    createSubscription.mockResolvedValue(subscription)
+    createGift.mockResolvedValue(gift)
+    createNotification.mockResolvedValue({
+      createdAt: now,
       giftSubscriptionId: 'gift-123',
       id: 'notification-123',
       isRead: false,
       type: 'GIFT_SUBSCRIPTION',
-      updatedAt: mockDate,
+      updatedAt: now,
       userId: 'user-123',
     })
   })
 
-  it('returns 401 in production environment', async () => {
+  it('rejects unauthenticated requests in production at the middleware', async () => {
     vi.stubEnv('NODE_ENV', 'production')
-
-    const { req, res } = createMocks({
-      method: 'POST',
-    })
-
+    getServerSession.mockResolvedValue(null)
+    const { req, res } = createApiMocks({ method: 'POST' })
     await handler(req, res)
-
-    expect(res.statusCode).toBe(401)
-    expect(res._getJSONData()).toStrictEqual({
-      message: 'Unauthorized',
-    })
-  })
-
-  it('returns 401 when not authenticated', async () => {
-    vi.mocked(getServerSession).mockResolvedValue(null)
-
-    const { req, res } = createMocks({
-      method: 'POST',
-    })
-
-    await handler(req, res)
-
-    expect(res.statusCode).toBe(401)
+    expect(res.statusCode).toBe(403)
     expect(res._getJSONData()).toStrictEqual({ message: 'Unauthorized' })
+    expect(createSubscription).not.toHaveBeenCalled()
   })
+
+  it.each(['production', 'development'] as const)(
+    'returns 401 when the session disappears in %s',
+    async (environment) => {
+      vi.stubEnv('NODE_ENV', environment)
+      getServerSession.mockResolvedValueOnce(apiSession()).mockResolvedValue(null)
+      const { req, res } = createApiMocks({ method: 'POST' })
+      await handler(req, res)
+      expect(res.statusCode).toBe(401)
+      expect(res._getJSONData()).toStrictEqual({ message: 'Unauthorized' })
+      expect(createSubscription).not.toHaveBeenCalled()
+    },
+  )
 
   it('returns 401 when user is not an admin', async () => {
-    vi.mocked(getServerSession).mockResolvedValue({
-      expires: '',
-      user: {
-        email: 'test@example.com',
-        id: 'user-123',
-        image: 'https://example.com/avatar.png',
-        isImpersonating: false,
-        locale: 'en',
-        name: 'Test User',
-        role: 'user',
-        scope: 'user',
-        twitchId: 'twitch-123',
-      },
-    })
-
-    const { req, res } = createMocks({
-      method: 'POST',
-    })
-
+    getServerSession.mockResolvedValue(apiSession({ role: 'user' }))
+    const { req, res } = createApiMocks({ method: 'POST' })
     await handler(req, res)
-
     expect(res.statusCode).toBe(401)
     expect(res._getJSONData()).toStrictEqual({ error: 'Unauthorized' })
+    expect(createSubscription).not.toHaveBeenCalled()
   })
 
-  it('returns 400 for invalid gift type', async () => {
-    vi.mocked(getServerSession).mockResolvedValue({
-      expires: '',
-      user: {
-        email: 'test@example.com',
-        id: 'user-123',
-        image: 'https://example.com/avatar.png',
-        isImpersonating: false,
-        locale: 'en',
-        name: 'Test User',
-        role: 'admin',
-        scope: 'user',
-        twitchId: 'twitch-123',
-      },
-    })
-
-    const { req, res } = createMocks({
+  it.each([
+    ['invalid-type', '1', 'Invalid gift type. Must be monthly, annual, or lifetime'],
+    ['monthly', '-1', 'Gift quantity must be a positive number'],
+  ])('rejects type %s and quantity %s', async (giftType, giftQuantity, message) => {
+    const { req, res } = createApiMocks({
+      body: { giftQuantity },
       method: 'POST',
-      query: {
-        giftType: 'invalid-type',
-      },
+      query: { giftType },
     })
-
     await handler(req, res)
-
     expect(res.statusCode).toBe(400)
-    expect(res._getJSONData()).toStrictEqual({
-      message: 'Invalid gift type. Must be monthly, annual, or lifetime',
-    })
-  })
-
-  it('returns 400 for invalid gift quantity', async () => {
-    vi.mocked(getServerSession).mockResolvedValue({
-      expires: '',
-      user: {
-        email: 'test@example.com',
-        id: 'user-123',
-        image: 'https://example.com/avatar.png',
-        isImpersonating: false,
-        locale: 'en',
-        name: 'Test User',
-        role: 'admin',
-        scope: 'user',
-        twitchId: 'twitch-123',
-      },
-    })
-
-    const { req, res } = createMocks({
-      body: {
-        giftQuantity: '-1',
-      },
-      method: 'POST',
-      query: {
-        giftType: 'monthly',
-      },
-    })
-
-    await handler(req, res)
-
-    expect(res.statusCode).toBe(400)
-    expect(res._getJSONData()).toStrictEqual({
-      message: 'Gift quantity must be a positive number',
-    })
+    expect(res._getJSONData()).toStrictEqual({ message })
+    expect(createSubscription).not.toHaveBeenCalled()
   })
 
   it('successfully creates a monthly gift notification', async () => {
-    vi.mocked(getServerSession).mockResolvedValue({
-      expires: '',
-      user: {
-        email: 'test@example.com',
-        id: 'user-123',
-        image: 'https://example.com/avatar.png',
-        isImpersonating: false,
-        locale: 'en',
-        name: 'Test User',
-        role: 'admin',
-        scope: 'user',
-        twitchId: 'twitch-123',
-      },
+    createGift.mockResolvedValue({ ...gift, giftQuantity: 2 })
+    const { req, res } = createApiMocks({
+      body: { giftMessage: gift.giftMessage, giftQuantity: '2' },
+      method: 'POST',
+      query: { giftType: 'monthly' },
     })
-
-    const mockDate = new Date()
-    vi.mocked(prisma.giftSubscription.create).mockResolvedValue({
-      createdAt: mockDate,
-      giftMessage: 'This is a test gift message. Enjoy your subscription!',
+    await handler(req, res)
+    expect(res.statusCode).toBe(200)
+    expect(createGift.mock.calls[0][0].data).toMatchObject({
+      giftMessage: gift.giftMessage,
       giftQuantity: 2,
       giftType: 'monthly',
-      gifterId: null,
-      id: 'gift-123',
-      senderName: 'Test Sender',
-      subscriptionId: 'sub-123',
-      updatedAt: mockDate,
     })
-
-    const { req, res } = createMocks({
-      body: {
-        giftMessage: 'This is a test gift message. Enjoy your subscription!',
-        giftQuantity: '2',
-      },
-      method: 'POST',
-      query: {
-        giftType: 'monthly',
-      },
+    expect(res._getJSONData()).toMatchObject({
+      giftSubscription: { giftQuantity: 2, giftType: 'monthly' },
+      hasLifetime: false,
+      message: 'Test gift notification created',
+      notification: { id: 'notification-123' },
+      success: true,
+      totalGiftedMonths: 0,
     })
-
-    await handler(req, res)
-
-    expect(res.statusCode).toBe(200)
-    const responseData = res._getJSONData()
-    expect(responseData.success).toBeTruthy()
-    expect(responseData.message).toBe('Test gift notification created')
-    expect(responseData.notification.id).toBe('notification-123')
-    expect(responseData.giftSubscription.giftType).toBe('monthly')
-    expect(responseData.giftSubscription.giftQuantity).toBe(2)
-    expect(responseData.totalGiftedMonths).toBe(0)
-    expect(responseData.hasLifetime).toBeFalsy()
   })
 
-  it('successfully creates a lifetime gift notification', async () => {
-    vi.mocked(getServerSession).mockResolvedValue({
-      expires: '',
-      user: {
-        email: 'test@example.com',
-        id: 'user-123',
-        image: 'https://example.com/avatar.png',
-        isImpersonating: false,
-        locale: 'en',
-        name: 'Test User',
-        role: 'admin',
-        scope: 'user',
-        twitchId: 'twitch-123',
-      },
+  it('limits lifetime gifts to one and includes the lifetime aggregate', async () => {
+    const lifetimeGift = { ...gift, giftType: 'lifetime' }
+    createGift.mockResolvedValue(lifetimeGift)
+    findMany.mockResolvedValue([
+      { ...subscription, giftDetails: lifetimeGift, transactionType: 'LIFETIME' },
+    ])
+    const { req, res } = createApiMocks({
+      body: { giftMessage: gift.giftMessage, giftQuantity: '3' },
+      method: 'POST',
+      query: { giftType: 'lifetime' },
     })
-
-    const mockDate = new Date()
-    vi.mocked(prisma.giftSubscription.create).mockResolvedValue({
-      createdAt: mockDate,
-      giftMessage: 'This is a test gift message. Enjoy your subscription!',
+    await handler(req, res)
+    expect(res.statusCode).toBe(200)
+    expect(createGift.mock.calls[0][0].data).toMatchObject({
       giftQuantity: 1,
       giftType: 'lifetime',
-      gifterId: null,
-      id: 'gift-123',
-      senderName: 'Test Sender',
-      subscriptionId: 'sub-123',
-      updatedAt: mockDate,
     })
-    vi.mocked(prisma.subscription.findMany).mockResolvedValue([
-      {
-        cancelAtPeriodEnd: false,
-        createdAt: mockDate,
-        currentPeriodEnd: mockDate,
-        giftDetails: {
-          createdAt: mockDate,
-          giftMessage: 'This is a test gift message',
-          giftQuantity: 1,
-          giftType: 'lifetime',
-          id: 'gift-details-123',
-          senderName: 'Test Sender',
-          subscriptionId: 'sub-1234',
-          updatedAt: mockDate,
-        } as GiftSubscription,
-        id: 'sub-1234',
-        isGift: true,
-        status: 'ACTIVE',
-        stripeCustomerId: null,
-        stripePriceId: null,
-        stripeSubscriptionId: null,
-        tier: 'PRO',
-        transactionType: 'LIFETIME',
-        updatedAt: mockDate,
-        userId: 'user-123',
-      },
-    ])
-
-    const { req, res } = createMocks({
-      body: {
-        giftMessage: 'This is a test gift message. Enjoy your subscription!',
-      },
-      method: 'POST',
-      query: {
-        giftType: 'lifetime',
-      },
+    expect(res._getJSONData()).toMatchObject({
+      giftSubscription: { giftQuantity: 1, giftType: 'lifetime' },
+      hasLifetime: true,
+      message: 'Test gift notification created',
+      notification: { id: 'notification-123' },
+      success: true,
+      totalGiftedMonths: 'lifetime',
     })
-
-    await handler(req, res)
-
-    expect(res.statusCode).toBe(200)
-    const responseData = res._getJSONData()
-    expect(responseData.success).toBeTruthy()
-    expect(responseData.message).toBe('Test gift notification created')
-    expect(responseData.notification.id).toBe('notification-123')
-    expect(responseData.giftSubscription.giftType).toBe('lifetime')
-    expect(responseData.giftSubscription.giftQuantity).toBe(1)
-    expect(responseData.totalGiftedMonths).toBe('lifetime')
-    expect(responseData.hasLifetime).toBeTruthy()
   })
 
   it('handles existing lifetime subscription', async () => {
-    vi.mocked(getServerSession).mockResolvedValue({
-      expires: '',
-      user: {
-        email: 'test@example.com',
-        id: 'user-123',
-        image: 'https://example.com/avatar.png',
-        isImpersonating: false,
-        locale: 'en',
-        name: 'Test User',
-        role: 'admin',
-        scope: 'user',
-        twitchId: 'twitch-123',
-      },
-    })
-
-    // Mock console.warn
-    const consoleWarnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
-
-    const mockDate = new Date()
-    // Mock existing lifetime subscription
-    vi.mocked(prisma.subscription.findFirst).mockResolvedValue({
-      cancelAtPeriodEnd: false,
-      createdAt: mockDate,
-      currentPeriodEnd: mockDate,
+    const warn = vi.spyOn(console, 'warn').mockReturnValue()
+    findFirst.mockResolvedValue({
+      ...subscription,
       id: 'existing-sub-123',
-      isGift: true,
-      metadata: null,
-      status: 'ACTIVE' as SubscriptionStatus,
-      stripeCustomerId: null,
-      stripePriceId: null,
-      stripeSubscriptionId: null,
-      tier: 'PRO' as SubscriptionTier,
       transactionType: 'LIFETIME',
-      updatedAt: mockDate,
-      userId: 'user-123',
     })
-
-    vi.mocked(prisma.giftSubscription.create).mockResolvedValue({
-      createdAt: mockDate,
-      giftMessage: 'This is a test gift message. Enjoy your subscription!',
-      giftQuantity: 1,
-      giftType: 'lifetime',
-      gifterId: null,
-      id: 'gift-123',
-      senderName: 'Test Sender',
-      subscriptionId: 'sub-123',
-      updatedAt: mockDate,
-    })
-
-    const { req, res } = createMocks({
-      method: 'POST',
-      query: {
-        giftType: 'lifetime',
-      },
-    })
-
+    createGift.mockResolvedValue({ ...gift, giftType: 'lifetime' })
+    const { req, res } = createApiMocks({ method: 'POST', query: { giftType: 'lifetime' } })
     await handler(req, res)
-
-    expect(consoleWarnSpy).toHaveBeenCalledOnce()
+    expect(warn).toHaveBeenCalledOnce()
     expect(res.statusCode).toBe(200)
-    const responseData = res._getJSONData()
-    expect(responseData.success).toBeTruthy()
+    expect(res._getJSONData()).toMatchObject({ success: true })
   })
 
   it('handles server error', async () => {
-    vi.mocked(getServerSession).mockResolvedValue({
-      expires: '',
-      user: {
-        email: 'test@example.com',
-        id: 'user-123',
-        image: 'https://example.com/avatar.png',
-        isImpersonating: false,
-        locale: 'en',
-        name: 'Test User',
-        role: 'admin',
-        scope: 'user',
-        twitchId: 'twitch-123',
-      },
-    })
-
-    // Mock console.error
-    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
-
-    // Force an error
-    vi.mocked(prisma.subscription.create).mockRejectedValue(new Error('Database error'))
-
-    const { req, res } = createMocks({
-      method: 'POST',
-      query: {
-        giftType: 'monthly',
-      },
-    })
-
+    const logError = vi.spyOn(console, 'error').mockReturnValue()
+    createSubscription.mockRejectedValue(new Error('Database error'))
+    const { req, res } = createApiMocks({ method: 'POST', query: { giftType: 'monthly' } })
     await handler(req, res)
-
-    expect(consoleErrorSpy).toHaveBeenCalledOnce()
+    expect(logError).toHaveBeenCalledOnce()
     expect(res.statusCode).toBe(500)
-    expect(res._getJSONData().message).toBe('Internal server error')
+    expect(res._getJSONData()).toMatchObject({ message: 'Internal server error' })
+    expect(createNotification).not.toHaveBeenCalled()
   })
 })

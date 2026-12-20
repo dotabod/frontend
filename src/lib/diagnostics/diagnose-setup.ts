@@ -17,9 +17,11 @@ interface DiagnoseSetupInput {
   now?: number
 }
 
-export interface SetupDiagnosis {
+type SetupSeverity = 'success' | 'info' | 'warning' | 'error'
+
+interface SetupDiagnosis {
   code: SetupDiagnosisCode
-  severity: 'success' | 'info' | 'warning' | 'error'
+  severity: SetupSeverity
 }
 
 const FRESH_MS = 2 * 60 * 1000
@@ -32,7 +34,7 @@ export const isCompleteDiagnosticPayload = function isCompleteDiagnosticPayload(
 }
 
 const isFresh = function isFresh(timestamp: string | null, now: number): boolean {
-  if (!timestamp) {
+  if (timestamp === null || timestamp === '') {
     return false
   }
   const parsed = Date.parse(timestamp)
@@ -53,23 +55,16 @@ export const diagnoseSetup = function diagnoseSetup({
     return { code: 'browser_blocked', severity: 'error' }
   }
 
-  const overlayPageFresh = isFresh(overlayPageLastSeenAt, now)
-  const overlaySocketFresh = isFresh(overlaySocketLastSeenAt, now)
-  const gsiFresh = isFresh(gsiLastSeenAt, now)
-
-  if (!overlayPageLastSeenAt) {
+  if (!isFresh(overlayPageLastSeenAt, now)) {
     return { code: 'obs_page_missing', severity: 'warning' }
   }
-  if (!overlayPageFresh) {
-    return { code: 'obs_page_missing', severity: 'warning' }
-  }
-  if (!overlaySocketFresh) {
+  if (!isFresh(overlaySocketLastSeenAt, now)) {
     return { code: 'obs_socket_missing', severity: 'error' }
   }
-  if (!gsiLastSeenAt) {
+  if (gsiLastSeenAt === null || gsiLastSeenAt === '') {
     return { code: 'gsi_missing', severity: 'warning' }
   }
-  if (!gsiFresh) {
+  if (!isFresh(gsiLastSeenAt, now)) {
     return { code: 'gsi_stale', severity: 'warning' }
   }
 

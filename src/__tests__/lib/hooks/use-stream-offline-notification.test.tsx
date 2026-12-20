@@ -1,38 +1,41 @@
-import { render } from '@testing-library/react'
+import { renderHook } from '@testing-library/react'
 import type { App } from 'antd'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useStreamOfflineNotification } from '@/lib/hooks/use-stream-offline-notification'
 
 type Notification = ReturnType<typeof App.useApp>['notification']
 
-const renderStreamOfflineNotification = function renderStreamOfflineNotification(
-  streamOnline: boolean | undefined,
-  notification: Notification,
-  refreshSettings = vi.fn(),
-) {
-  const TestComponent = () => {
-    useStreamOfflineNotification(streamOnline, notification, refreshSettings)
-    return null
-  }
-
-  return { ...render(<TestComponent />), refreshSettings }
+const renderOffline = () => {
+  const notification = {
+    destroy: vi.fn<Notification['destroy']>(),
+    error: vi.fn<Notification['error']>(),
+    info: vi.fn<Notification['info']>(),
+    open: vi.fn<Notification['open']>(),
+    success: vi.fn<Notification['success']>(),
+    warning: vi.fn<Notification['warning']>(),
+  } satisfies Notification
+  const refreshSettings = vi.fn<() => void>()
+  const hook = renderHook(
+    ({ online, refresh }) => {
+      useStreamOfflineNotification(online, notification, refresh)
+    },
+    { initialProps: { online: false, refresh: refreshSettings } },
+  )
+  return { ...hook, notification, refreshSettings }
 }
 
 describe(useStreamOfflineNotification, () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+
   afterEach(() => {
     vi.useRealTimers()
-    vi.restoreAllMocks()
   })
 
   it('opens a persistent notification and periodically refreshes settings while offline', () => {
-    vi.useFakeTimers()
-    const notification = {
-      destroy: vi.fn(),
-      open: vi.fn(),
-    } as unknown as Notification
-
-    const { refreshSettings } = renderStreamOfflineNotification(false, notification)
+    const { notification, refreshSettings } = renderOffline()
 
     expect(notification.open).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -50,24 +53,26 @@ describe(useStreamOfflineNotification, () => {
   })
 
   it('stops refreshing and destroys the notification when settings say the stream is online', () => {
-    vi.useFakeTimers()
-    const notification = {
-      destroy: vi.fn(),
-      open: vi.fn(),
-    } as unknown as Notification
-    const refreshSettings = vi.fn()
-
-    const { rerender } = renderStreamOfflineNotification(false, notification, refreshSettings)
-    const TestComponent = () => {
-      useStreamOfflineNotification(true, notification, refreshSettings)
-      return null
-    }
-
-    rerender(<TestComponent />)
+    const { rerender, notification, refreshSettings } = renderOffline()
+    rerender({ online: true, refresh: refreshSettings })
     vi.advanceTimersByTime(60_000)
 
     expect(notification.destroy).toHaveBeenCalledWith('stream-offline')
     expect(refreshSettings).not.toHaveBeenCalled()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('uses the latest refresh callback without restarting the interval or reopening the alert', () => {
+    const { rerender, notification, refreshSettings, unmount } = renderOffline()
+    vi.advanceTimersByTime(20_000)
+    const refresh = vi.fn<() => void>()
+    rerender({ online: false, refresh })
+    vi.advanceTimersByTime(10_000)
+
+    expect(notification.open).toHaveBeenCalledOnce()
+    expect(refreshSettings).not.toHaveBeenCalled()
+    expect(refresh).toHaveBeenCalledOnce()
+    unmount()
     expect(vi.getTimerCount()).toBe(0)
   })
 })

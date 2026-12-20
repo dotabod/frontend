@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client'
 import type Stripe from 'stripe'
 
 type CommonBillingFacts = Readonly<{
@@ -81,7 +82,15 @@ const subscriptionBillingEventTypes = new Set<Stripe.Event.Type>([
   'customer.subscription.updated',
 ])
 
-const normalizeStripeId = function normalizeStripeId(reference: StripeIdReference): string | null {
+export const billingMetadata = function billingMetadata(
+  metadata: Prisma.JsonValue | undefined,
+): Prisma.JsonObject {
+  return metadata instanceof Object && !Array.isArray(metadata) ? metadata : {}
+}
+
+export const normalizeStripeId = function normalizeStripeId(
+  reference: StripeIdReference,
+): string | null {
   if (reference instanceof Object) {
     return reference.id
   }
@@ -89,7 +98,7 @@ const normalizeStripeId = function normalizeStripeId(reference: StripeIdReferenc
   return reference ?? null
 }
 
-const isPresentStripeId = function isPresentStripeId(
+export const isPresentStripeId = function isPresentStripeId(
   value: string | null | undefined,
 ): value is string {
   return value !== null && value !== undefined && value !== ''

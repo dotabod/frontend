@@ -1,16 +1,14 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { RouterContext } from 'next/dist/shared/lib/router-context.shared-runtime'
+import { beforeEach, describe, expect, it } from 'vitest'
 
+import { createMockRouter } from '@/__tests__/utils/mock-factories'
 import WhatsNewFeed from '@/components/Dashboard/Features/whats-new-feed'
+import { SubscriptionContext } from '@/hooks/use-subscription'
 import type { WhatsNewEntry } from '@/lib/whats-new'
 
-vi.mock('next/link', () => ({
-  default: ({ children, href }: any) => <a href={href}>{children}</a>,
-}))
-vi.mock('@/lib/hooks/use-update-setting', () => ({
-  useUpdateSetting: vi.fn(() => ({ data: null, updateSetting: vi.fn() })),
-}))
-vi.mock('@/components/Dashboard/command-detail', () => ({ default: {} }))
+const router = createMockRouter({ isReady: false })
+const subscription = { isLoading: false, isSubscribed: false, subscription: null }
 
 const entries: WhatsNewEntry[] = [
   {
@@ -40,16 +38,26 @@ const entries: WhatsNewEntry[] = [
 ]
 
 describe(WhatsNewFeed, () => {
-  it('filters the chronological feed into user-facing groups', () => {
-    render(<WhatsNewFeed entries={entries} readOnly />)
+  beforeEach(() => {
+    render(
+      <RouterContext.Provider value={router}>
+        <SubscriptionContext.Provider value={subscription}>
+          <WhatsNewFeed entries={entries} readOnly />
+        </SubscriptionContext.Provider>
+      </RouterContext.Provider>,
+    )
+  })
 
+  it('starts with every release visible', () => {
     expect(screen.getByText('3 updates')).toBeInTheDocument()
     expect(screen.getAllByRole('article')).toHaveLength(3)
     expect(screen.getByRole('button', { name: 'All updates' })).toHaveAttribute(
       'aria-pressed',
       'true',
     )
+  })
 
+  it('filters the chronological feed into user-facing groups', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Chat & commands' }))
 
     expect(screen.getByText('1 update')).toBeInTheDocument()
@@ -63,8 +71,6 @@ describe(WhatsNewFeed, () => {
   })
 
   it('keeps releases grouped by date after filtering', () => {
-    render(<WhatsNewFeed entries={entries} readOnly />)
-
     fireEvent.click(screen.getByRole('button', { name: 'Stream tools' }))
 
     expect(screen.getByRole('heading', { name: 'August 13, 2026' })).toBeInTheDocument()

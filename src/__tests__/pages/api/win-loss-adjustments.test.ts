@@ -1,43 +1,27 @@
-import type { NextApiHandler } from 'next'
-import type { Session } from 'next-auth'
-import { createMocks } from 'node-mocks-http'
+import type { Prisma, WinLossAdjustment } from '@prisma/client'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { getServerSession } from '@/lib/api/get-server-session'
 import prisma from '@/lib/db'
-import handler from '@/pages/api/win-loss-adjustments'
 
-vi.mock('@/lib/auth', () => ({ authOptions: {} }))
+import { createApiMocks } from './api-fixtures'
+import { apiSession, getServerSession } from './session-fixture'
 
-vi.mock('@/lib/db', () => ({
-  default: {
-    winLossAdjustment: {
-      create: vi.fn(),
-    },
-  },
-}))
-
-vi.mock('@sentry/nextjs', () => ({ captureException: vi.fn() }))
-
-vi.mock('@/lib/api-middlewares/with-methods', () => ({
-  withMethods: (_methods: string[], route: NextApiHandler) => route,
-}))
-
-vi.mock('@/lib/api/get-server-session', () => ({ getServerSession: vi.fn() }))
-
+const { default: handler } = await import('@/pages/api/win-loss-adjustments')
 const USER_ID = 'user-1'
-
-const postRequest = function postRequest(body: unknown) {
-  return createMocks({ body: body as never, method: 'POST' })
-}
+const postRequest = (body: Pick<WinLossAdjustment, 'delta' | 'lobbyType' | 'won'>) =>
+  createApiMocks({ body, method: 'POST' })
 
 describe('win-loss adjustments API', () => {
+  const adjustments: {
+    create: (
+      args: Prisma.WinLossAdjustmentCreateArgs,
+    ) => Promise<Pick<WinLossAdjustment, 'createdAt'>>
+  } = prisma.winLossAdjustment
+  const create = vi.spyOn(adjustments, 'create')
+
   beforeEach(() => {
-    vi.resetAllMocks()
-    vi.mocked(getServerSession).mockResolvedValue({ user: { id: USER_ID } } as Session)
-    vi.mocked(prisma.winLossAdjustment.create).mockResolvedValue({
-      createdAt: new Date('2026-09-04T12:00:00.000Z'),
-    } as never)
+    getServerSession.mockResolvedValue(apiSession({ id: USER_ID }))
+    create.mockResolvedValue({ createdAt: new Date('2026-09-04T12:00:00.000Z') })
   })
 
   it('stores one authenticated ranked win correction', async () => {
@@ -46,7 +30,7 @@ describe('win-loss adjustments API', () => {
     await handler(req, res)
 
     expect(res.statusCode).toBe(201)
-    expect(prisma.winLossAdjustment.create).toHaveBeenCalledWith({
+    expect(create).toHaveBeenCalledWith({
       data: { delta: 1, lobbyType: 7, userId: USER_ID, won: true },
       select: { createdAt: true },
     })
@@ -58,20 +42,20 @@ describe('win-loss adjustments API', () => {
     await handler(req, res)
 
     expect(res.statusCode).toBe(201)
-    expect(prisma.winLossAdjustment.create).toHaveBeenCalledWith({
+    expect(create).toHaveBeenCalledWith({
       data: { delta: -3, lobbyType: 0, userId: USER_ID, won: false },
       select: { createdAt: true },
     })
   })
 
   it('rejects a correction from an unauthenticated request', async () => {
-    vi.mocked(getServerSession).mockResolvedValue(null)
+    getServerSession.mockResolvedValue(null)
     const { req, res } = postRequest({ delta: 1, lobbyType: 7, won: true })
 
     await handler(req, res)
 
     expect(res.statusCode).toBe(403)
-    expect(prisma.winLossAdjustment.create).not.toHaveBeenCalled()
+    expect(create).not.toHaveBeenCalled()
   })
 
   it('rejects a zero correction', async () => {
@@ -80,7 +64,7 @@ describe('win-loss adjustments API', () => {
     await handler(req, res)
 
     expect(res.statusCode).toBe(422)
-    expect(prisma.winLossAdjustment.create).not.toHaveBeenCalled()
+    expect(create).not.toHaveBeenCalled()
   })
 
   it('rejects a correction larger than the dashboard limit', async () => {
@@ -89,7 +73,7 @@ describe('win-loss adjustments API', () => {
     await handler(req, res)
 
     expect(res.statusCode).toBe(422)
-    expect(prisma.winLossAdjustment.create).not.toHaveBeenCalled()
+    expect(create).not.toHaveBeenCalled()
   })
 
   it('rejects an unsupported lobby type', async () => {
@@ -98,6 +82,6 @@ describe('win-loss adjustments API', () => {
     await handler(req, res)
 
     expect(res.statusCode).toBe(422)
-    expect(prisma.winLossAdjustment.create).not.toHaveBeenCalled()
+    expect(create).not.toHaveBeenCalled()
   })
 })

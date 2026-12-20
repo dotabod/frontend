@@ -1,10 +1,14 @@
-import * as Sentry from '@sentry/nextjs'
+import { captureException } from '@sentry/nextjs'
 import { Alert, App, Spin } from 'antd'
 import { clsx } from 'clsx'
-import { AnimatePresence, motion } from 'framer-motion'
+import { AnimatePresence, m } from 'framer-motion'
 import Head from 'next/head'
 import Image from 'next/image'
+import { useRouter } from 'next/router'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import type { EffectCallback } from 'react'
+import { useDispatch } from 'react-redux'
+import { z } from 'zod'
 
 import { InGameOutsideCenterV2 } from '@/components/Overlay/blocker/in-game-v-2'
 import { PickScreenOverlays } from '@/components/Overlay/blocker/pick-screen-overlays'
@@ -24,20 +28,23 @@ import {
 } from '@/lib/dev-consts'
 import type { blockType } from '@/lib/dev-consts'
 import { useAegis, useRoshan } from '@/lib/hooks/rosh'
+import { OverlayDevMode } from '@/lib/hooks/use-is-dev-mode'
 import { useNotablePlayers } from '@/lib/hooks/use-notable-players'
 import { useOBS } from '@/lib/hooks/use-obs'
 import { useSettingEnabled } from '@/lib/hooks/use-setting-enabled'
 import { useSocket } from '@/lib/hooks/use-socket'
-import type { ChatMessage, RankImageDetails, WinChance, wlType } from '@/lib/hooks/use-socket'
+import type { BetData, WinChance, wlType } from '@/lib/hooks/use-socket'
 import { useStreamOfflineNotification } from '@/lib/hooks/use-stream-offline-notification'
 import { useUpdateSetting } from '@/lib/hooks/use-update-setting'
 import { useWindowSize } from '@/lib/hooks/use-window-size'
-import { getRankDetail } from '@/lib/ranks'
 import { motionProps } from '@/ui/utils'
 
 import { RestrictFeature } from '../restrict-feature'
 import { OverlayV2 } from './blocker/pick-blocker-v-2'
+import { OverlayViewport } from './blocker/viewport'
+import { ChatProvider, useChatDispatch } from './chat-state'
 import { AnimatedLastFm } from './lastfm/animated-last-fm'
+import { useOverlayRank } from './rank/use-overlay-rank'
 
 const DevControls = lazy(async () => {
   const controls = await import('./dev-controls')
@@ -48,23 +55,21 @@ const DevModeToggle = lazy(async () => {
   return { default: controls.DevModeToggle }
 })
 
-interface PotentialError {
-  status?: number
-  message?: string
-}
+const settingsError = z.object({ message: z.string().optional(), status: z.number() })
 
 // The overlay mounts after hydration. These values stay fixed for the life of
 // the browser source. Chromium versions before 127 need the OBS compatibility CSS.
 const readEnvironment = () => ({
   isDevMode: isDev(),
   isInIframe: window.self !== window.top,
-  isOldObs: Number(/Chrome\/(\d+)/u.exec(navigator.userAgent)?.[1] ?? '999') < 127,
+  isOldObs:
+    Number(/Chrome\/(?<version>\d+)/u.exec(navigator.userAgent)?.groups?.version ?? '999') < 127,
 })
 
-const WaitingForDota = ({ height }: { height: number | undefined }) => (
-  <motion.div key='not-detected' {...motionProps}>
+const WaitingForDota = () => (
+  <m.div key='not-detected' {...motionProps}>
     <div id='not-detected'>
-      <div className='flex items-center justify-center' style={{ height }}>
+      <div className='flex h-screen items-center justify-center'>
         <div className='space-y-6 rounded-md bg-gray-300 p-4'>
           <Spin spinning>
             <div className='flex text-center'>
@@ -79,22 +84,22 @@ const WaitingForDota = ({ height }: { height: number | undefined }) => (
         </div>
       </div>
     </div>
-  </motion.div>
+  </m.div>
 )
 
-const DevImage = ({
-  block,
-  width,
-  height,
-}: ReturnType<typeof useWindowSize> & { block: blockType }) => (
-  <Image
-    key='dev-image'
-    width={width}
-    height={height}
-    alt={`${block.type} dev screenshot`}
-    src={`/images/dev/${width && height && Math.round((width / height) * 9) === 21 ? '21-9-' : ''}${block.type === 'spectator' ? 'playing' : (block.type ?? 'main-menu')}.png`}
-  />
-)
+const DevImage = ({ block }: { block: blockType }) => {
+  const { height, width } = useWindowSize()
+  const prefix = Math.round((width / height) * 9) === 21 ? '21-9-' : ''
+  const screen = block.type === 'spectator' ? 'playing' : (block.type ?? 'main-menu')
+  return (
+    <Image
+      width={width}
+      height={height}
+      alt={`${block.type} dev screenshot`}
+      src={`/images/dev/${prefix}${screen}.png`}
+    />
+  )
+}
 
 const DevelopmentToggle = () => {
   if (process.env.NODE_ENV !== 'development') {
@@ -130,26 +135,13 @@ const useGameState = (isDevMode: boolean) => {
     isDevMode ? devRadiantWinChance : null,
   )
 
-  const [rankImageDetails, setRankImageDetails] = useState<RankImageDetails>(
-    isDevMode
-      ? devRank
-      : {
-          image: '0.png',
-          leaderboard: 0,
-          notLoaded: true,
-          rank: 0,
-        },
-  )
-
   return {
     block,
     pollData,
     radiantWinChance,
-    rankImageDetails,
     setBlock,
     setPollData,
     setRadiantWinChance,
-    setRankImageDetails,
     setWL,
     wl,
   }
@@ -161,111 +153,64 @@ const OverlayContent = ({
   isOldObs,
 }: ReturnType<typeof readEnvironment>) => {
   const { notification } = App.useApp()
+  const { userId } = useRouter().query
+  const dispatch = useDispatch()
   const isDotabodDisabled = useSettingEnabled(Settings.commandDisable)
   const { original, error, mutate: refreshSettings } = useUpdateSetting()
-  const { height, width } = useWindowSize()
   const [connected, setConnected] = useState(false)
   const [showDevImage, setShowDevImage] = useState(true)
   const [showMainScreenOverlay, setShowMainScreenOverlay] = useState(false)
-  const [hasShownOnce, setHasShownOnce] = useState(false)
   const reportedErrorStatus = useRef<number | null>(null)
 
   const {
     block,
     pollData,
     radiantWinChance,
-    rankImageDetails,
     setBlock,
     setPollData,
     setRadiantWinChance,
-    setRankImageDetails,
     setWL,
     wl,
   } = useGameState(isDevMode)
-  const [betData, setBetData] = useState<{
-    title: string
-    endDate: PollData['endDate']
-    outcomes: { title: string; totalVotes: number; channelPoints: number }[]
-  } | null>(null)
+  const [betData, setBetData] = useState<BetData | null>(null)
   const [paused, setPaused] = useState(false)
   const { roshan, setRoshan } = useRoshan()
   const { aegis, setAegis } = useAegis()
   const { notablePlayers, setNotablePlayers } = useNotablePlayers()
-  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([])
+  const dispatchChat = useChatDispatch()
+  const { rankImageDetails, setRankImageDetails } = useOverlayRank(
+    original,
+    isDevMode ? devRank : undefined,
+  )
+  const { status, message } = error === undefined ? {} : (settingsError.safeParse(error).data ?? {})
+  const is404 = status === 404
 
-  const is404 = error && typeof error === 'object' && 'status' in error && error.status === 404
-
-  // Wait 10s after the first connect before showing MainScreenOverlays;
-  // Reconnects after that show immediately.
-  useEffect(() => {
-    if (!connected) {
-      return
-    }
-    if (hasShownOnce) {
-      setShowMainScreenOverlay(true)
+  // Delay only the first connection. Once shown the main menu stays available
+  // across short disconnects, subject to the socket's stale-block protection.
+  useEffect((): ReturnType<EffectCallback> => {
+    if (!connected || showMainScreenOverlay) {
       return
     }
     const timer = setTimeout(() => {
       setShowMainScreenOverlay(true)
-      setHasShownOnce(true)
     }, 10_000)
     return () => {
       clearTimeout(timer)
     }
-  }, [connected, hasShownOnce])
-
-  useEffect(() => {
-    if (!original) {
-      return
-    }
-
-    const steamAccount = original.SteamAccount?.[0]
-    const rank = getRankDetail(
-      steamAccount?.mmr ?? original.mmr ?? 0,
-      steamAccount?.leaderboard_rank ?? null,
-    )
-
-    if (!rank) {
-      return
-    }
-
-    const leaderboard =
-      'standing' in rank ? rank.standing : (steamAccount?.leaderboard_rank ?? null)
-
-    const rankDetails: {
-      image: string
-      rank: number
-      leaderboard: number | null
-      notLoaded: boolean
-    } = {
-      image: rank.myRank?.image ?? '0.png',
-      leaderboard,
-      notLoaded: false,
-      rank: rank.mmr,
-    }
-
-    setRankImageDetails(rankDetails)
-  }, [original, setRankImageDetails])
+  }, [connected, showMainScreenOverlay])
 
   useStreamOfflineNotification(original?.stream_online, notification, refreshSettings)
 
   useEffect(() => {
-    if (error && !is404) {
-      const status = (error as PotentialError)?.status
-      // Skip transient network errors (no status -> SWR will retry) and 5xx
-      // (already captured server-side in /api/settings). Report each status once.
-      const isReportable = typeof status === 'number' && status < 500 && status !== 404
-      if (isReportable && reportedErrorStatus.current !== status) {
-        reportedErrorStatus.current = status
-        Sentry.captureException(new Error('Error in overlay page fetching settings'), {
-          extra: {
-            message: (error as PotentialError)?.message,
-            status,
-          },
-        })
-      }
-    } else {
+    // Transient failures are retried by SWR. 5xx responses are reported by
+    // the settings API. Report other unexpected statuses once.
+    if (status === undefined || is404) {
       reportedErrorStatus.current = null
+    } else if (status < 500 && reportedErrorStatus.current !== status) {
+      reportedErrorStatus.current = status
+      captureException(new Error('Error in overlay page fetching settings'), {
+        extra: { message, status },
+      })
     }
 
     if (is404) {
@@ -280,13 +225,15 @@ const OverlayContent = ({
     } else {
       notification.destroy('auth-error')
     }
-  }, [error, notification, is404])
+  }, [status, message, notification, is404])
 
   useSocket({
+    dispatch,
+    dispatchChat,
+    refreshSettings,
     setAegis,
     setBetData,
     setBlock,
-    setChatMessages,
     setConnected,
     setNotablePlayers,
     setPaused,
@@ -295,6 +242,7 @@ const OverlayContent = ({
     setRankImageDetails,
     setRoshan,
     setWL,
+    userId,
   })
 
   useOBS({ block, connected })
@@ -304,7 +252,6 @@ const OverlayContent = ({
     // This helps when users mistype URLs or accounts are deleted
     return (
       <>
-        {/* oxlint-disable-next-line nextjs/no-duplicate-head -- conditional render path, only one Head per render */}
         <Head>
           <title>Dotabod | Invalid Overlay URL</title>
           <meta name='robots' content='noindex' />
@@ -324,14 +271,14 @@ const OverlayContent = ({
   if (isDotabodDisabled) {
     return isDevMode ? (
       <>
-        <motion.div
+        <m.div
           className={clsx('absolute right-0 mt-9 block max-w-xs')}
           key='not-live'
           {...motionProps}
         >
           <Alert message='Dotabod is disabled!' />
-        </motion.div>
-        <DevImage key='dev-image' block={block} width={width} height={height} />
+        </m.div>
+        <DevImage key='dev-image' block={block} />
       </>
     ) : null
   }
@@ -339,10 +286,7 @@ const OverlayContent = ({
   // Main overlay content for valid users
   return (
     <>
-      <Head>
-        {/* oxlint-disable-next-line nextjs/no-css-tags -- OBS legacy compatibility stylesheet */}
-        {isOldObs && <link rel='stylesheet' href='/styles/obs-compat.css' />}
-      </Head>
+      {isOldObs && <style>@import url(/styles/obs-compat.css);</style>}
       <style global jsx>{`
         html,
         body {
@@ -356,76 +300,86 @@ const OverlayContent = ({
             setBlock={setBlock}
             showDevImage={showDevImage}
             setShowDevImage={setShowDevImage}
-            chatMessages={chatMessages}
-            setChatMessages={setChatMessages}
           />
         </Suspense>
       )}
-      <AnimatePresence>
-        {isInIframe && rankImageDetails.notLoaded === true && (
-          <WaitingForDota key='not-detected' height={height} />
-        )}
-
-        <OverlayV2>
-          <RestrictFeature feature='livePolls'>
-            <PollOverlays
-              pollData={pollData}
-              setBetData={setBetData}
-              setPollData={setPollData}
-              betData={betData}
-              radiantWinChance={radiantWinChance}
-            />
-          </RestrictFeature>
-
-          {showMainScreenOverlay && (
-            <MainScreenOverlays
-              key='main-screen-overlays'
-              block={block}
-              wl={wl}
-              rankImageDetails={rankImageDetails}
-            />
+      <OverlayViewport>
+        <AnimatePresence>
+          {isInIframe && rankImageDetails.notLoaded === true && (
+            <WaitingForDota key='not-detected' />
           )}
 
-          <PickScreenOverlays
-            block={block}
-            key='hero-blocker-class'
-            rankImageDetails={rankImageDetails}
-            wl={wl}
-          />
+          <OverlayV2 key='main-layer'>
+            <RestrictFeature feature='livePolls'>
+              <PollOverlays
+                providerAccountId={original.Account?.providerAccountId}
+                pollData={pollData}
+                setBetData={setBetData}
+                setPollData={setPollData}
+                betData={betData}
+                radiantWinChance={radiantWinChance}
+              />
+            </RestrictFeature>
 
-          <RestrictFeature feature='lastFmOverlay'>
-            <AnimatedLastFm block={block} />
-          </RestrictFeature>
+            {showMainScreenOverlay && (
+              <MainScreenOverlays
+                key='main-screen-overlays'
+                locale={original.locale}
+                block={block}
+                wl={wl}
+                rankImageDetails={rankImageDetails}
+              />
+            )}
 
-          <InGameOutsideCenterV2>
+            <PickScreenOverlays
+              block={block}
+              key='hero-blocker-class'
+              rankImageDetails={rankImageDetails}
+              wl={wl}
+            />
+
+            <RestrictFeature feature='lastFmOverlay'>
+              <AnimatedLastFm block={block} />
+            </RestrictFeature>
+          </OverlayV2>
+
+          <InGameOutsideCenterV2 key='chat-layer'>
             <RestrictFeature feature='autoTranslate'>
-              <ChatMessagesOverlay chatMessages={chatMessages} />
+              <ChatMessagesOverlay />
             </RestrictFeature>
           </InGameOutsideCenterV2>
-        </OverlayV2>
 
-        <InGameOverlays
-          key='in-game-overlays'
-          block={block}
-          wl={wl}
-          rankImageDetails={rankImageDetails}
-          paused={paused}
-          roshan={roshan}
-          setRoshan={setRoshan}
-          setAegis={setAegis}
-          aegis={aegis}
-          notablePlayers={notablePlayers}
-        />
+          <InGameOverlays
+            key='in-game-overlays'
+            betaTester={original.beta_tester}
+            block={block}
+            wl={wl}
+            rankImageDetails={rankImageDetails}
+            paused={paused}
+            roshan={roshan}
+            setRoshan={setRoshan}
+            setAegis={setAegis}
+            aegis={aegis}
+            notablePlayers={notablePlayers}
+          />
 
-        {isDevMode && showDevImage && (
-          <DevImage key='dev-image' block={block} width={width} height={height} />
-        )}
-      </AnimatePresence>
+          {isDevMode && showDevImage && <DevImage key='dev-image' block={block} />}
+        </AnimatePresence>
+      </OverlayViewport>
       <DevelopmentToggle />
     </>
   )
 }
 
-const OverlayPage = () => <OverlayContent {...readEnvironment()} />
+const OverlayPage = () => {
+  const environment = readEnvironment()
+  return (
+    <OverlayDevMode value={environment.isDevMode}>
+      <ChatProvider>
+        <OverlayContent {...environment} />
+      </ChatProvider>
+    </OverlayDevMode>
+  )
+}
 
 export default OverlayPage

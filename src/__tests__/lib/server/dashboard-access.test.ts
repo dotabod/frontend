@@ -1,60 +1,71 @@
-import { getServerSession } from 'next-auth/next'
+import type { Prisma, User } from '@prisma/client'
+import type { GetServerSidePropsContext } from 'next'
+import { encode } from 'next-auth/jwt'
+import { createMocks } from 'node-mocks-http'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { createMockSession } from '@/__tests__/utils/mock-factories'
 import prisma from '@/lib/db'
-import { requireDashboardAccess } from '@/lib/server/dashboard-access'
 
-vi.mock('next-auth/next', () => ({
-  getServerSession: vi.fn(),
-}))
+const secret = 'dashboard-access-fixture'
 
-vi.mock('@/lib/auth', () => ({
-  authOptions: {},
-}))
-
-vi.mock('@/lib/db', () => ({
-  default: {
-    user: {
-      findUnique: vi.fn(),
-    },
-  },
-}))
-
-const ctx = { req: {}, res: {} } as any
-
-beforeEach(() => {
-  vi.clearAllMocks()
-})
-
-describe(requireDashboardAccess, () => {
-  it('redirects to /error?error=ACCOUNT_BANNED when users.bannedAt is set', async () => {
-    vi.mocked(getServerSession).mockResolvedValue({
-      user: { id: 'user-banned', role: 'user' },
+const dashboardRequest = async (id?: string) => {
+  // Auth providers validate configuration on import, after the test env is set.
+  const { requireDashboardAccess } = await import('@/lib/server/dashboard-access')
+  const { req, res } = createMocks<
+    GetServerSidePropsContext['req'],
+    GetServerSidePropsContext['res']
+  >()
+  if (id !== undefined) {
+    const { data } = createMockSession()
+    req.cookies['__Secure-next-auth.session-token'] = await encode({
+      secret,
+      token: { ...data.user, id, role: 'user' },
     })
-    vi.mocked(prisma.user.findUnique).mockResolvedValue({ bannedAt: new Date() } as any)
+  }
+  return await requireDashboardAccess()({ query: {}, req, res, resolvedUrl: '/dashboard' })
+}
 
-    const result = (await requireDashboardAccess()(ctx)) as { redirect: { destination: string } }
+describe('requireDashboardAccess', () => {
+  const users: {
+    findUnique: (args: Prisma.UserFindUniqueArgs) => Promise<Pick<User, 'bannedAt'> | null>
+  } = prisma.user
+  const findUnique = vi.spyOn(users, 'findUnique')
 
-    expect(result.redirect.destination).toBe('/error?error=ACCOUNT_BANNED')
+  beforeEach(() => {
+    vi.stubEnv('TWITCH_CLIENT_ID', 'test-client-id')
+    vi.stubEnv('TWITCH_CLIENT_SECRET', 'test-client-secret')
+    vi.stubEnv('NEXTAUTH_SECRET', secret)
+    vi.stubEnv('NEXTAUTH_URL', 'https://example.test')
+    findUnique.mockResolvedValue(null)
+  })
+
+  it('redirects to /error?error=ACCOUNT_BANNED when users.bannedAt is set', async () => {
+    findUnique.mockResolvedValue({ bannedAt: new Date() })
+
+    const result = await dashboardRequest('user-banned')
+
+    expect(result).toStrictEqual({
+      redirect: { destination: '/error?error=ACCOUNT_BANNED', permanent: false },
+    })
   })
 
   it('passes through when bannedAt is null', async () => {
-    vi.mocked(getServerSession).mockResolvedValue({
-      user: { id: 'user-ok', role: 'user' },
+    findUnique.mockResolvedValue({ bannedAt: null })
+
+    const result = await dashboardRequest('user-ok')
+
+    expect(result).toStrictEqual({ props: {} })
+    expect(findUnique).toHaveBeenCalledExactlyOnceWith({
+      select: { bannedAt: true },
+      where: { id: 'user-ok' },
     })
-    vi.mocked(prisma.user.findUnique).mockResolvedValue({ bannedAt: null } as any)
-
-    const result = (await requireDashboardAccess()(ctx)) as { props: Record<string, unknown> }
-
-    expect(result.props).toStrictEqual({})
   })
 
   it('redirects to /login when there is no session (skips ban check entirely)', async () => {
-    vi.mocked(getServerSession).mockResolvedValue(null)
+    const result = await dashboardRequest()
 
-    const result = (await requireDashboardAccess()(ctx)) as { redirect: { destination: string } }
-
-    expect(result.redirect.destination).toBe('/login')
-    expect(prisma.user.findUnique).not.toHaveBeenCalled()
+    expect(result).toStrictEqual({ redirect: { destination: '/login', permanent: false } })
+    expect(findUnique).not.toHaveBeenCalled()
   })
 })

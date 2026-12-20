@@ -14,7 +14,7 @@ const displayPriceId = function displayPriceId(period: Period): string | null {
 const getPlanId = function getPlanId(period: 'monthly' | 'annual'): string {
   const env =
     period === 'annual' ? process.env.PAYPAL_PLAN_ID_ANNUAL : process.env.PAYPAL_PLAN_ID_MONTHLY
-  if (!env) {
+  if (env === undefined || env === '') {
     throw new Error(`PayPal plan ID for ${period} is not configured`)
   }
   return env

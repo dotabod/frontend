@@ -1,10 +1,10 @@
+import { clsx } from 'clsx'
 import type { CSSProperties } from 'react'
 import { useSelector } from 'react-redux'
 
 import { Settings } from '@/lib/default-settings'
 import type { blockType } from '@/lib/dev-consts'
-import { useSettingEnabled } from '@/lib/hooks/use-setting-enabled'
-import { useUpdateSetting } from '@/lib/hooks/use-update-setting'
+import { useSettingEnabled, useSettingValue } from '@/lib/hooks/use-setting-enabled'
 import {
   selectBuildings,
   selectCouriers,
@@ -24,6 +24,9 @@ import Hero from './hero'
 import HeroUnit from './hero-unit'
 
 type LayerProps = Pick<blockType, 'team'>
+type MinimapState = Parameters<typeof selectSettings>[0]
+const selectBackgroundHidden = (state: MinimapState) => Boolean(selectSettings(state)?.bg_hidden)
+const selectDisplay = (state: MinimapState) => selectSettings(state)?.hero_display
 
 // A full snapshot can repeat the same buildings even while every unit is moving.
 // Compare only the fields drawn by Building. Team and zoom are separate props.
@@ -81,7 +84,7 @@ const Heroes = ({ team }: LayerProps) => {
   const heroes = useSelector(selectHeroes)
   const hasBrewlings = useSelector(selectHasBrewlings)
   const mainHero = useSelector(selectMainHero)
-  const display = useSelector(selectSettings)?.hero_display
+  const display = useSelector(selectDisplay)
   const displayType = display === 'custom' || display === 'default' ? display : 'icon'
   return (
     <>
@@ -89,7 +92,7 @@ const Heroes = ({ team }: LayerProps) => {
         <Hero
           team={team}
           data={hero}
-          key={`${hero.name}-${index}`}
+          key={`${hero.name}-${dotKey(hero, index)}`}
           hasBrewlings={hasBrewlings}
           mainHero={mainHero}
           displayType={displayType}
@@ -104,7 +107,7 @@ const HeroUnits = ({ team }: LayerProps) => {
   return (
     <>
       {units.map((unit, index) => (
-        <HeroUnit team={team} data={unit} key={`${unit.unitname}-${index}`} />
+        <HeroUnit team={team} data={unit} key={`${unit.unitname}-${dotKey(unit, index)}`} />
       ))}
     </>
   )
@@ -125,28 +128,26 @@ const Minimap = ({ block }: { block: blockType }) => {
   const isSimple = useSettingEnabled(Settings['minimap-simple'])
   const isXL = useSettingEnabled(Settings['minimap-xl'])
   const isRight = useSettingEnabled(Settings.minimapRight)
-  const { data: fogOpacity } = useUpdateSetting<number>(Settings['minimap-opacity'])
+  const fogOpacity = useSettingValue(Settings['minimap-opacity'])
 
   const isPreview = useSelector(selectIsPreview)
-  const settings = useSelector(selectSettings)
+  const backgroundHidden = useSelector(selectBackgroundHidden)
+  const fogStyle: CSSProperties & { '--minimap-opacity': number } = {
+    '--minimap-opacity': fogOpacity,
+  }
 
   return (
-    <div
-      className={[wrapper, isXL ? xl : '', isPreview ? preview : '', isRight ? right : ''].join(
-        ' ',
-      )}
-    >
+    <div className={clsx('wrapper-minimap', { preview: isPreview, right: isRight, xl: isXL })}>
       <div
-        className={[
-          container,
-          isXL ? xl : '',
-          isSimple ? simple : '',
-          settings?.bg_hidden ? hidden : '',
-          isRight ? right : '',
-          isPreview ? preview : '',
-        ].join(' ')}
+        className={clsx('container-minimap', {
+          hidden: backgroundHidden,
+          preview: isPreview,
+          right: isRight,
+          simple: isSimple,
+          xl: isXL,
+        })}
       >
-        <div className={fog} style={{ '--minimap-opacity': fogOpacity } as CSSProperties} />
+        <div className='fog' style={fogStyle} />
 
         <Buildings team={block.team} isXL={isXL} />
         <Creeps team={block.team} />
@@ -157,13 +158,5 @@ const Minimap = ({ block }: { block: blockType }) => {
     </div>
   )
 }
-const wrapper = 'wrapper-minimap'
-const xl = 'xl'
-const preview = 'preview'
-const right = 'right'
-const container = 'container-minimap'
-const simple = 'simple'
-const hidden = 'hidden'
-const fog = 'fog'
 
 export default Minimap

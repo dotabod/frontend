@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client'
 import { ArrowUpRight } from 'lucide-react'
 import type { GetServerSideProps } from 'next'
 import Image from 'next/image'
@@ -10,11 +11,11 @@ import prisma from '@/lib/db'
 import {
   buildHeroPerformance,
   buildMatchHistorySummary,
+  buildMatchRows,
   decodeMatchHistoryCursor,
   encodeMatchHistoryCursor,
-  formatQueueLabel,
-  formatStreamerScore,
-  readKda,
+  loadMatchResults,
+  matchDate,
 } from '@/lib/match-history'
 import type { HeroPerformance, MatchHistoryRow } from '@/lib/match-history'
 
@@ -75,8 +76,12 @@ const matchHistoryHref = function matchHistoryHref(
   username: string,
   period: MatchPeriod,
   view: MatchView,
+  cursor?: string,
 ): string {
   const search = new URLSearchParams()
+  if (cursor !== undefined) {
+    search.set('cursor', cursor)
+  }
   if (period !== 'all') {
     search.set('period', period)
   }
@@ -84,7 +89,8 @@ const matchHistoryHref = function matchHistoryHref(
     search.set('view', view)
   }
   const query = search.toString()
-  return `/${username}/matches${query ? `?${query}` : ''}`
+  const pathname = `/${username}/matches`
+  return query === '' ? pathname : `${pathname}?${query}`
 }
 
 const WinRateBar = ({ value }: { value: number }) => (
@@ -141,7 +147,7 @@ const HeroWinRatesTable = ({ heroes }: { heroes: HeroPerformance[] }) => (
               >
                 <td className='col-start-1 row-start-1 block min-w-0 sm:table-cell sm:px-5 sm:py-3 sm:align-middle'>
                   <div className='flex min-w-0 items-center gap-3'>
-                    {hero.heroImage ? (
+                    {hero.heroImage !== null && hero.heroImage !== '' ? (
                       <Image
                         unoptimized
                         src={hero.heroImage}
@@ -217,7 +223,7 @@ const MatchList = ({ matches }: { matches: MatchHistoryRow[] }) => {
             >
               <td className='col-start-1 row-start-1 block min-w-0 sm:table-cell sm:px-5 sm:py-4 sm:align-middle'>
                 <div className='flex min-w-0 items-center gap-3'>
-                  {match.heroImage ? (
+                  {match.heroImage !== null && match.heroImage !== '' ? (
                     <Image
                       unoptimized
                       src={match.heroImage}
@@ -366,7 +372,7 @@ const MatchHistoryPage = ({
                     Match history
                   </h1>
                 </div>
-                {oldestTrackedLabel && (
+                {oldestTrackedLabel !== null && oldestTrackedLabel !== '' && (
                   <p className='text-xs text-gray-400 tabular-nums sm:pb-1'>
                     Tracking since {oldestTrackedLabel}
                   </p>
@@ -449,16 +455,10 @@ const MatchHistoryPage = ({
                       <span className='text-xs text-gray-400'>Newest first</span>
                     </div>
                     <MatchList matches={matches} />
-                    {nextCursor && (
+                    {nextCursor !== null && nextCursor !== '' && (
                       <div className='mt-5 flex justify-center'>
                         <Link
-                          href={{
-                            pathname: `/${username}/matches`,
-                            query: {
-                              cursor: nextCursor,
-                              ...(period === 'all' ? {} : { period }),
-                            },
-                          }}
+                          href={matchHistoryHref(username, period, 'matches', nextCursor)}
                           className='rounded-xl border border-white/15 bg-[#151927] px-4 py-2.5 text-sm font-medium text-gray-200! transition-colors hover:border-purple-400/50 hover:bg-white/5 focus-visible:outline-2! focus-visible:outline-offset-2 focus-visible:outline-purple-400'
                         >
                           View older matches
@@ -485,10 +485,11 @@ export const getServerSideProps: GetServerSideProps<MatchHistoryPageProps> = asy
 }) => {
   res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=3600')
 
-  const username = (params?.username as string)?.toLowerCase()
-  if (!username) {
+  const login = params?.username
+  if (login === undefined || login === '' || Array.isArray(login)) {
     return { notFound: true }
   }
+  const username = login.toLowerCase()
 
   const period = normalizePeriod(query.period)
   const view = normalizeView(query.view)
@@ -503,10 +504,12 @@ export const getServerSideProps: GetServerSideProps<MatchHistoryPageProps> = asy
     return { notFound: true }
   }
 
-  const periodWhere = {
+  const periodWhere: Prisma.matchesWhereInput = {
     userId: user.id,
     won: { not: null },
-    ...(start ? { created_at: { gte: start } } : {}),
+  }
+  if (start !== null) {
+    periodWhere.created_at = { gte: start }
   }
 
   const cursorWhere = cursor
@@ -518,12 +521,8 @@ export const getServerSideProps: GetServerSideProps<MatchHistoryPageProps> = asy
       }
     : {}
 
-  const [groups, matchRows, oldestTracked] = await Promise.all([
-    prisma.matches.groupBy({
-      _count: { _all: true },
-      by: ['hero_name', 'won'],
-      where: periodWhere,
-    }),
+  const [groups, matchRows, oldestTracked, heroesModule] = await Promise.all([
+    loadMatchResults(prisma.matches, periodWhere),
     view === 'matches'
       ? prisma.matches.findMany({
           orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
@@ -551,66 +550,22 @@ export const getServerSideProps: GetServerSideProps<MatchHistoryPageProps> = asy
       select: { created_at: true },
       where: { userId: user.id, won: { not: null } },
     }),
+    import('dotaconstants/build/heroes.json'),
   ])
 
-  const resultGroups = groups.map((group) => ({
-    count: group._count._all,
-    heroName: group.hero_name,
-    won: group.won,
-  }))
-  const summary = buildMatchHistorySummary(resultGroups)
-
-  const heroes = (await import('dotaconstants/build/heroes.json')).default as Record<
-    string,
-    { icon?: string; localized_name?: string; name?: string }
-  >
-  const heroPerformance = buildHeroPerformance(resultGroups, heroes)
-  const heroPresentation = new Map(
-    heroPerformance.map((hero) => [
-      hero.heroKey,
-      { heroImage: hero.heroImage, heroName: hero.heroName },
-    ]),
-  )
+  const summary = buildMatchHistorySummary(groups)
+  const heroPerformance = buildHeroPerformance(groups, heroesModule.default)
 
   const hasNextPage = matchRows.length > PAGE_SIZE
   const pageRows = hasNextPage ? matchRows.slice(0, PAGE_SIZE) : matchRows
   const nextRow = hasNextPage ? pageRows.at(-1) : null
-
-  const matchDate = new Intl.DateTimeFormat('en-US', {
-    day: 'numeric',
-    month: 'short',
-    timeZone: 'UTC',
-    year: 'numeric',
-  })
 
   return {
     props: {
       displayName: user.displayName ?? user.name,
       heroPerformance,
       image: user.image,
-      matches: pageRows.map((match) => {
-        const hero = match.hero_name ? heroPresentation.get(match.hero_name) : null
-        return {
-          createdAt: match.created_at.toISOString(),
-          dateLabel: matchDate.format(match.created_at),
-          heroImage: hero?.heroImage ?? null,
-          heroName: hero?.heroName ?? 'Unknown hero',
-          isDoubleDown: match.is_doubledown,
-          kda: readKda(match.kda),
-          matchId: match.matchId,
-          queueLabel: formatQueueLabel({
-            gameMode: match.game_mode,
-            isParty: match.is_party,
-            lobbyType: match.lobby_type,
-          }),
-          score: formatStreamerScore({
-            direScore: match.dire_score,
-            myTeam: match.myTeam,
-            radiantScore: match.radiant_score,
-          }),
-          won: match.won === true,
-        }
-      }),
+      matches: buildMatchRows(pageRows, heroPerformance),
       nextCursor: nextRow
         ? encodeMatchHistoryCursor({
             createdAt: nextRow.created_at.toISOString(),

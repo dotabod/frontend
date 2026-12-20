@@ -14,130 +14,271 @@ import useSWR from 'swr'
 import { filterNav, navConfig, navItemToMenuItem } from '@/components/Dashboard/navigation'
 import { fetcher } from '@/lib/fetcher'
 import { useNotifications } from '@/lib/hooks/use-notifications'
-import { SETTINGS_SWR_OPTIONS } from '@/lib/hooks/use-update-setting'
+import { SETTINGS_SWR_OPTIONS } from '@/lib/settings-swr'
 
-interface UserButtonProps extends React.ComponentPropsWithoutRef<'button'> {
-  user: Session['user']
-  icon?: React.ReactNode
-  className?: string
+type NotificationItem = NonNullable<
+  ReturnType<typeof useNotifications>['data']
+>['notifications'][number]
+
+const PAGE_SIZE = 5
+const emptyMessages = {
+  all: 'No notifications',
+  read: 'No read notifications',
+  unread: 'No unread notifications',
 }
 
-const UserButton = ({ user, className }: UserButtonProps) => {
-  const router = useRouter()
-  const [failedAvatar, setFailedAvatar] = useState<string>()
-  const avatar = user.image && user.image !== failedAvatar ? user.image : '/images/hero/default.png'
+const groupNotifications = (notifications: NotificationItem[] = []) => {
+  // The API already returns newest first. Preserve that order within each tab.
+  const read: NotificationItem[] = []
+  const unread: NotificationItem[] = []
+  for (const item of notifications) {
+    if (item.read === true) {
+      read.push(item)
+    } else {
+      unread.push(item)
+    }
+  }
+  return { all: [...unread, ...read], read, unread }
+}
 
-  const shouldFetchSettings = router.isReady && router.pathname.startsWith('/dashboard')
-  const { data, isLoading: isSettingsLoading } = useSWR(
-    shouldFetchSettings ? '/api/settings' : null,
-    fetcher,
-    SETTINGS_SWR_OPTIONS,
+const formatGiftType = (type: string, quantity = 1) => {
+  switch (type) {
+    case 'monthly': {
+      return quantity <= 1 ? 'a month of Dotabod Pro' : `${quantity} months of Dotabod Pro`
+    }
+    case 'annual': {
+      return quantity <= 1 ? 'a year of Dotabod Pro' : `${quantity} years of Dotabod Pro`
+    }
+    case 'lifetime': {
+      return 'Dotabod Pro Lifetime'
+    }
+    default: {
+      return 'Dotabod Pro'
+    }
+  }
+}
+
+interface DismissProps {
+  onDismiss: (id: string) => void
+}
+
+const NotificationCard = ({ item, onDismiss }: DismissProps & { item: NotificationItem }) => {
+  const isFeature = item.type === 'NEW_FEATURE'
+  const read = item.read === true
+  const dismissButton = !read && (
+    <Button
+      onClick={() => {
+        onDismiss(item.id)
+      }}
+      className={isFeature ? undefined : 'mt-2'}
+      size='small'
+    >
+      Dismiss
+    </Button>
   )
 
-  // Fetch gift notifications with dedupingInterval to prevent request pileup
-  const {
-    data: giftNotificationData,
-    error: notificationError,
-    mutate: refreshGiftNotifications,
-  } = useNotifications()
+  return (
+    <div className={clsx('relative mb-2 rounded-lg p-4', read ? 'bg-gray-800/50' : 'bg-gray-800')}>
+      <div className='flex items-start justify-between'>
+        <div className='font-semibold text-white'>
+          {isFeature ? 'New features' : 'Gift Subscription'}
+        </div>
+        <div className='text-xs text-gray-400'>{new Date(item.createdAt).toLocaleDateString()}</div>
+      </div>
+      {isFeature ? (
+        <>
+          <p className='mt-1 text-gray-300'>
+            Dotabod now turns on new features automatically. Don&apos;t want new stuff on by
+            default? You can opt out anytime.
+          </p>
+          <div className='mt-2 flex gap-2'>
+            <Link href='/dashboard/whats-new'>
+              <Button type='primary' size='small'>
+                See what&apos;s new
+              </Button>
+            </Link>
+            {dismissButton}
+          </div>
+        </>
+      ) : (
+        <>
+          <p className='mt-1 text-gray-300'>
+            {item.senderName || 'Someone'} has gifted you{' '}
+            {formatGiftType(item.giftType, item.giftQuantity)}!
+          </p>
+          {Boolean(item.giftMessage) && (
+            <p className='mt-2 text-gray-400 italic'>&quot;{item.giftMessage}&quot;</p>
+          )}
+          {dismissButton}
+        </>
+      )}
+    </div>
+  )
+}
 
-  const notifications = giftNotificationData?.notifications ?? []
-  const totalUnreadNotifications = notifications.filter((n) => !n.read).length
+const NotificationList = ({
+  items,
+  emptyMessage,
+  onDismiss,
+}: DismissProps & { items: NotificationItem[]; emptyMessage: string }) => {
+  const [page, setPage] = useState(1)
+  if (items.length === 0) {
+    return <Empty description={emptyMessage} className='py-6' />
+  }
 
-  // Pagination state
-  const [currentPage, setCurrentPage] = useState(1)
-  const pageSize = 5
+  const pages = Math.ceil(items.length / PAGE_SIZE)
+  const currentPage = Math.min(page, pages)
+  const start = (currentPage - 1) * PAGE_SIZE
+  return (
+    <div className='max-h-80 overflow-y-auto'>
+      {items.slice(start, start + PAGE_SIZE).map((item) => (
+        <NotificationCard key={item.id} item={item} onDismiss={onDismiss} />
+      ))}
+      {pages > 1 && (
+        <div className='mt-4 flex items-center justify-between'>
+          <Space>
+            <Button
+              type='text'
+              size='small'
+              disabled={currentPage === 1}
+              onClick={() => {
+                setPage(currentPage - 1)
+              }}
+            >
+              Previous
+            </Button>
+            <span className='text-xs text-gray-400'>
+              Page {currentPage} of {pages}
+            </span>
+            <Button
+              type='text'
+              size='small'
+              disabled={currentPage === pages}
+              onClick={() => {
+                setPage(currentPage + 1)
+              }}
+            >
+              Next
+            </Button>
+          </Space>
+        </div>
+      )}
+    </div>
+  )
+}
 
-  // Add notification filter state
-  const [activeTab, setActiveTab] = useState<'all' | 'unread' | 'read'>('all')
+type NotificationGroups = ReturnType<typeof groupNotifications>
 
-  // Filter notifications based on active tab
-  const filteredNotifications = notifications.filter((notification) => {
-    if (activeTab === 'all') {
-      return true
-    }
-    if (activeTab === 'unread') {
-      return !notification.read
-    }
-    if (activeTab === 'read') {
-      return notification.read
-    }
-    return true
-  })
+const NotificationPanel = ({
+  groups,
+  hasError,
+  onDismiss,
+}: DismissProps & { groups: NotificationGroups; hasError: boolean }) => {
+  const [tab, setTab] = useState<keyof NotificationGroups>('all')
+  const unread = groups.unread.length
+  return (
+    <div className='w-full max-w-sm'>
+      <div className='mb-3 flex items-center justify-between'>
+        <h3 className='text-lg font-semibold text-white'>Notifications</h3>
+        {unread > 0 && (
+          <span className='rounded-full bg-blue-600 px-2 py-1 text-xs text-white'>
+            {unread} new
+          </span>
+        )}
+      </div>
 
-  // Sort notifications - unread first
-  const sortedNotifications = [...filteredNotifications].toSorted((a, b) => {
-    // First sort by read status (unread first)
-    if (a.read !== b.read) {
-      return a.read ? 1 : -1
-    }
-    // Then sort by date (newest first)
-    return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-  })
+      <Tabs
+        activeKey={tab}
+        onChange={(key) => {
+          if (key === 'all' || key === 'unread' || key === 'read') {
+            setTab(key)
+          }
+        }}
+        items={[
+          { key: 'all', label: 'All' },
+          { key: 'unread', label: unread > 0 ? `Unread (${unread})` : 'Unread' },
+          { key: 'read', label: 'Read' },
+        ]}
+      />
 
-  const totalFilteredNotifications = filteredNotifications.length
+      {hasError ? (
+        <div className='py-6 text-center text-gray-400'>
+          Unable to load notifications. Please try again later.
+        </div>
+      ) : (
+        <NotificationList
+          key={tab}
+          items={groups[tab]}
+          emptyMessage={emptyMessages[tab]}
+          onDismiss={onDismiss}
+        />
+      )}
+    </div>
+  )
+}
 
-  const isLive = data?.stream_online
+const NotificationBell = () => {
+  const result = useNotifications()
+  const groups = groupNotifications(result.data?.notifications)
+  const hasError = Boolean(result.error)
 
-  // Handle notification dismissal
   const dismissNotification = async (notificationId: string) => {
     try {
       await fetch('/api/notifications', {
-        body: JSON.stringify({
-          notificationId,
-        }),
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        body: JSON.stringify({ notificationId }),
+        headers: { 'Content-Type': 'application/json' },
         method: 'POST',
       })
-
-      // Refresh notifications after dismissal
-      void refreshGiftNotifications()
+      await result.mutate()
     } catch (error) {
       console.error('Failed to dismiss notification:', error)
     }
   }
 
-  // Format gift type for display
-  const formatGiftType = (type: string, quantity = 1) => {
-    if (quantity <= 1) {
-      switch (type) {
-        case 'monthly': {
-          return 'a month of Dotabod Pro'
-        }
-        case 'annual': {
-          return 'a year of Dotabod Pro'
-        }
-        case 'lifetime': {
-          return 'Dotabod Pro Lifetime'
-        }
-        default: {
-          return 'Dotabod Pro'
-        }
+  return (
+    <Popover
+      trigger='click'
+      content={
+        <NotificationPanel
+          groups={groups}
+          hasError={hasError}
+          onDismiss={(id) => {
+            void dismissNotification(id)
+          }}
+        />
       }
-    }
+    >
+      <div className='me-4 cursor-pointer'>
+        <Badge count={hasError ? 0 : groups.unread.length} size='small'>
+          <BellOutlined style={{ color: '#fff', fontSize: '20px' }} />
+        </Badge>
+      </div>
+    </Popover>
+  )
+}
 
-    switch (type) {
-      case 'monthly': {
-        return `${quantity} months of Dotabod Pro`
-      }
-      case 'annual': {
-        return `${quantity} years of Dotabod Pro`
-      }
-      case 'lifetime': {
-        return 'Dotabod Pro Lifetime'
-      }
-      default: {
-        return 'Dotabod Pro'
-      }
-    }
-  }
+interface UserButtonProps {
+  user: Session['user']
+  className?: string
+}
+
+export const UserButton = ({ user, className }: UserButtonProps) => {
+  const router = useRouter()
+  const [failedAvatar, setFailedAvatar] = useState<string>()
+  const avatar = user.image && user.image !== failedAvatar ? user.image : '/images/hero/default.png'
+
+  const shouldFetchSettings = router.isReady && router.pathname.startsWith('/dashboard')
+  const { data, isLoading: isSettingsLoading } = useSWR<{ stream_online?: boolean }>(
+    shouldFetchSettings ? '/api/settings' : null,
+    fetcher,
+    SETTINGS_SWR_OPTIONS,
+  )
+  const isLive = data?.stream_online === true
 
   // Account entries (Billing/Gift/Your data) live in this dropdown now. filterNav
   // drops Billing + Your data for impersonators — gating the old dropdown lacked.
   const accountItems = filterNav(navConfig.account, {
-    isImpersonating: user?.isImpersonating,
+    isImpersonating: user.isImpersonating,
   }).map((item) => navItemToMenuItem(item))
 
   const accountMenuItems: MenuProps['items'] = [
@@ -166,177 +307,7 @@ const UserButton = ({ user, className }: UserButtonProps) => {
 
   return (
     <div className={clsx('flex items-center', className)}>
-      {/* Notification Bell with Ant Design Popover */}
-      <Popover
-        trigger='click'
-        content={
-          <div className='w-full max-w-sm'>
-            <div className='mb-3 flex items-center justify-between'>
-              <h3 className='text-lg font-semibold text-white'>Notifications</h3>
-              {totalUnreadNotifications > 0 && (
-                <span className='rounded-full bg-blue-600 px-2 py-1 text-xs text-white'>
-                  {totalUnreadNotifications} new
-                </span>
-              )}
-            </div>
-
-            <Tabs
-              defaultActiveKey='all'
-              onChange={(key) => {
-                setActiveTab(key as 'all' | 'unread' | 'read')
-                setCurrentPage(1)
-              }}
-              items={[
-                {
-                  key: 'all',
-                  label: 'All',
-                },
-                {
-                  key: 'unread',
-                  label: `Unread ${totalUnreadNotifications > 0 ? `(${totalUnreadNotifications})` : ''}`,
-                },
-                {
-                  key: 'read',
-                  label: 'Read',
-                },
-              ]}
-            />
-
-            {notificationError ? (
-              <div className='py-6 text-center text-gray-400'>
-                Unable to load notifications. Please try again later.
-              </div>
-            ) : totalFilteredNotifications > 0 ? (
-              <div className='max-h-80 overflow-y-auto'>
-                {sortedNotifications
-                  .slice((currentPage - 1) * pageSize, currentPage * pageSize)
-                  .map((notification) => {
-                    if (notification.type === 'NEW_FEATURE') {
-                      return (
-                        <div
-                          key={notification.id}
-                          className={clsx(
-                            'relative mb-2 rounded-lg p-4',
-                            notification.read ? 'bg-gray-800/50' : 'bg-gray-800',
-                          )}
-                        >
-                          <div className='flex items-start justify-between'>
-                            <div className='font-semibold text-white'>New features</div>
-                            <div className='text-xs text-gray-400'>
-                              {new Date(notification.createdAt).toLocaleDateString()}
-                            </div>
-                          </div>
-                          <p className='mt-1 text-gray-300'>
-                            Dotabod now turns on new features automatically. Don&apos;t want new
-                            stuff on by default? You can opt out anytime.
-                          </p>
-                          <div className='mt-2 flex gap-2'>
-                            <Link href='/dashboard/whats-new'>
-                              <Button type='primary' size='small'>
-                                See what&apos;s new
-                              </Button>
-                            </Link>
-                            {!notification.read && (
-                              <Button
-                                onClick={async () => dismissNotification(notification.id)}
-                                size='small'
-                              >
-                                Dismiss
-                              </Button>
-                            )}
-                          </div>
-                        </div>
-                      )
-                    }
-
-                    return (
-                      <div
-                        key={notification.id}
-                        className={clsx(
-                          'relative mb-2 rounded-lg p-4',
-                          notification.read ? 'bg-gray-800/50' : 'bg-gray-800',
-                        )}
-                      >
-                        <div className='flex items-start justify-between'>
-                          <div className='font-semibold text-white'>Gift Subscription</div>
-                          <div className='text-xs text-gray-400'>
-                            {new Date(notification.createdAt).toLocaleDateString()}
-                          </div>
-                        </div>
-                        <p className='mt-1 text-gray-300'>
-                          {`${notification.senderName || 'Someone'} has gifted you ${formatGiftType(notification.giftType, notification.giftQuantity)}!`}
-                        </p>
-                        {notification.giftMessage && (
-                          <p className='mt-2 text-gray-400 italic'>
-                            &quot;{notification.giftMessage}&quot;
-                          </p>
-                        )}
-                        {!notification.read && (
-                          <Button
-                            onClick={async () => dismissNotification(notification.id)}
-                            className='mt-2'
-                            size='small'
-                          >
-                            Dismiss
-                          </Button>
-                        )}
-                      </div>
-                    )
-                  })}
-
-                {totalFilteredNotifications > pageSize && (
-                  <div className='mt-4 flex items-center justify-between'>
-                    <Space>
-                      <Button
-                        type='text'
-                        size='small'
-                        disabled={currentPage === 1}
-                        onClick={() => {
-                          setCurrentPage((prev) => Math.max(prev - 1, 1))
-                        }}
-                      >
-                        Previous
-                      </Button>
-                      <span className='text-xs text-gray-400'>
-                        Page {currentPage} of {Math.ceil(totalFilteredNotifications / pageSize)}
-                      </span>
-                      <Button
-                        type='text'
-                        size='small'
-                        disabled={currentPage >= Math.ceil(totalFilteredNotifications / pageSize)}
-                        onClick={() => {
-                          setCurrentPage((prev) =>
-                            Math.min(prev + 1, Math.ceil(totalFilteredNotifications / pageSize)),
-                          )
-                        }}
-                      >
-                        Next
-                      </Button>
-                    </Space>
-                  </div>
-                )}
-              </div>
-            ) : (
-              <Empty
-                description={
-                  activeTab === 'all'
-                    ? 'No notifications'
-                    : activeTab === 'unread'
-                      ? 'No unread notifications'
-                      : 'No read notifications'
-                }
-                className='py-6'
-              />
-            )}
-          </div>
-        }
-      >
-        <div className='me-4 cursor-pointer'>
-          <Badge count={notificationError ? 0 : totalUnreadNotifications} size='small'>
-            <BellOutlined style={{ color: '#fff', fontSize: '20px' }} />
-          </Badge>
-        </div>
-      </Popover>
+      <NotificationBell />
 
       {/* User Profile with loading skeleton */}
       <Dropdown menu={{ items: accountMenuItems }}>
@@ -357,7 +328,7 @@ const UserButton = ({ user, className }: UserButtonProps) => {
                 src={avatar}
                 className='size-10 rounded-full bg-gray-800'
                 onError={() => {
-                  setFailedAvatar(user.image ?? undefined)
+                  setFailedAvatar(user.image)
                 }}
               />
             </div>
@@ -373,7 +344,7 @@ const UserButton = ({ user, className }: UserButtonProps) => {
               ) : (
                 <>
                   <p className='my-0! max-w-32 truncate text-sm leading-5 font-semibold text-white'>
-                    {user?.name || 'TECHLEED'}
+                    {user.name || 'TECHLEED'}
                   </p>
                   <p className='my-0! text-xs leading-5 text-gray-400'>
                     {isLive ? 'Streaming now' : 'Offline'}
@@ -397,7 +368,7 @@ interface UserAccountNavProps {
 }
 
 export const UserAccountNav = ({ className }: UserAccountNavProps) => {
-  const user = useSession()?.data?.user
+  const user = useSession().data?.user
 
   if (!user) {
     return null

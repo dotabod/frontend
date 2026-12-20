@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 
 import type { NotablePlayer } from '@/components/Overlay/notable-players'
-import { isDev } from '@/lib/dev-consts'
+import { useIsDevMode } from '@/lib/hooks/use-is-dev-mode'
 
 const devPlayers: NotablePlayer[] = [
   {
@@ -54,15 +54,9 @@ const devPlayers: NotablePlayer[] = [
 ]
 
 export const useNotablePlayers = () => {
-  const [notablePlayers, setNotablePlayers] = useState<NotablePlayer[]>([])
-
-  useEffect(() => {
-    if (!isDev()) {
-      return
-    }
-
-    setNotablePlayers(devPlayers)
-  }, [])
-
+  const isDevMode = useIsDevMode()
+  const [notablePlayers, setNotablePlayers] = useState<NotablePlayer[]>(() =>
+    isDevMode ? devPlayers : [],
+  )
   return { notablePlayers, setNotablePlayers }
 }

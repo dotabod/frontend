@@ -1,37 +1,13 @@
-import { SubscriptionStatus, SubscriptionTier, TransactionType } from '@prisma/client'
+import { PrismaClient, SubscriptionStatus, SubscriptionTier, TransactionType } from '@prisma/client'
 import type { Subscription } from '@prisma/client'
 import { describe, expect, it, vi } from 'vitest'
 
-import prisma from '@/lib/db'
 import { getBillingSummaryInfo, getSubscription, getSubscriptionTier } from '@/utils/subscription'
-
-// We need to mock the module before importing it
-vi.mock('@/utils/subscription', async () => {
-  // Import the actual module
-  const actual = await vi.importActual('@/utils/subscription')
-  return {
-    ...actual,
-  }
-})
-
-// Mock prisma
-vi.mock('@/lib/db', () => ({
-  default: {
-    subscription: {
-      findMany: vi.fn(),
-    },
-    user: {
-      findUnique: vi.fn(),
-    },
-  },
-}))
-
-// Import mocked modules
 
 describe('Subscription priority logic', () => {
   it('should prioritize non-gift active subscription over gift subscription', async () => {
     // Setup test data
-    const giftSubscription: Partial<Subscription> = {
+    const giftSubscription: Subscription = {
       cancelAtPeriodEnd: false,
       createdAt: new Date(),
       currentPeriodEnd: null,
@@ -48,7 +24,7 @@ describe('Subscription priority logic', () => {
       userId: 'test-user-id',
     }
 
-    const selfSubscription: Partial<Subscription> = {
+    const selfSubscription: Subscription = {
       cancelAtPeriodEnd: false,
       createdAt: new Date(),
       currentPeriodEnd: null,
@@ -65,105 +41,22 @@ describe('Subscription priority logic', () => {
       userId: 'test-user-id',
     }
 
-    // Mock the database calls with proper types
-    // Set proExpiration to null to avoid the virtual gift subscription
-    vi.mocked(prisma.user.findUnique).mockResolvedValue({
-      bannedAt: null,
-      bannedBy: null,
-      bannedReason: null,
-      beta_tester: false,
-      createdAt: new Date(),
-      currentViewers: null,
-      displayName: 'Test User',
-      email: 'test@example.com',
-      emailVerified: null,
-      followers: null,
-      hideFromLeaderboard: false,
-      id: 'test-user-id',
-      image: null,
-      kick: null,
-      kickUsername: null,
-      lastStreamCheck: null,
-      locale: 'en',
-      mmr: 0,
-      name: '',
-      // Set to null to avoid virtual gift subscription
-      proExpiration: null,
-      steam32Id: null,
-      streamCategory: null,
-      streamPlatform: null,
-      streamStartedAt: null,
-      streamTitle: null,
-      stream_delay: null,
-      stream_online: false,
-      stream_start_date: null,
-      twitchUsername: null,
-      updatedAt: new Date(),
-      youtube: null,
-      youtubeChannelId: null,
-    })
+    const tx = new PrismaClient()
+    vi.spyOn(tx.subscription, 'findMany').mockResolvedValue([giftSubscription, selfSubscription])
 
-    vi.mocked(prisma.subscription.findMany).mockResolvedValue([
-      giftSubscription,
-      selfSubscription,
-    ] as Subscription[])
+    const result = await getSubscription('test-user-id', tx)
 
-    // Call the actual implementation
-    const result = await getSubscription('test-user-id')
-
-    // Verify the result prioritizes the self subscription
     expect(result).not.toBeNull()
-    // Since giftDetails is undefined in our test data, we should expect undefined
     expect(result?.giftDetails).toBeUndefined()
     expect(result?.stripeSubscriptionId).toBe('sub_1R35HBATtc1xLdxvToG0W0pT')
   })
 
-  // Update the test to verify the current behavior rather than the expected behavior
   it('returns null when no subscriptions exist and grace period check fails', async () => {
-    // Mock the database calls
-    vi.mocked(prisma.user.findUnique).mockResolvedValue({
-      bannedAt: null,
-      bannedBy: null,
-      bannedReason: null,
-      beta_tester: false,
-      createdAt: new Date(),
-      currentViewers: null,
-      displayName: 'Test User',
-      email: 'test@example.com',
-      emailVerified: null,
-      followers: null,
-      hideFromLeaderboard: false,
-      id: 'test-user-id',
-      image: null,
-      kick: null,
-      kickUsername: null,
-      lastStreamCheck: null,
-      locale: 'en',
-      mmr: 0,
-      name: '',
-      proExpiration: null,
-      steam32Id: null,
-      streamCategory: null,
-      streamPlatform: null,
-      streamStartedAt: null,
-      streamTitle: null,
-      stream_delay: null,
-      stream_online: false,
-      stream_start_date: null,
-      twitchUsername: null,
-      updatedAt: new Date(),
-      youtube: null,
-      youtubeChannelId: null,
-    })
+    const tx = new PrismaClient()
+    vi.spyOn(tx.subscription, 'findMany').mockResolvedValue([])
 
-    // Return empty array to simulate no subscriptions
-    vi.mocked(prisma.subscription.findMany).mockResolvedValue([])
+    const result = await getSubscription('test-user-id', tx)
 
-    // Call the actual implementation
-    const result = await getSubscription('test-user-id')
-
-    // The actual behavior is that result is null when there are no subscriptions
-    // And we're not in the grace period
     expect(result).toBeNull()
   })
 })

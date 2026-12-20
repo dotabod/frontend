@@ -14,18 +14,20 @@ import {
 } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { Pencil, Plus, Trash2 } from 'lucide-react'
-import * as Flags from 'mantine-flagpack'
 import { useSession } from 'next-auth/react'
 import Head from 'next/head'
-import { useEffect, useState } from 'react'
+import { Suspense, useState } from 'react'
 import type { ReactElement } from 'react'
+import useSWR from 'swr'
 import { z } from 'zod'
 
 import CommandDetail from '@/components/Dashboard/command-detail'
 import DashboardShell from '@/components/Dashboard/dashboard-shell'
 import Header from '@/components/Dashboard/header'
 import ErrorBoundary from '@/components/error-boundary'
+import { CountryFlag } from '@/components/Overlay/country-flag'
 import type { NotablePlayer } from '@/lib/db'
+import { fetcher } from '@/lib/fetcher'
 import { requireDashboardAccess } from '@/lib/server/dashboard-access'
 import type { NextPageWithLayout } from '@/pages/_app'
 import { Card } from '@/ui/card'
@@ -45,134 +47,131 @@ const notablePlayerSchema = z.object({
 
 type NotablePlayerFormValues = z.infer<typeof notablePlayerSchema>
 
+const PlayerFields = ({ isEditMode }: { isEditMode: boolean }) => (
+  <>
+    {' '}
+    <Form.Item
+      name='account_id'
+      label='Account ID'
+      rules={[{ message: 'Account ID is required', required: true }]}
+    >
+      <Input type='number' disabled={isEditMode} />
+    </Form.Item>
+    <Form.Item
+      name='name'
+      label='Player name'
+      rules={[{ message: 'Player name is required', required: true }]}
+    >
+      <Input maxLength={50} showCount />
+    </Form.Item>
+    <Form.Item
+      name='country_code'
+      label='Country Code'
+      help={
+        <div>
+          <Text type='secondary'>
+            Adds the player&apos;s country flag.{' '}
+            <a
+              href='https://www.iban.com/country-codes'
+              target='_blank'
+              rel='noopener noreferrer'
+              className='ms-1'
+            >
+              View ISO country codes
+            </a>
+          </Text>
+        </div>
+      }
+    >
+      <Input placeholder='e.g. us' maxLength={2} />
+    </Form.Item>
+  </>
+)
+
 const NotablePlayersPage: NextPageWithLayout = () => {
   const { data: session } = useSession()
-  const [isLoading, setIsLoading] = useState(true)
-  const [loadFailed, setLoadFailed] = useState(false)
-  const [notablePlayers, setNotablePlayers] = useState<NotablePlayer[]>([])
+  const {
+    data: notablePlayers = [],
+    error: loadError,
+    isValidating,
+    mutate: fetchNotablePlayers,
+  } = useSWR<NotablePlayer[], Error>('/api/notable-players', fetcher)
+  const [saving, setSaving] = useState(false)
+  const loadFailed = loadError !== undefined
+  const isLoading = saving || isValidating
   const [isModalOpen, setIsModalOpen] = useState(false)
-  const [isEditMode, setIsEditMode] = useState(false)
   const [currentPlayerId, setCurrentPlayerId] = useState<string | null>(null)
-  const [form] = Form.useForm()
+  const [form] = Form.useForm<NotablePlayerFormValues>()
   const [messageApi, contextHolder] = message.useMessage()
   const [pageSize, setPageSize] = useState(10)
 
-  // Fetch notable players on component mount
-  useEffect(() => {
-    void fetchNotablePlayers()
-  }, [])
-
-  const fetchNotablePlayers = async () => {
-    try {
-      setLoadFailed(false)
-      setIsLoading(true)
-      const response = await fetch('/api/notable-players')
-      if (!response.ok) {
-        throw new Error('Failed to fetch notable players')
-      }
-
-      const data = await response.json()
-      setNotablePlayers(data)
-    } catch (error) {
-      console.error('Error fetching notable players:', error)
-      setLoadFailed(true)
-    } finally {
-      setIsLoading(false)
-    }
-  }
+  const isEditMode = currentPlayerId !== null
 
   const handleOpenAddModal = () => {
     form.resetFields()
-    setIsEditMode(false)
     setCurrentPlayerId(null)
     setIsModalOpen(true)
   }
 
   const handleOpenEditModal = (player: NotablePlayer) => {
     form.setFieldsValue({
-      account_id: player.account_id,
+      account_id: Number(player.account_id),
       country_code: player.country_code ?? '',
       name: player.name,
     })
-    setIsEditMode(true)
     setCurrentPlayerId(player.id)
     setIsModalOpen(true)
   }
 
   const handleSubmit = async (values: NotablePlayerFormValues) => {
-    try {
-      setIsLoading(true)
-
-      // Validate the values with Zod
-      const validatedData = notablePlayerSchema.parse(values)
-
-      if (isEditMode && currentPlayerId) {
-        // Update existing player
-        const response = await fetch(`/api/notable-players/${currentPlayerId}`, {
-          body: JSON.stringify(validatedData),
-          headers: { 'Content-Type': 'application/json' },
-          method: 'PUT',
-        })
-
-        if (!response.ok) {
-          throw new Error('Failed to update notable player')
-        }
-        messageApi.success('Player updated')
-      } else {
-        // Create new player
-        const response = await fetch('/api/notable-players', {
-          body: JSON.stringify(validatedData),
-          headers: { 'Content-Type': 'application/json' },
-          method: 'POST',
-        })
-
-        if (!response.ok) {
-          const errorData = await response.json()
-          if (response.status === 409) {
-            messageApi.error('A player with this account ID already exists')
-            return
-          }
-          throw new Error(errorData.error ?? 'Failed to create notable player')
-        }
-        messageApi.success('Player added')
+    const validated = notablePlayerSchema.safeParse(values)
+    if (!validated.success) {
+      for (const issue of validated.error.issues) {
+        messageApi.error(`${issue.path.join('.')}: ${issue.message}`)
       }
+      return
+    }
 
-      setIsModalOpen(false)
-      void fetchNotablePlayers()
-    } catch (error) {
-      if (error instanceof z.ZodError) {
-        // Handle Zod validation errors
-        for (const issue of error.issues) {
-          messageApi.error(`${issue.path.join('.')}: ${issue.message}`)
-        }
+    setSaving(true)
+    try {
+      const url =
+        currentPlayerId === null
+          ? '/api/notable-players'
+          : `/api/notable-players/${currentPlayerId}`
+      const response = await fetch(url, {
+        body: JSON.stringify(validated.data),
+        headers: { 'Content-Type': 'application/json' },
+        method: isEditMode ? 'PUT' : 'POST',
+      })
+      if (response.ok) {
+        messageApi.success(isEditMode ? 'Player updated' : 'Player added')
+        setIsModalOpen(false)
+        void fetchNotablePlayers()
+      } else if (response.status === 409) {
+        messageApi.error('A player with this account ID already exists')
       } else {
-        console.error('Error saving notable player:', error)
         messageApi.error('Failed to save notable player')
       }
-    } finally {
-      setIsLoading(false)
+    } catch {
+      messageApi.error('Failed to save notable player')
     }
+    setSaving(false)
   }
 
   const handleDelete = async (id: string) => {
+    setSaving(true)
     try {
-      setIsLoading(true)
-      const response = await fetch(`/api/notable-players/${id}`, {
-        method: 'DELETE',
-      })
-
-      if (!response.ok) {
-        throw new Error('Failed to delete notable player')
+      const response = await fetch(`/api/notable-players/${id}`, { method: 'DELETE' })
+      if (response.ok) {
+        messageApi.success('Player deleted')
+        void fetchNotablePlayers()
+      } else {
+        messageApi.error('Failed to delete notable player')
       }
-
-      messageApi.success('Player deleted')
-      void fetchNotablePlayers()
-    } catch (error) {
-      console.error('Error deleting notable player:', error)
+    } catch {
       messageApi.error('Failed to delete notable player')
-    } finally {
-      setIsLoading(false)
     }
+    setSaving(false)
   }
 
   const columns: ColumnsType<NotablePlayer> = [
@@ -196,16 +195,20 @@ const NotablePlayersPage: NextPageWithLayout = () => {
     {
       dataIndex: 'country_code',
       key: 'country_code',
-      render: (text) => {
-        const FlagComp = text ? Flags[`${text.toUpperCase()}Flag` as keyof typeof Flags] : null
-        return FlagComp ? <FlagComp w={30} radius={2} /> : '-'
-      },
+      render: (code: string | null) =>
+        code !== null && code !== '' ? (
+          <Suspense fallback='-'>
+            <CountryFlag code={code} fallback='-' />
+          </Suspense>
+        ) : (
+          '-'
+        ),
       title: 'Country',
     },
     {
       dataIndex: 'addedBy',
       key: 'addedBy',
-      render: (text) => {
+      render: (text: string | null) => {
         const name = text ?? session?.user?.name ?? '-'
         if (name === '-') {
           return name
@@ -236,7 +239,9 @@ const NotablePlayersPage: NextPageWithLayout = () => {
           <Popconfirm
             title='Delete player'
             description='Are you sure you want to delete this player?'
-            onConfirm={async () => handleDelete(record.id)}
+            onConfirm={() => {
+              void handleDelete(record.id)
+            }}
             okText='Delete'
             cancelText='Cancel'
             okButtonProps={{ danger: true }}
@@ -322,7 +327,8 @@ const NotablePlayersPage: NextPageWithLayout = () => {
           {notablePlayers.length > 0 && (
             <Table
               columns={columns}
-              dataSource={notablePlayers.map((player) => ({ ...player, key: player.id }))}
+              dataSource={notablePlayers}
+              rowKey='id'
               scroll={{ x: 'max-content' }}
               pagination={{
                 hideOnSinglePage: true,
@@ -346,56 +352,21 @@ const NotablePlayersPage: NextPageWithLayout = () => {
           setIsModalOpen(false)
         }}
         footer={null}
-        destroyOnClose
+        destroyOnHidden
       >
         <Form
           form={form}
           layout='vertical'
-          onFinish={handleSubmit}
+          onFinish={(values) => {
+            void handleSubmit(values)
+          }}
           className='mt-4'
           initialValues={{
             fantasy_role: 0,
             is_pro: false,
           }}
         >
-          <Form.Item
-            name='account_id'
-            label='Account ID'
-            rules={[{ message: 'Account ID is required', required: true }]}
-          >
-            <Input type='number' disabled={isEditMode} />
-          </Form.Item>
-
-          <Form.Item
-            name='name'
-            label='Player name'
-            rules={[{ message: 'Player name is required', required: true }]}
-          >
-            <Input maxLength={50} showCount />
-          </Form.Item>
-
-          <Form.Item
-            name='country_code'
-            label='Country Code'
-            help={
-              <div>
-                <Text type='secondary'>
-                  Adds the player&apos;s country flag.{' '}
-                  <a
-                    href='https://www.iban.com/country-codes'
-                    target='_blank'
-                    rel='noopener noreferrer'
-                    className='ms-1'
-                  >
-                    View ISO country codes
-                  </a>
-                </Text>
-              </div>
-            }
-          >
-            <Input placeholder='e.g. us' maxLength={2} />
-          </Form.Item>
-
+          <PlayerFields isEditMode={isEditMode} />
           <div className='flex justify-end gap-4 pt-4'>
             <Button
               onClick={() => {

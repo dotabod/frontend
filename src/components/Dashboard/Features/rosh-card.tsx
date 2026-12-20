@@ -2,18 +2,18 @@ import { clsx } from 'clsx'
 import Image from 'next/image'
 
 import { Settings } from '@/lib/default-settings'
-import { useUpdateSetting } from '@/lib/hooks/use-update-setting'
+import { useSettingEnabled } from '@/lib/hooks/use-setting-enabled'
 import { Card } from '@/ui/card'
 
 import { TierSwitch } from './tier-switch'
 
 const RoshCard = () => {
-  const { data: hasAegis } = useUpdateSetting(Settings.aegis)
-  const { data: hasRosh } = useUpdateSetting(Settings.rosh)
+  const hasAegis = useSettingEnabled(Settings.aegis)
+  const hasRosh = useSettingEnabled(Settings.rosh)
 
   return (
     <Card title='Roshan timers' feature='rosh'>
-      <div className={clsx('py-4 transition-all')}>
+      <div className='py-4'>
         <div className='flex flex-col items-start space-y-2 md:space-y-3'>
           <div className='flex items-center'>
             <TierSwitch hideTierBadge settingKey={Settings.rosh} label='Roshan timer' />
@@ -47,7 +47,7 @@ const RoshCard = () => {
             width={372}
             height={141}
             src='/images/dashboard/just-aegis-timer.png'
-            className={clsx('inline rounded-sm transition-all', !hasAegis && 'opacity-40')}
+            className={clsx('inline rounded-sm transition-opacity', !hasAegis && 'opacity-40')}
           />
           <span>Aegis timer</span>
         </div>
@@ -57,7 +57,7 @@ const RoshCard = () => {
             width={336}
             height={249}
             src='/images/dashboard/rosh-timer.png'
-            className={clsx('inline rounded-sm transition-all', !hasRosh && 'opacity-40')}
+            className={clsx('inline rounded-sm transition-opacity', !hasRosh && 'opacity-40')}
           />
           <span>Roshan timer</span>
         </div>

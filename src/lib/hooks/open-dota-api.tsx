@@ -61,6 +61,9 @@ interface ParsedOpenDotaMatch {
 const REQUEST_TIMEOUT_MS = 15 * 1000
 const PARSE_RETRY_WINDOW_MS = 2 * 60 * 1000
 
+// An OBS source can stay loaded for weeks. Keep recent matches, not the entire session.
+const MAX_CACHED_MATCHES = 64
+const JOB_CACHE_MS = 5 * 60 * 1000
 const parsedMatchCache = new Map<string, ParsedOpenDotaMatch>()
 const matchRequestCache = new Map<string, Promise<ParsedOpenDotaMatch>>()
 const jobRequestCache = new Map<string, Promise<number>>()
@@ -83,183 +86,100 @@ const compactMatch = function compactMatch(
   }
 }
 
-const createJob = async function createJob(matchId: string): Promise<number> {
-  // Check if we already have a job request in progress for this match
-  if (jobRequestCache.has(matchId)) {
-    console.log(`[MMR] Using existing job request for matchId: ${matchId}`)
-    const cachedJob = jobRequestCache.get(matchId)
-    if (!cachedJob) {
-      throw new Error(`Job request for match ${matchId} was in cache but returned undefined`)
-    }
-    return await cachedJob
+const waitForRetry = async (delay: number) => {
+  // OBS embeds Chromium. The scheduler API predates Promise.withResolvers there.
+  if (typeof scheduler !== 'undefined') {
+    await scheduler.postTask(() => null, { delay })
+    return
   }
+  const { promise, resolve } = Promise.withResolvers()
+  setTimeout(resolve, delay)
+  await promise
+}
 
-  // Set up the retry operation
-  const operation = retry.operation({
-    // Exponential backoff factor
-    factor: 3,
-    maxRetryTime: PARSE_RETRY_WINDOW_MS,
-    // Maximum retry timeout (60 seconds)
-    maxTimeout: 60 * 1000,
-    // Minimum retry timeout (1 second)
-    minTimeout: 1 * 1000,
-    // Number of retries
-    retries: 8,
-  })
+const requestWithRetries = async <Result,>(
+  minTimeout: number,
+  request: () => Promise<Result>,
+): Promise<Result> => {
+  const delays = retry.timeouts({ factor: 3, maxTimeout: 60_000, minTimeout, retries: 8 })
+  const started = Date.now()
+  const attempt = async (index: number): Promise<Result> => {
+    try {
+      return await request()
+    } catch (error) {
+      const delay = delays.at(index)
+      if (delay === undefined || Date.now() - started >= PARSE_RETRY_WINDOW_MS) {
+        throw error
+      }
+      await waitForRetry(delay)
+      return await attempt(index + 1)
+    }
+  }
+  return await attempt(0)
+}
 
-  // oxlint-disable-next-line promise/avoid-new -- retry exposes a callback lifecycle that needs a promise bridge.
-  const jobPromise = new Promise<number>((resolve, reject) => {
-    const attemptJobRequest = async () => {
-      try {
-        const createdJobResponse = await axios.post<unknown>(
+// Share in-flight parse requests. Only successful jobs stay cached for five minutes.
+// A failed request must not leave a timer that evicts a subsequent successful one.
+const cachedJobRequest = async <Key, Result>(
+  cache: Map<Key, Promise<Result>>,
+  key: Key,
+  request: () => Promise<Result>,
+): Promise<Result> => {
+  const pending = cache.get(key)
+  if (pending) {
+    return await pending
+  }
+  const promise = request()
+  cache.set(key, promise)
+  try {
+    const result = await promise
+    setTimeout(() => {
+      cache.delete(key)
+    }, JOB_CACHE_MS)
+    return result
+  } catch (error) {
+    cache.delete(key)
+    throw error
+  }
+}
+
+const createJob = async (matchId: string) =>
+  await cachedJobRequest(
+    jobRequestCache,
+    matchId,
+    async () =>
+      await requestWithRetries(1000, async () => {
+        const response = await axios.post<unknown>(
           `https://api.opendota.com/api/request/${matchId}`,
           undefined,
-          {
-            timeout: REQUEST_TIMEOUT_MS,
-          },
+          { timeout: REQUEST_TIMEOUT_MS },
         )
-        const createdJob = parseJobResponseSchema.parse(createdJobResponse.data)
-
-        const jobId = createdJob.job?.jobId
+        const jobId = parseJobResponseSchema.parse(response.data).job?.jobId
         if (jobId === undefined) {
-          if (operation.retry(new Error('Match not ready to be parsed'))) {
-            return
-          }
-
-          // Remove from cache if failed
-          jobRequestCache.delete(matchId)
-          reject(new Error('Match not ready to be parsed'))
-          return
+          throw new Error('Match not ready to be parsed')
         }
+        return jobId
+      }),
+  )
 
-        // Continue once parsing is complete
-        resolve(jobId)
-      } catch (error) {
-        // All this because opendota responds with e400 if not ready
-        if (operation.retry(new Error('Match not ready to be parsed'))) {
-          return
-        }
-
-        // Remove from cache if failed
-        jobRequestCache.delete(matchId)
-        reject(error)
+const getJobStatus = async (jobId: number) =>
+  await cachedJobRequest(jobStatusCache, jobId, async () => {
+    const status = await requestWithRetries(2000, async () => {
+      const response = await axios.get<unknown>(`https://api.opendota.com/api/request/${jobId}`, {
+        timeout: REQUEST_TIMEOUT_MS,
+      })
+      const job = parseJobStatusResponseSchema.parse(response.data)
+      if (job.status === 'processing' || job.status === 'queued') {
+        throw new Error('Job still in progress')
       }
-    }
-
-    operation.attempt(() => {
-      void attemptJobRequest()
+      return job.status
     })
-  })
 
-  // Store the promise in the cache
-  jobRequestCache.set(matchId, jobPromise)
-
-  const scheduleCacheCleanup = () => {
-    // Keep successful results in cache for a while, but eventually clean them up
-    setTimeout(
-      () => {
-        jobRequestCache.delete(matchId)
-      },
-      5 * 60 * 1000,
-      // 5 minutes
-    )
-  }
-
-  try {
-    return await jobPromise
-  } finally {
-    scheduleCacheCleanup()
-  }
-}
-
-const getJobStatus = async function getJobStatus(jobId: number): Promise<boolean> {
-  // Check if we already have a job status check in progress
-  if (jobStatusCache.has(jobId)) {
-    console.log(`[MMR] Using existing job status check for jobId: ${jobId}`)
-    const cachedStatus = jobStatusCache.get(jobId)
-    if (!cachedStatus) {
-      throw new Error(`Job status for job ${jobId} was in cache but returned undefined`)
+    if (status !== 'completed') {
+      throw new Error(`Job not finished or has unexpected status: ${status}`)
     }
-    return await cachedStatus
-  }
-
-  // Set up the retry operation
-  const operation = retry.operation({
-    // Exponential backoff factor
-    factor: 3,
-    maxRetryTime: PARSE_RETRY_WINDOW_MS,
-    // Maximum retry timeout (60 seconds)
-    maxTimeout: 60 * 1000,
-    // Minimum retry timeout (2 seconds)
-    minTimeout: 1 * 2000,
-    // Number of retries
-    retries: 8,
+    return true
   })
-
-  // oxlint-disable-next-line promise/avoid-new -- retry exposes a callback lifecycle that needs a promise bridge.
-  const statusPromise = new Promise<boolean>((resolve, reject) => {
-    const attemptStatusRequest = async () => {
-      try {
-        const jobStatusResponse = await axios.get<unknown>(
-          `https://api.opendota.com/api/request/${jobId}`,
-          {
-            timeout: REQUEST_TIMEOUT_MS,
-          },
-        )
-        const jobStatus = parseJobStatusResponseSchema.parse(jobStatusResponse.data)
-
-        // According to OpenDota API, we need to check the status field
-        if (jobStatus.status === 'completed') {
-          resolve(true)
-          return
-        }
-
-        // If job is still in progress or queued
-        if (jobStatus.status === 'processing' || jobStatus.status === 'queued') {
-          if (operation.retry(new Error('Job still in progress'))) {
-            return
-          }
-        }
-
-        // Remove from cache if failed or unknown status
-        jobStatusCache.delete(jobId)
-        reject(new Error(`Job not finished or has unexpected status: ${jobStatus.status}`))
-      } catch (error) {
-        if (operation.retry(new Error('Error checking job status'))) {
-          return
-        }
-
-        // Remove from cache if failed
-        jobStatusCache.delete(jobId)
-        reject(error)
-      }
-    }
-
-    operation.attempt(() => {
-      void attemptStatusRequest()
-    })
-  })
-
-  // Store the promise in the cache
-  jobStatusCache.set(jobId, statusPromise)
-
-  const scheduleCacheCleanup = () => {
-    // Keep successful results in cache for a while, but eventually clean them up
-    setTimeout(
-      () => {
-        jobStatusCache.delete(jobId)
-      },
-      5 * 60 * 1000,
-      // 5 minutes
-    )
-  }
-
-  try {
-    return await statusPromise
-  } finally {
-    scheduleCacheCleanup()
-  }
-}
 
 const fetchOpenDotaMatch = async function fetchOpenDotaMatch(
   matchId: string,
@@ -316,6 +236,12 @@ const getOpenDotaMatch = async function getOpenDotaMatch(
 
   try {
     const match = await request
+    if (parsedMatchCache.size >= MAX_CACHED_MATCHES) {
+      const oldest = parsedMatchCache.keys().next()
+      if (oldest.done !== true) {
+        parsedMatchCache.delete(oldest.value)
+      }
+    }
     parsedMatchCache.set(matchId, match)
     return match
   } finally {

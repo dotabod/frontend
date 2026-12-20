@@ -175,14 +175,101 @@ describe(handleInvoiceEvent, () => {
     })
   })
 
-  describe('a crypto renewal paid after its period lapsed', () => {
+  describe('unpaid crypto renewals', () => {
+    const pending = {
+      ...creditedSubscription,
+      metadata: { priceType: 'monthly', renewalInvoiceId: 'in_crypto' },
+    }
+
+    it('marks the subscription past due while the overdue invoice remains open', async () => {
+      const { tx, update } = createTransaction(pending)
+
+      await expect(handleInvoiceEvent(overdueCheckout, tx)).resolves.toBeTruthy()
+      expect(update.mock.calls[0]?.[0].data).toMatchObject({
+        metadata: { ...pending.metadata, lastOverdueInvoiceId: 'in_crypto' },
+        status: 'PAST_DUE',
+      })
+    })
+
+    it.each(['void', 'uncollectible'])('cancels a subscription on a %s invoice', async (status) => {
+      const { tx, update } = createTransaction(pending)
+      const invoice = buildInvoice({
+        metadata: { isCryptoPayment: 'true', userId: 'user_crypto' },
+        status,
+      })
+
+      await expect(handleInvoiceEvent(invoice, tx)).resolves.toBeTruthy()
+      expect(update.mock.calls[0]?.[0].data).toMatchObject({
+        metadata: {
+          ...pending.metadata,
+          cancellationReason: 'invoice_uncollectible',
+          lastUnpaidInvoiceId: 'in_crypto',
+        },
+        status: 'CANCELED',
+      })
+    })
+  })
+
+  describe('paid crypto renewals', () => {
     afterEach(() => {
       vi.restoreAllMocks()
       vi.unstubAllEnvs()
       vi.useRealTimers()
     })
 
-    it('starts the new period from the payment, not from the old end date', async () => {
+    it('extends an existing provider subscription from its paid end and records the credit', async () => {
+      vi.useFakeTimers({ now: new Date('2026-11-01T12:00:00.000Z'), toFake: ['Date'] })
+      const invoice = buildInvoice({
+        metadata: {
+          isCryptoPayment: 'true',
+          paymentProvider: 'nowpayments',
+          stripePriceId: 'price_monthly',
+          userId: 'user_crypto',
+        },
+        status: 'paid',
+      })
+      const { create, findFirst, tx, update } = createTransaction(null)
+      findFirst.mockResolvedValueOnce(null).mockResolvedValueOnce({
+        ...creditedSubscription,
+        metadata: { isCryptoPayment: 'true' },
+        stripeSubscriptionId: 'crypto_opennode_in_original',
+      })
+
+      await expect(handleInvoiceEvent(invoice, tx)).resolves.toBeTruthy()
+      expect(create).not.toHaveBeenCalled()
+      expect(update).toHaveBeenCalledOnce()
+      expect(update.mock.calls[0]?.[0].data).toMatchObject({
+        currentPeriodEnd: new Date('2026-12-11T17:00:00.000Z'),
+        metadata: { isCryptoPayment: 'true', lastRenewalInvoiceId: 'in_crypto' },
+        status: 'ACTIVE',
+      })
+    })
+
+    it('credits a paid renewal even if Stripe cannot create the next draft', async () => {
+      vi.useFakeTimers({ now: new Date('2026-11-08T12:00:00.000Z'), toFake: ['Date'] })
+      vi.stubEnv('STRIPE_SECRET_KEY', 'sk_test_dummy')
+      vi.spyOn(stripe.invoices, 'create').mockRejectedValue(new Error('draft creation failed'))
+      const { findFirst, tx, update } = createTransaction(null)
+      findFirst.mockResolvedValueOnce(null).mockResolvedValueOnce({
+        ...creditedSubscription,
+        metadata: { priceType: 'annual', renewalInvoiceId: 'in_crypto' },
+        stripeSubscriptionId: 'crypto_opennode_in_original',
+      })
+
+      await expect(handleInvoiceEvent(renewal, tx)).resolves.toBeTruthy()
+      expect(update).toHaveBeenCalledOnce()
+      expect(update.mock.calls[0]?.[0].data).toMatchObject({
+        currentPeriodEnd: new Date('2027-11-11T17:00:00.000Z'),
+        metadata: {
+          previousRenewalInvoiceId: 'in_crypto',
+          priceType: 'annual',
+          renewalError: 'true',
+        },
+        status: 'ACTIVE',
+      })
+    })
+
+    it('starts a lapsed period at the time of payment', async () => {
       vi.useFakeTimers({ now: new Date('2026-11-18T12:00:00.000Z'), toFake: ['Date'] })
       vi.stubEnv('STRIPE_SECRET_KEY', 'sk_test_dummy')
       vi.spyOn(stripe.invoices, 'create').mockResolvedValue({

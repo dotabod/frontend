@@ -1,9 +1,13 @@
 import { SubscriptionStatus, TransactionType } from '@prisma/client'
 import type { PayPalOrder } from '@prisma/client'
+import { z } from 'zod'
 
 import prisma from '@/lib/db'
 import { getSubscription } from '@/lib/paypal'
 import type { PayPalCaptureResult } from '@/lib/paypal'
+import { billingMetadata } from '@/lib/stripe/utils/billing-facts'
+
+const nonemptyString = z.string().min(1)
 
 const mapStatus = function mapStatus(paypalStatus: string): SubscriptionStatus {
   switch (paypalStatus) {
@@ -23,6 +27,16 @@ const mapStatus = function mapStatus(paypalStatus: string): SubscriptionStatus {
   }
 }
 
+const computeFallbackPeriodEnd = function computeFallbackPeriodEnd(priceType: string): Date {
+  const end = new Date()
+  if (priceType === 'annual') {
+    end.setFullYear(end.getFullYear() + 1)
+  } else {
+    end.setMonth(end.getMonth() + 1)
+  }
+  return end
+}
+
 export const syncPaypalSubscription = async function syncPaypalSubscription(
   paypalSubscriptionId: string,
 ): Promise<boolean> {
@@ -36,15 +50,16 @@ export const syncPaypalSubscription = async function syncPaypalSubscription(
 
   const details = await getSubscription(paypalSubscriptionId)
   const { userId } = record
-  const metadata = (record.metadata as Record<string, unknown>) || {}
-  const priceType = (metadata.priceType as string) || 'monthly'
-  const stripePriceId = (metadata.stripePriceId as string) || null
+  const metadata = billingMetadata(record.metadata)
+  const priceType = nonemptyString.safeParse(metadata.priceType).data ?? 'monthly'
+  const stripePriceId = nonemptyString.safeParse(metadata.stripePriceId).data ?? null
   const status = mapStatus(details.status)
   const stripeSubscriptionId = `paypal_${paypalSubscriptionId}`
 
-  const currentPeriodEnd = details.nextBillingTime
-    ? new Date(details.nextBillingTime)
-    : computeFallbackPeriodEnd(priceType)
+  const currentPeriodEnd =
+    details.nextBillingTime !== null && details.nextBillingTime !== ''
+      ? new Date(details.nextBillingTime)
+      : computeFallbackPeriodEnd(priceType)
 
   await prisma.$transaction(async (tx) => {
     await tx.payPalSubscription.update({
@@ -90,16 +105,6 @@ export const syncPaypalSubscription = async function syncPaypalSubscription(
   return true
 }
 
-const computeFallbackPeriodEnd = function computeFallbackPeriodEnd(priceType: string): Date {
-  const end = new Date()
-  if (priceType === 'annual') {
-    end.setFullYear(end.getFullYear() + 1)
-  } else {
-    end.setMonth(end.getMonth() + 1)
-  }
-  return end
-}
-
 export const markPaypalSubscriptionInactive = async function markPaypalSubscriptionInactive(
   paypalSubscriptionId: string,
   status: SubscriptionStatus,
@@ -120,8 +125,8 @@ export const completeLifetimeOrder = async function completeLifetimeOrder(
   order: PayPalOrder,
   capture: PayPalCaptureResult,
 ): Promise<void> {
-  const metadata = (order.metadata as Record<string, unknown>) || {}
-  const stripePriceId = (metadata.stripePriceId as string) || null
+  const metadata = billingMetadata(order.metadata)
+  const stripePriceId = nonemptyString.safeParse(metadata.stripePriceId).data ?? null
 
   await prisma.$transaction(async (tx) => {
     // Skip if the user already has an active lifetime purchase (idempotency).

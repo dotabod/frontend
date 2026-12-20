@@ -1,5 +1,6 @@
 import { captureException } from '@sentry/nextjs'
 import type { NextApiRequest, NextApiResponse } from 'next'
+import { z } from 'zod'
 
 import { withAuthentication } from '@/lib/api-middlewares/with-authentication'
 import { withMethods } from '@/lib/api-middlewares/with-methods'
@@ -8,8 +9,9 @@ import { authOptions } from '@/lib/auth'
 import { getTwitchTokens } from '@/lib/get-twitch-tokens'
 
 class HelixStatusError extends Error {
-  constructor(public status: number) {
+  constructor(status: number) {
     super(`Twitch moderators check failed: ${status}`)
+    this.name = 'HelixStatusError'
   }
 }
 
@@ -24,7 +26,7 @@ const isModerator = async function isModerator(
   accessToken: string,
 ): Promise<boolean> {
   const botProviderId = process.env.TWITCH_BOT_PROVIDERID
-  if (!botProviderId) {
+  if (botProviderId === undefined || botProviderId === '') {
     throw new Error('TWITCH_BOT_PROVIDERID is not set')
   }
 
@@ -40,13 +42,13 @@ const isModerator = async function isModerator(
   if (!response.ok) {
     throw new HelixStatusError(response.status)
   }
-  const body = (await response.json()) as { data?: unknown[] }
+  const body = z.object({ data: z.unknown() }).parse(await response.json())
   return Array.isArray(body.data) && body.data.length > 0
 }
 
 const handler = async function handler(req: NextApiRequest, res: NextApiResponse) {
   const session = await getServerSession(req, res, authOptions)
-  if (!session?.user?.id) {
+  if (!session?.user || !session.user.id) {
     res.status(401).json({ message: 'Unauthorized' })
     return
   }
@@ -59,15 +61,14 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
   }
 
   try {
-    const { providerAccountId, accessToken, error } = await getTwitchTokens(userId)
-    if (error || !providerAccountId || !accessToken) {
+    const { providerAccountId = '', accessToken = '', error } = await getTwitchTokens(userId)
+    if (Boolean(error) || !providerAccountId || !accessToken) {
       res.status(200).json({ modded: false, reason: 'no_twitch_token' })
       return
     }
     const modded = await isModerator(providerAccountId, accessToken)
     cache.set(userId, { expiresAt: Date.now() + CACHE_TTL_MS, modded })
     res.status(200).json({ modded })
-    return
   } catch (error) {
     // 401/403/404 from helix are expected user states (no scopes, deleted broadcaster) —
     // Log to Sentry only for unexpected failures so we keep the signal high.
@@ -75,7 +76,6 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
       captureException(error)
     }
     res.status(200).json({ modded: false, reason: 'check_failed' })
-    return
   }
 }
 

@@ -1,124 +1,129 @@
-import { clsx } from 'clsx'
-import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'framer-motion'
 import { Bitcoin, CreditCard, Wallet } from 'lucide-react'
-import { useId } from 'react'
+import Link from 'next/link'
 
-import type { PricePeriod } from '@/utils/subscription'
-
-import { noteFor } from './payment-method-note'
-
-export type PaymentMethod = 'card' | 'paypal' | 'crypto'
+import { ChoiceGroup } from './choice-group'
+import { providers } from './payment-method-note'
+import { isMethodEnabled } from './resolve-payment-method'
+import type { PaymentMethod, PaymentOptions, Selection } from './resolve-payment-method'
+import { useRussianPaymentHelp } from './use-russian-payment-help'
 
 interface PaymentMethodPickerProps {
-  value: PaymentMethod
+  selection: Selection
   onChange: (method: PaymentMethod) => void
-  activePeriod: PricePeriod
-  cryptoEnabled: boolean
-  paypalEnabled: boolean
-  warnCardDeclines?: boolean
+  options: PaymentOptions
+  disabled: boolean
+  locale?: string | null
 }
 
-const META: Record<PaymentMethod, { label: string; Icon: typeof CreditCard }> = {
-  card: { Icon: CreditCard, label: 'Card' },
-  crypto: { Icon: Bitcoin, label: 'Crypto' },
-  paypal: { Icon: Wallet, label: 'PayPal' },
+const methods = [
+  { icon: <CreditCard size={16} aria-hidden />, label: 'Card', value: 'card' },
+  { icon: <Wallet size={16} aria-hidden />, label: 'PayPal', value: 'paypal' },
+  { icon: <Bitcoin size={16} aria-hidden />, label: 'Crypto', value: 'crypto' },
+] as const
+
+const cardHelp = function cardHelp(russian: boolean, options: PaymentOptions) {
+  const alternatives: string[] = []
+  if (options.paypalEnabled) {
+    alternatives.push('PayPal')
+  }
+  if (options.cryptoEnabled) {
+    alternatives.push('Crypto')
+  }
+  if (russian) {
+    const guidance =
+      alternatives.length > 0
+        ? `Выберите ${alternatives.join(' или ')} выше, если этот способ доступен в вашей стране.`
+        : 'Сейчас можно оплатить только картой.'
+    return {
+      detail: `Stripe может отклонить карту российского банка. ${guidance}${options.paypalEnabled ? ' У PayPal тоже есть региональные ограничения.' : ''}`,
+      title: 'Не получается оплатить картой?',
+    }
+  }
+  const guidance =
+    alternatives.length > 0
+      ? `Select ${alternatives.join(' or ')} above if available in your region.`
+      : 'Card is the only payment method currently offered.'
+  return {
+    detail: `Stripe may decline a card based on its bank or country of issue. ${guidance}`,
+    title: 'Can’t pay by card?',
+  }
 }
 
-// Ease-out-quint: confident deceleration, no overshoot
-const EASE = [0.22, 1, 0.36, 1] as const
+const paymentHelp = function paymentHelp(
+  selection: Selection,
+  russian: boolean,
+  options: PaymentOptions,
+) {
+  const { method, period } = selection
+  if (method === 'card') {
+    return cardHelp(russian, options)
+  }
+  if (method === 'paypal') {
+    const paymentTerm =
+      period === 'lifetime'
+        ? 'Оплата разовая, без продления.'
+        : 'Подписка продлевается автоматически. Пробного периода нет.'
+    return {
+      detail: russian
+        ? `Проверьте сумму в PayPal перед подтверждением. ${paymentTerm}`
+        : 'Check the total and funding source in your PayPal account before approving the payment.',
+      title: russian ? 'Как оплатить через PayPal?' : 'How does PayPal work?',
+    }
+  }
+  return {
+    detail: russian
+      ? 'Проверьте сумму, валюту и сеть в счёте NOWPayments перед переводом. Автоматических списаний нет.'
+      : 'Check the amount, currency and network on your NOWPayments invoice before sending a payment.',
+    title: russian ? 'Как оплатить криптовалютой?' : 'How do I pay with crypto?',
+  }
+}
 
 const PaymentMethodPicker = ({
-  value,
+  selection,
   onChange,
-  activePeriod,
-  cryptoEnabled,
-  paypalEnabled,
-  warnCardDeclines = false,
+  options,
+  disabled,
+  locale,
 }: PaymentMethodPickerProps) => {
-  const reduce = useReducedMotion()
-  const groupId = useId()
-
-  const options: PaymentMethod[] = ['card']
-  if (paypalEnabled) {
-    options.push('paypal')
-  }
-  if (cryptoEnabled) {
-    options.push('crypto')
-  }
-
-  // With only the card option there is nothing to choose between.
-  if (options.length < 2) {
-    return null
-  }
-
+  const russian = useRussianPaymentHelp(locale)
+  const enabled = methods.filter((option) => isMethodEnabled(option.value, options))
+  const help = paymentHelp(selection, russian, options)
+  const { method } = selection
   return (
-    <div className='mt-6'>
-      <span className='mb-1.5 block text-xs text-gray-400'>Payment method</span>
-      <LayoutGroup id={groupId}>
-        <fieldset
-          className='grid gap-1 rounded-md border border-gray-700 bg-gray-800/60 p-1'
-          style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
+    <>
+      {enabled.length > 1 ? (
+        <ChoiceGroup<PaymentMethod>
+          legend='Payment method'
+          hint={`via ${providers[method]}`}
+          options={enabled}
+          value={method}
+          onChange={onChange}
+          disabled={disabled}
+        />
+      ) : (
+        <div className='mt-5 flex items-center gap-2 text-sm font-medium text-gray-200'>
+          <CreditCard size={16} aria-hidden /> Card via Stripe
+        </div>
+      )}
+      <details
+        className='mt-1 text-sm leading-5 text-gray-300'
+        lang={russian ? 'ru' : 'en'}
+        open={russian}
+      >
+        <summary className='w-fit cursor-pointer rounded-sm py-1.5 text-purple-300 hover:text-purple-200 focus-visible:outline-2 focus-visible:outline-purple-200'>
+          {help.title}
+        </summary>
+        <p className='m-0!'>{help.detail}</p>
+        <Link
+          href='/contact'
+          prefetch={false}
+          className='inline-block py-1 text-purple-300! underline underline-offset-2 focus-visible:outline-purple-200'
         >
-          <legend className='sr-only'>Payment method</legend>
-          {options.map((method) => {
-            const { label, Icon } = META[method]
-            const selected = value === method
-            return (
-              <label
-                key={method}
-                className='relative block motion-safe:transition-transform motion-safe:duration-150 motion-safe:ease-out motion-safe:active:scale-97'
-              >
-                <input
-                  type='radio'
-                  aria-label={label}
-                  name={`payment-method-${groupId}`}
-                  value={method}
-                  checked={selected}
-                  onChange={() => {
-                    onChange(method)
-                  }}
-                  className='peer sr-only'
-                />
-                {selected && (
-                  <motion.span
-                    layoutId='payment-method-indicator'
-                    aria-hidden
-                    className='absolute inset-0 rounded-sm bg-gray-700'
-                    transition={reduce ? { duration: 0 } : { duration: 0.2, ease: EASE }}
-                  />
-                )}
-                <span
-                  className={clsx(
-                    'relative z-10 flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-sm px-2 py-1.5 text-sm transition-colors',
-                    'peer-focus-visible:ring-2 peer-focus-visible:ring-purple-500 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-gray-900 peer-focus-visible:outline-hidden',
-                    selected ? 'font-medium text-gray-100' : 'text-gray-400 hover:text-gray-200',
-                  )}
-                >
-                  <Icon size={14} aria-hidden />
-                  <span>{label}</span>
-                </span>
-              </label>
-            )
-          })}
-        </fieldset>
-      </LayoutGroup>
-      <div aria-live='polite' className='mt-2 min-h-8 text-xs text-gray-400'>
-        <AnimatePresence mode='wait' initial={false}>
-          <motion.p
-            key={`${value}-${activePeriod}`}
-            initial={reduce ? false : { opacity: 0, y: 4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={reduce ? { opacity: 0 } : { opacity: 0, y: -4 }}
-            transition={reduce ? { duration: 0 } : { duration: 0.2, ease: EASE }}
-          >
-            {noteFor(value, activePeriod, warnCardDeclines)}
-          </motion.p>
-        </AnimatePresence>
-      </div>
-    </div>
+          {russian ? 'Связаться с поддержкой' : 'Contact support'}
+        </Link>
+      </details>
+    </>
   )
 }
-
-PaymentMethodPicker.displayName = 'PaymentMethodPicker'
 
 export default PaymentMethodPicker

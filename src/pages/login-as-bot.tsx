@@ -1,8 +1,8 @@
 import { Button, Typography } from 'antd'
-import { signIn, useSession } from 'next-auth/react'
+import { signIn } from 'next-auth/react'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
-import { useEffect, useState } from 'react'
+import { useEffect, useEffectEvent, useState, useTransition } from 'react'
 import type { ReactElement } from 'react'
 
 import { Container } from '@/components/container'
@@ -10,38 +10,45 @@ import HomepageShell from '@/components/Homepage/homepage-shell'
 import { chatBotScopes } from '@/lib/auth-scopes'
 import type { NextPageWithLayout } from '@/pages/_app'
 
-const Login: NextPageWithLayout = () => {
-  useSession()
+const REDIRECT_SECONDS = 6
+
+const LoginCountdown = () => {
   const router = useRouter()
-  const [countdown, setCountdown] = useState(6)
-  const [isLoading, setIsLoading] = useState(false)
+  const [countdown, setCountdown] = useState(REDIRECT_SECONDS)
+  const redirect = useEffectEvent(() => {
+    void router.push('/login')
+  })
 
   useEffect(() => {
+    let remaining = REDIRECT_SECONDS
     const timer = setInterval(() => {
-      setCountdown((prev) => {
-        if (prev <= 1) {
-          clearInterval(timer)
-          void router.push('/login')
-          return 0
-        }
-        return prev - 1
-      })
+      remaining -= 1
+      setCountdown(remaining)
+      if (remaining === 0) {
+        clearInterval(timer)
+        redirect()
+      }
     }, 1000)
 
     return () => {
       clearInterval(timer)
     }
-  }, [router])
+  }, [])
+
+  return (
+    <Typography.Paragraph style={{ color: 'var(--color-dark-300)', fontSize: '1rem' }}>
+      Redirecting to the streamer login page in {countdown} seconds...
+    </Typography.Paragraph>
+  )
+}
+
+const Login: NextPageWithLayout = () => {
+  const [isLoading, startSignIn] = useTransition()
 
   const handleSignIn = () => {
-    setIsLoading(true)
-    void signIn(
-      'twitch',
-      { callbackUrl: '/dashboard' },
-      {
-        scope: chatBotScopes,
-      },
-    )
+    startSignIn(async () => {
+      await signIn('twitch', { callbackUrl: '/dashboard' }, { scope: chatBotScopes })
+    })
   }
 
   return (
@@ -58,9 +65,7 @@ const Login: NextPageWithLayout = () => {
                 <strong>login here</strong>
               </Link>
             </Typography.Paragraph>
-            <Typography.Paragraph style={{ color: 'var(--color-dark-300)', fontSize: '1rem' }}>
-              Redirecting to the streamer login page in {countdown} seconds...
-            </Typography.Paragraph>
+            {!isLoading && <LoginCountdown />}
           </div>
           <div>
             Actually a chat bot?{' '}

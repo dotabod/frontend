@@ -11,6 +11,14 @@ import type { WhatsNewEntry } from '@/lib/whats-new'
 
 const CATEGORIES = ['chat', 'overlay', 'commands', 'pages', 'advanced', 'bets', 'mmr', 'stream']
 
+const entry: WhatsNewEntry = {
+  category: 'advanced',
+  description: 'Manage your settings',
+  id: 'settings',
+  releaseDate: '2026-07-31',
+  title: 'Settings',
+}
+
 describe('whatsNew registry', () => {
   it('starts with the newest public-facing release', () => {
     expect(whatsNewSorted[0]).toMatchObject({
@@ -38,36 +46,54 @@ describe('whatsNew registry', () => {
     )
   })
 
-  it('every entry has the required fields and a valid shape', () => {
+  it('every entry has the required fields and a valid category', () => {
     for (const e of whatsNew) {
       expect(e.id).toBeTruthy()
       expect(e.title).toBeTruthy()
       expect(e.description).toBeTruthy()
-      expect(e.releaseDate).toMatch(/^\d{4}-\d{2}-\d{2}$/u)
-      expect(Number.isNaN(new Date(e.releaseDate).getTime())).toBeFalsy()
       expect(CATEGORIES).toContain(e.category)
-      if (e.tier) {
-        expect(['FREE', 'PRO']).toContain(e.tier)
+    }
+  })
+
+  it('uses valid release dates that are not in the future', () => {
+    for (const { releaseDate } of whatsNew) {
+      const time = new Date(releaseDate).getTime()
+      expect(releaseDate).toMatch(/^\d{4}-\d{2}-\d{2}$/u)
+      expect(Number.isNaN(time)).toBeFalsy()
+      expect(time).toBeLessThanOrEqual(Date.now() + 86_400_000)
+    }
+  })
+
+  it('uses a known tier when one is specified', () => {
+    for (const e of whatsNew.filter(({ tier }) => tier !== undefined)) {
+      expect(['FREE', 'PRO']).toContain(e.tier)
+    }
+  })
+
+  it('identifies the setting controlled by each tri-state toggle', () => {
+    for (const e of whatsNew.filter(
+      ({ followsNewFeatureMaster }) => followsNewFeatureMaster === true,
+    )) {
+      expect(e.settingKey).toBeTruthy()
+    }
+  })
+
+  it('gives the reader somewhere to go or something to see', () => {
+    for (const e of whatsNew) {
+      const actions = [e.demo, e.demoCommand, e.deepLink, e.blogSlug, e.command, e.settingKey]
+      expect(actions.find((destination) => destination !== undefined)).toBeTruthy()
+    }
+  })
+
+  it('includes only non-empty, unique paragraphs in the how-it-works expander', () => {
+    const details = whatsNew.map((e) => e.details).filter((value) => value !== undefined)
+    for (const paragraphs of details) {
+      expect(paragraphs.length).toBeGreaterThan(0)
+      for (const paragraph of paragraphs) {
+        expect(paragraph.trim().length).toBeGreaterThan(0)
       }
-      // A tri-state toggle must declare which setting it controls.
-      if (e.followsNewFeatureMaster) {
-        expect(e.settingKey).toBeTruthy()
-      }
-      // Release dates are real and not in the future (catches typos like a wrong year).
-      expect(new Date(e.releaseDate).getTime()).toBeLessThanOrEqual(Date.now() + 86_400_000)
-      // Every entry must give the reader somewhere to go / something to see.
-      expect(
-        Boolean(e.demo ?? e.demoCommand ?? e.deepLink ?? e.blogSlug ?? e.command ?? e.settingKey),
-      ).toBeTruthy()
-      // `details` (the "how it works" expander) must be non-empty paragraphs when present.
-      if (e.details) {
-        expect(e.details.length).toBeGreaterThan(0)
-        for (const paragraph of e.details) {
-          expect(paragraph.trim().length).toBeGreaterThan(0)
-        }
-        // paragraphs must be unique (catches copy-paste; keeps the card's per-paragraph keys stable)
-        expect(new Set(e.details).size).toBe(e.details.length)
-      }
+      // The paragraph text doubles as the React key.
+      expect(new Set(paragraphs).size).toBe(paragraphs.length)
     }
   })
 
@@ -78,10 +104,10 @@ describe('whatsNew registry', () => {
 
   it('groups releases by date without changing newest-first order', () => {
     const entries = [
-      { id: 'new-a', releaseDate: '2026-08-25' },
-      { id: 'new-b', releaseDate: '2026-08-25' },
-      { id: 'old', releaseDate: '2026-07-31' },
-    ] as WhatsNewEntry[]
+      { ...entry, id: 'new-a', releaseDate: '2026-08-25' },
+      { ...entry, id: 'new-b', releaseDate: '2026-08-25' },
+      { ...entry, id: 'old', releaseDate: '2026-07-31' },
+    ]
 
     expect(groupWhatsNewByDate(entries)).toStrictEqual([
       { entries: [entries[0], entries[1]], releaseDate: '2026-08-25' },
@@ -91,8 +117,7 @@ describe('whatsNew registry', () => {
 })
 
 describe(entryToggleChecked, () => {
-  const tri = { followsNewFeatureMaster: true } as WhatsNewEntry
-  const plain = {} as WhatsNewEntry
+  const tri = { ...entry, followsNewFeatureMaster: true }
 
   it('tri-state follows the master toggle when the value is unset', () => {
     expect(entryToggleChecked(tri, null, true)).toBeTruthy()
@@ -106,30 +131,24 @@ describe(entryToggleChecked, () => {
   })
 
   it('non-tri-state uses its own value', () => {
-    expect(entryToggleChecked(plain, true, false)).toBeTruthy()
-    expect(entryToggleChecked(plain, null, true)).toBeFalsy()
+    expect(entryToggleChecked(entry, true, false)).toBeTruthy()
+    expect(entryToggleChecked(entry, null, true)).toBeFalsy()
   })
 })
 
-const KNOWN_DEEP_LINK_PATHS = [
-  '/dashboard',
-  '/dashboard/billing',
-  '/dashboard/commands',
-  '/dashboard/features/chat',
-  '/dashboard/features/advanced',
-  '/dashboard/features/overlay',
-  '/dashboard/help',
+const destinations = [
+  { label: 'Open dashboard', path: '/dashboard' },
+  { label: 'Open billing', path: '/dashboard/billing' },
+  { label: 'Open commands', path: '/dashboard/commands' },
+  { label: 'Open chat settings', path: '/dashboard/features/chat' },
+  { label: 'Open advanced settings', path: '/dashboard/features/advanced' },
+  { label: 'Open overlay settings', path: '/dashboard/features/overlay' },
+  { label: 'Open help center', path: '/dashboard/help' },
 ]
 
 describe(deepLinkLabel, () => {
-  it('names each known destination', () => {
-    expect(deepLinkLabel({ path: '/dashboard' })).toBe('Open dashboard')
-    expect(deepLinkLabel({ path: '/dashboard/billing' })).toBe('Open billing')
-    expect(deepLinkLabel({ path: '/dashboard/commands' })).toBe('Open commands')
-    expect(deepLinkLabel({ path: '/dashboard/features/chat' })).toBe('Open chat settings')
-    expect(deepLinkLabel({ path: '/dashboard/features/advanced' })).toBe('Open advanced settings')
-    expect(deepLinkLabel({ path: '/dashboard/features/overlay' })).toBe('Open overlay settings')
-    expect(deepLinkLabel({ path: '/dashboard/help' })).toBe('Open help center')
+  it.each(destinations)('names the destination $path', ({ path, label }) => {
+    expect(deepLinkLabel({ path })).toBe(label)
   })
 
   it('humanizes the last path segment for an unknown destination', () => {
@@ -137,10 +156,10 @@ describe(deepLinkLabel, () => {
   })
 
   it('every real deep-link points at a known, explicitly-labeled destination', () => {
-    for (const e of whatsNew) {
-      if (e.deepLink) {
-        expect(KNOWN_DEEP_LINK_PATHS).toContain(e.deepLink.path)
-      }
+    const paths = destinations.map(({ path }) => path)
+    const links = whatsNew.map((e) => e.deepLink).filter((link) => link !== undefined)
+    for (const { path } of links) {
+      expect(paths).toContain(path)
     }
   })
 })

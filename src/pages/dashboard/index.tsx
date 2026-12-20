@@ -1,11 +1,11 @@
 import { App, Button } from 'antd'
-import confetti from 'canvas-confetti'
 import { ArrowLeft, ArrowRight, Bitcoin, Check } from 'lucide-react'
 import { useSession } from 'next-auth/react'
 import Head from 'next/head'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
-import { useCallback, useEffect, useMemo, useRef } from 'react'
+import type { NextRouter } from 'next/router'
+import { useEffect, useRef } from 'react'
 import type { ReactElement } from 'react'
 import useSWR from 'swr'
 
@@ -23,73 +23,95 @@ import { SETUP_SIGNAL_KEYS } from '@/lib/setup-signal-keys'
 import { useTrack } from '@/lib/track'
 import { GRACE_PERIOD_END, isInGracePeriod } from '@/utils/subscription'
 
-// Custom crypto confetti function
-const triggerCryptoConfetti = () => {
-  const end = Date.now() + 3 * 1000
-  // Crypto-themed colors - purples and golds
-  const colors = ['#8b5cf6', '#a78bfa', '#f59e0b', '#fbbf24']
-
-  const frame = () => {
-    if (Date.now() > end) {
-      return
-    }
-
-    // More particles for crypto
-    void confetti({
-      angle: 60,
-      colors,
-      origin: { x: 0, y: 0.5 },
-      particleCount: 6,
-      scalar: 1.2,
-      shapes: ['circle', 'square'],
-      spread: 70,
-      startVelocity: 75,
-    })
-    void confetti({
-      angle: 120,
-      colors,
-      origin: { x: 1, y: 0.5 },
-      particleCount: 6,
-      scalar: 1.2,
-      shapes: ['circle', 'square'],
-      spread: 70,
-      startVelocity: 75,
-    })
-
-    // Add some "bitcoin" shaped confetti (smaller circles) in gold
-    void confetti({
-      angle: 90,
-      colors: ['#f59e0b', '#fbbf24'],
-      origin: { x: 0.5, y: 0.5 },
-      particleCount: 4,
-      scalar: 0.7,
-      shapes: ['circle'],
-      spread: 360,
-      startVelocity: 40,
-    })
-
-    requestAnimationFrame(frame)
+const paymentDescription = (query: NextRouter['query']) => {
+  if (query.trial !== 'true') {
+    return 'Thanks for supporting Dotabod! All premium features are now unlocked.'
   }
-
-  frame()
+  let days = Math.trunc(Number(query.trialDays ?? Number.NaN))
+  if (!Number.isFinite(days) || query.trialDays === '') {
+    days = isInGracePeriod()
+      ? Math.ceil((GRACE_PERIOD_END.getTime() - Date.now()) / 86_400_000)
+      : 14
+  }
+  if (query.hasGifts === 'true' && days > 14) {
+    const gifts = Number(query.giftCount) > 1 ? 'subscriptions expire' : 'subscription expires'
+    return `Your subscription is active! You won't be charged until your gift ${gifts} in ${days} days.`
+  }
+  const plan = days > 0 ? `${days}-day trial` : 'subscription'
+  return `Your ${plan} with full access to all features begins now.`
 }
 
-const CryptoSuccessContent = ({
-  message,
-  description,
-}: {
-  message: string
-  description: string
-}) => (
-  <div className='crypto-success-notification animate-glow'>
-    <div className='flex items-center'>
-      <Bitcoin className='animate-spin-slow me-2 text-amber-400' size={24} />
-      <div className='crypto-gradient-text text-lg font-bold'>{message}</div>
+const loadConfetti = async () => await import('canvas-confetti')
+
+const PaymentCelebration = ({ crypto, description }: { crypto: boolean; description: string }) => {
+  useEffect(() => {
+    let stopped = false
+    let timer: number
+    if (crypto) {
+      document.body.classList.add('crypto-payment-success')
+    }
+    const celebrate = async () => {
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        return
+      }
+      const { default: confetti } = await loadConfetti()
+      const colors = crypto
+        ? ['#8b5cf6', '#a78bfa', '#f59e0b', '#fbbf24']
+        : ['#a786ff', '#fd8bbc', '#eca184', '#f8deb1']
+      const end = Date.now() + (crypto ? 3000 : 2000)
+      // Bound particle creation independently of the display refresh rate.
+      const burst = () => {
+        if (stopped || Date.now() >= end) {
+          return
+        }
+        const settings = {
+          colors,
+          particleCount: crypto ? 6 : 3,
+          scalar: crypto ? 1.2 : 1,
+          spread: crypto ? 70 : 55,
+          startVelocity: crypto ? 75 : 60,
+        }
+        void confetti({ ...settings, angle: 60, origin: { x: 0, y: 0.5 } })
+        void confetti({ ...settings, angle: 120, origin: { x: 1, y: 0.5 } })
+        if (crypto) {
+          void confetti({
+            colors: ['#f59e0b', '#fbbf24'],
+            particleCount: 4,
+            scalar: 0.7,
+            spread: 360,
+            startVelocity: 40,
+          })
+        }
+        timer = window.setTimeout(burst, 100)
+      }
+      burst()
+    }
+    void celebrate()
+    return () => {
+      stopped = true
+      window.clearTimeout(timer)
+      if (crypto) {
+        document.body.classList.remove('crypto-payment-success')
+      }
+    }
+  }, [crypto])
+
+  if (!crypto) {
+    return <span>{description}</span>
+  }
+  return (
+    <div className='crypto-success-notification animate-glow'>
+      <div className='flex items-center'>
+        <Bitcoin className='animate-spin-slow me-2 text-amber-400' size={24} />
+        <div className='crypto-gradient-text text-lg font-bold'>
+          Dotabod Pro Unlocked with Crypto
+        </div>
+      </div>
+      <div className='mt-2 ps-8'>{description}</div>
+      <div className='crypto-active-bg pointer-events-none absolute start-0 top-0 h-full w-full' />
     </div>
-    <div className='mt-2 ps-8'>{description}</div>
-    <div className='crypto-active-bg pointer-events-none absolute start-0 top-0 h-full w-full' />
-  </div>
-)
+  )
+}
 
 interface SettingsPayload {
   stream_online?: boolean
@@ -135,16 +157,12 @@ const SetupPage = () => {
       const keys = latest?.settings
       const gsi = keys?.some((s) => s.key === SETUP_SIGNAL_KEYS.gsi)
       const overlay = keys?.some((s) => s.key === SETUP_SIGNAL_KEYS.overlay)
-      return gsi && overlay ? 0 : 10_000
+      return gsi === true && overlay === true ? 0 : 10_000
     },
   })
   const isLive = Boolean(data?.stream_online)
-  const settingKeySet = useMemo(
-    () => new Set(data?.settings?.map((s) => s.key) ?? []),
-    [data?.settings],
-  )
-  const gsiVerified = settingKeySet.has(SETUP_SIGNAL_KEYS.gsi)
-  const overlayVerified = settingKeySet.has(SETUP_SIGNAL_KEYS.overlay)
+  const gsiVerified = data?.settings?.some((s) => s.key === SETUP_SIGNAL_KEYS.gsi) ?? false
+  const overlayVerified = data?.settings?.some((s) => s.key === SETUP_SIGNAL_KEYS.overlay) ?? false
 
   const steps = [
     { content: <ChatBot />, task: 'Set up chat', title: 'Twitch', verified: modVerified },
@@ -163,37 +181,6 @@ const SetupPage = () => {
   const parsedStep = Math.trunc(Number(router.query.step))
   const active =
     !Number.isNaN(parsedStep) && parsedStep > 0 ? Math.min(parsedStep - 1, maxStepIndex) : 0
-  const didJustPay = router.query.paid === 'true'
-  // Check if payment was made with crypto
-  const paidWithCrypto = router.query.crypto === 'true'
-  // IsTrial comes from the checkout API's success URL: ?trial=${isRecurring && trialDays > 0}
-  // It will be true for recurring subscriptions with a trial period (grace period or standard 14-day trial)
-  // It will be false for lifetime purchases or subscriptions with no trial (like when a user already has a gift sub)
-  const isTrial = router.query.trial === 'true'
-
-  // Get trial days directly from URL query params if available, otherwise calculate
-  const trialDays = (() => {
-    // If trial days are provided in the URL (from checkout success redirect), use that
-    const trialDaysFromUrl = router.query.trialDays
-      ? Math.trunc(Number(router.query.trialDays))
-      : null
-    if (trialDaysFromUrl !== null && !Number.isNaN(trialDaysFromUrl)) {
-      return trialDaysFromUrl
-    }
-
-    // Otherwise calculate based on grace period
-    if (isInGracePeriod()) {
-      return Math.ceil((GRACE_PERIOD_END.getTime() - Date.now()) / (1000 * 60 * 60 * 24))
-    }
-
-    // Default to standard 14 days trial
-    return 14
-  })()
-
-  // Get gift information from URL query params
-  const hasGiftSubs = router.query.hasGifts === 'true'
-  const giftCount = router.query.giftCount ? Math.trunc(Number(router.query.giftCount)) : 0
-
   const updateStepInUrl = (newActiveStep: number) => {
     const nav = navigation.current
     nav?.querySelectorAll('button')[newActiveStep]?.focus({ preventScroll: true })
@@ -223,116 +210,40 @@ const SetupPage = () => {
     track('setup/prev_step', { from: active, to: prev })
   }
 
-  // Standard confetti animation
-  const triggerConfetti = useCallback(() => {
-    const end = Date.now() + 2 * 1000
-    const colors = ['#a786ff', '#fd8bbc', '#eca184', '#f8deb1']
-
-    const frame = () => {
-      if (Date.now() > end) {
-        return
-      }
-
-      void confetti({
-        angle: 60,
-        colors,
-        origin: { x: 0, y: 0.5 },
-        particleCount: 3,
-        spread: 55,
-        startVelocity: 60,
-      })
-      void confetti({
-        angle: 120,
-        colors,
-        origin: { x: 1, y: 0.5 },
-        particleCount: 3,
-        spread: 55,
-        startVelocity: 60,
-      })
-
-      requestAnimationFrame(frame)
-    }
-
-    frame()
-  }, [])
-
   useEffect(() => {
-    if (didJustPay) {
-      if (paidWithCrypto) {
-        triggerCryptoConfetti()
-      } else {
-        triggerConfetti()
-      }
-
-      // Create a more descriptive message based on the subscription type
-      let description = ''
-      if (isTrial) {
-        if (hasGiftSubs && trialDays > 14) {
-          // Case: User has gift subscriptions and is now self-subscribing
-          description = `Your subscription is active! You won't be charged until your gift subscription${giftCount > 1 ? 's' : ''} ${giftCount > 1 ? 'expire' : 'expires'} in ${trialDays} days.`
-        } else {
-          // Standard trial case
-          description = `Your ${trialDays > 0 ? `${trialDays}-day trial` : 'subscription'} with full access to all features begins now.`
-        }
-      } else {
-        // Lifetime or no trial case
-        description = 'Thanks for supporting Dotabod! All premium features are now unlocked.'
-      }
-
-      // Special notification styling for crypto payments
-      if (paidWithCrypto) {
-        notification.open({
-          className: 'crypto-notification',
-          description: (
-            <CryptoSuccessContent
-              message='Dotabod Pro Unlocked with Crypto'
-              description={description}
-            />
-          ),
-          duration: 55,
-          key: 'paid',
-          message: '',
-        })
-
-        // Add body class for temporary crypto theme
-        document.body.classList.add('crypto-payment-success')
-        setTimeout(() => {
-          document.body.classList.remove('crypto-payment-success')
-          // Remove after 1 minute
-        }, 60_000)
-      } else {
-        notification.success({
-          description,
-          duration: 55,
-          key: 'paid',
-          message: 'Dotabod Pro Unlocked',
-        })
-      }
-
-      // Clear the query params but preserve the step
-      const { step } = router.query
-      void router.replace(
-        {
-          pathname: router.pathname,
-          query: step ? { step } : {},
-        },
-        undefined,
-        { shallow: true },
-      )
+    if (router.query.paid !== 'true') {
+      return
     }
-  }, [
-    didJustPay,
-    isTrial,
-    notification,
-    router,
-    trialDays,
-    triggerConfetti,
-    hasGiftSubs,
-    giftCount,
-    paidWithCrypto,
-  ])
 
-  if (session?.data?.user?.isImpersonating) {
+    const crypto = router.query.crypto === 'true'
+    const description = (
+      <PaymentCelebration crypto={crypto} description={paymentDescription(router.query)} />
+    )
+    if (crypto) {
+      notification.open({
+        className: 'crypto-notification',
+        description,
+        duration: 55,
+        key: 'paid',
+        message: '',
+      })
+    } else {
+      notification.success({
+        description,
+        duration: 55,
+        key: 'paid',
+        message: 'Dotabod Pro Unlocked',
+      })
+    }
+    const { step } = router.query
+    void router.replace(
+      { pathname: router.pathname, query: step === undefined ? {} : { step } },
+      undefined,
+      { shallow: true },
+    )
+  }, [notification, router])
+
+  if (session.data?.user?.isImpersonating === true) {
     return null
   }
 

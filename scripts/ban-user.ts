@@ -36,7 +36,7 @@ for (let i = 0; i < args.length; i += 1) {
     byNameArg = args[i + 1]
     i += 1
   } else if (!v.startsWith('--')) {
-    if (userIdArg) {
+    if (userIdArg !== null && userIdArg !== '') {
       reasonArg ??= v
     } else {
       userIdArg = v
@@ -44,7 +44,7 @@ for (let i = 0; i < args.length; i += 1) {
   }
 }
 
-if (!userIdArg || !reasonArg) {
+if (userIdArg === null || userIdArg === '' || reasonArg === null || reasonArg === '') {
   console.error(
     'Usage: ban-user.ts <userId> "<reason>" [--by <adminUserId>]\n' +
       '   or: ban-user.ts --by-name <twitchLogin> "<reason>"   (resolves userId from users.name)',
@@ -55,7 +55,7 @@ if (!userIdArg || !reasonArg) {
 const prisma = new PrismaClient()
 
 const resolveTarget = async function resolveTarget(): Promise<{ id: string; name: string }> {
-  if (byNameArg && userIdArg) {
+  if (byNameArg !== null && byNameArg !== '') {
     const u = await prisma.user.findFirst({
       select: { id: true, name: true },
       where: { name: userIdArg },
@@ -169,9 +169,11 @@ const main = async function main() {
   )
 }
 
-main()
-  .catch((error) => {
-    console.error(error)
-    process.exit(1)
-  })
-  .finally(async () => prisma.$disconnect())
+try {
+  await main()
+} catch (error) {
+  console.error(error)
+  process.exitCode = 1
+} finally {
+  await prisma.$disconnect()
+}

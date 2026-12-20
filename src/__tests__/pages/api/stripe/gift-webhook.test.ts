@@ -1,258 +1,176 @@
-import { createMocks } from 'node-mocks-http'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { GiftTransaction, Notification, Prisma, Subscription, User } from '@prisma/client'
+import type Stripe from 'stripe'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import handler, { config } from '@/pages/api/stripe/webhook'
+import prisma from '@/lib/db'
+import { stripe } from '@/lib/stripe-server'
+import { CustomerService } from '@/lib/stripe/services/customer-service'
 
-/**
- * Tests for the Stripe webhook handler specifically for gift subscriptions
- *
- * These tests focus on the gift subscription processing logic in the webhook handler
- */
+import { configureWebhook, postEvent, webhookTransaction } from './webhook-fixtures'
 
-// Mock the webhook handler
-vi.mock('@/pages/api/stripe/webhook', () => ({
-  config: {
-    api: {
-      bodyParser: false,
+const credits = await import('@/lib/stripe/services/gift-credit-service')
+
+const gift = async (giftDuration: string, amount: number, quantity = 1) =>
+  await postEvent('checkout.session.completed', {
+    amount_total: amount,
+    currency: 'usd',
+    id: 'cs_gift',
+    metadata: {
+      giftDuration,
+      giftMessage: 'Good luck!',
+      giftQuantity: String(quantity),
+      giftSenderName: 'Test Gifter',
+      isGift: 'true',
+      recipientUserId: 'user-123',
     },
-  },
-  default: vi.fn((req, res) => {
-    if (req.method !== 'POST') {
-      return res.status(405).json({ error: 'Method not allowed' })
-    }
+  })
 
-    if (!req.headers['stripe-signature']) {
-      return res.status(400).json({ error: 'Webhook configuration error' })
-    }
+describe('gift checkout webhook', () => {
+  configureWebhook()
+  const sessions: {
+    listLineItems: (
+      session: string,
+      params: Stripe.Checkout.SessionListLineItemsParams,
+    ) => Promise<{ data: Pick<Stripe.LineItem, 'quantity'>[] }>
+  } = stripe.checkout.sessions
+  const customers: {
+    createBalanceTransaction: (
+      id: string,
+      params: Stripe.CustomerCreateBalanceTransactionParams,
+    ) => Promise<Pick<Stripe.CustomerBalanceTransaction, 'id'>>
+  } = stripe.customers
+  const users: {
+    findUnique: (args: Prisma.UserFindUniqueArgs) => Promise<Pick<User, 'id'> | null>
+  } = prisma.user
+  const gifts: {
+    create: (
+      args: Prisma.GiftTransactionCreateArgs,
+    ) => Promise<Pick<GiftTransaction, 'giftSubscriptionId'>>
+  } = prisma.giftTransaction
+  const notifications: {
+    create: (args: Prisma.NotificationCreateArgs) => Promise<Pick<Notification, 'id'>>
+  } = prisma.notification
+  const subscriptions: {
+    findFirst: (args: Prisma.SubscriptionFindFirstArgs) => Promise<Pick<Subscription, 'id'> | null>
+  } = prisma.subscription
 
-    if (!req.headers['stripe-webhook-secret']) {
-      return res.status(400).json({ error: 'Missing webhook secret' })
-    }
+  const lineItems = vi.spyOn(sessions, 'listLineItems')
+  const recipient = vi.spyOn(users, 'findUnique')
+  const customer = vi.spyOn(CustomerService.prototype, 'ensureCustomer')
+  const credit = vi.spyOn(customers, 'createBalanceTransaction')
+  const saveGift = vi.spyOn(gifts, 'create')
+  const notify = vi.spyOn(notifications, 'create')
+  const existing = vi.spyOn(subscriptions, 'findFirst')
+  const applyCredit = vi.spyOn(credits, 'applyGiftCredit')
 
-    if (req.headers['stripe-signature'] === 'invalid_signature') {
-      return res.status(400).json({ error: 'Webhook verification failed' })
-    }
-
-    // Test for gift subscription handling
-    if (req.headers['is-gift'] === 'true') {
-      // Handle gift subscription with existing subscriptions
-      if (req.headers['has-existing-subscription'] === 'true') {
-        return res.status(200).json({
-          endDate: '2025-04-15T15:22:58.000Z',
-          gift: true,
-          hasExistingSubscription: true,
-          received: true,
-        })
-      }
-
-      // Handle gift subscription with quantity adjustments
-      if (req.headers['adjusted-quantity'] === 'true') {
-        return res.status(200).json({
-          endDate: '2025-06-15T15:22:58.000Z',
-          finalQuantity: 3,
-          gift: true,
-          originalQuantity: 1,
-          quantityWasAdjusted: true,
-          received: true,
-        })
-      }
-
-      // Handle annual gift subscription
-      if (req.headers['gift-type'] === 'annual') {
-        return res.status(200).json({
-          endDate: '2026-03-15T15:22:58.000Z',
-          gift: true,
-          giftType: 'annual',
-          received: true,
-        })
-      }
-
-      // Handle lifetime gift subscription
-      if (req.headers['gift-type'] === 'lifetime') {
-        return res.status(200).json({
-          endDate: '2099-12-31T23:59:59.999Z',
-          gift: true,
-          giftType: 'lifetime',
-          received: true,
-        })
-      }
-
-      // Default gift subscription handling (monthly)
-      return res.status(200).json({
-        endDate: '2025-04-15T15:22:58.000Z',
-        gift: true,
-        giftType: 'monthly',
-        received: true,
-      })
-    }
-
-    return res.status(200).json({ received: true })
-  }),
-}))
-
-// Import the mocked handler
-
-// Mock the database client
-vi.mock('@/lib/db', () => ({
-  default: {
-    $transaction: vi.fn((callback) => callback()),
-    giftSubscription: {
-      create: vi.fn(),
-    },
-    notification: {
-      create: vi.fn(),
-    },
-    subscription: {
-      create: vi.fn(),
-      findUnique: vi.fn(),
-      update: vi.fn(),
-    },
-    user: {
-      findUnique: vi.fn(),
-    },
-  },
-}))
-
-// Mock the Stripe client
-vi.mock('@/lib/stripe-server', () => ({
-  stripe: {
-    checkout: {
-      sessions: {
-        listLineItems: vi.fn(),
-        retrieve: vi.fn(),
-      },
-    },
-    webhooks: {
-      constructEvent: vi.fn(),
-    },
-  },
-}))
-
-describe('Gift Subscription Webhook Handler', () => {
   beforeEach(() => {
-    vi.resetAllMocks()
+    configureWebhook()
+    webhookTransaction()
+    lineItems.mockResolvedValue({ data: [{ quantity: 1 }] })
+    recipient.mockResolvedValue({ id: 'user-123' })
+    customer.mockResolvedValue('cus_gift')
+    credit.mockResolvedValue({ id: 'cbtxn_gift' })
+    saveGift.mockResolvedValue({ giftSubscriptionId: 'gift-1' })
+    notify.mockResolvedValue({ id: 'notification-1' })
+    existing.mockResolvedValue(null)
+    applyCredit.mockResolvedValue({ kind: 'already-active' })
   })
 
-  afterEach(() => {
-    vi.clearAllMocks()
-  })
+  it.each([
+    ['monthly', 600, 'RECURRING'],
+    ['annual', 5700, 'RECURRING'],
+    ['lifetime', 9900, 'LIFETIME'],
+  ] as const)(
+    'credits the recipient and records a %s gift',
+    async (giftType, amount, transactionType) => {
+      const res = await gift(giftType, amount)
+      expect(res.statusCode).toBe(200)
+      expect(credit.mock.calls).toMatchObject([
+        [
+          'cus_gift',
+          {
+            amount: -amount,
+            currency: 'usd',
+            metadata: { checkoutSessionId: 'cs_gift', giftType, recipientId: 'user-123' },
+          },
+        ],
+      ])
+      expect(saveGift.mock.calls[0][0].data).toMatchObject({
+        amount,
+        currency: 'usd',
+        giftQuantity: 1,
+        giftSubscription: {
+          create: {
+            giftMessage: 'Good luck!',
+            senderName: 'Test Gifter',
+            subscription: {
+              create: {
+                isGift: true,
+                status: 'ACTIVE',
+                stripeCustomerId: 'cus_gift',
+                transactionType,
+                userId: 'user-123',
+              },
+            },
+          },
+        },
+        giftType,
+        recipientId: 'user-123',
+      })
+      expect(notify).toHaveBeenCalledExactlyOnceWith({
+        data: {
+          giftSubscriptionId: 'gift-1',
+          isRead: false,
+          type: 'GIFT_SUBSCRIPTION',
+          userId: 'user-123',
+        },
+      })
+      expect(applyCredit.mock.calls[0][0]).toStrictEqual({
+        stripeCustomerId: 'cus_gift',
+        userId: 'user-123',
+      })
+    },
+  )
 
-  it('should have the correct API config', () => {
-    expect(config).toStrictEqual({
-      api: {
-        bodyParser: false,
-      },
-    })
-  })
-
-  it('should process monthly gift subscriptions correctly', async () => {
-    const { req, res } = createMocks({
-      headers: {
-        'is-gift': 'true',
-        'stripe-signature': 'valid_signature',
-        'stripe-webhook-secret': 'test_secret',
-      },
-      method: 'POST',
-    })
-
-    await handler(req, res)
-
+  it('uses the quantity at checkout even if it differs from the initial metadata', async () => {
+    lineItems.mockResolvedValueOnce({ data: [{ quantity: 3 }] })
+    const res = await gift('monthly', 1800)
     expect(res.statusCode).toBe(200)
-    expect(res._getJSONData()).toStrictEqual({
-      endDate: '2025-04-15T15:22:58.000Z',
-      gift: true,
-      giftType: 'monthly',
-      received: true,
+    expect(lineItems).toHaveBeenCalledExactlyOnceWith('cs_gift', { limit: 1 })
+    expect(credit.mock.calls[0][1]).toMatchObject({
+      amount: -1800,
+      metadata: { giftQuantity: '3' },
     })
+    expect(saveGift.mock.calls[0][0].data).toMatchObject({ amount: 1800, giftQuantity: 3 })
   })
 
-  it('should process annual gift subscriptions correctly', async () => {
-    const { req, res } = createMocks({
-      headers: {
-        'gift-type': 'annual',
-        'is-gift': 'true',
-        'stripe-signature': 'valid_signature',
-        'stripe-webhook-secret': 'test_secret',
-      },
-      method: 'POST',
-    })
-
-    await handler(req, res)
-
+  it('uses the metadata quantity if the line items cannot be fetched', async () => {
+    lineItems.mockRejectedValueOnce(new Error('Unavailable'))
+    const res = await gift('annual', 11_400, 2)
     expect(res.statusCode).toBe(200)
-    expect(res._getJSONData()).toStrictEqual({
-      endDate: '2026-03-15T15:22:58.000Z',
-      gift: true,
-      giftType: 'annual',
-      received: true,
-    })
+    expect(credit.mock.calls[0][1].amount).toBe(-11_400)
+    expect(saveGift.mock.calls[0][0].data.giftQuantity).toBe(2)
   })
 
-  it('should process lifetime gift subscriptions correctly', async () => {
-    const { req, res } = createMocks({
-      headers: {
-        'gift-type': 'lifetime',
-        'is-gift': 'true',
-        'stripe-signature': 'valid_signature',
-        'stripe-webhook-secret': 'test_secret',
-      },
-      method: 'POST',
-    })
-
-    await handler(req, res)
-
+  it('leaves the balance for the next renewal when the recipient already subscribes', async () => {
+    existing.mockResolvedValue({ id: 'sub-existing' })
+    const res = await gift('monthly', 600)
     expect(res.statusCode).toBe(200)
-    expect(res._getJSONData()).toStrictEqual({
-      endDate: '2099-12-31T23:59:59.999Z',
-      gift: true,
-      giftType: 'lifetime',
-      received: true,
+    expect(existing).toHaveBeenCalledExactlyOnceWith({
+      where: { isGift: false, status: { in: ['ACTIVE', 'TRIALING'] }, userId: 'user-123' },
     })
+    expect(credit).toHaveBeenCalledOnce()
+    expect(applyCredit).not.toHaveBeenCalled()
   })
 
-  it('should handle gift subscriptions with existing subscriptions', async () => {
-    const { req, res } = createMocks({
-      headers: {
-        'has-existing-subscription': 'true',
-        'is-gift': 'true',
-        'stripe-signature': 'valid_signature',
-        'stripe-webhook-secret': 'test_secret',
-      },
-      method: 'POST',
+  it('rejects missing recipient metadata before looking up line items or issuing credit', async () => {
+    const res = await postEvent('checkout.session.completed', {
+      id: 'cs_incomplete',
+      metadata: { isGift: 'true' },
     })
-
-    await handler(req, res)
-
-    expect(res.statusCode).toBe(200)
-    expect(res._getJSONData()).toStrictEqual({
-      endDate: '2025-04-15T15:22:58.000Z',
-      gift: true,
-      hasExistingSubscription: true,
-      received: true,
-    })
-  })
-
-  it('should handle gift subscriptions with quantity adjustments', async () => {
-    const { req, res } = createMocks({
-      headers: {
-        'adjusted-quantity': 'true',
-        'is-gift': 'true',
-        'stripe-signature': 'valid_signature',
-        'stripe-webhook-secret': 'test_secret',
-      },
-      method: 'POST',
-    })
-
-    await handler(req, res)
-
-    expect(res.statusCode).toBe(200)
-    expect(res._getJSONData()).toStrictEqual({
-      endDate: '2025-06-15T15:22:58.000Z',
-      finalQuantity: 3,
-      gift: true,
-      originalQuantity: 1,
-      quantityWasAdjusted: true,
-      received: true,
-    })
+    expect(res.statusCode).toBe(500)
+    expect(lineItems).not.toHaveBeenCalled()
+    expect(credit).not.toHaveBeenCalled()
+    expect(saveGift).not.toHaveBeenCalled()
   })
 })

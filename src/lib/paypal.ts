@@ -4,15 +4,16 @@ const LIVE_BASE_URL = 'https://api-m.paypal.com'
 const SANDBOX_BASE_URL = 'https://api-m.sandbox.paypal.com'
 
 const getBaseUrl = function getBaseUrl(): string {
-  if (process.env.PAYPAL_API_BASE) {
-    return process.env.PAYPAL_API_BASE
+  const base = process.env.PAYPAL_API_BASE
+  if (base !== undefined && base !== '') {
+    return base
   }
   return process.env.NODE_ENV === 'production' ? LIVE_BASE_URL : SANDBOX_BASE_URL
 }
 
 const getClientId = function getClientId(): string {
   const id = process.env.PAYPAL_CLIENT_ID
-  if (!id) {
+  if (id === undefined || id === '') {
     throw new Error('PAYPAL_CLIENT_ID is not set')
   }
   return id
@@ -20,7 +21,7 @@ const getClientId = function getClientId(): string {
 
 const getClientSecret = function getClientSecret(): string {
   const secret = process.env.PAYPAL_CLIENT_SECRET
-  if (!secret) {
+  if (secret === undefined || secret === '') {
     throw new Error('PAYPAL_CLIENT_SECRET is not set')
   }
   return secret
@@ -28,11 +29,16 @@ const getClientSecret = function getClientSecret(): string {
 
 const getWebhookId = function getWebhookId(): string {
   const id = process.env.PAYPAL_WEBHOOK_ID
-  if (!id) {
+  if (id === undefined || id === '') {
     throw new Error('PAYPAL_WEBHOOK_ID is not set')
   }
   return id
 }
+
+const tokenResponse = z.object({
+  access_token: z.string().optional(),
+  error_description: z.string().optional(),
+})
 
 const getAccessToken = async function getAccessToken(): Promise<string> {
   const auth = Buffer.from(`${getClientId()}:${getClientSecret()}`).toString('base64')
@@ -44,8 +50,8 @@ const getAccessToken = async function getAccessToken(): Promise<string> {
     },
     method: 'POST',
   })
-  const data = (await res.json()) as { access_token?: string; error_description?: string }
-  if (!res.ok || !data.access_token) {
+  const data = tokenResponse.parse(await res.json())
+  if (!res.ok || data.access_token === undefined || data.access_token === '') {
     throw new Error(`PayPal token request failed: ${res.status} ${data.error_description ?? ''}`)
   }
   return data.access_token
@@ -89,9 +95,10 @@ export const isPayPalResourceNotFound = function isPayPalResourceNotFound(
 }
 
 const authedRequest = async function authedRequest<T>(
+  schema: z.ZodType<T>,
   method: 'GET' | 'POST',
   path: string,
-  body?: unknown,
+  body?: string,
   extraHeaders?: Record<string, string>,
 ): Promise<T> {
   const token = await getAccessToken()
@@ -104,7 +111,7 @@ const authedRequest = async function authedRequest<T>(
     method,
   }
   if (body !== undefined) {
-    options.body = JSON.stringify(body)
+    options.body = body
   }
   const res = await fetch(`${getBaseUrl()}${path}`, options)
   const text = await res.text()
@@ -118,24 +125,20 @@ const authedRequest = async function authedRequest<T>(
     const errorBody = payPalErrorBody.safeParse(parsed)
     throw new PayPalApiError(
       res.status,
-      `PayPal ${method} ${path} failed: ${res.status} ${typeof parsed === 'string' ? parsed : JSON.stringify(parsed)}`,
+      `PayPal ${method} ${path} failed: ${res.status} ${text}`,
       errorBody.success ? errorCodes(errorBody.data) : [],
     )
   }
-  return parsed as T
+  return schema.parse(parsed)
 }
 
-interface PayPalLink {
-  href: string
-  rel: string
-  method?: string
-}
+const linkSchema = z.object({ href: z.string(), rel: z.string() })
+type PayPalLink = z.infer<typeof linkSchema>
 
-interface PayPalOrderResponse {
-  id: string
-  status: string
-  links?: PayPalLink[]
-}
+const approvalResponse = z.object({
+  id: z.string().min(1),
+  links: z.array(linkSchema).optional(),
+})
 
 export interface PayPalCaptureResult {
   orderId: string
@@ -150,7 +153,7 @@ const formatAmount = function formatAmount(amountCents: number): string {
 
 const findApproveLink = function findApproveLink(links: PayPalLink[] | undefined): string {
   const approveUrl = links?.find((l) => l.rel === 'payer-action' || l.rel === 'approve')?.href
-  if (!approveUrl) {
+  if (approveUrl === undefined || approveUrl === '') {
     throw new Error('PayPal response returned no approval link')
   }
   return approveUrl
@@ -164,50 +167,62 @@ export const createOrder = async function createOrder(params: {
   cancelUrl: string
   description?: string
 }): Promise<{ orderId: string; approveUrl: string }> {
-  const order = await authedRequest<PayPalOrderResponse>('POST', '/v2/checkout/orders', {
-    intent: 'CAPTURE',
-    payment_source: {
-      paypal: {
-        experience_context: {
-          cancel_url: params.cancelUrl,
-          return_url: params.returnUrl,
-          shipping_preference: 'NO_SHIPPING',
-          user_action: 'PAY_NOW',
+  const order = await authedRequest(
+    approvalResponse,
+    'POST',
+    '/v2/checkout/orders',
+    JSON.stringify({
+      intent: 'CAPTURE',
+      payment_source: {
+        paypal: {
+          experience_context: {
+            cancel_url: params.cancelUrl,
+            return_url: params.returnUrl,
+            shipping_preference: 'NO_SHIPPING',
+            user_action: 'PAY_NOW',
+          },
         },
       },
-    },
-    purchase_units: [
-      {
-        amount: {
-          currency_code: params.currency.toUpperCase(),
-          value: formatAmount(params.amountCents),
+      purchase_units: [
+        {
+          amount: {
+            currency_code: params.currency.toUpperCase(),
+            value: formatAmount(params.amountCents),
+          },
+          custom_id: params.userId,
+          description: params.description,
         },
-        custom_id: params.userId,
-        description: params.description,
-      },
-    ],
-  })
+      ],
+    }),
+  )
   return { approveUrl: findApproveLink(order.links), orderId: order.id }
 }
 
-interface PayPalCaptureApiResponse {
-  id: string
-  status: string
-  payer?: { payer_id?: string }
-  purchase_units?: {
-    payments?: {
-      captures?: { id: string; status: string }[]
-    }
-  }[]
-}
+const captureResponse = z.object({
+  id: z.string().min(1),
+  payer: z.object({ payer_id: z.string().optional() }).optional(),
+  purchase_units: z
+    .array(
+      z.object({
+        payments: z
+          .object({
+            captures: z.array(z.object({ id: z.string() })).optional(),
+          })
+          .optional(),
+      }),
+    )
+    .optional(),
+  status: z.string(),
+})
 
 export const captureOrder = async function captureOrder(
   orderId: string,
 ): Promise<PayPalCaptureResult> {
-  const res = await authedRequest<PayPalCaptureApiResponse>(
+  const res = await authedRequest(
+    captureResponse,
     'POST',
     `/v2/checkout/orders/${orderId}/capture`,
-    {},
+    '{}',
     { 'PayPal-Request-Id': `capture-${orderId}` },
   )
   const capture = res.purchase_units?.[0]?.payments?.captures?.[0]
@@ -219,14 +234,14 @@ export const captureOrder = async function captureOrder(
   }
 }
 
-interface PayPalSubscriptionResponse {
-  id: string
-  status: string
-  plan_id?: string
-  subscriber?: { payer_id?: string }
-  billing_info?: { next_billing_time?: string }
-  links?: PayPalLink[]
-}
+const subscriptionResponse = z.object({
+  billing_info: z.object({ next_billing_time: z.string().optional() }).optional(),
+  custom_id: z.string().optional(),
+  id: z.string().min(1),
+  plan_id: z.string().optional(),
+  status: z.string(),
+  subscriber: z.object({ payer_id: z.string().optional() }).optional(),
+})
 
 export const createSubscription = async function createSubscription(params: {
   planId: string
@@ -235,17 +250,24 @@ export const createSubscription = async function createSubscription(params: {
   cancelUrl: string
   email?: string
 }): Promise<{ subscriptionId: string; approveUrl: string }> {
-  const sub = await authedRequest<PayPalSubscriptionResponse>('POST', '/v1/billing/subscriptions', {
-    plan_id: params.planId,
-    custom_id: params.userId,
-    ...(params.email ? { subscriber: { email_address: params.email } } : {}),
-    application_context: {
-      cancel_url: params.cancelUrl,
-      return_url: params.returnUrl,
-      shipping_preference: 'NO_SHIPPING',
-      user_action: 'SUBSCRIBE_NOW',
-    },
-  })
+  const subscriber =
+    params.email === undefined || params.email === '' ? undefined : { email_address: params.email }
+  const sub = await authedRequest(
+    approvalResponse,
+    'POST',
+    '/v1/billing/subscriptions',
+    JSON.stringify({
+      application_context: {
+        cancel_url: params.cancelUrl,
+        return_url: params.returnUrl,
+        shipping_preference: 'NO_SHIPPING',
+        user_action: 'SUBSCRIBE_NOW',
+      },
+      custom_id: params.userId,
+      plan_id: params.planId,
+      subscriber,
+    }),
+  )
   return { approveUrl: findApproveLink(sub.links), subscriptionId: sub.id }
 }
 
@@ -261,7 +283,8 @@ export interface PayPalSubscriptionDetails {
 export const getSubscription = async function getSubscription(
   subscriptionId: string,
 ): Promise<PayPalSubscriptionDetails> {
-  const sub = await authedRequest<PayPalSubscriptionResponse & { custom_id?: string }>(
+  const sub = await authedRequest(
+    subscriptionResponse,
     'GET',
     `/v1/billing/subscriptions/${subscriptionId}`,
   )
@@ -275,9 +298,9 @@ export const getSubscription = async function getSubscription(
   }
 }
 
-interface VerifyWebhookResponse {
-  verification_status: 'SUCCESS' | 'FAILURE'
-}
+const verificationResponse = z.object({
+  verification_status: z.enum(['SUCCESS', 'FAILURE']),
+})
 
 export const verifyWebhookSignature = async function verifyWebhookSignature(
   headers: Record<string, string | string[] | undefined>,
@@ -288,20 +311,22 @@ export const verifyWebhookSignature = async function verifyWebhookSignature(
     return Array.isArray(v) ? (v[0] ?? '') : (v ?? '')
   }
 
+  const webhookEvent: unknown = JSON.parse(rawBody)
   const body = {
     auth_algo: get('paypal-auth-algo'),
     cert_url: get('paypal-cert-url'),
     transmission_id: get('paypal-transmission-id'),
     transmission_sig: get('paypal-transmission-sig'),
     transmission_time: get('paypal-transmission-time'),
-    webhook_event: JSON.parse(rawBody),
+    webhook_event: webhookEvent,
     webhook_id: getWebhookId(),
   }
 
-  const res = await authedRequest<VerifyWebhookResponse>(
+  const res = await authedRequest(
+    verificationResponse,
     'POST',
     '/v1/notifications/verify-webhook-signature',
-    body,
+    JSON.stringify(body),
   )
   return res.verification_status === 'SUCCESS'
 }

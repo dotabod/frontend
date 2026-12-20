@@ -1,9 +1,22 @@
 import { captureException } from '@sentry/nextjs'
 import type { NextApiRequest, NextApiResponse } from 'next'
+import { z } from 'zod'
 
 import { withMethods } from '@/lib/api-middlewares/with-methods'
 import { getServerSession } from '@/lib/api/get-server-session'
 import { authOptions } from '@/lib/auth'
+
+const playerSummaries = z
+  .object({
+    response: z
+      .object({
+        players: z.array(
+          z.object({ avatarfull: z.string(), personaname: z.string(), steamid: z.string() }),
+        ),
+      })
+      .nullish(),
+  })
+  .nullish()
 
 const convertSteam32To64 = function convertSteam32To64(steam32Id: string | number) {
   return BigInt(steam32Id) + 76_561_197_960_265_728n
@@ -12,12 +25,14 @@ const convertSteam32To64 = function convertSteam32To64(steam32Id: string | numbe
 const handler = async function handler(req: NextApiRequest, res: NextApiResponse) {
   const session = await getServerSession(req, res, authOptions)
 
-  if (!session?.user?.id) {
-    return res.status(500).end()
+  if (!session?.user || !session.user.id) {
+    res.status(500).end()
+    return
   }
 
   if (req.method !== 'GET') {
-    return res.status(500).end()
+    res.status(500).end()
+    return
   }
 
   const steamIds = req.query.ids
@@ -32,26 +47,23 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
       }`,
     )
 
-    const json = await response.json()
+    const json = playerSummaries.parse(await response.json())
     // Return an array of avatars for each steam id from the input
 
     res.status(200).json({
       data:
-        json?.response?.players.map(
-          (player: { avatarfull: string; personaname: string; steamid: string }) => ({
-            avatar: player.avatarfull,
-            id: `${BigInt(player.steamid) - 76_561_197_960_265_728n}`,
-            name: player.personaname,
-          }),
-        ) ?? [],
+        json?.response?.players.map((player) => ({
+          avatar: player.avatarfull,
+          id: `${BigInt(player.steamid) - 76_561_197_960_265_728n}`,
+          name: player.personaname,
+        })) ?? [],
     })
-    return
   } catch (error) {
     captureException(error)
     console.error(error)
 
     // Return the error message
-    return res.status(500).end()
+    res.status(500).end()
   }
 }
 

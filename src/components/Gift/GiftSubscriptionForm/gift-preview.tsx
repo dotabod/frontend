@@ -8,22 +8,17 @@ interface GiftPreviewProps {
 
 export const GiftPreview = ({ senderName, giftMessage }: GiftPreviewProps) => {
   const giftChatMessage = (
-    <>
+    <span className='space-x-1'>
       {senderName === 'Anonymous' ? (
-        <span className='space-x-1'>
-          <span>A gift sub for Dotabod Pro was just gifted anonymously!</span>
-          {giftMessage && <span>{giftMessage}</span>}
-        </span>
+        <span>A gift sub for Dotabod Pro was just gifted anonymously!</span>
       ) : (
-        <span className='space-x-1'>
-          <span>
-            A gift sub for Dotabod Pro was just gifted by{' '}
-            <span className='font-semibold text-purple-300'>{senderName}</span>!
-          </span>
-          {giftMessage && <span>{giftMessage}</span>}
+        <span>
+          A gift sub for Dotabod Pro was just gifted by{' '}
+          <span className='font-semibold text-purple-300'>{senderName}</span>!
         </span>
       )}
-    </>
+      {giftMessage !== '' && <span>{giftMessage}</span>}
+    </span>
   )
 
   return (
