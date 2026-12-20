@@ -53,8 +53,42 @@ describe(GiftSubscriptionAlert, () => {
     expect(screen.getByText('Enjoy your subscription!')).toBeInTheDocument()
   })
 
+  it('preserves the deadline when the completion callback changes', () => {
+    const original = vi.fn<() => void>()
+    const current = vi.fn<() => void>()
+    const gift = { giftQuantity: 1, giftType: 'monthly', senderName: 'JohnDoe' }
+    const { rerender } = render(<GiftSubscriptionAlert {...gift} onComplete={original} />)
+    act(() => {
+      vi.advanceTimersByTime(9000)
+    })
+    rerender(<GiftSubscriptionAlert {...gift} onComplete={current} />)
+    act(() => {
+      vi.advanceTimersByTime(1500)
+    })
+    expect(original).not.toHaveBeenCalled()
+    expect(current).toHaveBeenCalledOnce()
+  })
+
+  it('cancels completion on unmount during the exit animation', () => {
+    const complete = vi.fn<() => void>()
+    const { unmount } = render(
+      <GiftSubscriptionAlert
+        senderName='JohnDoe'
+        giftType='monthly'
+        giftQuantity={1}
+        onComplete={complete}
+      />,
+    )
+    act(() => {
+      vi.advanceTimersByTime(10_000)
+    })
+    unmount()
+    vi.advanceTimersByTime(500)
+    expect(complete).not.toHaveBeenCalled()
+  })
+
   it('calls onComplete callback after timeout', () => {
-    const onCompleteMock = vi.fn()
+    const onCompleteMock = vi.fn<() => void>()
 
     render(
       <GiftSubscriptionAlert

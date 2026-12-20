@@ -2,13 +2,11 @@ import { Alert, Button, Card, Input, InputNumber, message, Select, Space, Typogr
 import { useSession } from 'next-auth/react'
 import Head from 'next/head'
 import type React from 'react'
-import { useEffect, useState } from 'react'
-import useSWR from 'swr'
+import { useState } from 'react'
 
 import DashboardShell from '@/components/Dashboard/dashboard-shell'
 import Header from '@/components/Dashboard/header'
-import { fetcher } from '@/lib/fetcher'
-import { SETTINGS_SWR_OPTIONS } from '@/lib/hooks/use-update-setting'
+import { useNotifications } from '@/lib/hooks/use-notifications'
 import { requireDashboardAccess } from '@/lib/server/dashboard-access'
 import type { NextPageWithLayout } from '@/pages/_app'
 
@@ -25,29 +23,7 @@ const TestGiftPage: NextPageWithLayout = () => {
   const [giftQuantity, setGiftQuantity] = useState<number>(1)
   const [messageApi, contextHolder] = message.useMessage()
 
-  // Fetch subscription status to check if user has lifetime
-  const { data: giftNotificationData } = useSWR(
-    status === 'authenticated' ? '/api/notifications' : null,
-    fetcher,
-    SETTINGS_SWR_OPTIONS,
-  )
-
-  const [hasLifetime, setHasLifetime] = useState(false)
-  const [totalGiftedMonths, setTotalGiftedMonths] = useState<number | 'lifetime'>(0)
-
-  useEffect(() => {
-    if (giftNotificationData) {
-      setHasLifetime(giftNotificationData.hasLifetime ?? false)
-      setTotalGiftedMonths(giftNotificationData.totalGiftedMonths ?? 0)
-    }
-  }, [giftNotificationData])
-
-  // Reset quantity to 1 when selecting lifetime
-  useEffect(() => {
-    if (giftType === 'lifetime' && giftQuantity > 1) {
-      setGiftQuantity(1)
-    }
-  }, [giftType, giftQuantity])
+  const { data: giftNotificationData } = useNotifications()
 
   const createTestNotification = async () => {
     if (status !== 'authenticated') {
@@ -68,43 +44,17 @@ const TestGiftPage: NextPageWithLayout = () => {
         method: 'POST',
       })
 
-      const data = await response.json()
-
-      if (!response.ok) {
-        throw new Error(data.message ?? 'Failed to create test notification')
+      if (response.ok) {
+        messageApi.success('Test gift notification created')
+      } else {
+        messageApi.error('Failed to create test notification')
       }
-
-      messageApi.success('Test gift notification created')
-      console.log('Created notification:', data)
     } catch (error) {
       console.error('Error creating test notification:', error)
       messageApi.error('Failed to create test notification')
-    } finally {
-      setLoading(false)
     }
+    setLoading(false)
   }
-
-  // Format subscription status message
-  const getSubscriptionStatusMessage = () => {
-    if (hasLifetime) {
-      return {
-        message:
-          'You already have a Lifetime subscription. In a real scenario, users would not be able to gift you additional subscriptions.',
-        type: 'info',
-      }
-    }
-
-    if (typeof totalGiftedMonths === 'number' && totalGiftedMonths > 0) {
-      return {
-        message: `You currently have ${totalGiftedMonths} month${totalGiftedMonths > 1 ? 's' : ''} of gifted Dotabod Pro.`,
-        type: 'info',
-      }
-    }
-
-    return null
-  }
-
-  const subscriptionStatus = getSubscriptionStatusMessage()
 
   return (
     <>
@@ -122,10 +72,10 @@ const TestGiftPage: NextPageWithLayout = () => {
           <Space direction='vertical' style={{ width: '100%' }}>
             <Paragraph>Create a test notification in your dashboard.</Paragraph>
 
-            {subscriptionStatus && (
+            {giftNotificationData?.hasLifetime === true && (
               <Alert
-                type={subscriptionStatus.type as 'info' | 'warning'}
-                message={subscriptionStatus.message}
+                type='info'
+                message='You already have a Lifetime subscription. In a real scenario, users would not be able to gift you additional subscriptions.'
                 style={{ marginBottom: 16 }}
               />
             )}
@@ -138,6 +88,9 @@ const TestGiftPage: NextPageWithLayout = () => {
                 value={giftType}
                 onChange={(value) => {
                   setGiftType(value)
+                  if (value === 'lifetime') {
+                    setGiftQuantity(1)
+                  }
                 }}
               >
                 <Option value='monthly'>Monthly</Option>
@@ -176,7 +129,13 @@ const TestGiftPage: NextPageWithLayout = () => {
               />
             </div>
 
-            <Button type='primary' onClick={createTestNotification} loading={loading}>
+            <Button
+              type='primary'
+              onClick={() => {
+                void createTestNotification()
+              }}
+              loading={loading}
+            >
               Create Test Notification
             </Button>
           </Space>

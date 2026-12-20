@@ -1,238 +1,272 @@
 import { App, Button } from 'antd'
 import { Loader2Icon } from 'lucide-react'
 import { useRouter } from 'next/router'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useSWRConfig } from 'swr'
+import { z } from 'zod/v4'
+
+import { usePaymentRedirect } from '@/components/Subscription/use-payment-redirect'
 
 import { BillingNotice } from './billing-notice'
 
 const Spinner = () => <Loader2Icon size={16} className='animate-spin' />
 
-// Anything that will not resolve itself by polling again. Must mirror the
-// StatusInfo.type values emitted by /api/payment-status (processing is the only
-// Non-terminal state; warning = amount mismatch, unknown = unclassified).
-const TERMINAL_STATUSES = new Set([
-  'success',
-  'error',
-  'cancelled',
-  'expired',
-  'warning',
-  'unknown',
-])
-const isTerminalStatus = (type?: string) =>
-  type !== null && type !== undefined && TERMINAL_STATUSES.has(type)
+const tones = {
+  cancelled: 'error',
+  error: 'error',
+  expired: 'warning',
+  processing: 'info',
+  success: 'success',
+  unknown: 'info',
+  warning: 'warning',
+} as const
 
-interface PaymentStatus {
-  invoiceId: string
-  chargeId: string
-  status: string
-  amount: number
-  currency: string
-  createdAt: string
-  statusInfo: {
-    message: string
-    type: string
-    description: string
-    canRetry: boolean
+const paymentSchema = z.object({
+  amount: z.number(),
+  chargeId: z.string(),
+  currency: z.string(),
+  invoice: z.object({ number: z.string().nullish() }),
+  invoiceId: z.string(),
+  statusInfo: z.object({
+    canRetry: z.boolean(),
+    description: z.string(),
+    message: z.string(),
+    type: z.enum(['processing', 'success', 'error', 'cancelled', 'warning', 'expired', 'unknown']),
+  }),
+})
+
+type PaymentResult = z.infer<typeof paymentSchema> | { error: string; retry: boolean }
+const serviceError = z.object({ error: z.string().min(1) })
+const paymentLink = z.object({ url: z.url({ protocol: /^https$/u }) })
+
+const readPayment = async (response: Response, invoiceId: string): Promise<PaymentResult> => {
+  const body: unknown = await response.json().catch(() => null)
+  if (!response.ok) {
+    return {
+      error: serviceError.safeParse(body).data?.error ?? "We couldn't reach the payment service.",
+      retry: response.status >= 500 || response.status === 429,
+    }
   }
-  invoice: {
-    id: string
-    number: string | null
-    amount: number
-    currency: string
-    status: string
+  const result = paymentSchema.safeParse(body)
+  if (!result.success || result.data.invoiceId !== invoiceId) {
+    return { error: "We couldn't verify the status of this invoice.", retry: false }
+  }
+  return result.data
+}
+
+const shouldPoll = (result: PaymentResult) =>
+  'error' in result ? result.retry : result.statusInfo.type === 'processing'
+
+const scheduleRefresh = (refresh: () => void) => {
+  const checkWhenVisible = () => {
+    if (document.hidden) {
+      document.addEventListener('visibilitychange', checkWhenVisible)
+    } else {
+      refresh()
+    }
+  }
+  const timeout = window.setTimeout(checkWhenVisible, 30_000)
+  return () => {
+    window.clearTimeout(timeout)
+    document.removeEventListener('visibilitychange', checkWhenVisible)
   }
 }
 
-export const PaymentStatusAlert = () => {
-  const router = useRouter()
-  const { notification } = App.useApp()
-  const { payment, crypto, invoice } = router.query
-  const [paymentStatus, setPaymentStatus] = useState<PaymentStatus | null>(null)
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const mountedRef = useRef(true)
+// A button click and a timer both start the same check. Only a settled, pending
+// invoice (or transient network error) can schedule another one.
+const usePaymentStatus = (invoiceId: string) => {
+  const { mutate } = useSWRConfig()
+  const [result, setResult] = useState<PaymentResult>()
+  const [checking, setChecking] = useState(true)
 
   useEffect(() => {
-    mountedRef.current = true
-    return () => {
-      mountedRef.current = false
-    }
-  }, [])
-
-  const fetchPaymentStatus = useCallback(
-    async (invoiceId: string): Promise<PaymentStatus | null> => {
+    const controller = new AbortController()
+    const check = async () => {
+      let next: PaymentResult
       try {
-        setLoading(true)
-        setError(null)
-
-        const response = await fetch(`/api/payment-status?invoiceId=${invoiceId}`)
-        if (!response.ok) {
-          throw new Error("We couldn't reach the payment service.")
-        }
-
-        const data = (await response.json()) as PaymentStatus
-        if (mountedRef.current) {
-          setPaymentStatus(data)
-        }
-        return data
-      } catch (error) {
-        if (mountedRef.current) {
-          setError(
-            error instanceof Error ? error.message : "We couldn't check your payment status.",
-          )
-        }
-        return null
-      } finally {
-        if (mountedRef.current) {
-          setLoading(false)
+        const response = await fetch(
+          `/api/payment-status?invoiceId=${encodeURIComponent(invoiceId)}`,
+          {
+            signal: controller.signal,
+          },
+        )
+        next = await readPayment(response, invoiceId)
+      } catch {
+        next = {
+          error: "We couldn't reach the payment service. Check your connection.",
+          retry: true,
         }
       }
-    },
-    [],
-  )
-
-  useEffect(() => {
-    if (
-      !(payment === 'processing' && crypto === 'true' && invoice && typeof invoice === 'string')
-    ) {
-      return
-    }
-
-    let intervalId: ReturnType<typeof setInterval> | undefined
-
-    const poll = async () => {
-      const data = await fetchPaymentStatus(invoice)
-      // Stop polling once the payment reaches a terminal state.
-      if (data && isTerminalStatus(data.statusInfo?.type) && intervalId) {
-        clearInterval(intervalId)
+      if (controller.signal.aborted) {
+        return
+      }
+      setResult(next)
+      setChecking(false)
+      if ('statusInfo' in next && next.statusInfo.type === 'success') {
+        // Activation may have happened after the dashboard loaded its plan.
+        void mutate('/api/settings')
       }
     }
-
-    void poll()
-    intervalId = setInterval(poll, 30_000)
-
-    return () => {
-      if (intervalId) {
-        clearInterval(intervalId)
-      }
-    }
-  }, [payment, crypto, invoice, fetchPaymentStatus])
-
-  const handleRetry = async () => {
-    try {
-      const res = await fetch('/api/stripe/crypto-invoice', { method: 'POST' })
-      if (!res.ok) {
-        const errBody = await res.json().catch(() => ({ error: res.statusText }))
-        throw new Error(errBody?.error ?? `Request failed: ${res.status}`)
-      }
-      const { url } = await res.json()
-      if (!url) {
-        throw new Error('No payment URL returned')
-      }
-      window.location.href = url
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'Unknown error'
-      console.error('Failed to refresh crypto invoice URL', error)
-      notification.error({
-        description: message,
-        message: 'Could not refresh payment link',
-        placement: 'bottomRight',
+    let cancel: (() => void) | undefined
+    if (checking) {
+      // Let a synchronous unmount or Strict Mode replay cancel before sending the request.
+      queueMicrotask(() => {
+        if (!controller.signal.aborted) {
+          void check()
+        }
+      })
+    } else if (result !== undefined && shouldPoll(result)) {
+      cancel = scheduleRefresh(() => {
+        setChecking(true)
       })
     }
-  }
+    return () => {
+      controller.abort()
+      cancel?.()
+    }
+  }, [checking, invoiceId, mutate, result])
 
-  const handleDismiss = () => {
-    void router.replace('/dashboard/billing', undefined, { shallow: true })
+  const refresh = () => {
+    setChecking(true)
   }
+  return { checking, refresh, result }
+}
 
-  if (!payment || payment !== 'processing' || crypto !== 'true' || !invoice) {
-    return null
+const requestPaymentLink = async (signal: AbortSignal) => {
+  const response = await fetch('/api/stripe/crypto-invoice', { method: 'POST', signal })
+  const body: unknown = await response.json()
+  const link = paymentLink.safeParse(body)
+  if (response.ok && link.success) {
+    return link.data
   }
+  return { error: serviceError.safeParse(body).data?.error ?? 'Try again or contact support.' }
+}
 
-  if (loading && !paymentStatus) {
+const NewPaymentLink = () => {
+  const { notification } = App.useApp()
+  const { open, opening } = usePaymentRedirect((description) => {
+    notification.error({
+      description,
+      message: 'Could not refresh payment link',
+      placement: 'bottomRight',
+    })
+  })
+  return (
+    <Button
+      size='small'
+      disabled={opening}
+      loading={opening}
+      onClick={() => {
+        void open(requestPaymentLink)
+      }}
+    >
+      Get a new payment link
+    </Button>
+  )
+}
+
+const InvoiceStatus = ({ invoiceId, dismiss }: { invoiceId: string; dismiss: () => void }) => {
+  const { checking, refresh, result } = usePaymentStatus(invoiceId)
+  const dismissButton = (
+    <Button size='small' type='text' onClick={dismiss}>
+      Dismiss
+    </Button>
+  )
+
+  if (result === undefined) {
     return (
-      <BillingNotice tone='info' icon={<Spinner />} title='Checking your payment'>
-        Crypto payments usually confirm within a few minutes.
+      <BillingNotice
+        tone='info'
+        icon={<Spinner />}
+        title='Checking your payment'
+        action={dismissButton}
+      >
+        We’ll update this page as your crypto payment is confirmed.
       </BillingNotice>
     )
   }
 
-  if (error) {
+  if ('error' in result) {
     return (
       <BillingNotice
         tone='error'
         title="We couldn't check your payment"
         action={
-          <Button size='small' onClick={async () => fetchPaymentStatus(invoice as string)}>
-            Try again
-          </Button>
+          <div className='flex flex-wrap gap-2'>
+            <Button size='small' onClick={refresh} disabled={checking} loading={checking}>
+              Try again
+            </Button>
+            {dismissButton}
+          </div>
         }
       >
-        {error}
+        {result.error}
       </BillingNotice>
     )
   }
 
-  if (!paymentStatus) {
-    return null
-  }
-
-  const getAlertType = (statusType: string) => {
-    switch (statusType) {
-      case 'processing': {
-        return 'info' as const
-      }
-      case 'success': {
-        return 'success' as const
-      }
-      case 'error':
-      case 'cancelled': {
-        return 'error' as const
-      }
-      case 'warning':
-      case 'expired': {
-        return 'warning' as const
-      }
-      default: {
-        return 'info' as const
-      }
-    }
-  }
-
+  const { statusInfo } = result
+  const processing = statusInfo.type === 'processing'
   return (
     <BillingNotice
-      tone={getAlertType(paymentStatus.statusInfo.type)}
-      icon={paymentStatus.statusInfo.type === 'processing' ? <Spinner /> : undefined}
-      title={paymentStatus.statusInfo.message}
+      tone={tones[statusInfo.type]}
+      icon={processing ? <Spinner /> : undefined}
+      title={statusInfo.message}
       action={
         <div className='flex flex-wrap gap-2'>
-          {paymentStatus.statusInfo.canRetry && (
-            <Button size='small' onClick={handleRetry}>
-              Get a new payment link
-            </Button>
-          )}
-          {paymentStatus.statusInfo.type === 'processing' && (
-            <Button size='small' onClick={async () => fetchPaymentStatus(paymentStatus.invoiceId)}>
+          {statusInfo.canRetry && <NewPaymentLink />}
+          {processing && (
+            <Button size='small' onClick={refresh} disabled={checking} loading={checking}>
               Refresh status
             </Button>
           )}
-          <Button size='small' type='text' onClick={handleDismiss}>
-            Dismiss
-          </Button>
+          {dismissButton}
         </div>
       }
     >
-      <p>{paymentStatus.statusInfo.description}</p>
-      <dl className='mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs opacity-80'>
+      <p>{statusInfo.description}</p>
+      <dl className='mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 text-xs opacity-80'>
         <dt>Invoice</dt>
-        <dd>{paymentStatus.invoice.number ?? paymentStatus.invoiceId}</dd>
+        <dd className='wrap-anywhere'>{result.invoice.number ?? invoiceId}</dd>
         <dt>Amount</dt>
         <dd>
-          {paymentStatus.amount} {(paymentStatus.currency ?? '').toUpperCase()}
+          {result.amount} {result.currency.toUpperCase()}
         </dd>
         <dt>Charge ID</dt>
-        <dd className='truncate'>{paymentStatus.chargeId}</dd>
+        <dd className='wrap-anywhere'>{result.chargeId}</dd>
       </dl>
     </BillingNotice>
   )
+}
+
+export const PaymentStatusAlert = () => {
+  const router = useRouter()
+  const { payment, crypto, invoice, paid } = router.query
+  const dismiss = () => {
+    void router.replace('/dashboard/billing', undefined, { shallow: true })
+  }
+
+  if (paid === 'false') {
+    return (
+      <BillingNotice
+        tone='info'
+        title='Checkout didn’t finish'
+        action={
+          <Button size='small' type='text' onClick={dismiss}>
+            Dismiss
+          </Button>
+        }
+      >
+        Check your current plan below before trying again. If you already paid, contact support with
+        your receipt.
+      </BillingNotice>
+    )
+  }
+  if (payment !== 'processing' || crypto !== 'true') {
+    return null
+  }
+  if (Array.isArray(invoice) || invoice === undefined || invoice === '') {
+    return null
+  }
+  return <InvoiceStatus key={invoice} invoiceId={invoice} dismiss={dismiss} />
 }

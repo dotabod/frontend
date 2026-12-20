@@ -1,45 +1,10 @@
 import type { OpenNodeCharge } from '@prisma/client'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import prisma from '@/lib/db'
 import { processConfirmedOpenNodePayment } from '@/lib/opennode-payment'
 
-const mocks = vi.hoisted(() => {
-  const tx = {}
-
-  return {
-    handleInvoiceEvent: vi.fn(),
-    prisma: {
-      $transaction: vi.fn(
-        async (callback: (tx: unknown) => Promise<unknown>) => await callback(tx),
-      ),
-      openNodeCharge: {
-        update: vi.fn(),
-      },
-      subscription: {
-        findFirst: vi.fn(),
-      },
-    },
-    stripe: {
-      invoices: {
-        pay: vi.fn(),
-        retrieve: vi.fn(),
-      },
-    },
-    tx,
-  }
-})
-
-vi.mock('@/lib/db', () => ({
-  default: mocks.prisma,
-}))
-
-vi.mock('@/lib/stripe-server', () => ({
-  stripe: mocks.stripe,
-}))
-
-vi.mock('@/lib/stripe/handlers/invoice-events', () => ({
-  handleInvoiceEvent: mocks.handleInvoiceEvent,
-}))
+import { mockInvoicePayment } from './crypto-payment-fixtures'
 
 const baseCharge: OpenNodeCharge = {
   amount: 99,
@@ -57,55 +22,58 @@ const baseCharge: OpenNodeCharge = {
   userId: 'user_1',
 }
 
+const paidInvoice = {
+  customer: 'cus_1',
+  id: 'in_1',
+  metadata: {
+    isCryptoPayment: 'true',
+    paymentProvider: 'opennode',
+    userId: 'user_1',
+  },
+  status: 'paid' as const,
+}
+
+const setup = () => {
+  const update = vi.spyOn(prisma.openNodeCharge, 'update').mockResolvedValue(baseCharge)
+  return { ...mockInvoicePayment(), update }
+}
+
 describe(processConfirmedOpenNodePayment, () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-    mocks.prisma.$transaction.mockImplementation(async (callback) => await callback(mocks.tx))
-    mocks.handleInvoiceEvent.mockResolvedValue(true)
-    mocks.prisma.subscription.findFirst.mockResolvedValue({ id: 'sub_1' })
+  afterEach(() => {
+    vi.restoreAllMocks()
   })
 
   it('marks an open Stripe invoice paid and runs the invoice handler', async () => {
-    const paidInvoice = {
-      customer: 'cus_1',
-      id: 'in_1',
-      metadata: {
-        isCryptoPayment: 'true',
-        paymentProvider: 'opennode',
-        userId: 'user_1',
-      },
-      status: 'paid',
-    }
-
-    mocks.stripe.invoices.retrieve.mockResolvedValue({
+    const mocks = setup()
+    mocks.retrieve.mockResolvedValue({
       ...paidInvoice,
       status: 'open',
     })
-    mocks.stripe.invoices.pay.mockResolvedValue(paidInvoice)
+    mocks.pay.mockResolvedValue(paidInvoice)
 
     const result = await processConfirmedOpenNodePayment(baseCharge, 'paid')
 
     expect(result.reason).toBe('processed')
-    expect(mocks.stripe.invoices.pay).toHaveBeenCalledWith(
+    expect(mocks.pay).toHaveBeenCalledWith(
       'in_1',
       { paid_out_of_band: true },
       { idempotencyKey: 'charge_1' },
     )
     expect(mocks.handleInvoiceEvent).toHaveBeenCalledWith(paidInvoice, mocks.tx)
-    expect(mocks.prisma.openNodeCharge.update).toHaveBeenLastCalledWith({
-      data: {
-        lastWebhookAt: expect.any(Date),
-        metadata: expect.objectContaining({
-          chargeId: 'charge_1',
-          invoiceId: 'in_1',
-          processedSuccessfully: true,
-        }),
-      },
+    const lastWebhookAt: unknown = expect.any(Date)
+    const metadata: unknown = expect.objectContaining({
+      chargeId: 'charge_1',
+      invoiceId: 'in_1',
+      processedSuccessfully: true,
+    })
+    expect(mocks.update).toHaveBeenLastCalledWith({
+      data: { lastWebhookAt, metadata },
       where: { openNodeChargeId: 'charge_1' },
     })
   })
 
   it('skips work that was already processed successfully', async () => {
+    const mocks = setup()
     const processedCharge: OpenNodeCharge = {
       ...baseCharge,
       lastWebhookAt: new Date('2026-04-29T20:01:00.000Z'),
@@ -116,29 +84,19 @@ describe(processConfirmedOpenNodePayment, () => {
     const result = await processConfirmedOpenNodePayment(processedCharge, 'paid')
 
     expect(result.reason).toBe('already_processed')
-    expect(mocks.stripe.invoices.pay).not.toHaveBeenCalled()
+    expect(mocks.pay).not.toHaveBeenCalled()
     expect(mocks.handleInvoiceEvent).not.toHaveBeenCalled()
-    expect(mocks.prisma.openNodeCharge.update).not.toHaveBeenCalled()
+    expect(mocks.update).not.toHaveBeenCalled()
   })
 
   it('handles an invoice that Stripe already marked paid', async () => {
-    const paidInvoice = {
-      customer: 'cus_1',
-      id: 'in_1',
-      metadata: {
-        isCryptoPayment: 'true',
-        paymentProvider: 'opennode',
-        userId: 'user_1',
-      },
-      status: 'paid',
-    }
-
-    mocks.stripe.invoices.retrieve.mockResolvedValue(paidInvoice)
+    const mocks = setup()
+    mocks.retrieve.mockResolvedValue(paidInvoice)
 
     const result = await processConfirmedOpenNodePayment(baseCharge, 'confirmed')
 
     expect(result.reason).toBe('processed')
-    expect(mocks.stripe.invoices.pay).not.toHaveBeenCalled()
+    expect(mocks.pay).not.toHaveBeenCalled()
     expect(mocks.handleInvoiceEvent).toHaveBeenCalledWith(paidInvoice, mocks.tx)
   })
 })

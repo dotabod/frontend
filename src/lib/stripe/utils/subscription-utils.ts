@@ -1,8 +1,11 @@
 import { SubscriptionStatus, TransactionType } from '@prisma/client'
-import type { Prisma } from '@prisma/client'
+import type { Prisma, Subscription } from '@prisma/client'
 import type Stripe from 'stripe'
+import { z } from 'zod'
 
 import { stripe } from '@/lib/stripe-server'
+
+import { billingMetadata, isPresentStripeId, normalizeStripeId } from './billing-facts'
 
 export const isLifetimePrice = async function isLifetimePrice(priceId: string): Promise<boolean> {
   const { getCurrentPeriod } = await import('@/utils/subscription')
@@ -50,9 +53,106 @@ export const findExistingCryptoSubscription = async function findExistingCryptoS
   })
 }
 
+export const getRenewalInvoiceId = function getRenewalInvoiceId(metadata: Prisma.JsonObject) {
+  return z.string().min(1).safeParse(metadata.renewalInvoiceId).data
+}
+
+export const cancelInvoiceIfPending = async function cancelInvoiceIfPending(
+  invoiceId: string,
+  context: string,
+): Promise<void> {
+  try {
+    const invoice = await stripe.invoices.retrieve(invoiceId)
+    if (invoice.status === 'draft') {
+      await stripe.invoices.del(invoiceId)
+      console.log(`Deleted draft invoice ${invoiceId} (${context})`)
+    } else if (invoice.status === 'open') {
+      await stripe.invoices.voidInvoice(invoiceId)
+      console.log(`Voided open invoice ${invoiceId} (${context})`)
+    }
+  } catch (error) {
+    console.error(`Failed to cancel invoice ${invoiceId} (${context}):`, error)
+  }
+}
+
+// Each cancellation writes through the same transaction. If a write fails, stop before
+// issuing further Stripe cancellations that a database rollback cannot undo.
+export const cancelSubscriptionsInOrder = async function cancelSubscriptionsInOrder<T>(
+  subscriptions: T[],
+  cancel: (subscription: T) => Promise<void>,
+): Promise<void> {
+  const cancelNext = async (index: number): Promise<void> => {
+    if (index < subscriptions.length) {
+      await cancel(subscriptions[index])
+      await cancelNext(index + 1)
+    }
+  }
+  await cancelNext(0)
+}
+
+export const cancelForLifetimeUpgrade = async function cancelForLifetimeUpgrade(
+  userId: string,
+  tx: Prisma.TransactionClient,
+  openNodeInvoiceId?: string,
+): Promise<void> {
+  const activeSubscriptions = await tx.subscription.findMany({
+    where: {
+      NOT: { status: SubscriptionStatus.CANCELED },
+      transactionType: { not: TransactionType.LIFETIME },
+      userId,
+    },
+  })
+
+  await cancelSubscriptionsInOrder(activeSubscriptions, async (subscription: Subscription) => {
+    const { stripeSubscriptionId } = subscription
+    if (isPresentStripeId(stripeSubscriptionId) && !stripeSubscriptionId.startsWith('crypto_')) {
+      try {
+        await stripe.subscriptions.cancel(stripeSubscriptionId, {
+          invoice_now: false,
+          prorate: true,
+        })
+      } catch (error) {
+        console.error(`Failed to cancel Stripe subscription ${stripeSubscriptionId}:`, error)
+      }
+    }
+
+    const metadata = { ...billingMetadata(subscription.metadata) }
+    const pendingId = getRenewalInvoiceId(metadata)
+    if (pendingId !== undefined) {
+      await cancelInvoiceIfPending(
+        pendingId,
+        `subscription ${subscription.id} during lifetime upgrade`,
+      )
+      if (openNodeInvoiceId === undefined) {
+        delete metadata.renewalInvoiceId
+        delete metadata.renewalDueDate
+      }
+    }
+
+    // Provider-paid invoices keep their original renewal fields for the credit trail.
+    if (openNodeInvoiceId !== undefined) {
+      metadata.openNodeInvoiceId = openNodeInvoiceId
+    }
+
+    await tx.subscription.update({
+      data: {
+        cancelAtPeriodEnd: true,
+        metadata: {
+          ...metadata,
+          upgradedAt: new Date().toISOString(),
+          upgradedToLifetime: 'true',
+        },
+        status: SubscriptionStatus.CANCELED,
+        updatedAt: new Date(),
+      },
+      where: { id: subscription.id },
+    })
+  })
+}
+
 export const createLifetimePurchase = async function createLifetimePurchase(
   userId: string,
-  customerId: string,
+  customerId: string | null,
   priceId: string | null,
   tx: Prisma.TransactionClient,
   metadata?: Prisma.InputJsonObject,
@@ -87,13 +187,13 @@ export const createLifetimePurchase = async function createLifetimePurchase(
     data: {
       cancelAtPeriodEnd: false,
       currentPeriodEnd: farFutureDate,
+      metadata,
       status: SubscriptionStatus.ACTIVE,
       stripeCustomerId: customerId,
       stripePriceId: priceId ?? undefined,
       tier: 'PRO',
       transactionType: TransactionType.LIFETIME,
       userId,
-      ...(metadata ? { metadata } : {}),
     },
     select: {
       id: true,
@@ -101,9 +201,18 @@ export const createLifetimePurchase = async function createLifetimePurchase(
   })
 }
 
+export const getRenewalAmount = async function getRenewalAmount(priceId: string): Promise<number> {
+  const { unit_amount: amount } = await stripe.prices.retrieve(priceId)
+  if (amount === null || !Number.isFinite(amount) || amount <= 0) {
+    throw new Error('Price unit amount is not set')
+  }
+  return amount
+}
+
 export const createCryptoSubscription = async function createCryptoSubscription(
   userId: string,
-  session: Stripe.Checkout.Session,
+  session: Pick<Stripe.Checkout.Session, 'id'> &
+    Partial<Pick<Stripe.Checkout.Session, 'payment_intent'>>,
   priceId: string,
   customerId: string,
   tx: Prisma.TransactionClient,
@@ -123,6 +232,8 @@ export const createCryptoSubscription = async function createCryptoSubscription(
   }
 
   // Calculate the period end date based on the price period
+  const intentId = normalizeStripeId(session.payment_intent)
+  const paymentIntentId = isPresentStripeId(intentId) ? intentId : undefined
   const isAnnual = pricePeriod === 'annual'
   // Use startFromDate if provided (for upgrades) or current date for new subscriptions
   const startDate = startFromDate ?? new Date()
@@ -169,15 +280,9 @@ export const createCryptoSubscription = async function createCryptoSubscription(
       },
     })
 
-    // Fetch the price details from Stripe
-    const price = await stripe.prices.retrieve(priceId)
-    if (!price.unit_amount) {
-      throw new Error('Price unit amount is not set')
-    }
-
     // Add the line item for the price
     await stripe.invoiceItems.create({
-      amount: price.unit_amount,
+      amount: await getRenewalAmount(priceId),
       customer: customerId,
       description: `Crypto Dotabod Pro ${pricePeriod.charAt(0).toUpperCase() + pricePeriod.slice(1)} subscription`,
       invoice: invoice.id,
@@ -199,7 +304,7 @@ export const createCryptoSubscription = async function createCryptoSubscription(
         metadata: {
           checkoutSessionId: session.id,
           isCryptoPayment: 'true',
-          paymentIntentId: (session.payment_intent as string) || undefined,
+          paymentIntentId,
           priceType: pricePeriod,
           renewalDueDate: renewalDate.toISOString(),
           // Store reference to the draft invoice,
@@ -231,7 +336,7 @@ export const createCryptoSubscription = async function createCryptoSubscription(
         metadata: {
           checkoutSessionId: session.id,
           isCryptoPayment: 'true',
-          paymentIntentId: (session.payment_intent as string) || undefined,
+          paymentIntentId,
           priceType: pricePeriod,
           renewalError: 'true',
         },

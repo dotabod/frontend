@@ -57,6 +57,7 @@
       },
       "vars": {
         "DOTABOD_RUNTIME": "cloudflare",
+        "LIFETIME_SUBSCRIPTION_PRICE_CENTS": "9900",
         "VERCEL_ENV": "preview",
       },
       "hyperdrive": [

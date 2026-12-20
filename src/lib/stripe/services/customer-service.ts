@@ -3,6 +3,7 @@ import type Stripe from 'stripe'
 
 import { stripe } from '@/lib/stripe-server'
 
+import { isPresentStripeId } from '../utils/billing-facts'
 import { debugLog } from '../utils/debug-log'
 import { withErrorHandling } from '../utils/error-handling'
 
@@ -10,7 +11,11 @@ import { withErrorHandling } from '../utils/error-handling'
  * Service for managing customer-related operations
  */
 export class CustomerService {
-  constructor(private readonly tx: Prisma.TransactionClient) {}
+  private readonly tx: Prisma.TransactionClient
+
+  constructor(tx: Prisma.TransactionClient) {
+    this.tx = tx
+  }
 
   /**
    * Ensures a customer exists for a user, either by finding an existing one or creating a new one
@@ -37,7 +42,7 @@ export class CustomerService {
         let customerId = subscription?.stripeCustomerId
 
         // Verify existing customer
-        if (customerId) {
+        if (isPresentStripeId(customerId)) {
           try {
             await stripe.customers.retrieve(customerId)
           } catch (error) {
@@ -47,8 +52,8 @@ export class CustomerService {
         }
 
         // Create or find customer if needed (email is optional)
-        if (!customerId) {
-          if (user.email) {
+        if (!isPresentStripeId(customerId)) {
+          if (user.email !== undefined && user.email !== null && user.email !== '') {
             const existingCustomers = await stripe.customers.list({
               email: user.email,
               limit: 1,
@@ -59,12 +64,12 @@ export class CustomerService {
             }
           }
 
-          if (!customerId) {
-            const newCustomer = await this.createStripeCustomer(user)
+          if (!isPresentStripeId(customerId)) {
+            const newCustomer = await CustomerService.createStripeCustomer(user)
             customerId = newCustomer.id
           }
 
-          if (!subscription?.stripeCustomerId) {
+          if (!isPresentStripeId(subscription?.stripeCustomerId)) {
             // Update existing subscriptions with no customer ID
             await this.tx.subscription.updateMany({
               data: { stripeCustomerId: customerId, updatedAt: new Date() },
@@ -73,7 +78,7 @@ export class CustomerService {
           }
         }
 
-        if (!customerId) {
+        if (!isPresentStripeId(customerId)) {
           throw new Error('Unable to establish customer ID')
         }
 
@@ -95,7 +100,7 @@ export class CustomerService {
    * @param user The user object
    * @returns The created Stripe customer
    */
-  private async createStripeCustomer(user: {
+  private static async createStripeCustomer(user: {
     id: string
     email?: string | null
     name?: string | null

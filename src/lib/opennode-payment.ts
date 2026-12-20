@@ -3,6 +3,7 @@ import type { OpenNodeCharge } from '@prisma/client'
 import prisma from '@/lib/db'
 import { stripe } from '@/lib/stripe-server'
 import { handleInvoiceEvent } from '@/lib/stripe/handlers/invoice-events'
+import { billingMetadata } from '@/lib/stripe/utils/billing-facts'
 
 const OPENNODE_CONFIRMED_STATUSES = new Set(['paid', 'confirmed'])
 
@@ -19,12 +20,6 @@ export const isOpenNodePaymentConfirmed = function isOpenNodePaymentConfirmed(
   return status !== null && status !== undefined && OPENNODE_CONFIRMED_STATUSES.has(status)
 }
 
-const getMetadata = function getMetadata(charge: OpenNodeCharge): Record<string, unknown> {
-  return charge.metadata && typeof charge.metadata === 'object' && !Array.isArray(charge.metadata)
-    ? charge.metadata
-    : {}
-}
-
 export const processConfirmedOpenNodePayment = async function processConfirmedOpenNodePayment(
   charge: OpenNodeCharge,
   status = charge.status,
@@ -38,7 +33,7 @@ export const processConfirmedOpenNodePayment = async function processConfirmedOp
     }
   }
 
-  const existingMetadata = getMetadata(charge)
+  const existingMetadata = billingMetadata(charge.metadata)
 
   if (
     charge.lastWebhookAt &&

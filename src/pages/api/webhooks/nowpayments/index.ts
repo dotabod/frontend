@@ -1,4 +1,5 @@
 import type { NextApiRequest, NextApiResponse } from 'next'
+import { z } from 'zod'
 
 import prisma from '@/lib/db'
 import {
@@ -18,8 +19,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return
   }
   try {
-    const body = req.body as Record<string, unknown>
-    if (!body || typeof body !== 'object') {
+    const body: unknown = req.body
+    if (!(body instanceof Object)) {
       res.status(400).json({ error: 'Invalid webhook body' })
       return
     }
@@ -39,9 +40,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     if (!isNowPaymentsPaymentStatus(body)) {
       console.warn('NOWPayments webhook missing required fields', {
-        hasOrderId: typeof body.order_id === 'string',
-        hasPaymentId: typeof body.payment_id === 'number',
-        status: body.payment_status,
+        hasOrderId: 'order_id' in body && z.string().safeParse(body.order_id).success,
+        hasPaymentId: 'payment_id' in body && z.number().safeParse(body.payment_id).success,
+        status: 'payment_status' in body ? body.payment_status : undefined,
       })
       res.status(200).json({ message: 'OK' })
       return

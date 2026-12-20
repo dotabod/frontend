@@ -6,6 +6,7 @@ import { runBackgroundTask } from '@/lib/background-task'
 import { stripe } from '@/lib/stripe-server'
 import { getSubscriptionTier } from '@/utils/subscription'
 
+import { isPresentStripeId } from '../utils/billing-facts'
 import { withErrorHandling } from '../utils/error-handling'
 import { CustomerService } from './customer-service'
 import { applyGiftCredit, createGiftCreditDependencies } from './gift-credit-service'
@@ -41,13 +42,31 @@ export const scheduleGiftCreditAutoApply = async function scheduleGiftCreditAuto
   await runBackgroundTask(autoApply())
 }
 
+const getGiftQuantity = async function getGiftQuantity(
+  session: Stripe.Checkout.Session,
+): Promise<number> {
+  // Checkout lets the buyer adjust the quantity after the session was created.
+  try {
+    const { data } = await stripe.checkout.sessions.listLineItems(session.id, { limit: 1 })
+    if (data.length > 0) {
+      return data[0].quantity ?? 1
+    }
+  } catch (error) {
+    console.error('Error retrieving line items:', error)
+  }
+  return Math.trunc(Number(session.metadata?.giftQuantity ?? '1'))
+}
+
 /**
  * Service for managing gift subscription operations using Stripe customer balance credits
  */
 export class GiftService {
   private readonly customerService: CustomerService
 
-  constructor(private readonly tx: Prisma.TransactionClient) {
+  private readonly tx: Prisma.TransactionClient
+
+  constructor(tx: Prisma.TransactionClient) {
+    this.tx = tx
     this.customerService = new CustomerService(tx)
   }
 
@@ -57,42 +76,23 @@ export class GiftService {
    * @returns True if the operation was successful, false otherwise
    */
   async processGiftCheckout(session: Stripe.Checkout.Session): Promise<boolean> {
-    const recipientUserId = session.metadata?.recipientUserId
-    if (!recipientUserId) {
+    const { metadata } = session
+    if (!metadata || !isPresentStripeId(metadata.recipientUserId)) {
       return false
     }
 
+    const { recipientUserId } = metadata
     return (
       (await withErrorHandling(
         async () => {
-          const giftSenderName = session.metadata?.giftSenderName ?? 'Anonymous'
-          const giftMessage = session.metadata?.giftMessage ?? ''
-          const giftType = session.metadata?.giftDuration ?? 'monthly'
+          const giftSenderName = metadata.giftSenderName ?? 'Anonymous'
+          const giftMessage = metadata.giftMessage ?? ''
+          const giftType = metadata.giftDuration ?? 'monthly'
 
-          // Get the initial quantity from metadata
-          let giftQuantity = Math.trunc(Number(session.metadata?.giftQuantity ?? '1'))
-
-          // For gift credits, get the actual quantity from the line items
-          // In case the customer adjusted it during checkout
-          try {
-            // Retrieve the line items to get the final quantity
-            const lineItems = await stripe.checkout.sessions.listLineItems(session.id, {
-              limit: 1,
-            })
-            if (lineItems.data.length > 0) {
-              const actualQuantity = lineItems.data[0].quantity ?? 1
-              if (actualQuantity !== giftQuantity) {
-                giftQuantity = actualQuantity
-              }
-            }
-          } catch (error) {
-            console.error('Error retrieving line items:', error)
-            // Continue with the quantity from metadata as fallback
-          }
+          const giftQuantity = await getGiftQuantity(session)
 
           // Get the payment amount from the checkout session
           const paymentAmount = session.amount_total ?? 0
-          const _currency = session.currency ?? 'usd'
 
           // Find the recipient user
           const recipientUser = await this.tx.user.findUnique({
@@ -115,44 +115,33 @@ export class GiftService {
           const recipientCustomerId = await this.customerService.ensureCustomer(recipientUser)
 
           // Calculate credit amount based on the gift parameters
-          const creditAmount = await this.calculateCreditAmount(giftType, giftQuantity)
+          const creditAmount = GiftService.calculateCreditAmount(giftType, giftQuantity)
 
           // Add the credit to the customer's balance
-          await this.addCustomerBalanceCredit(recipientCustomerId, creditAmount, {
+          await GiftService.addCustomerBalanceCredit(recipientCustomerId, creditAmount, {
             checkoutSessionId: session.id,
             giftMessage,
             giftQuantity: giftQuantity.toString(),
-            giftSenderEmail: session.metadata?.giftSenderEmail ?? '',
+            giftSenderEmail: metadata.giftSenderEmail ?? '',
             giftSenderName,
             giftType,
-            gifterId: session.metadata?.gifterId ?? '',
+            gifterId: metadata.gifterId ?? '',
             recipientId: recipientUserId,
           })
 
           // Create a gift transaction record for auditing purposes
           const giftTransaction = await this.tx.giftTransaction.create({
             data: {
-              recipientId: recipientUserId,
-              gifterId: session.metadata?.gifterId ?? null,
-              giftType,
-              giftQuantity,
               amount: paymentAmount || 0,
               currency: session.currency ?? 'usd',
-              stripeSessionId: session.id,
-              metadata: {
-                checkoutSessionId: session.id,
-                creditAmount: creditAmount.toString(),
-                giftMessage,
-                giftSenderEmail: session.metadata?.giftSenderEmail ?? '',
-                giftSenderName,
-              },
+              giftQuantity,
               // Create a relation to a placeholder gift subscription
               giftSubscription: {
                 create: {
-                  senderName: giftSenderName,
                   giftMessage,
-                  giftType,
                   giftQuantity,
+                  giftType,
+                  senderName: giftSenderName,
                   // Create a placeholder subscription for the gift
                   subscription: {
                     create: {
@@ -175,6 +164,17 @@ export class GiftService {
                   },
                 },
               },
+              giftType,
+              gifterId: metadata.gifterId ?? null,
+              metadata: {
+                checkoutSessionId: session.id,
+                creditAmount: creditAmount.toString(),
+                giftMessage,
+                giftSenderEmail: metadata.giftSenderEmail ?? '',
+                giftSenderName,
+              },
+              recipientId: recipientUserId,
+              stripeSessionId: session.id,
             },
           })
 
@@ -211,7 +211,7 @@ export class GiftService {
           return true
         },
         `processGiftCheckout(${session.id})`,
-        session.metadata?.recipientUserId,
+        recipientUserId,
       )) !== null
     )
   }
@@ -222,7 +222,7 @@ export class GiftService {
    * @param giftQuantity The quantity of the gift
    * @returns The credit amount in cents (negative value to reduce what customer owes)
    */
-  private async calculateCreditAmount(giftType: string, giftQuantity: number): Promise<number> {
+  private static calculateCreditAmount(giftType: string, giftQuantity: number): number {
     // Get the monthly price from environment variables or configuration
     const monthlyPrice = 600
     const annualPrice = 5700
@@ -259,7 +259,7 @@ export class GiftService {
    * @param metadata Additional metadata to store with the transaction
    * @returns The created customer balance transaction
    */
-  private async addCustomerBalanceCredit(
+  private static async addCustomerBalanceCredit(
     customerId: string,
     amount: number,
     metadata: Record<string, string>,

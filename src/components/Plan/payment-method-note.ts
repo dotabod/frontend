@@ -1,30 +1,21 @@
 import type { PricePeriod } from '@/utils/subscription'
 
-import type { PaymentMethod } from './payment-method-picker'
+import type { PaymentMethod } from './resolve-payment-method'
 
-const NOTES: Record<PaymentMethod, { lifetime: string; recurring: string }> = {
-  card: {
-    lifetime: 'One-time card payment.',
-    recurring: 'Renews automatically. Cancel anytime.',
-  },
-  crypto: {
-    lifetime: 'One-time payment in BTC, USDT, ETH, and 100+ other coins.',
-    recurring: "You'll get an invoice each period to pay in BTC, USDT, ETH, and 100+ other coins.",
-  },
-  paypal: {
-    lifetime: 'One-time payment through your PayPal account.',
-    recurring: 'Renews automatically through your PayPal account.',
-  },
+export const providers: Record<PaymentMethod, string> = {
+  card: 'Stripe',
+  crypto: 'NOWPayments',
+  paypal: 'PayPal',
 }
 
-export const noteFor = function noteFor(
-  method: PaymentMethod,
-  period: PricePeriod,
-  warnCardDeclines: boolean,
-): string {
-  if (method === 'card' && warnCardDeclines) {
-    return 'Cards issued in Russia are usually declined. Crypto payments go through.'
+export const noteFor = function noteFor(method: PaymentMethod, period: PricePeriod): string {
+  if (period === 'lifetime') {
+    return 'One payment for lifetime access. No renewal.'
   }
-  const notes = NOTES[method]
-  return period === 'lifetime' ? notes.lifetime : notes.recurring
+  const interval = period === 'annual' ? 'year' : 'month'
+  if (method === 'crypto') {
+    return `Pay a new invoice each ${interval} to renew. No automatic charges or free trial.`
+  }
+  const renewal = `Renews automatically every ${interval} until canceled.`
+  return method === 'paypal' ? `${renewal} No free trial.` : renewal
 }

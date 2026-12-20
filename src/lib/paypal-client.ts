@@ -1,3 +1,7 @@
+import { z } from 'zod'
+
+const checkoutResponse = z.object({ url: z.string().min(1) })
+
 // Client helper for starting a PayPal checkout. PayPal is decoupled from Stripe
 // And only needs the billing period — no Stripe price ID involved.
 export const createPaypalCheckout = async function createPaypalCheckout(
@@ -13,5 +17,5 @@ export const createPaypalCheckout = async function createPaypalCheckout(
     throw new Error('Failed to create checkout session')
   }
 
-  return await response.json()
+  return checkoutResponse.parse(await response.json())
 }

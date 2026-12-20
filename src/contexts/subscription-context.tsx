@@ -1,3 +1,4 @@
+import { createSelector } from '@reduxjs/toolkit'
 import { useRouter } from 'next/router'
 import { createContext, useContext } from 'react'
 import type { ReactNode } from 'react'
@@ -6,7 +7,7 @@ import useSWR from 'swr'
 import { useSubscription as useSubscriptionData } from '@/hooks/use-subscription'
 import { reloadForMissingAppShell } from '@/lib/chunk-reload'
 import { fetcher } from '@/lib/fetcher'
-import { SETTINGS_SWR_OPTIONS } from '@/lib/hooks/use-update-setting'
+import { SETTINGS_SWR_OPTIONS } from '@/lib/settings-swr'
 import { hasPaidPlan, isInGracePeriod } from '@/utils/subscription'
 import type { SubscriptionRow } from '@/utils/subscription'
 
@@ -30,45 +31,46 @@ interface SubscriptionContextType {
 
 const SubscriptionContext = createContext<SubscriptionContextType | undefined>(undefined)
 
+const selectPlan = createSelector(
+  [
+    (state: ReturnType<typeof useSubscriptionData>) => state,
+    (_state: ReturnType<typeof useSubscriptionData>, balance?: CreditBalanceResponse) => balance,
+    (
+      _state: ReturnType<typeof useSubscriptionData>,
+      _balance: CreditBalanceResponse | undefined,
+      grace: boolean,
+    ) => grace,
+  ],
+  ({ subscription, isLoading }, balance, inGracePeriod): SubscriptionContextType => {
+    const isPro = subscription?.tier === 'PRO' || inGracePeriod
+    return {
+      creditBalance: balance?.balance ?? 0,
+      formattedCreditBalance: balance?.formatted ?? '$0.00',
+      hasActivePlan: hasPaidPlan(subscription),
+      inGracePeriod,
+      isFree: !isPro,
+      isLifetimePlan: subscription?.transactionType === 'LIFETIME',
+      isLoading,
+      isPro,
+      subscription,
+    }
+  },
+)
+
 export const SubscriptionProvider = ({ children }: { children: ReactNode }) => {
   const router = useRouter()
-  const { subscription, isLoading } = useSubscriptionData()
-  const inGracePeriod = isInGracePeriod()
-  const hasActivePlan = hasPaidPlan(subscription)
-  const isLifetimePlan = subscription?.transactionType === 'LIFETIME'
-  const isPro = subscription?.tier === 'PRO' || inGracePeriod
-  const isFree = !isPro
-
+  const state = useSubscriptionData()
   const creditBalanceKey =
     router.isReady && router.pathname.startsWith('/dashboard') ? '/api/stripe/credit-balance' : null
   // Fetch credit balance and specify the response type
   const { data: creditBalanceData } = useSWR<CreditBalanceResponse>(
-    // Add type argument here
     creditBalanceKey,
     fetcher,
     SETTINGS_SWR_OPTIONS,
   )
 
-  const formattedCreditBalance = creditBalanceData?.formatted ?? '$0.00'
-  const creditBalance = creditBalanceData?.balance ?? 0
-
-  return (
-    <SubscriptionContext.Provider
-      value={{
-        creditBalance,
-        formattedCreditBalance,
-        hasActivePlan,
-        inGracePeriod,
-        isFree,
-        isLifetimePlan,
-        isLoading,
-        isPro,
-        subscription,
-      }}
-    >
-      {children}
-    </SubscriptionContext.Provider>
-  )
+  const value = selectPlan(state, creditBalanceData, isInGracePeriod())
+  return <SubscriptionContext.Provider value={value}>{children}</SubscriptionContext.Provider>
 }
 
 export const useSubscriptionContext = function useSubscriptionContext() {

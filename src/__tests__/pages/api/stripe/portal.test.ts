@@ -1,51 +1,35 @@
-import { createMocks } from 'node-mocks-http'
+import type { Subscription } from '@prisma/client'
+import type { Stripe } from 'stripe'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import handler from '@/pages/api/stripe/portal'
+import prisma from '@/lib/db'
+import { stripe } from '@/lib/stripe-server'
 
-const getServerSessionMock = vi.fn()
-const getSubscriptionMock = vi.fn()
-const historicalSubscriptionFindFirstMock = vi.fn()
-const portalCreateMock = vi.fn()
+import { createApiMocks } from '../api-fixtures'
+import { activeSubscription, sessionCookies, subscriptions } from '../session-fixture'
 
-vi.mock('next-auth', () => ({
-  getServerSession: (...args: unknown[]) => getServerSessionMock(...args),
-}))
-
-vi.mock('@/lib/auth', () => ({
-  authOptions: {},
-}))
-
-vi.mock('@/utils/subscription', () => ({
-  getSubscription: (...args: unknown[]) => getSubscriptionMock(...args),
-}))
-
-vi.mock('@/lib/db', () => ({
-  default: {
-    subscription: {
-      findFirst: (...args: unknown[]) => historicalSubscriptionFindFirstMock(...args),
-    },
-  },
-}))
-
-vi.mock('@/lib/stripe-server', () => ({
-  stripe: {
-    billingPortal: {
-      sessions: {
-        create: (...args: unknown[]) => portalCreateMock(...args),
-      },
-    },
-  },
-}))
+const { default: handler } = await import('@/pages/api/stripe/portal')
 
 describe('/api/stripe/portal', () => {
+  const records: { findFirst: () => Promise<Pick<Subscription, 'stripeCustomerId'> | null> } =
+    prisma.subscription
+  const historicalSubscriptionFindFirstMock = vi.spyOn(records, 'findFirst')
+  const getSubscriptionMock = vi.spyOn(subscriptions, 'getSubscription')
+  vi.stubEnv('STRIPE_SECRET_KEY', 'sk_test_dummy')
+  const sessions: {
+    create: (
+      params: Stripe.BillingPortal.SessionCreateParams,
+    ) => Promise<Pick<Stripe.BillingPortal.Session, 'url'>>
+  } = stripe.billingPortal.sessions
+  const portalCreateMock = vi.spyOn(sessions, 'create')
+
   beforeEach(() => {
-    vi.clearAllMocks()
-    process.env.NEXTAUTH_URL = 'https://dotabod.com'
+    vi.stubEnv('STRIPE_SECRET_KEY', 'sk_test_dummy')
+    vi.stubEnv('NEXTAUTH_URL', 'https://dotabod.com')
   })
 
   it('returns 405 for non-POST requests', async () => {
-    const { req, res } = createMocks({ method: 'GET' })
+    const { req, res } = createApiMocks({ method: 'GET' })
 
     await handler(req, res)
 
@@ -54,9 +38,7 @@ describe('/api/stripe/portal', () => {
   })
 
   it('returns 401 when user is not authenticated', async () => {
-    getServerSessionMock.mockResolvedValue(null)
-
-    const { req, res } = createMocks({ method: 'POST' })
+    const { req, res } = createApiMocks({ method: 'POST' })
     await handler(req, res)
 
     expect(res.statusCode).toBe(401)
@@ -64,11 +46,16 @@ describe('/api/stripe/portal', () => {
   })
 
   it('creates portal session with active subscription customer ID', async () => {
-    getServerSessionMock.mockResolvedValue({ user: { id: 'user_123', isImpersonating: false } })
-    getSubscriptionMock.mockResolvedValue({ stripeCustomerId: 'cus_active_123' })
+    getSubscriptionMock.mockResolvedValue({
+      ...activeSubscription(),
+      stripeCustomerId: 'cus_active_123',
+    })
     portalCreateMock.mockResolvedValue({ url: 'https://billing.stripe.com/session/active' })
 
-    const { req, res } = createMocks({ method: 'POST' })
+    const { req, res } = createApiMocks({
+      cookies: await sessionCookies('user_123'),
+      method: 'POST',
+    })
     await handler(req, res)
 
     expect(historicalSubscriptionFindFirstMock).not.toHaveBeenCalled()
@@ -81,12 +68,14 @@ describe('/api/stripe/portal', () => {
   })
 
   it('falls back to historical customer ID when active subscription has none', async () => {
-    getServerSessionMock.mockResolvedValue({ user: { id: 'user_123', isImpersonating: false } })
     getSubscriptionMock.mockResolvedValue(null)
     historicalSubscriptionFindFirstMock.mockResolvedValue({ stripeCustomerId: 'cus_hist_123' })
     portalCreateMock.mockResolvedValue({ url: 'https://billing.stripe.com/session/historical' })
 
-    const { req, res } = createMocks({ method: 'POST' })
+    const { req, res } = createApiMocks({
+      cookies: await sessionCookies('user_123'),
+      method: 'POST',
+    })
     await handler(req, res)
 
     expect(historicalSubscriptionFindFirstMock).toHaveBeenCalledWith({
@@ -108,11 +97,13 @@ describe('/api/stripe/portal', () => {
   })
 
   it('returns actionable error when no Stripe customer exists', async () => {
-    getServerSessionMock.mockResolvedValue({ user: { id: 'user_123', isImpersonating: false } })
     getSubscriptionMock.mockResolvedValue(null)
     historicalSubscriptionFindFirstMock.mockResolvedValue(null)
 
-    const { req, res } = createMocks({ method: 'POST' })
+    const { req, res } = createApiMocks({
+      cookies: await sessionCookies('user_123'),
+      method: 'POST',
+    })
     await handler(req, res)
 
     expect(res.statusCode).toBe(400)

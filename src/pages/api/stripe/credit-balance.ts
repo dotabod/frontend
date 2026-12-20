@@ -26,20 +26,20 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const session = await getServerSession(req, res, authOptions)
 
     // Prevent impersonation for security
-    if (session?.user?.isImpersonating) {
+    if (session?.user?.isImpersonating === true) {
       res.status(403).json({ message: 'Unauthorized' })
       return
     }
 
     // Ensure user is authenticated
-    if (!session?.user?.id) {
+    if (!session?.user || !session.user.id) {
       res.status(401).json({ error: 'Unauthorized' })
       return
     }
 
     // Try to find customer ID from subscription first
     const subscription = await getSubscription(session.user.id)
-    let customerId = subscription?.stripeCustomerId
+    let customerId = subscription?.stripeCustomerId ?? ''
 
     // If no customer ID from subscription, check if user has any previous subscriptions with a customer ID
     if (!customerId) {
@@ -51,7 +51,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         },
       })
 
-      customerId = subscriptionWithCustomerId?.stripeCustomerId ?? null
+      customerId = subscriptionWithCustomerId?.stripeCustomerId ?? ''
     }
 
     // If no customer ID exists anywhere, return 0 balance
@@ -102,10 +102,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       formatted: hasCredit ? formatted : '$0.00',
     }
     res.status(200).json(response)
-    return
   } catch (error) {
     console.error('Error fetching credit balance:', error)
     res.status(500).json({ error: 'Failed to fetch credit balance' })
-    return
   }
 }

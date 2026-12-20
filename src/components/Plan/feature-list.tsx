@@ -1,32 +1,38 @@
 import { clsx } from 'clsx'
-import { CheckIcon } from 'lucide-react'
+import { Check, ChevronDown } from 'lucide-react'
+import { isValidElement } from 'react'
+import type { ReactElement } from 'react'
 
 interface FeatureListProps {
-  features: React.ReactNode[]
+  features: (string | ReactElement)[]
   featured: boolean
-  payWithCrypto: boolean
 }
 
-export const FeatureList = ({ features, featured, payWithCrypto }: FeatureListProps) => (
-  <div className='mt-6'>
-    <ol
-      className={clsx(
-        '-my-2 divide-y text-sm',
-        featured ? 'divide-gray-700/50 text-gray-300' : 'divide-gray-700/30 text-gray-300',
-      )}
-    >
-      {features.map((feature, index) => (
-        <li key={index} className='flex py-2'>
-          <CheckIcon
-            className={clsx(
-              'h-6 w-6 flex-none',
-              featured ? 'text-purple-400' : 'text-purple-500',
-              payWithCrypto && 'crypto-check animate-pulse-soft',
-            )}
-          />
-          <span className='ms-4'>{feature}</span>
-        </li>
-      ))}
-    </ol>
-  </div>
+export const FeatureList = ({ features, featured }: FeatureListProps) => (
+  <ul className='m-0! list-none space-y-2.5 p-0! text-sm leading-5 text-gray-300'>
+    {features.map((feature) => (
+      <li key={isValidElement(feature) ? feature.key : feature} className='flex gap-2.5'>
+        <Check
+          aria-hidden
+          className={clsx('mt-0.5 size-4 shrink-0', featured ? 'text-purple-300' : 'text-gray-400')}
+        />
+        <span>{feature}</span>
+      </li>
+    ))}
+  </ul>
 )
+
+export const PlanFeatures = ({ features, featured }: FeatureListProps) => {
+  const title = featured ? 'Pro features' : 'Free features'
+  return (
+    <details className='group mt-5 border-t border-white/10' open={!featured}>
+      <summary className='flex! min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-sm pt-2 text-sm font-medium text-gray-200 hover:text-purple-200 focus-visible:outline-purple-200 [&::-webkit-details-marker]:hidden'>
+        {title}
+        <ChevronDown aria-hidden size={16} className='text-gray-400 group-open:rotate-180' />
+      </summary>
+      <div className='pt-2'>
+        <FeatureList features={features} featured={featured} />
+      </div>
+    </details>
+  )
+}

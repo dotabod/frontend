@@ -1,9 +1,8 @@
 import { clsx } from 'clsx'
-import { AnimatePresence, motion } from 'framer-motion'
+import { AnimatePresence, m } from 'framer-motion'
 import { GiftIcon } from 'lucide-react'
-import { useEffect, useState } from 'react'
-
-import { useTransformRes } from '@/lib/hooks/use-transform-res'
+import { useEffect, useEffectEvent, useState } from 'react'
+import type { EffectCallback } from 'react'
 
 interface GiftSubscriptionAlertProps {
   senderName: string
@@ -25,43 +24,27 @@ const GiftSubscriptionAlert = ({
   preview = false,
 }: GiftSubscriptionAlertProps) => {
   const [visible, setVisible] = useState(true)
-  const _res = useTransformRes()
+  const finish = useEffectEvent(() => onComplete?.())
+  const unit = giftType === 'annual' ? 'Year' : 'Month'
+  const period = giftQuantity === 1 ? unit : `${unit}s`
+  const duration = giftType === 'lifetime' ? 'Lifetime' : `${giftQuantity} ${period}`
 
-  // Format the gift type for display
-  const formatGiftType = () => {
-    if (giftType === 'lifetime') {
-      return 'Lifetime'
-    }
-
-    const duration =
-      giftQuantity > 1
-        ? `${giftQuantity} ${giftType === 'annual' ? 'Years' : 'Months'}`
-        : giftType === 'annual'
-          ? '1 Year'
-          : '1 Month'
-
-    return duration
-  }
-
-  // Hide the alert after 10 seconds
-  useEffect(() => {
-    // Skip the timeout in preview mode
+  useEffect((): ReturnType<EffectCallback> => {
     if (preview) {
       return
     }
-
-    const timer = setTimeout(() => {
+    const hide = setTimeout(() => {
       setVisible(false)
-      setTimeout(() => {
-        onComplete?.()
-        // Allow time for exit animation
-      }, 500)
     }, 10_000)
-
+    // Finish after the half-second exit animation.
+    const complete = setTimeout(() => {
+      finish()
+    }, 10_500)
     return () => {
-      clearTimeout(timer)
+      clearTimeout(hide)
+      clearTimeout(complete)
     }
-  }, [onComplete, preview])
+  }, [preview])
 
   // Set appropriate animation properties based on preview mode
   const initialAnimation = preview ? {} : { opacity: 0, y: -50 }
@@ -71,7 +54,7 @@ const GiftSubscriptionAlert = ({
   return (
     <AnimatePresence>
       {visible && (
-        <motion.div
+        <m.div
           initial={initialAnimation}
           animate={animateAnimation}
           exit={exitAnimation}
@@ -92,18 +75,16 @@ const GiftSubscriptionAlert = ({
               <p className='text-lg'>
                 <span className='font-bold text-yellow-400'>{senderName}</span> gifted you
               </p>
-              <p className='my-1 text-xl font-bold text-green-400'>
-                {formatGiftType()} of Dotabod Pro
-              </p>
+              <p className='my-1 text-xl font-bold text-green-400'>{duration} of Dotabod Pro</p>
 
-              {giftMessage && (
+              {giftMessage !== undefined && giftMessage.length > 0 && (
                 <div className='rounded-md bg-purple-800 p-2'>
                   <span className='text-2xl text-gray-200'>{giftMessage}</span>
                 </div>
               )}
             </div>
           </div>
-        </motion.div>
+        </m.div>
       )}
     </AnimatePresence>
   )

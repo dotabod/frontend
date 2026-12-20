@@ -9,7 +9,7 @@
 
 import { z } from 'zod'
 
-const env = process.argv[2]
+const env = process.argv.at(2)
 if (env !== 'sandbox' && env !== 'live') {
   console.error('Usage: node create-plans.mjs <sandbox|live>')
   process.exit(1)
@@ -19,7 +19,12 @@ const BASE = env === 'live' ? 'https://api-m.paypal.com' : 'https://api-m.sandbo
 const CLIENT_ID = process.env.PAYPAL_CLIENT_ID
 const CLIENT_SECRET = process.env.PAYPAL_CLIENT_SECRET
 
-if (!CLIENT_ID || !CLIENT_SECRET) {
+if (
+  CLIENT_ID === undefined ||
+  CLIENT_ID === '' ||
+  CLIENT_SECRET === undefined ||
+  CLIENT_SECRET === ''
+) {
   console.error('PAYPAL_CLIENT_ID / PAYPAL_CLIENT_SECRET are not set in the environment')
   process.exit(1)
 }
@@ -29,6 +34,7 @@ const PLANS = [
   { interval: 'YEAR', key: 'ANNUAL', name: 'Dotabod Pro (Annual)', value: '57' },
 ]
 const paypalResourceSchema = z.object({ id: z.string() })
+const paypalTokenSchema = z.object({ access_token: z.string().min(1) })
 
 const token = async function token() {
   const auth = Buffer.from(`${CLIENT_ID}:${CLIENT_SECRET}`).toString('base64')
@@ -40,13 +46,18 @@ const token = async function token() {
     },
     method: 'POST',
   })
-  const data = await res.json()
+  const data = z.unknown().parse(await res.json())
   if (!res.ok) {
     throw new Error(`token failed: ${res.status} ${JSON.stringify(data)}`)
   }
-  return data.access_token
+  return paypalTokenSchema.parse(data).access_token
 }
 
+/**
+ * @param {string} accessToken - PayPal OAuth token.
+ * @param {string} path - Product or billing plan endpoint.
+ * @param {{name?: string, product_id?: string}} body - Resource used to derive the request ID.
+ */
 const api = async function api(accessToken, path, body) {
   const res = await fetch(`${BASE}${path}`, {
     body: JSON.stringify(body),
@@ -61,25 +72,24 @@ const api = async function api(accessToken, path, body) {
   if (!res.ok) {
     throw new Error(`${path} failed: ${res.status} ${JSON.stringify(data)}`)
   }
-  return data
+  return paypalResourceSchema.parse(data).id
 }
 
 const main = async function main() {
   console.log(`\n=== Creating PayPal plans in ${env.toUpperCase()} (${BASE}) ===\n`)
   const accessToken = await token()
 
-  const product = await api(accessToken, '/v1/catalogs/products', {
+  const productId = await api(accessToken, '/v1/catalogs/products', {
     category: 'SOFTWARE',
     description: 'Dotabod Pro subscription',
     name: 'Dotabod Pro',
     type: 'SERVICE',
   })
-  const productId = paypalResourceSchema.parse(product).id
   console.log(`Product: ${productId}`)
 
   const createdPlans = await Promise.all(
     PLANS.map(async (plan) => {
-      const created = await api(accessToken, '/v1/billing/plans', {
+      const createdId = await api(accessToken, '/v1/billing/plans', {
         billing_cycles: [
           {
             frequency: { interval_count: 1, interval_unit: plan.interval },
@@ -99,7 +109,7 @@ const main = async function main() {
         product_id: productId,
         status: 'ACTIVE',
       })
-      return { createdId: paypalResourceSchema.parse(created).id, plan }
+      return { createdId, plan }
     }),
   )
 
@@ -114,7 +124,9 @@ const main = async function main() {
   console.log(`  PAYPAL_PLAN_ID_ANNUAL=${results.ANNUAL}`)
 }
 
-main().catch((error) => {
-  console.error('\nFailed:', error.message)
+try {
+  await main()
+} catch (error) {
+  console.error('\nFailed:', error instanceof Error ? error.message : 'Unexpected PayPal error')
   process.exit(1)
-})
+}

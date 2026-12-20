@@ -1,10 +1,10 @@
 import confetti from 'canvas-confetti'
-import { motion, useReducedMotion } from 'framer-motion'
+import { domAnimation, LazyMotion, m, useReducedMotion } from 'framer-motion'
 import { ArrowRightIcon, CheckIcon, ClockIcon, GiftIcon } from 'lucide-react'
 import type { GetServerSideProps } from 'next'
 import Link from 'next/link'
 import type { ReactElement } from 'react'
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 
 import { Container } from '@/components/container'
 import HomepageShell from '@/components/Homepage/homepage-shell'
@@ -25,61 +25,55 @@ interface GiftSuccessProps {
   giftMessage: string
 }
 
+const startConfetti = () => {
+  const end = Date.now() + 3000
+  const colors = ['#a855f7', '#c084fc', '#7c3aed']
+  let frameId: number
+  const frame = () => {
+    void confetti({ angle: 60, colors, origin: { x: 0 }, particleCount: 2, spread: 55 })
+    void confetti({ angle: 120, colors, origin: { x: 1 }, particleCount: 2, spread: 55 })
+    if (Date.now() < end) {
+      frameId = requestAnimationFrame(frame)
+    }
+  }
+  frameId = requestAnimationFrame(frame)
+  return () => {
+    cancelAnimationFrame(frameId)
+  }
+}
+
 const GiftSuccessPage: NextPageWithLayout<GiftSuccessProps> = ({
   recipient,
   senderName: formattedSenderName,
   quantity: parsedQuantity,
   giftMessage: formattedGiftMessage,
 }) => {
-  const [hasCelebrated, setHasCelebrated] = useState(false)
   const reduceMotion = useReducedMotion()
 
   const fadeUp = (delay: number) => ({
     animate: { opacity: 1, y: 0 },
-    initial: reduceMotion ? false : { opacity: 0, y: 14 },
+    initial: reduceMotion === true ? false : { opacity: 0, y: 14 },
     transition: { delay, duration: 0.5, ease: [0.22, 1, 0.36, 1] as const },
   })
 
-  // Trigger confetti when the page loads, unless the user prefers reduced motion.
-  useEffect(() => {
-    if (typeof window === 'undefined' || reduceMotion || hasCelebrated) {
-      return
-    }
-    setHasCelebrated(true)
-
-    const duration = 3 * 1000
-    const end = Date.now() + duration
-    const colors = ['#a855f7', '#c084fc', '#7c3aed']
-
-    const frame = () => {
-      void confetti({ angle: 60, colors, origin: { x: 0 }, particleCount: 2, spread: 55 })
-      void confetti({ angle: 120, colors, origin: { x: 1 }, particleCount: 2, spread: 55 })
-      if (Date.now() < end) {
-        requestAnimationFrame(frame)
-      }
-    }
-    frame()
-  }, [hasCelebrated, reduceMotion])
+  useEffect(() => (reduceMotion === true ? undefined : startConfetti()), [reduceMotion])
 
   // Create gift message preview for Twitch chat
-  const giftChatMessage = (
-    <>
-      {formattedSenderName === 'Anonymous' ? (
-        <span>A gift sub for Dotabod Pro was just gifted anonymously!</span>
-      ) : (
-        <span>
-          A gift sub for Dotabod Pro was just gifted by{' '}
-          <span className='font-semibold text-purple-300'>{formattedSenderName}</span>!
-        </span>
-      )}
-    </>
-  )
+  const giftChatMessage =
+    formattedSenderName === 'Anonymous' ? (
+      <span>A gift sub for Dotabod Pro was just gifted anonymously!</span>
+    ) : (
+      <span>
+        A gift sub for Dotabod Pro was just gifted by{' '}
+        <span className='font-semibold text-purple-300'>{formattedSenderName}</span>!
+      </span>
+    )
 
   return (
     <div className='w-full pb-20'>
       <header className='overflow-hidden border-b border-white/10 bg-[#101321] bg-[radial-gradient(ellipse_at_50%_0%,rgba(120,65,222,0.22),transparent_65%)]'>
         <Container className='py-9 text-center sm:py-12'>
-          <motion.div {...fadeUp(0)}>
+          <m.div {...fadeUp(0)}>
             <div className='mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-purple-500/15 ring-1 ring-purple-500/30'>
               <CheckIcon className='h-8 w-8 text-purple-300' aria-hidden />
             </div>
@@ -101,13 +95,13 @@ const GiftSuccessPage: NextPageWithLayout<GiftSuccessProps> = ({
                 </>
               )}
             </p>
-          </motion.div>
+          </m.div>
         </Container>
       </header>
 
       <Container className='pt-8 sm:pt-10'>
         <div className='mx-auto max-w-3xl'>
-          <motion.div {...fadeUp(0.08)} className='grid grid-cols-1 gap-6 md:grid-cols-2'>
+          <m.div {...fadeUp(0.08)} className='grid grid-cols-1 gap-6 md:grid-cols-2'>
             <Card className='rounded-2xl! border-white/10! bg-[#151927]! shadow-none!'>
               <div className='flex items-center gap-2'>
                 <GiftIcon className='h-5 w-5 text-purple-300' aria-hidden />
@@ -159,9 +153,9 @@ const GiftSuccessPage: NextPageWithLayout<GiftSuccessProps> = ({
                 </p>
               </div>
             </Card>
-          </motion.div>
+          </m.div>
 
-          <motion.div {...fadeUp(0.16)} className='mt-6'>
+          <m.div {...fadeUp(0.16)} className='mt-6'>
             <Card className='rounded-2xl! border-white/10! bg-[#151927]! shadow-none!'>
               <h2 className='text-lg font-semibold tracking-tight text-gray-100'>
                 How it&apos;ll appear
@@ -176,9 +170,9 @@ const GiftSuccessPage: NextPageWithLayout<GiftSuccessProps> = ({
                 />
               </div>
             </Card>
-          </motion.div>
+          </m.div>
 
-          <motion.div {...fadeUp(0.24)} className='mt-6'>
+          <m.div {...fadeUp(0.24)} className='mt-6'>
             <Card className='rounded-2xl! border-white/10! bg-[#151927]! shadow-none!'>
               <h2 className='text-lg font-semibold tracking-tight text-gray-100'>
                 How credits apply
@@ -194,12 +188,9 @@ const GiftSuccessPage: NextPageWithLayout<GiftSuccessProps> = ({
                 ))}
               </ol>
             </Card>
-          </motion.div>
+          </m.div>
 
-          <motion.div
-            {...fadeUp(0.32)}
-            className='mt-8 flex flex-col justify-center gap-3 sm:flex-row'
-          >
+          <m.div {...fadeUp(0.32)} className='mt-8 flex flex-col justify-center gap-3 sm:flex-row'>
             <Link
               href='/gift'
               className='inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-white/15 bg-[#151927] px-5 py-2.5 text-sm font-medium text-gray-200! transition-colors duration-200 hover:border-white/25 hover:bg-white/5 hover:text-white! focus-visible:outline-2! focus-visible:outline-offset-2 focus-visible:outline-purple-400'
@@ -214,7 +205,7 @@ const GiftSuccessPage: NextPageWithLayout<GiftSuccessProps> = ({
               Back to Dotabod
               <ArrowRightIcon className='h-4 w-4' aria-hidden />
             </Link>
-          </motion.div>
+          </m.div>
         </div>
       </Container>
     </div>
@@ -232,9 +223,14 @@ GiftSuccessPage.getLayout = function getLayout(page: ReactElement) {
         title: 'Gift Sent Successfully | Dotabod',
       }}
     >
-      {page}
+      <LazyMotion features={domAnimation}>{page}</LazyMotion>
     </HomepageShell>
   )
+}
+
+const giftMonths = (lineItem: number | null | undefined, metadata?: string) => {
+  const months = lineItem ?? Number(metadata)
+  return Number.isSafeInteger(months) && months > 0 ? months : 1
 }
 
 export const getServerSideProps: GetServerSideProps<GiftSuccessProps> = async ({ query }) => {
@@ -245,8 +241,8 @@ export const getServerSideProps: GetServerSideProps<GiftSuccessProps> = async ({
     senderName: 'Anonymous',
   }
 
-  const sessionId = typeof query.session_id === 'string' ? query.session_id : null
-  if (!sessionId) {
+  const { session_id: sessionId } = query
+  if (sessionId === undefined || Array.isArray(sessionId) || sessionId === '') {
     return { props: fallback }
   }
 
@@ -261,17 +257,18 @@ export const getServerSideProps: GetServerSideProps<GiftSuccessProps> = async ({
 
     // Prefer the real purchased quantity from the line item, since Stripe's
     // adjustable quantity lets the buyer change it during checkout.
-    const lineQuantity = session.line_items?.data?.[0]?.quantity ?? undefined
-    const metaQuantity = Math.trunc(Number(session.metadata?.giftQuantity ?? ''))
-    const quantity = lineQuantity ?? (Number.isNaN(metaQuantity) ? 1 : metaQuantity) ?? 1
+    const quantity = giftMonths(
+      session.line_items?.data[0]?.quantity,
+      session.metadata.giftQuantity,
+    )
 
     return {
       props: {
-        giftMessage: session.metadata?.giftMessage || '',
+        giftMessage: session.metadata.giftMessage || '',
         quantity,
         recipient:
-          session.metadata?.recipientDisplayName || session.metadata?.recipientUsername || '',
-        senderName: session.metadata?.giftSenderName || 'Anonymous',
+          session.metadata.recipientDisplayName || session.metadata.recipientUsername || '',
+        senderName: session.metadata.giftSenderName || 'Anonymous',
       },
     }
   } catch {

@@ -1,4 +1,5 @@
 import type { NextApiRequest, NextApiResponse } from 'next'
+import { z } from 'zod'
 
 import { withAuthentication } from '@/lib/api-middlewares/with-authentication'
 import { withMethods } from '@/lib/api-middlewares/with-methods'
@@ -6,14 +7,55 @@ import { getServerSession } from '@/lib/api/get-server-session'
 import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/db'
 
+const summarizeGifts = function summarizeGifts(
+  gifts: { giftDetails: { giftType: string; giftQuantity: number } | null }[],
+) {
+  let totalGiftedMonths = 0
+  for (const { giftDetails } of gifts) {
+    if (giftDetails?.giftType === 'lifetime') {
+      return { hasLifetime: true, totalGiftedMonths: 'lifetime' }
+    }
+    if (giftDetails?.giftType === 'annual') {
+      totalGiftedMonths += 12 * (giftDetails.giftQuantity || 1)
+    } else if (giftDetails?.giftType === 'monthly') {
+      totalGiftedMonths += giftDetails.giftQuantity || 1
+    }
+  }
+  return { hasLifetime: false, totalGiftedMonths }
+}
+
+const giftBody = z.object({
+  giftMessage: z.string().nullish(),
+  giftQuantity: z.unknown(),
+})
+
+const getGiftEndDate = function getGiftEndDate(giftType: string, finalGiftQuantity: number) {
+  // Calculate the end date based on quantity
+  // 30 days from now
+  const currentPeriodEnd = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
+
+  // If quantity > 1, extend the period end date
+  if (finalGiftQuantity > 1) {
+    if (giftType === 'monthly') {
+      // Add (quantity - 1) months to the end date
+      currentPeriodEnd.setMonth(currentPeriodEnd.getMonth() + (finalGiftQuantity - 1))
+    } else if (giftType === 'annual') {
+      // Add (quantity - 1) years to the end date
+      currentPeriodEnd.setFullYear(currentPeriodEnd.getFullYear() + (finalGiftQuantity - 1))
+    }
+  }
+
+  return currentPeriodEnd
+}
+
 const handler = async function handler(req: NextApiRequest, res: NextApiResponse) {
   const session = await getServerSession(req, res, authOptions)
-  if (!session?.user?.id) {
+  if (!session?.user || !session.user.id) {
     res.status(401).json({ message: 'Unauthorized' })
     return
   }
 
-  if (!session?.user?.role?.includes('admin')) {
+  if (session.user.role?.includes('admin') !== true) {
     res.status(401).json({ error: 'Unauthorized' })
     return
   }
@@ -22,20 +64,21 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
     const userId = session.user.id
 
     // Get gift type from query parameter or default to monthly
-    const giftType = (req.query.giftType as string) || 'monthly'
+    const giftType = req.query.giftType === '' ? 'monthly' : (req.query.giftType ?? 'monthly')
     const validGiftTypes = ['monthly', 'annual', 'lifetime']
 
-    if (!validGiftTypes.includes(giftType)) {
+    if (Array.isArray(giftType) || !validGiftTypes.includes(giftType)) {
       res.status(400).json({ message: 'Invalid gift type. Must be monthly, annual, or lifetime' })
       return
     }
 
     // Get gift message from request body or use default
-    const giftMessage =
-      req.body?.giftMessage ?? 'This is a test gift message. Enjoy your subscription!'
+    const payload: unknown = req.body
+    const body = giftBody.parse(payload instanceof Object ? payload : {})
+    const giftMessage = body.giftMessage ?? 'This is a test gift message. Enjoy your subscription!'
 
     // Get gift quantity from request body or use default
-    const giftQuantity = Math.trunc(Number(req.body?.giftQuantity ?? '1'))
+    const giftQuantity = Math.trunc(Number(body.giftQuantity ?? '1'))
 
     // Validate gift quantity
     if (Number.isNaN(giftQuantity) || giftQuantity < 1) {
@@ -74,20 +117,7 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
       }
     }
 
-    // Calculate the end date based on quantity
-    // 30 days from now
-    const currentPeriodEnd = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
-
-    // If quantity > 1, extend the period end date
-    if (finalGiftQuantity > 1) {
-      if (giftType === 'monthly') {
-        // Add (quantity - 1) months to the end date
-        currentPeriodEnd.setMonth(currentPeriodEnd.getMonth() + (finalGiftQuantity - 1))
-      } else if (giftType === 'annual') {
-        // Add (quantity - 1) years to the end date
-        currentPeriodEnd.setFullYear(currentPeriodEnd.getFullYear() + (finalGiftQuantity - 1))
-      }
-    }
+    const currentPeriodEnd = getGiftEndDate(giftType, finalGiftQuantity)
 
     // Create a test subscription with isGift flag
     const subscription = await prisma.subscription.create({
@@ -135,26 +165,7 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
       },
     })
 
-    // Calculate total gifted months
-    let totalGiftedMonths = 0
-    let hasLifetime = false
-
-    for (const sub of activeGiftSubscriptions) {
-      if (sub.giftDetails?.giftType === 'lifetime') {
-        hasLifetime = true
-        break
-      }
-
-      if (sub.giftDetails?.giftType === 'annual') {
-        // Apply the gift quantity multiplier
-        const quantity = sub.giftDetails.giftQuantity || 1
-        totalGiftedMonths += 12 * quantity
-      } else if (sub.giftDetails?.giftType === 'monthly') {
-        // Apply the gift quantity multiplier
-        const quantity = sub.giftDetails.giftQuantity || 1
-        totalGiftedMonths += quantity
-      }
-    }
+    const { hasLifetime, totalGiftedMonths } = summarizeGifts(activeGiftSubscriptions)
 
     res.status(200).json({
       giftSubscription,
@@ -163,13 +174,11 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
       notification,
       subscription,
       success: true,
-      totalGiftedMonths: hasLifetime ? 'lifetime' : totalGiftedMonths,
+      totalGiftedMonths,
     })
-    return
   } catch (error) {
     console.error('Error creating test gift notification:', error)
     res.status(500).json({ error: String(error), message: 'Internal server error' })
-    return
   }
 }
 

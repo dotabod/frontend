@@ -24,38 +24,16 @@ describe('Gift Subscription Utilities', () => {
       expect(endDate2.toISOString()).toBe('2027-03-15T00:00:00.000Z')
     })
 
-    it('should handle month-end edge cases correctly', () => {
-      // Test with January 31 (should handle February correctly)
-      const startDate = new Date('2025-01-31T00:00:00Z')
+    it.each([
+      { day: 28, year: 2025 },
+      { day: 29, year: 2024 },
+    ])('ends a gift starting January 31 on February $day in $year', ({ day, year }) => {
+      const startDate = new Date(Date.UTC(year, 0, 31))
       const endDate = calculateGiftEndDate('monthly', 1, startDate)
 
-      console.log('End date:', endDate.toISOString())
-      console.log('End date year:', endDate.getFullYear())
-      console.log('End date month:', endDate.getMonth())
-      console.log('End date day:', endDate.getDate())
-
-      // Check the result - should be February 28 in a non-leap year
-      expect(endDate.getUTCFullYear()).toBe(2025)
-      // February is month 1 (0-indexed)
+      expect(endDate.getUTCFullYear()).toBe(year)
       expect(endDate.getUTCMonth()).toBe(1)
-      // Last day of February 2025
-      expect(endDate.getUTCDate()).toBe(28)
-
-      // Test with a leap year
-      const leapYearStart = new Date('2024-01-31T00:00:00Z')
-      const leapYearEnd = calculateGiftEndDate('monthly', 1, leapYearStart)
-
-      console.log('Leap year end date:', leapYearEnd.toISOString())
-      console.log('Leap year end date year:', leapYearEnd.getUTCFullYear())
-      console.log('Leap year end date month:', leapYearEnd.getUTCMonth())
-      console.log('Leap year end date day:', leapYearEnd.getUTCDate())
-
-      // Check the result - should be February 29 in a leap year
-      expect(leapYearEnd.getUTCFullYear()).toBe(2024)
-      // February is month 1 (0-indexed)
-      expect(leapYearEnd.getUTCMonth()).toBe(1)
-      // Last day of February 2024 (leap year)
-      expect(leapYearEnd.getUTCDate()).toBe(29)
+      expect(endDate.getUTCDate()).toBe(day)
     })
 
     it('should handle lifetime gift subscriptions correctly', () => {

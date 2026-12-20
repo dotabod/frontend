@@ -1,14 +1,15 @@
-import { chargeInfo, createCharge, setCredentials, signatureIsValid } from 'opennode'
+import { chargeInfo, createCharge, setCredentials } from 'opennode'
+import type { v1 } from 'opennode'
+import type Stripe from 'stripe'
+import { z } from 'zod'
 
-if (!process.env.OPENNODE_API_KEY) {
+const apiKey = process.env.OPENNODE_API_KEY
+if (apiKey === undefined || apiKey === '') {
   throw new Error('OPENNODE_API_KEY is not set')
 }
 
 // Initialize OpenNode client
-setCredentials(
-  process.env.OPENNODE_API_KEY,
-  process.env.VERCEL_ENV === 'production' ? 'live' : 'dev',
-)
+setCredentials(apiKey, process.env.VERCEL_ENV === 'production' ? 'live' : 'dev')
 
 export interface OpenNodeChargeParams {
   amount: number
@@ -22,7 +23,11 @@ export interface OpenNodeChargeParams {
   success_url: string
   auto_settle?: boolean
   ttl?: number
-  metadata?: Record<string, unknown>
+  metadata?: {
+    customer_id?: Stripe.Invoice['customer']
+    stripe_invoice_id?: string
+    user_id?: string
+  }
 }
 
 export interface OpenNodeCharge {
@@ -30,75 +35,8 @@ export interface OpenNodeCharge {
   status: string
   amount: number
   currency: string
+  metadata?: v1.OpenNodeCharge['metadata']
   hosted_checkout_url: string
-  metadata?: Record<string, unknown>
-}
-
-export const createOpenNodeCharge = async function createOpenNodeCharge(
-  params: OpenNodeChargeParams,
-): Promise<OpenNodeCharge> {
-  try {
-    if (process.env.VERCEL_ENV !== 'production') {
-      console.log('OPENNODE_API_KEY', process.env.OPENNODE_API_KEY)
-      console.log('Creating OpenNode charge', params)
-    }
-    const response = await createCharge(params)
-    return {
-      ...response,
-      hosted_checkout_url: buildCheckoutUrl(response.id),
-    } as OpenNodeCharge
-  } catch (error) {
-    console.error('Failed to create OpenNode charge:', error)
-    throw error
-  }
-}
-
-export const verifyOpenNodeWebhook = async function verifyOpenNodeWebhook(
-  eventData: unknown,
-): Promise<boolean> {
-  try {
-    if (
-      typeof eventData !== 'object' ||
-      eventData === null ||
-      !('hashed_order' in eventData) ||
-      typeof eventData.hashed_order !== 'string'
-    ) {
-      return false
-    }
-    const webhookData = eventData as Parameters<typeof signatureIsValid>[0]
-    const isValid = signatureIsValid(webhookData)
-
-    // Add debugging info in development
-    if (process.env.VERCEL_ENV !== 'production') {
-      console.log('OpenNode signature verification:', {
-        chargeId: webhookData.id,
-        description: webhookData.description,
-        hashedOrder: webhookData.hashed_order,
-        isValid,
-      })
-    }
-
-    return isValid
-  } catch (error) {
-    console.error('OpenNode signature verification failed:', error)
-    return false
-  }
-}
-
-export const getOpenNodeChargeStatus = async function getOpenNodeChargeStatus(
-  chargeId: string,
-): Promise<OpenNodeCharge | null> {
-  try {
-    const response = await chargeInfo(chargeId)
-
-    return {
-      ...response,
-      hosted_checkout_url: buildCheckoutUrl(response.id),
-    } as OpenNodeCharge
-  } catch (error) {
-    console.error('Failed to get OpenNode charge status:', error)
-    return null
-  }
 }
 
 export const buildCheckoutUrl = function buildCheckoutUrl(
@@ -120,4 +58,62 @@ export const buildCheckoutUrl = function buildCheckoutUrl(
   }
 
   return params.length > 0 ? `${baseUrl}?${params.join('&')}` : baseUrl
+}
+
+export const createOpenNodeCharge = async function createOpenNodeCharge(
+  params: OpenNodeChargeParams,
+): Promise<OpenNodeCharge> {
+  try {
+    const response = await createCharge(params)
+    return {
+      ...response,
+      hosted_checkout_url: buildCheckoutUrl(response.id),
+    }
+  } catch (error) {
+    console.error('Failed to create OpenNode charge:', error)
+    throw error
+  }
+}
+
+const signatureFields = z.object({
+  hashed_order: z.string().min(1),
+  id: z.string().min(1),
+})
+
+export const verifyOpenNodeWebhook = async function verifyOpenNodeWebhook(
+  eventData: Parameters<typeof signatureFields.safeParse>[0],
+): Promise<boolean> {
+  try {
+    const parsed = signatureFields.safeParse(eventData)
+    if (!parsed.success) {
+      return false
+    }
+
+    // OpenNode signs only the charge ID. The SDK's verifier requires a full charge,
+    // but a valid notification may omit unrelated fields such as the billing address.
+    const { createHmac, timingSafeEqual } = await import('node:crypto')
+    const expected = createHmac('sha256', apiKey).update(parsed.data.id).digest('hex')
+    const received = Buffer.from(parsed.data.hashed_order)
+    const signature = Buffer.from(expected)
+    return received.length === signature.length && timingSafeEqual(received, signature)
+  } catch (error) {
+    console.error('OpenNode signature verification failed:', error)
+    return false
+  }
+}
+
+export const getOpenNodeChargeStatus = async function getOpenNodeChargeStatus(
+  chargeId: string,
+): Promise<OpenNodeCharge | null> {
+  try {
+    const response = await chargeInfo(chargeId)
+
+    return {
+      ...response,
+      hosted_checkout_url: buildCheckoutUrl(response.id),
+    }
+  } catch (error) {
+    console.error('Failed to get OpenNode charge status:', error)
+    return null
+  }
 }

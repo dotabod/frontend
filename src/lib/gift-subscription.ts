@@ -1,26 +1,38 @@
+import { z } from 'zod/v4'
+
+import { getSafeStripeCheckoutUrl } from '@/lib/stripe/checkout-redirect'
 import type { GiftCheckoutRequest } from '@/lib/stripe/gift-checkout-request'
 
-type GiftCheckoutParams = GiftCheckoutRequest
+const giftCheckoutResponse = z.object({
+  error: z.string().min(1).optional(),
+  message: z.string().min(1).optional(),
+  url: z.string().optional(),
+})
+const checkoutError = 'Could not start gift checkout. Please try again.'
 
 export const createGiftCheckoutSession = async function createGiftCheckoutSession(
-  params: GiftCheckoutParams,
-): Promise<{ url: string } | { error: string } | { message: string }> {
-  const response = await fetch('/api/stripe/create-gift-checkout', {
-    body: JSON.stringify(params),
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    method: 'POST',
-  })
-
-  const data = await response.json()
-
-  if (!response.ok) {
-    // Return the error data directly instead of throwing
-    return data
+  params: GiftCheckoutRequest,
+  signal?: AbortSignal,
+): Promise<{ url: string } | { error: string }> {
+  try {
+    const response = await fetch('/api/stripe/create-gift-checkout', {
+      body: JSON.stringify(params),
+      headers: { 'Content-Type': 'application/json' },
+      method: 'POST',
+      signal,
+    })
+    const data = giftCheckoutResponse.parse(await response.json())
+    const error = data.message ?? data.error
+    if (!response.ok || error !== undefined || data.url === undefined) {
+      return { error: error ?? checkoutError }
+    }
+    const url = getSafeStripeCheckoutUrl(data.url)
+    return url === undefined
+      ? { error: 'Received an invalid checkout URL. Please try again.' }
+      : { url }
+  } catch {
+    return { error: checkoutError }
   }
-
-  return data
 }
 
 export const calculateGiftEndDate = function calculateGiftEndDate(

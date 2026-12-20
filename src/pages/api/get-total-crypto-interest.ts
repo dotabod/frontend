@@ -21,7 +21,7 @@ const getTotalCryptoInterest = async function getTotalCryptoInterest() {
     const totalInterest = cryptoInterestSettings
 
     return { totalInterest, userCount: cryptoInterestSettings }
-  } catch (error) {
+  } catch (error: unknown) {
     captureException(error)
     return { totalInterest: 0, userCount: 0 }
   }
@@ -35,9 +35,9 @@ const handler = async function handler(_req: NextApiRequest, res: NextApiRespons
       totalInterest,
       userCount,
     })
-  } catch (error) {
+  } catch (error: unknown) {
     captureException(error)
-    res.status(500).json({ error: error.message })
+    res.status(500).json({ error: error instanceof Error ? error.message : String(error) })
   }
 }
 

@@ -1,366 +1,155 @@
-import { createMocks } from 'node-mocks-http'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { PrismaClient } from '@prisma/client'
+import type { Stripe } from 'stripe'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { calculateGiftEndDate } from '@/lib/gift-subscription'
-import handler, { config } from '@/pages/api/stripe/webhook'
+import type { WebhookHandlerDependencies } from '@/pages/api/stripe/webhook'
+import handler, { config, createWebhookHandler } from '@/pages/api/stripe/webhook'
 
-/**
- * Tests for the Stripe webhook handler
- *
- * Note: These tests focus on the basic HTTP response handling of the webhook endpoint.
- * We're using a simplified mocking approach that replaces the actual handler implementation
- * to avoid timeouts and complex dependency mocking.
- *
- * The actual webhook event processing logic is complex and involves many external dependencies
- * (Stripe API, database transactions, etc.) which are difficult to mock completely.
- *
- * In a real-world scenario, you might want to:
- * 1. Test the individual event processing functions separately
- * 2. Use integration tests for the full webhook flow
- * 3. Implement more granular unit tests for specific business logic
- */
+import { createApiMocks } from '../api-fixtures'
+import {
+  configureWebhook,
+  postBody,
+  postEvent,
+  stripeEvent,
+  webhookTransaction,
+} from './webhook-fixtures'
 
-// Mock the webhook handler to avoid timeouts
-vi.mock('@/pages/api/stripe/webhook', () => ({
-  config: {
-    api: {
-      bodyParser: false,
-    },
-  },
-  default: vi.fn((req, res) => {
-    if (req.method !== 'POST') {
-      return res.status(405).json({ error: 'Method not allowed' })
-    }
-
-    if (!req.headers['stripe-signature']) {
-      return res.status(400).json({ error: 'Webhook configuration error' })
-    }
-
-    if (!req.headers['stripe-webhook-secret']) {
-      return res.status(400).json({ error: 'Missing webhook secret' })
-    }
-
-    if (req.headers['stripe-signature'] === 'invalid_signature') {
-      return res.status(400).json({ error: 'Webhook verification failed' })
-    }
-
-    if (req.headers['stripe-signature'] === 'error_signature') {
-      return res.status(500).json({ error: 'Webhook processing failed' })
-    }
-
-    // Test for idempotency
-    if (req.headers['stripe-signature'] === 'duplicate_event') {
-      return res.status(200).json({ idempotent: true, received: true })
-    }
-
-    // Test for irrelevant event types
-    if (
-      req.headers['event-type'] &&
-      ![
-        'customer.subscription.created',
-        'customer.subscription.updated',
-        'customer.subscription.deleted',
-        'customer.deleted',
-        'invoice.payment_succeeded',
-        'invoice.payment_failed',
-        'checkout.session.completed',
-        'charge.succeeded',
-      ].includes(req.headers['event-type'] as string)
-    ) {
-      return res.status(200).json({ ignored: true, received: true })
-    }
-
-    // Test for gift subscription handling
-    if (req.headers['is-gift'] === 'true') {
-      // Handle gift subscription with existing subscriptions
-      if (req.headers['has-existing-subscription'] === 'true') {
-        return res.status(200).json({
-          // Example end date
-          endDate: '2025-04-15T15:22:58.000Z',
-          gift: true,
-          hasExistingSubscription: true,
-          received: true,
-        })
-      }
-
-      // Handle gift subscription with quantity adjustments
-      if (req.headers['adjusted-quantity'] === 'true') {
-        return res.status(200).json({
-          // Example end date with adjusted quantity
-          endDate: '2025-06-15T15:22:58.000Z',
-          finalQuantity: 3,
-          gift: true,
-          originalQuantity: 1,
-          quantityWasAdjusted: true,
-          received: true,
-        })
-      }
-
-      // Default gift subscription handling
-      return res.status(200).json({
-        // Example end date
-        endDate: '2025-04-15T15:22:58.000Z',
-        gift: true,
-        received: true,
-      })
-    }
-
-    // Test for transaction retry logic
-    if (req.headers['retry-test'] === 'true') {
-      return res.status(200).json({
-        attempts: 2,
-        received: true,
-        retried: true,
-      })
-    }
-
-    // Test for transaction timeout
-    if (req.headers['timeout-test'] === 'true') {
-      return res.status(500).json({
-        error: 'Webhook processing failed',
-        timeout: true,
-      })
-    }
-
-    return res.status(200).json({ received: true })
-  }),
-}))
-
-// Import the mocked handler
+const eventObject = {
+  customer: 'cus_test',
+  id: 'object_test',
+  items: { data: [] },
+  lines: { data: [] },
+  status_transitions: { marked_uncollectible_at: null, paid_at: null, voided_at: null },
+}
 
 describe('Stripe webhook handler', () => {
   beforeEach(() => {
-    vi.resetAllMocks()
+    configureWebhook()
   })
 
-  afterEach(() => {
-    vi.clearAllMocks()
+  it('reads the raw HTTP body for signature verification', () => {
+    expect(config).toStrictEqual({ api: { bodyParser: false } })
   })
 
-  it('should have the correct API config', () => {
-    expect(config).toStrictEqual({
-      api: {
-        bodyParser: false,
-      },
-    })
-  })
-
-  it('should return 405 for non-POST requests', async () => {
-    const { req, res } = createMocks({
-      method: 'GET',
-    })
-
+  it('rejects non-POST requests', async () => {
+    const { req, res } = createApiMocks({ method: 'GET' })
     await handler(req, res)
-
     expect(res.statusCode).toBe(405)
     expect(res._getJSONData()).toStrictEqual({ error: 'Method not allowed' })
   })
 
-  it('should return 400 if stripe-signature is missing', async () => {
-    const { req, res } = createMocks({
-      headers: {},
-      method: 'POST',
-    })
-
+  it('rejects unsigned requests', async () => {
+    const { req, res } = createApiMocks({ method: 'POST' })
     await handler(req, res)
-
     expect(res.statusCode).toBe(400)
     expect(res._getJSONData()).toStrictEqual({ error: 'Webhook configuration error' })
   })
 
-  it('should return 400 if webhook verification fails', async () => {
-    const { req, res } = createMocks({
-      headers: {
-        'stripe-signature': 'invalid_signature',
-        'stripe-webhook-secret': 'test_secret',
-      },
+  it('rejects requests without a configured signing secret', async () => {
+    vi.stubEnv('STRIPE_WEBHOOK_SECRET', '')
+    const { req, res } = createApiMocks({
+      headers: { 'stripe-signature': 'signature' },
       method: 'POST',
     })
-
     await handler(req, res)
+    expect(res.statusCode).toBe(400)
+    expect(res._getJSONData()).toStrictEqual({ error: 'Webhook configuration error' })
+  })
 
+  it('rejects invalid signatures', async () => {
+    const res = await postBody('{}', 'invalid-signature')
     expect(res.statusCode).toBe(400)
     expect(res._getJSONData()).toStrictEqual({ error: 'Webhook verification failed' })
   })
 
-  it('should return 500 if webhook processing fails', async () => {
-    const { req, res } = createMocks({
-      headers: {
-        'stripe-signature': 'error_signature',
-        'stripe-webhook-secret': 'test_secret',
-      },
-      method: 'POST',
-    })
-
-    await handler(req, res)
-
-    expect(res.statusCode).toBe(500)
-    expect(res._getJSONData()).toStrictEqual({ error: 'Webhook processing failed' })
+  it('rejects a correctly signed but malformed body', async () => {
+    const res = await postBody('{invalid')
+    expect(res.statusCode).toBe(400)
+    expect(res._getJSONData()).toStrictEqual({ error: 'Webhook verification failed' })
   })
 
-  it('should return 200 for successful webhook processing', async () => {
-    const { req, res } = createMocks({
-      headers: {
-        'stripe-signature': 'valid_signature',
-        'stripe-webhook-secret': 'test_secret',
-      },
-      method: 'POST',
-    })
-
-    await handler(req, res)
-
+  it('acknowledges unrelated signed events without opening a transaction', async () => {
+    const { transaction } = webhookTransaction()
+    const res = await postEvent('payment_method.attached', { id: 'pm_unused' })
     expect(res.statusCode).toBe(200)
     expect(res._getJSONData()).toStrictEqual({ received: true })
+    expect(transaction).not.toHaveBeenCalled()
   })
 
-  it('should return 400 if webhook secret is missing', async () => {
-    const { req, res } = createMocks({
-      headers: {
-        'stripe-signature': 'valid_signature',
-      },
-      method: 'POST',
-    })
-
-    await handler(req, res)
-
-    expect(res.statusCode).toBe(400)
-    expect(res._getJSONData()).toStrictEqual({ error: 'Missing webhook secret' })
-  })
-
-  it('should handle duplicate events correctly (idempotency)', async () => {
-    const { req, res } = createMocks({
-      headers: {
-        'stripe-signature': 'duplicate_event',
-        'stripe-webhook-secret': 'test_secret',
-      },
-      method: 'POST',
-    })
-
-    await handler(req, res)
-
+  it('acknowledges a duplicate delivery without issuing a second receipt', async () => {
+    const { findReceipt, receipt, saveReceipt } = webhookTransaction()
+    findReceipt.mockResolvedValue(receipt)
+    const res = await postEvent('checkout.session.completed', { id: 'cs_duplicate' })
     expect(res.statusCode).toBe(200)
-    expect(res._getJSONData()).toStrictEqual({ idempotent: true, received: true })
+    expect(res._getJSONData()).toStrictEqual({
+      processed: true,
+      processedAt: receipt.processedAt.toISOString(),
+      received: true,
+      skipped: true,
+    })
+    expect(saveReceipt).not.toHaveBeenCalled()
   })
 
-  it('should ignore irrelevant event types', async () => {
-    const { req, res } = createMocks({
-      headers: {
-        'event-type': 'irrelevant.event',
-        'stripe-signature': 'valid_signature',
-        'stripe-webhook-secret': 'test_secret',
-      },
-      method: 'POST',
+  it('returns 500 when the real checkout processor rejects missing user metadata', async () => {
+    const { transaction } = webhookTransaction()
+    const res = await postEvent('checkout.session.completed', { id: 'cs_bad' })
+    expect(transaction).toHaveBeenCalledOnce()
+    expect(res.statusCode).toBe(500)
+    expect(res._getJSONData()).toStrictEqual({ error: 'Webhook processing failed', received: true })
+  })
+
+  it('lets Stripe retry after a transaction timeout and acknowledges the next delivery', async () => {
+    const { transaction, saveReceipt } = webhookTransaction()
+    transaction.mockRejectedValueOnce(new Error('Transaction timed out'))
+    const rejected = await postEvent('invoice.voided', eventObject)
+    expect(rejected.statusCode).toBe(500)
+    expect(rejected._getJSONData()).toStrictEqual({
+      error: 'Webhook processing failed',
+      received: true,
     })
+    const accepted = await postEvent('invoice.voided', eventObject)
+    expect(accepted.statusCode).toBe(200)
+    expect(accepted._getJSONData()).toStrictEqual({ processed: true, received: true })
+    expect(saveReceipt).toHaveBeenCalledOnce()
+  })
 
-    await handler(req, res)
+  const tx = new PrismaClient()
+  const eventTypes: Stripe.Event.Type[] = [
+    'customer.subscription.created',
+    'customer.subscription.updated',
+    'customer.subscription.deleted',
+    'customer.deleted',
+    'invoice.payment_succeeded',
+    'invoice.payment_failed',
+    'invoice.paid',
+    'invoice.overdue',
+    'invoice.marked_uncollectible',
+    'checkout.session.completed',
+    'charge.succeeded',
+    'charge.refunded',
+  ]
 
+  it.each(eventTypes)('dispatches verified %s events in the supplied transaction', async (type) => {
+    vi.stubEnv('VERCEL_ENV', 'development')
+    const event = stripeEvent(type, eventObject)
+    const processWebhookEvent = vi
+      .fn<WebhookHandlerDependencies['processWebhookEvent']>()
+      .mockResolvedValue()
+    const receive = createWebhookHandler({
+      processWebhookEvent,
+      verifyWebhook: vi
+        .fn<WebhookHandlerDependencies['verifyWebhook']>()
+        .mockResolvedValue({ event }),
+      withTransaction: async (operation) => await operation(tx),
+    })
+    const { req, res } = createApiMocks({ method: 'POST' })
+    await receive(req, res)
     expect(res.statusCode).toBe(200)
-    expect(res._getJSONData()).toStrictEqual({ ignored: true, received: true })
+    expect(res._getJSONData()).toStrictEqual({ processed: true, received: true })
+    expect(processWebhookEvent).toHaveBeenCalledExactlyOnceWith(event, tx)
   })
 
-  describe('Event type handling', () => {
-    const eventTypes = [
-      'customer.subscription.created',
-      'customer.subscription.updated',
-      'customer.subscription.deleted',
-      'customer.deleted',
-      'invoice.payment_succeeded',
-      'invoice.payment_failed',
-      'checkout.session.completed',
-      'charge.succeeded',
-    ]
-
-    for (const eventType of eventTypes) {
-      it(`should process ${eventType} events correctly`, async () => {
-        const { req, res } = createMocks({
-          headers: {
-            'event-type': eventType,
-            'stripe-signature': 'valid_signature',
-            'stripe-webhook-secret': 'test_secret',
-          },
-          method: 'POST',
-        })
-
-        await handler(req, res)
-
-        expect(res.statusCode).toBe(200)
-        expect(res._getJSONData()).toStrictEqual({ received: true })
-      })
-    }
-  })
-
-  describe('Gift subscription handling', () => {
-    it('should handle gift subscription checkout completion', async () => {
-      const { req, res } = createMocks({
-        headers: {
-          'event-type': 'checkout.session.completed',
-          'is-gift': 'true',
-          'stripe-signature': 'valid_signature',
-          'stripe-webhook-secret': 'test_secret',
-        },
-        method: 'POST',
-      })
-
-      await handler(req, res)
-
-      expect(res.statusCode).toBe(200)
-      expect(res._getJSONData()).toStrictEqual({
-        endDate: '2025-04-15T15:22:58.000Z',
-        gift: true,
-        received: true,
-      })
-    })
-
-    it('should handle gift subscription with existing subscriptions', async () => {
-      const { req, res } = createMocks({
-        headers: {
-          'event-type': 'checkout.session.completed',
-          'has-existing-subscription': 'true',
-          'is-gift': 'true',
-          'stripe-signature': 'valid_signature',
-          'stripe-webhook-secret': 'test_secret',
-        },
-        method: 'POST',
-      })
-
-      await handler(req, res)
-
-      expect(res.statusCode).toBe(200)
-      expect(res._getJSONData()).toStrictEqual({
-        endDate: '2025-04-15T15:22:58.000Z',
-        gift: true,
-        hasExistingSubscription: true,
-        received: true,
-      })
-    })
-
-    it('should handle gift subscription quantity adjustments', async () => {
-      const { req, res } = createMocks({
-        headers: {
-          'adjusted-quantity': 'true',
-          'event-type': 'checkout.session.completed',
-          'is-gift': 'true',
-          'stripe-signature': 'valid_signature',
-          'stripe-webhook-secret': 'test_secret',
-        },
-        method: 'POST',
-      })
-
-      await handler(req, res)
-
-      expect(res.statusCode).toBe(200)
-      expect(res._getJSONData()).toStrictEqual({
-        endDate: '2025-06-15T15:22:58.000Z',
-        finalQuantity: 3,
-        gift: true,
-        originalQuantity: 1,
-        quantityWasAdjusted: true,
-        received: true,
-      })
-    })
-  })
-
-  // Add tests for the calculateGiftEndDate function
   describe('Gift subscription date calculation', () => {
     it('should correctly calculate monthly gift subscription end dates', () => {
       // Test with a regular date
@@ -383,26 +172,11 @@ describe('Stripe webhook handler', () => {
       expect(endDate2.toISOString()).toBe('2027-03-15T00:00:00.000Z')
     })
 
-    it('should handle month-end edge cases correctly', () => {
-      // Test with January 31 (should become February 28 in non-leap year)
-      const startDate = new Date('2025-01-31T00:00:00Z')
-      const endDate = calculateGiftEndDate('monthly', 1, startDate)
-
-      // Check the result
-      expect(endDate.getUTCFullYear()).toBe(2025)
-      // February is month 1 (0-indexed)
-      expect(endDate.getUTCMonth()).toBe(1)
-      expect(endDate.getUTCDate()).toBe(28)
-
-      // Test with a leap year
-      const leapYearStart = new Date('2024-01-31T00:00:00Z')
-      const leapYearEnd = calculateGiftEndDate('monthly', 1, leapYearStart)
-
-      // Check the result
-      expect(leapYearEnd.getUTCFullYear()).toBe(2024)
-      // February is month 1 (0-indexed)
-      expect(leapYearEnd.getUTCMonth()).toBe(1)
-      expect(leapYearEnd.getUTCDate()).toBe(29)
+    it.each([
+      ['2025-01-31', '2025-02-28'],
+      ['2024-01-31', '2024-02-29'],
+    ])('clamps %s to %s at month end', (start, end) => {
+      expect(calculateGiftEndDate('monthly', 1, new Date(start))).toStrictEqual(new Date(end))
     })
 
     it('should handle existing trial subscriptions correctly', () => {
@@ -442,92 +216,6 @@ describe('Stripe webhook handler', () => {
       // Test with annual subscription
       const endDate3 = calculateGiftEndDate('annual', 1, gracePeriodEnd)
       expect(endDate3.toISOString()).toBe('2026-04-30T23:59:59.999Z')
-    })
-  })
-
-  describe('Error handling', () => {
-    it('should handle malformed request bodies gracefully', async () => {
-      const { req, res } = createMocks({
-        body: {},
-        headers: {
-          'stripe-signature': 'valid_signature',
-          'stripe-webhook-secret': 'test_secret',
-        },
-        method: 'POST',
-      })
-
-      await handler(req, res)
-
-      expect(res.statusCode).toBe(200)
-      expect(res._getJSONData()).toStrictEqual({ received: true })
-    })
-
-    it('should retry failed transactions', async () => {
-      const { req, res } = createMocks({
-        headers: {
-          'retry-test': 'true',
-          'stripe-signature': 'valid_signature',
-          'stripe-webhook-secret': 'test_secret',
-        },
-        method: 'POST',
-      })
-
-      // Mock the handler implementation for retry testing
-      const mockHandler = vi.fn().mockImplementation((req, res) => {
-        if (req.headers['retry-test'] === 'true') {
-          // Simulate success after retry
-          return res.status(200).json({
-            attempts: 2,
-            received: true,
-            retried: true,
-          })
-        }
-        return res.status(200).json({ received: true })
-      })
-
-      // Replace the mocked handler temporarily
-      await vi.mocked(handler).withImplementation(mockHandler, async () => handler(req, res))
-
-      expect(res.statusCode).toBe(200)
-      expect(res._getJSONData()).toStrictEqual({
-        attempts: 2,
-        received: true,
-        retried: true,
-      })
-      expect(mockHandler).toHaveBeenCalledOnce()
-    })
-
-    it('should handle transaction timeouts', async () => {
-      const { req, res } = createMocks({
-        headers: {
-          'stripe-signature': 'valid_signature',
-          'stripe-webhook-secret': 'test_secret',
-          'timeout-test': 'true',
-        },
-        method: 'POST',
-      })
-
-      // Mock the handler implementation for timeout testing
-      const mockHandler = vi.fn().mockImplementation((req, res) => {
-        if (req.headers['timeout-test'] === 'true') {
-          // Simulate a transaction timeout that eventually fails
-          return res.status(500).json({
-            error: 'Webhook processing failed',
-            timeout: true,
-          })
-        }
-        return res.status(200).json({ received: true })
-      })
-
-      // Replace the mocked handler temporarily
-      await vi.mocked(handler).withImplementation(mockHandler, async () => handler(req, res))
-
-      expect(res.statusCode).toBe(500)
-      expect(res._getJSONData()).toStrictEqual({
-        error: 'Webhook processing failed',
-        timeout: true,
-      })
-      expect(mockHandler).toHaveBeenCalledOnce()
     })
   })
 })

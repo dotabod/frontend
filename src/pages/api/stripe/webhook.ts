@@ -12,9 +12,17 @@ import {
   handleSubscriptionDeleted,
   handleSubscriptionEvent,
 } from '@/lib/stripe/handlers/subscription-events'
-import { extractBillingFacts } from '@/lib/stripe/utils/billing-facts'
+import {
+  billingMetadata,
+  extractBillingFacts,
+  normalizeStripeId,
+} from '@/lib/stripe/utils/billing-facts'
 import { debugLog } from '@/lib/stripe/utils/debug-log'
 import { processEventIdempotently } from '@/lib/stripe/utils/idempotency'
+import {
+  cancelSubscriptionsInOrder,
+  getRenewalInvoiceId,
+} from '@/lib/stripe/utils/subscription-utils'
 import { withTransaction } from '@/lib/stripe/utils/transaction'
 
 export const config = {
@@ -23,9 +31,11 @@ export const config = {
   },
 }
 
-// Use the custom type for our set of relevant events
-const relevantEvents = new Set<Stripe.Event.Type>([
-  'customer.subscription.created',
+const INVOICE_VOIDED = 'invoice.voided'
+const SUBSCRIPTION_CREATED = 'customer.subscription.created'
+
+const relevantEventTypes = [
+  SUBSCRIPTION_CREATED,
   'customer.subscription.updated',
   'customer.subscription.deleted',
   'customer.deleted',
@@ -33,13 +43,18 @@ const relevantEvents = new Set<Stripe.Event.Type>([
   'invoice.payment_failed',
   'invoice.marked_uncollectible',
   'invoice.overdue',
-  'invoice.voided',
+  INVOICE_VOIDED,
   // Fallback for invoices marked paid_out_of_band via crypto settlement
   'invoice.paid',
   'checkout.session.completed',
   'charge.succeeded',
   'charge.refunded',
-])
+] as const satisfies readonly Stripe.Event.Type[]
+
+type RelevantEvent = Extract<Stripe.Event, { type: (typeof relevantEventTypes)[number] }>
+const relevantEvents = new Set<Stripe.Event.Type>(relevantEventTypes)
+const isRelevantEvent = (event: Stripe.Event): event is RelevantEvent =>
+  relevantEvents.has(event.type)
 
 const findUserByCustomerId = async function findUserByCustomerId(
   customerId: string,
@@ -58,14 +73,23 @@ const findUserByCustomerId = async function findUserByCustomerId(
   return null
 }
 
+const getRawBody = async function getRawBody(req: NextApiRequest): Promise<string> {
+  const chunks: Uint8Array[] = []
+  const body: AsyncIterable<Uint8Array | string> = req
+  for await (const chunk of body) {
+    chunks.push(chunk instanceof Uint8Array ? chunk : Buffer.from(chunk))
+  }
+  return Buffer.concat(chunks).toString()
+}
+
 const verifyWebhook = async function verifyWebhook(
   req: NextApiRequest,
 ): Promise<{ event?: Stripe.Event; error?: string }> {
   debugLog('Entering verifyWebhook')
-  const signature = req.headers['stripe-signature'] as string
-  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET
+  const signature = req.headers['stripe-signature'] ?? ''
+  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET ?? ''
 
-  if (!signature || !webhookSecret) {
+  if (signature === '' || !webhookSecret) {
     debugLog('Missing signature or webhook secret')
     return { error: 'Webhook configuration error' }
   }
@@ -79,7 +103,7 @@ const verifyWebhook = async function verifyWebhook(
     debugLog('Webhook event constructed successfully', { eventId: event.id })
     debugLog('Exiting verifyWebhook successfully')
     return { event }
-  } catch (error) {
+  } catch (error: unknown) {
     console.error('Webhook verification failed:', error)
     debugLog('Webhook verification failed', { error })
     debugLog('Exiting verifyWebhook with error')
@@ -87,18 +111,81 @@ const verifyWebhook = async function verifyWebhook(
   }
 }
 
+const cancelCryptoSubscriptions = async function cancelCryptoSubscriptions(
+  subscription: Stripe.Subscription,
+  tx: Prisma.TransactionClient,
+) {
+  debugLog('Subscription created event, checking for active crypto subscriptions')
+  const customerId = normalizeStripeId(subscription.customer)
+  if (customerId === null) {
+    throw new Error('Missing subscription customer ID')
+  }
+  const user = await findUserByCustomerId(customerId, tx)
+  debugLog('Found user by customer ID', { userId: user?.id })
+  if (!user) {
+    debugLog('No user found for customer ID, skipping crypto check')
+    return
+  }
+
+  debugLog(`Checking active crypto subscriptions for user ${user.id}`)
+  const activeCryptoSubscriptions = await tx.subscription.findMany({
+    where: {
+      NOT: {
+        status: SubscriptionStatus.CANCELED,
+      },
+      metadata: {
+        equals: 'true',
+        path: ['isCryptoPayment'],
+      },
+      userId: user.id,
+    },
+  })
+  debugLog(`Found ${activeCryptoSubscriptions.length} active crypto subscriptions`)
+
+  // Cancel any crypto subscriptions and their associated invoices
+  await cancelSubscriptionsInOrder(activeCryptoSubscriptions, async (cryptoSub) => {
+    debugLog(`Canceling crypto subscription ${cryptoSub.id} due to new regular subscription`)
+    const metadata = billingMetadata(cryptoSub.metadata)
+    const renewalInvoiceId = getRenewalInvoiceId(metadata)
+    if (renewalInvoiceId !== undefined) {
+      try {
+        debugLog(`Voiding crypto invoice ${renewalInvoiceId} due to switch to regular payments`)
+        await stripe.invoices.voidInvoice(renewalInvoiceId)
+        debugLog(`Successfully voided invoice ${renewalInvoiceId}`)
+      } catch (invoiceError: unknown) {
+        console.error(`Failed to void invoice ${renewalInvoiceId}:`, invoiceError)
+        debugLog(`Failed to void invoice ${renewalInvoiceId}`, { error: invoiceError })
+      }
+    }
+    // Mark the subscription as canceled
+    debugLog(`Updating subscription ${cryptoSub.id} status to CANCELED`)
+    await tx.subscription.update({
+      data: {
+        cancelAtPeriodEnd: true,
+        metadata: {
+          ...metadata,
+          switchedAt: new Date().toISOString(),
+          switchedToRegular: 'true',
+        },
+        status: SubscriptionStatus.CANCELED,
+        updatedAt: new Date(),
+      },
+      where: { id: cryptoSub.id },
+    })
+    debugLog(`Successfully marked crypto subscription ${cryptoSub.id} as canceled`)
+  })
+}
+
 const processWebhookEvent = async function processWebhookEvent(
   event: Stripe.Event,
   tx: Prisma.TransactionClient,
 ): Promise<void> {
   debugLog(`Entering processWebhookEvent for event ${event.id} (${event.type})`)
-  // Type guard to ensure event.type is one of our supported event types
-  if (!relevantEvents.has(event.type)) {
+  if (!isRelevantEvent(event)) {
     debugLog(`Event ${event.id} (${event.type}) is not relevant, skipping.`)
     return
   }
 
-  // Now TypeScript knows event.type is one of our supported types
   debugLog(`Processing relevant event ${event.id} (${event.type})`)
 
   const assertHandled = (handled: boolean, context: string) => {
@@ -115,81 +202,13 @@ const processWebhookEvent = async function processWebhookEvent(
       debugLog(`Finished handleCustomerDeleted for event ${event.id}`)
       break
     }
-    case 'customer.subscription.created':
+    case SUBSCRIPTION_CREATED:
     case 'customer.subscription.updated': {
       const subscription = event.data.object
       debugLog(`Processing ${event.type} for subscription ${subscription.id}`)
       // Handle switching from crypto to regular payments
-      if (event.type === 'customer.subscription.created') {
-        debugLog('Subscription created event, checking for active crypto subscriptions')
-        const user = await findUserByCustomerId(subscription.customer as string, tx)
-        debugLog('Found user by customer ID', { userId: user?.id })
-
-        if (user) {
-          debugLog(`Checking active crypto subscriptions for user ${user.id}`)
-          const activeCryptoSubscriptions = await tx.subscription.findMany({
-            where: {
-              NOT: {
-                status: SubscriptionStatus.CANCELED,
-              },
-              metadata: {
-                equals: 'true',
-                path: ['isCryptoPayment'],
-              },
-              userId: user.id,
-            },
-          })
-          debugLog(`Found ${activeCryptoSubscriptions.length} active crypto subscriptions`)
-
-          // Cancel any crypto subscriptions and their associated invoices
-          for (const cryptoSub of activeCryptoSubscriptions) {
-            debugLog(
-              `Canceling crypto subscription ${cryptoSub.id} due to new regular subscription`,
-            )
-
-            // Cancel any pending invoices
-            if (cryptoSub.metadata) {
-              const metadata = (cryptoSub.metadata as Record<string, unknown>) || {}
-              const renewalInvoiceId = metadata.renewalInvoiceId as string
-
-              if (renewalInvoiceId) {
-                try {
-                  debugLog(
-                    `Voiding crypto invoice ${renewalInvoiceId} due to switch to regular payments`,
-                  )
-                  await stripe.invoices.voidInvoice(renewalInvoiceId)
-                  debugLog(`Successfully voided invoice ${renewalInvoiceId}`)
-                } catch (invoiceError) {
-                  console.error(`Failed to void invoice ${renewalInvoiceId}:`, invoiceError)
-                  debugLog(`Failed to void invoice ${renewalInvoiceId}`, { error: invoiceError })
-                }
-              }
-            }
-
-            // Mark the subscription as canceled
-            debugLog(`Updating subscription ${cryptoSub.id} status to CANCELED`)
-            await tx.subscription.update({
-              data: {
-                cancelAtPeriodEnd: true,
-                metadata: {
-                  ...(cryptoSub.metadata &&
-                  typeof cryptoSub.metadata === 'object' &&
-                  !Array.isArray(cryptoSub.metadata)
-                    ? (cryptoSub.metadata as Record<string, unknown>)
-                    : {}),
-                  switchedAt: new Date().toISOString(),
-                  switchedToRegular: 'true',
-                },
-                status: SubscriptionStatus.CANCELED,
-                updatedAt: new Date(),
-              },
-              where: { id: cryptoSub.id },
-            })
-            debugLog(`Successfully marked crypto subscription ${cryptoSub.id} as canceled`)
-          }
-        } else {
-          debugLog('No user found for customer ID, skipping crypto check')
-        }
+      if (event.type === SUBSCRIPTION_CREATED) {
+        await cancelCryptoSubscriptions(subscription, tx)
       }
 
       debugLog(`Calling handleSubscriptionEvent for subscription ${subscription.id}`)
@@ -201,7 +220,7 @@ const processWebhookEvent = async function processWebhookEvent(
     case 'customer.subscription.deleted': {
       const subscription = event.data.object
       debugLog(`Calling handleSubscriptionDeleted for subscription ${subscription.id}`)
-      const handled = await handleSubscriptionDeleted(event.data.object, tx)
+      const handled = await handleSubscriptionDeleted(subscription, tx)
       assertHandled(handled, event.type)
       debugLog(`Finished handleSubscriptionDeleted for subscription ${subscription.id}`)
       break
@@ -213,7 +232,7 @@ const processWebhookEvent = async function processWebhookEvent(
     case 'invoice.paid': {
       const invoice = event.data.object
       debugLog(`Calling handleInvoiceEvent for invoice ${invoice.id} (event: ${event.type})`)
-      const handled = await handleInvoiceEvent(event.data.object, tx)
+      const handled = await handleInvoiceEvent(invoice, tx)
       assertHandled(handled, event.type)
       debugLog(`Finished handleInvoiceEvent for invoice ${invoice.id} (event: ${event.type})`)
       break
@@ -229,7 +248,7 @@ const processWebhookEvent = async function processWebhookEvent(
     case 'charge.succeeded': {
       const chargeSucceeded = event.data.object
       debugLog(`Calling handleChargeSucceeded for charge ${chargeSucceeded.id}`)
-      const handled = await handleChargeSucceeded(event.data.object, tx)
+      const handled = await handleChargeSucceeded(chargeSucceeded, tx)
       assertHandled(handled, event.type)
       debugLog(`Finished handleChargeSucceeded for charge ${chargeSucceeded.id}`)
       break
@@ -237,21 +256,20 @@ const processWebhookEvent = async function processWebhookEvent(
     case 'charge.refunded': {
       const chargeRefunded = event.data.object
       debugLog(`Calling handleChargeRefunded for charge ${chargeRefunded.id}`)
-      const handled = await handleChargeRefunded(event.data.object, tx)
+      const handled = await handleChargeRefunded(chargeRefunded, tx)
       assertHandled(handled, event.type)
       debugLog(`Finished handleChargeRefunded for charge ${chargeRefunded.id}`)
       break
     }
+    case INVOICE_VOIDED: {
+      // Voided invoices are recorded for idempotency without applying subscription changes.
+      return
+    }
+    default: {
+      break
+    }
   }
   debugLog(`Exiting processWebhookEvent for event ${event.id} (${event.type})`)
-}
-
-const getRawBody = async function getRawBody(req: NextApiRequest): Promise<string> {
-  const chunks: Uint8Array[] = []
-  for await (const chunk of req) {
-    chunks.push(typeof chunk === 'string' ? Buffer.from(chunk) : chunk)
-  }
-  return Buffer.concat(chunks).toString()
 }
 
 type RunWebhookTransaction = (
@@ -292,7 +310,7 @@ export const createWebhookHandler = function createWebhookHandler(
     }
 
     debugLog('Checking if event is relevant...', { eventId: event?.id, eventType: event?.type })
-    if (!event || !relevantEvents.has(event.type)) {
+    if (!event || !isRelevantEvent(event)) {
       debugLog('Event is not relevant or event is null. Responding 200 OK.', {
         eventId: event?.id,
         eventType: event?.type,
@@ -312,7 +330,7 @@ export const createWebhookHandler = function createWebhookHandler(
           event.type,
           billingFacts,
           async (processorTransactionClient) => {
-            if (event.type !== 'invoice.voided') {
+            if (event.type !== INVOICE_VOIDED) {
               debugLog(`Executing processWebhookEvent for event ${event.id} (${event.type})`)
               await dependencies.processWebhookEvent(event, processorTransactionClient)
               debugLog(`Finished processWebhookEvent for event ${event.id} (${event.type})`)

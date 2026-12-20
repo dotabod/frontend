@@ -1,49 +1,35 @@
 import crypto from 'node:crypto'
 
-import type { NowPaymentsInvoice } from '@prisma/client'
+import type { NowPaymentsInvoice, Prisma } from '@prisma/client'
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { createMocks } from 'node-mocks-http'
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import prisma from '@/lib/db'
 import { sortObject } from '@/lib/nowpayments'
 
 type InvoiceLookup = Pick<NowPaymentsInvoice, 'nowPaymentsId' | 'status' | 'stripeInvoiceId'>
 
+const secret = crypto.randomUUID()
 vi.stubEnv('NOWPAYMENTS_API_KEY', 'test-api-key')
-vi.stubEnv('NOWPAYMENTS_IPN_SECRET', 'test-ipn-secret')
+vi.stubEnv('NOWPAYMENTS_IPN_SECRET', secret)
 vi.stubEnv('VERCEL_ENV', 'production')
 
-const mocks = vi.hoisted(() => ({
-  prisma: {
-    nowPaymentsInvoice: {
-      findUnique: vi.fn<() => Promise<InvoiceLookup | null>>(),
-    },
-  },
-  processConfirmedNowPaymentsPayment: vi.fn(),
-}))
+const payments = await import('@/lib/nowpayments-payment')
+const { default: handler } = await import('@/pages/api/webhooks/nowpayments/index')
 
-vi.mock('@/lib/db', () => ({ default: mocks.prisma }))
-vi.mock('@/lib/nowpayments-payment', () => ({
-  processConfirmedNowPaymentsPayment: mocks.processConfirmedNowPaymentsPayment,
-}))
-
-let handler: typeof import('@/pages/api/webhooks/nowpayments/index').default
-
-beforeAll(async () => {
-  ;({ default: handler } = await import('@/pages/api/webhooks/nowpayments/index'))
-})
-
-const sign = function sign(body: Record<string, unknown>): string {
+type TestPayload = typeof finishedBody | { foo: string }
+const sign = function sign(body: TestPayload): string {
   return crypto
-    .createHmac('sha512', 'test-ipn-secret')
+    .createHmac('sha512', secret)
     .update(JSON.stringify(sortObject(body)))
     .digest('hex')
 }
 
-const buildReq = function buildReq(body: Record<string, unknown>, signature?: string) {
+const buildReq = function buildReq(body: TestPayload, signature?: string) {
   return createMocks<NextApiRequest, NextApiResponse>({
     body,
-    headers: signature ? { 'x-nowpayments-sig': signature } : {},
+    headers: signature === undefined ? {} : { 'x-nowpayments-sig': signature },
     method: 'POST',
   })
 }
@@ -62,9 +48,18 @@ const finishedBody = {
 }
 
 describe('POST /api/webhooks/nowpayments', () => {
+  const invoiceRecords: {
+    findUnique: (args: Prisma.NowPaymentsInvoiceFindUniqueArgs) => Promise<InvoiceLookup | null>
+  } = prisma.nowPaymentsInvoice
+  const findUnique = vi.spyOn(invoiceRecords, 'findUnique')
+  const processConfirmedNowPaymentsPayment = vi.spyOn(
+    payments,
+    'processConfirmedNowPaymentsPayment',
+  )
+
   beforeEach(() => {
     vi.stubEnv('NOWPAYMENTS_API_KEY', 'test-api-key')
-    vi.stubEnv('NOWPAYMENTS_IPN_SECRET', 'test-ipn-secret')
+    vi.stubEnv('NOWPAYMENTS_IPN_SECRET', secret)
     vi.stubEnv('VERCEL_ENV', 'production')
   })
 
@@ -78,7 +73,7 @@ describe('POST /api/webhooks/nowpayments', () => {
     const { req, res } = buildReq(finishedBody, 'deadbeef')
     await handler(req, res)
     expect(res._getStatusCode()).toBe(400)
-    expect(mocks.processConfirmedNowPaymentsPayment).not.toHaveBeenCalled()
+    expect(processConfirmedNowPaymentsPayment).not.toHaveBeenCalled()
   })
 
   it('rejects a request with no signature header', async () => {
@@ -93,7 +88,7 @@ describe('POST /api/webhooks/nowpayments', () => {
     const { req, res } = buildReq(finishedBody, 'deadbeef')
     await handler(req, res)
     expect(res._getStatusCode()).toBe(400)
-    expect(mocks.processConfirmedNowPaymentsPayment).not.toHaveBeenCalled()
+    expect(processConfirmedNowPaymentsPayment).not.toHaveBeenCalled()
   })
 
   it('returns 200 OK for a signed but malformed payload missing required fields', async () => {
@@ -102,27 +97,32 @@ describe('POST /api/webhooks/nowpayments', () => {
     const { req, res } = buildReq(bad, sig)
     await handler(req, res)
     expect(res._getStatusCode()).toBe(200)
-    expect(mocks.prisma.nowPaymentsInvoice.findUnique).not.toHaveBeenCalled()
+    expect(findUnique).not.toHaveBeenCalled()
   })
 
   it('returns 200 and ignores when the invoice is unknown', async () => {
-    mocks.prisma.nowPaymentsInvoice.findUnique.mockResolvedValue(null)
+    findUnique.mockResolvedValue(null)
     const { req, res } = buildReq(finishedBody, sign(finishedBody))
     await handler(req, res)
     expect(res._getStatusCode()).toBe(200)
-    expect(mocks.processConfirmedNowPaymentsPayment).not.toHaveBeenCalled()
+    expect(processConfirmedNowPaymentsPayment).not.toHaveBeenCalled()
   })
 
   it('processes a finished payment', async () => {
     const invoice = { nowPaymentsId: 'np_inv_1', status: 'waiting', stripeInvoiceId: 'in_1' }
-    mocks.prisma.nowPaymentsInvoice.findUnique.mockResolvedValue(invoice)
-    mocks.processConfirmedNowPaymentsPayment.mockResolvedValue({ reason: 'processed' })
+    findUnique.mockResolvedValue(invoice)
+    processConfirmedNowPaymentsPayment.mockResolvedValue({
+      processed: true,
+      reason: 'processed',
+      stripeInvoiceMarkedPaid: true,
+      subscriptionCreated: true,
+    })
 
     const { req, res } = buildReq(finishedBody, sign(finishedBody))
     await handler(req, res)
 
     expect(res._getStatusCode()).toBe(200)
-    expect(mocks.processConfirmedNowPaymentsPayment).toHaveBeenCalledWith(
+    expect(processConfirmedNowPaymentsPayment).toHaveBeenCalledWith(
       invoice,
       expect.objectContaining({ payment_id: 9999, payment_status: 'finished' }),
     )
@@ -130,8 +130,8 @@ describe('POST /api/webhooks/nowpayments', () => {
 
   it('returns 500 when payment processing throws so NOWPayments retries', async () => {
     const invoice = { nowPaymentsId: 'np_inv_1', status: 'waiting', stripeInvoiceId: 'in_1' }
-    mocks.prisma.nowPaymentsInvoice.findUnique.mockResolvedValue(invoice)
-    mocks.processConfirmedNowPaymentsPayment.mockRejectedValue(new Error('boom'))
+    findUnique.mockResolvedValue(invoice)
+    processConfirmedNowPaymentsPayment.mockRejectedValue(new Error('boom'))
 
     const { req, res } = buildReq(finishedBody, sign(finishedBody))
     await handler(req, res)

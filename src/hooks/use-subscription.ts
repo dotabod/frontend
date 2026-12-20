@@ -1,9 +1,16 @@
-import { useContext } from 'react'
+import { createContext, useContext } from 'react'
 
-import { SubscriptionContext } from '@/hooks/subscription-provider'
 import { reloadForMissingAppShell } from '@/lib/chunk-reload'
 import { canAccessFeature } from '@/utils/subscription'
-import type { FeatureTier, GenericFeature } from '@/utils/subscription'
+import type { FeatureTier, GenericFeature, SubscriptionRow } from '@/utils/subscription'
+
+export interface SubscriptionContextType {
+  subscription: SubscriptionRow | null
+  isLoading: boolean
+  isSubscribed: boolean
+}
+
+export const SubscriptionContext = createContext<SubscriptionContextType | null>(null)
 
 export const useSubscription = function useSubscription() {
   const context = useContext(SubscriptionContext)

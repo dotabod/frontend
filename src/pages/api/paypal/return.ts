@@ -14,12 +14,12 @@ export const runtime = 'nodejs'
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   const baseUrl = process.env.NEXTAUTH_URL ?? 'https://dotabod.com'
   const billingUrl = `${baseUrl}/dashboard/billing`
-  const type = req.query.type as string
+  const { type } = req.query
 
   try {
     if (type === 'subscription') {
-      const subscriptionId = (req.query.subscription_id as string) || ''
-      if (!subscriptionId) {
+      const subscriptionId = req.query.subscription_id ?? ''
+      if (Array.isArray(subscriptionId) || !subscriptionId) {
         return res.redirect(302, `${billingUrl}?paid=false`)
       }
       await syncPaypalSubscription(subscriptionId)
@@ -27,8 +27,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
 
     if (type === 'order') {
-      const orderId = (req.query.token as string) || ''
-      if (!orderId) {
+      const orderId = req.query.token ?? ''
+      if (Array.isArray(orderId) || !orderId) {
         return res.redirect(302, `${billingUrl}?paid=false`)
       }
       const order = await prisma.payPalOrder.findUnique({ where: { paypalOrderId: orderId } })

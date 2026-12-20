@@ -1,32 +1,25 @@
 import crypto from 'node:crypto'
 
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.stubEnv('NOWPAYMENTS_API_KEY', 'test-api-key')
-vi.stubEnv('NOWPAYMENTS_IPN_SECRET', 'test-ipn-secret')
+import { isNowPaymentsConfirmed, sortObject, verifyNowPaymentsSignature } from '@/lib/nowpayments'
 
-let verifyNowPaymentsSignature: typeof import('@/lib/nowpayments').verifyNowPaymentsSignature
-let isNowPaymentsConfirmed: typeof import('@/lib/nowpayments').isNowPaymentsConfirmed
-let sortObject: typeof import('@/lib/nowpayments').sortObject
-
-beforeAll(async () => {
-  const mod = await import('@/lib/nowpayments')
-  ;({ verifyNowPaymentsSignature, isNowPaymentsConfirmed, sortObject } = mod)
-})
-
-beforeEach(() => {
-  vi.stubEnv('NOWPAYMENTS_API_KEY', 'test-api-key')
-  vi.stubEnv('NOWPAYMENTS_IPN_SECRET', 'test-ipn-secret')
-})
-
-const sign = function sign(body: Record<string, unknown>, secret = 'test-ipn-secret'): string {
+const sign = function sign(
+  body: Parameters<typeof verifyNowPaymentsSignature>[0],
+  secret = 'test-ipn-secret',
+): string {
   return crypto
     .createHmac('sha512', secret)
     .update(JSON.stringify(sortObject(body)))
     .digest('hex')
 }
 
-describe('verifyNowPaymentsSignature', () => {
+describe(verifyNowPaymentsSignature, () => {
+  beforeEach(() => {
+    vi.stubEnv('NOWPAYMENTS_API_KEY', 'test-api-key')
+    vi.stubEnv('NOWPAYMENTS_IPN_SECRET', 'test-ipn-secret')
+  })
+
   it('accepts a valid signature', () => {
     const body = {
       order_id: 'in_test_1',
@@ -50,13 +43,12 @@ describe('verifyNowPaymentsSignature', () => {
     expect(verifyNowPaymentsSignature(tampered, sig)).toBeFalsy()
   })
 
-  it('rejects a missing signature header', () => {
-    expect(verifyNowPaymentsSignature({ payment_id: 1 }, undefined)).toBeFalsy()
-  })
-
-  it('rejects an array signature header', () => {
-    expect(verifyNowPaymentsSignature({ payment_id: 1 }, ['sig1', 'sig2'])).toBeFalsy()
-  })
+  it.each([[undefined], [['sig1', 'sig2']]])(
+    'rejects a missing or array-valued signature header (%j)',
+    (signature) => {
+      expect(verifyNowPaymentsSignature({ payment_id: 1 }, signature)).toBeFalsy()
+    },
+  )
 
   it('rejects a signature signed with a different secret', () => {
     const body = { payment_id: 123, payment_status: 'finished' }
@@ -65,21 +57,23 @@ describe('verifyNowPaymentsSignature', () => {
   })
 
   it('is order-independent within nested objects', () => {
-    const a = { fee: { currency: 'btc', depositFee: 0.1 }, payment_id: 1 }
-    const b = { fee: { currency: 'btc', depositFee: 0.1 }, payment_id: 1 }
+    const currency = { currency: 'btc' }
+    const a = { fee: { ...currency, depositFee: 0.1 }, payment_id: 1 }
+    const b = { fee: { depositFee: 0.1, ...currency }, payment_id: 1 }
     const sig = sign(a)
     expect(verifyNowPaymentsSignature(b, sig)).toBeTruthy()
   })
 })
 
-describe('isNowPaymentsConfirmed', () => {
-  it('returns true only for finished', () => {
+describe(isNowPaymentsConfirmed, () => {
+  it('returns true for finished', () => {
     expect(isNowPaymentsConfirmed('finished')).toBeTruthy()
-    expect(isNowPaymentsConfirmed('confirmed')).toBeFalsy()
-    expect(isNowPaymentsConfirmed('waiting')).toBeFalsy()
-    expect(isNowPaymentsConfirmed('partially_paid')).toBeFalsy()
-    expect(isNowPaymentsConfirmed('failed')).toBeFalsy()
-    expect(isNowPaymentsConfirmed(null)).toBeFalsy()
-    expect(isNowPaymentsConfirmed(undefined)).toBeFalsy()
   })
+
+  it.each(['confirmed', 'waiting', 'partially_paid', 'failed', null, undefined])(
+    'returns false for %s',
+    (status) => {
+      expect(isNowPaymentsConfirmed(status)).toBeFalsy()
+    },
+  )
 })

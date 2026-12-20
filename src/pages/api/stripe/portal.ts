@@ -14,7 +14,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   try {
     const session = await getServerSession(req, res, authOptions)
-    if (session?.user?.isImpersonating) {
+    if (session?.user?.isImpersonating === true) {
       res.status(403).json({ message: 'Unauthorized' })
       return
     }
@@ -25,7 +25,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     // First check current subscription context
     const subscription = await getSubscription(session.user.id)
-    let customerId = subscription?.stripeCustomerId
+    let customerId = subscription?.stripeCustomerId ?? ''
 
     // Fallback to historical records in case the user no longer has
     // An active/trialing row but still has a Stripe customer account
@@ -39,7 +39,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         },
       })
 
-      customerId = historicalSubscription?.stripeCustomerId ?? null
+      customerId = historicalSubscription?.stripeCustomerId ?? ''
     }
 
     if (!customerId) {
@@ -62,7 +62,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     })
 
     res.status(200).json({ url: portalSession.url })
-    return
   } catch (error) {
     console.error('Error creating portal session:', error)
     res.status(500).json({
@@ -70,6 +69,5 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       error: 'Failed to create Stripe portal session',
       guidance: 'Please try again in a moment. If this keeps happening, contact support.',
     })
-    return
   }
 }

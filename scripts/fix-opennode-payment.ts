@@ -14,32 +14,18 @@
  *   doppler run -- pnpm dlx tsx scripts/fix-opennode-payment.ts --dry-run            # Show what would be fixed
  */
 
-import * as readline from 'node:readline'
+import { createInterface } from 'node:readline/promises'
 
-import type { OpenNodeCharge } from '@prisma/client'
+import type { OpenNodeCharge, Prisma } from '@prisma/client'
 import { PrismaClient, SubscriptionStatus, TransactionType } from '@prisma/client'
 
 import { stripe } from '@/lib/stripe-server'
 import { handleInvoiceEvent } from '@/lib/stripe/handlers/invoice-events'
+import { isPresentStripeId, normalizeStripeId } from '@/lib/stripe/utils/billing-facts'
 
-// Parse command line arguments
-const args = process.argv.slice(2)
-let invoiceId: string | null = null
-let chargeId: string | null = null
-let dryRun = false
+import { parseOpenNodeArgs, paymentMetadata } from './lib/opennode-payment'
 
-// Parse arguments
-for (let i = 0; i < args.length; i += 1) {
-  if (args[i] === '--charge-id' && args[i + 1]) {
-    chargeId = args[i + 1]
-    i += 1
-  } else if (args[i] === '--dry-run') {
-    dryRun = true
-  } else if (!args[i].startsWith('--')) {
-    invoiceId = args[i]
-  }
-}
-
+const { chargeId, dryRun, invoiceId, lookup } = parseOpenNodeArgs(process.argv.slice(2))
 const prisma = new PrismaClient()
 
 interface ChargeToFix {
@@ -56,18 +42,33 @@ interface FixResult {
   subscriptionId?: string
 }
 
-const prompt = async function prompt(question: string): Promise<string> {
-  const rl = readline.createInterface({
+const promptForCharge = async function promptForCharge(charge: OpenNodeCharge) {
+  const rl = createInterface({
     input: process.stdin,
     output: process.stdout,
   })
 
-  return await new Promise((resolve) => {
-    rl.question(question, (answer) => {
-      rl.close()
-      resolve(answer.toLowerCase().trim())
-    })
-  })
+  try {
+    const answer = await rl.question('Fix this charge? (y/n/q): ')
+    return { answer: answer.toLowerCase().trim(), charge }
+  } finally {
+    rl.close()
+  }
+}
+
+// Yield one decision at a time so quitting never prompts for a later charge.
+const reviewCharges = async function* reviewCharges(charges: ChargeToFix[]) {
+  for (const [index, { charge, reason }] of charges.entries()) {
+    console.log('-'.repeat(80))
+    console.log(`Charge ${index + 1}/${charges.length}: ${charge.openNodeChargeId}`)
+    console.log(`  Invoice: ${charge.stripeInvoiceId}`)
+    console.log(`  User: ${charge.userId}`)
+    console.log(`  Amount: ${charge.amount} ${charge.currency.toUpperCase()}`)
+    console.log(`  Issue: ${reason}`)
+    console.log()
+
+    yield promptForCharge(charge)
+  }
 }
 
 const discoverChargesToFix = async function discoverChargesToFix(): Promise<ChargeToFix[]> {
@@ -142,7 +143,7 @@ const fixSingleCharge = async function fixSingleCharge(charge: OpenNodeCharge): 
           data: {
             lastWebhookAt: new Date(),
             metadata: {
-              ...(charge.metadata as Record<string, unknown>),
+              ...paymentMetadata(charge.metadata),
               recoveryNote: 'Subscription already existed, just updated lastWebhookAt',
               recoveryScriptRan: true,
               recoveryScriptRunAt: new Date().toISOString(),
@@ -159,25 +160,25 @@ const fixSingleCharge = async function fixSingleCharge(charge: OpenNodeCharge): 
     // Step 3: Retrieve and validate Stripe invoice
     const invoice = await stripe.invoices.retrieve(charge.stripeInvoiceId)
 
-    if (!invoice.metadata?.userId) {
+    if (!isPresentStripeId(invoice.metadata?.userId)) {
       result.error = 'Invoice is missing userId in metadata'
       return result
     }
-    if (!invoice.metadata?.stripePriceId) {
+    if (!isPresentStripeId(invoice.metadata?.stripePriceId)) {
       result.error = 'Invoice is missing stripePriceId in metadata'
       return result
     }
 
     // Step 4: Mark Stripe invoice as paid
-    if (!invoice.id) {
+    if (!isPresentStripeId(invoice.id)) {
       result.error = 'Invoice is missing id'
       return result
     }
-    const invoiceId = invoice.id
+    const stripeInvoiceId = invoice.id
     if (invoice.status !== 'paid') {
       try {
         await stripe.invoices.pay(
-          invoiceId,
+          stripeInvoiceId,
           { paid_out_of_band: true },
           { idempotencyKey: charge.openNodeChargeId },
         )
@@ -190,7 +191,7 @@ const fixSingleCharge = async function fixSingleCharge(charge: OpenNodeCharge): 
 
     // Step 5: Process the invoice event (creates subscription)
     const processResult = await prisma.$transaction(async (tx) => {
-      const updatedInvoice = await stripe.invoices.retrieve(invoiceId)
+      const updatedInvoice = await stripe.invoices.retrieve(stripeInvoiceId)
       return await handleInvoiceEvent(updatedInvoice, tx)
     })
 
@@ -218,7 +219,7 @@ const fixSingleCharge = async function fixSingleCharge(charge: OpenNodeCharge): 
       data: {
         lastWebhookAt: new Date(),
         metadata: {
-          ...(charge.metadata as Record<string, unknown>),
+          ...paymentMetadata(charge.metadata),
           processedSuccessfully: true,
           recoveryScriptRan: true,
           recoveryScriptRunAt: new Date().toISOString(),
@@ -296,40 +297,26 @@ const runDiscoveryMode = async function runDiscoveryMode(): Promise<void> {
 
   const results: FixResult[] = []
 
-  for (let i = 0; i < chargesToFix.length; i += 1) {
-    const { charge, reason } = chargesToFix[i]
-
-    console.log('-'.repeat(80))
-    console.log(`Charge ${i + 1}/${chargesToFix.length}: ${charge.openNodeChargeId}`)
-    console.log(`  Invoice: ${charge.stripeInvoiceId}`)
-    console.log(`  User: ${charge.userId}`)
-    console.log(`  Amount: ${charge.amount} ${charge.currency.toUpperCase()}`)
-    console.log(`  Issue: ${reason}`)
-    console.log()
-
-    const answer = await prompt('Fix this charge? (y/n/q): ')
-
+  for await (const { answer, charge } of reviewCharges(chargesToFix)) {
     if (answer === 'q') {
       console.log()
       console.log('Quitting...')
       break
     }
 
-    if (answer !== 'y') {
+    if (answer === 'y') {
+      console.log('Processing...')
+      const result = await fixSingleCharge(charge)
+      results.push(result)
+
+      if (result.success) {
+        console.log(`✅ Fixed! Subscription ID: ${result.subscriptionId}`)
+      } else {
+        console.log(`❌ Failed: ${result.error}`)
+      }
+    } else {
       console.log('Skipped')
       results.push({ charge, skipped: true, success: false })
-      console.log()
-      continue
-    }
-
-    console.log('Processing...')
-    const result = await fixSingleCharge(charge)
-    results.push(result)
-
-    if (result.success) {
-      console.log(`✅ Fixed! Subscription ID: ${result.subscriptionId}`)
-    } else {
-      console.log(`❌ Failed: ${result.error}`)
     }
     console.log()
   }
@@ -359,35 +346,12 @@ const runDiscoveryMode = async function runDiscoveryMode(): Promise<void> {
   }
 }
 
-const runSingleChargeMode = async function runSingleChargeMode(): Promise<void> {
-  console.log('='.repeat(80))
-  console.log('OpenNode Payment Recovery Script')
-  console.log('='.repeat(80))
-
-  if (dryRun) {
-    console.log('🔍 DRY RUN MODE - No changes will be made')
-    console.log()
-  }
-
+const findConfirmedCharge = async function findConfirmedCharge(
+  where: Prisma.OpenNodeChargeWhereUniqueInput,
+) {
   // Step 1: Find the OpenNode charge
   console.log('Step 1: Finding OpenNode charge...')
-  let charge: OpenNodeCharge | null = null
-
-  if (chargeId) {
-    charge = await prisma.openNodeCharge.findUnique({
-      where: { openNodeChargeId: chargeId },
-    })
-    if (charge) {
-      invoiceId = charge.stripeInvoiceId
-    }
-  } else if (invoiceId) {
-    charge = await prisma.openNodeCharge.findUnique({
-      where: { stripeInvoiceId: invoiceId },
-    })
-    if (charge) {
-      chargeId = charge.openNodeChargeId
-    }
-  }
+  const charge = await prisma.openNodeCharge.findUnique({ where })
 
   if (!charge) {
     console.error('❌ OpenNode charge not found')
@@ -406,7 +370,7 @@ const runSingleChargeMode = async function runSingleChargeMode(): Promise<void> 
   console.log(`   User ID: ${charge.userId}`)
   console.log(`   Status: ${charge.status}`)
   console.log(`   Amount: ${charge.amount} ${charge.currency.toUpperCase()}`)
-  console.log(`   Last Webhook At: ${charge.lastWebhookAt ?? 'NULL'}`)
+  console.log(`   Last Webhook At: ${charge.lastWebhookAt?.toString() ?? 'NULL'}`)
   console.log()
 
   // Step 2: Validate charge status
@@ -418,7 +382,10 @@ const runSingleChargeMode = async function runSingleChargeMode(): Promise<void> 
   }
   console.log(`✅ Charge status is '${charge.status}'`)
   console.log()
+  return charge
+}
 
+const checkExistingSubscription = async function checkExistingSubscription(charge: OpenNodeCharge) {
   // Step 3: Check for existing lifetime subscription
   console.log('Step 3: Checking for existing subscription...')
   const existingSubscription = await prisma.subscription.findFirst({
@@ -432,8 +399,8 @@ const runSingleChargeMode = async function runSingleChargeMode(): Promise<void> 
   if (existingSubscription) {
     console.log('⚠️  User already has an active lifetime subscription')
     console.log(`   Subscription ID: ${existingSubscription.id}`)
-    console.log(`   Created At: ${existingSubscription.createdAt}`)
-    console.log(`   Period End: ${existingSubscription.currentPeriodEnd}`)
+    console.log(`   Created At: ${String(existingSubscription.createdAt)}`)
+    console.log(`   Period End: ${String(existingSubscription.currentPeriodEnd)}`)
     console.log()
     console.log('✅ Payment has already been processed successfully')
 
@@ -444,7 +411,7 @@ const runSingleChargeMode = async function runSingleChargeMode(): Promise<void> 
         data: {
           lastWebhookAt: new Date(),
           metadata: {
-            ...(charge.metadata as Record<string, unknown>),
+            ...paymentMetadata(charge.metadata),
             recoveryNote: 'Subscription already existed, just updated lastWebhookAt',
             recoveryScriptRan: true,
             recoveryScriptRunAt: new Date().toISOString(),
@@ -459,7 +426,9 @@ const runSingleChargeMode = async function runSingleChargeMode(): Promise<void> 
   }
   console.log('✅ No existing lifetime subscription found')
   console.log()
+}
 
+const getValidatedInvoice = async function getValidatedInvoice(charge: OpenNodeCharge) {
   // Step 4: Retrieve Stripe invoice
   console.log('Step 4: Retrieving Stripe invoice...')
   const invoice = await stripe.invoices.retrieve(charge.stripeInvoiceId)
@@ -467,7 +436,7 @@ const runSingleChargeMode = async function runSingleChargeMode(): Promise<void> 
   console.log('✅ Stripe invoice retrieved')
   console.log(`   Invoice ID: ${invoice.id}`)
   console.log(`   Status: ${invoice.status}`)
-  console.log(`   Customer ID: ${invoice.customer}`)
+  console.log(`   Customer ID: ${normalizeStripeId(invoice.customer)}`)
   console.log('   Metadata:')
   console.log(`     - userId: ${invoice.metadata?.userId ?? 'N/A'}`)
   console.log(`     - stripePriceId: ${invoice.metadata?.stripePriceId ?? 'N/A'}`)
@@ -477,11 +446,11 @@ const runSingleChargeMode = async function runSingleChargeMode(): Promise<void> 
 
   // Step 5: Validate invoice metadata
   console.log('Step 5: Validating invoice metadata...')
-  if (!invoice.metadata?.userId) {
+  if (!isPresentStripeId(invoice.metadata?.userId)) {
     console.error('❌ Invoice is missing userId in metadata')
     process.exit(1)
   }
-  if (!invoice.metadata?.stripePriceId) {
+  if (!isPresentStripeId(invoice.metadata?.stripePriceId)) {
     console.error('❌ Invoice is missing stripePriceId in metadata')
     process.exit(1)
   }
@@ -492,6 +461,24 @@ const runSingleChargeMode = async function runSingleChargeMode(): Promise<void> 
   }
   console.log('✅ Invoice metadata is valid')
   console.log()
+  return invoice
+}
+
+const runSingleChargeMode = async function runSingleChargeMode(
+  where: Prisma.OpenNodeChargeWhereUniqueInput,
+): Promise<void> {
+  console.log('='.repeat(80))
+  console.log('OpenNode Payment Recovery Script')
+  console.log('='.repeat(80))
+
+  if (dryRun) {
+    console.log('🔍 DRY RUN MODE - No changes will be made')
+    console.log()
+  }
+
+  const charge = await findConfirmedCharge(where)
+  await checkExistingSubscription(charge)
+  const invoice = await getValidatedInvoice(charge)
 
   if (dryRun) {
     console.log('='.repeat(80))
@@ -511,7 +498,7 @@ const runSingleChargeMode = async function runSingleChargeMode(): Promise<void> 
 
   // Step 6: Mark Stripe invoice as paid
   console.log('Step 6: Marking Stripe invoice as paid...')
-  if (!invoice.id) {
+  if (!isPresentStripeId(invoice.id)) {
     console.error('❌ Invoice is missing id')
     process.exit(1)
   }
@@ -577,7 +564,7 @@ const runSingleChargeMode = async function runSingleChargeMode(): Promise<void> 
   console.log(`   Transaction Type: ${subscription.transactionType}`)
   console.log(`   Status: ${subscription.status}`)
   console.log(`   Tier: ${subscription.tier}`)
-  console.log(`   Current Period End: ${subscription.currentPeriodEnd}`)
+  console.log(`   Current Period End: ${String(subscription.currentPeriodEnd)}`)
   console.log()
 
   // Step 9: Update OpenNode charge record
@@ -586,7 +573,7 @@ const runSingleChargeMode = async function runSingleChargeMode(): Promise<void> 
     data: {
       lastWebhookAt: new Date(),
       metadata: {
-        ...(charge.metadata as Record<string, unknown>),
+        ...paymentMetadata(charge.metadata),
         processedSuccessfully: true,
         recoveryScriptRan: true,
         recoveryScriptRunAt: new Date().toISOString(),
@@ -619,11 +606,7 @@ const runSingleChargeMode = async function runSingleChargeMode(): Promise<void> 
 const main = async function main() {
   try {
     // If no arguments provided, run discovery mode
-    if (!invoiceId && !chargeId) {
-      await runDiscoveryMode()
-    } else {
-      await runSingleChargeMode()
-    }
+    await (lookup === null ? runDiscoveryMode() : runSingleChargeMode(lookup))
   } catch (error) {
     console.error()
     console.error('='.repeat(80))
@@ -645,4 +628,4 @@ const main = async function main() {
   }
 }
 
-main()
+await main()

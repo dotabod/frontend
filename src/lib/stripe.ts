@@ -1,8 +1,16 @@
 import { z } from 'zod'
 
+import { HOLIDAY_OFFER_UNAVAILABLE } from '@/lib/stripe/holiday-offer'
 import { LIVE_SUBSCRIPTION_CODE } from '@/lib/stripe/live-subscription'
 
-const liveSubscriptionConflictSchema = z.object({ code: z.literal(LIVE_SUBSCRIPTION_CODE) })
+export class HolidayOfferUnavailableError extends Error {
+  constructor() {
+    super('This holiday offer is no longer available. Review the price before trying again.')
+    this.name = 'HolidayOfferUnavailableError'
+  }
+}
+
+const conflictSchema = z.object({ code: z.string() })
 const portalResponseSchema = z.object({ url: z.string().min(1) })
 
 // The user already has a live card plan, so the checkout endpoint refuses to start a second one.
@@ -21,25 +29,29 @@ export const createCheckoutSession = async function createCheckoutSession(
   priceId: string,
   userId: string,
   paymentMethod?: string,
+  expectHolidayOffer?: true,
 ): Promise<{ url: string }> {
   const response = await fetch('/api/stripe/create-checkout', {
-    body: JSON.stringify({ paymentMethod, priceId, userId }),
+    body: JSON.stringify({ expectHolidayOffer, paymentMethod, priceId, userId }),
     headers: {
       'Content-Type': 'application/json',
     },
     method: 'POST',
   })
 
-  if (
-    response.status === 409 &&
-    liveSubscriptionConflictSchema.safeParse(await response.json().catch(() => null)).success
-  ) {
-    return await openBillingPortal()
+  if (response.status === 409) {
+    const conflict = conflictSchema.safeParse(await response.json().catch(() => null))
+    if (conflict.data?.code === LIVE_SUBSCRIPTION_CODE) {
+      return await openBillingPortal()
+    }
+    if (conflict.data?.code === HOLIDAY_OFFER_UNAVAILABLE) {
+      throw new HolidayOfferUnavailableError()
+    }
   }
 
   if (!response.ok) {
     throw new Error('Failed to create checkout session')
   }
 
-  return await response.json()
+  return portalResponseSchema.parse(await response.json())
 }

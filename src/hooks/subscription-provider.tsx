@@ -1,70 +1,48 @@
+import { createSelector } from '@reduxjs/toolkit'
 import { useRouter } from 'next/router'
-import { createContext, useMemo } from 'react'
 import useSWR from 'swr'
 
+import { SubscriptionContext } from '@/hooks/use-subscription'
+import type { SubscriptionContextType } from '@/hooks/use-subscription'
 import { fetcher } from '@/lib/fetcher'
 import { SettingsListContext } from '@/lib/hooks/use-setting-enabled'
 import type { SettingsList } from '@/lib/hooks/use-setting-enabled'
-import { SETTINGS_SWR_OPTIONS } from '@/lib/hooks/use-update-setting'
+import { settingsPath, SETTINGS_SWR_OPTIONS } from '@/lib/settings-swr'
 import { isSubscriptionActive } from '@/utils/subscription'
 import type { SubscriptionRow } from '@/utils/subscription'
-
-interface SubscriptionContextType {
-  subscription: SubscriptionRow | null
-  isLoading: boolean
-  isSubscribed: boolean
-}
 
 interface SettingsSubscriptionResponse {
   settings?: SettingsList
   subscription?: SubscriptionRow | null
 }
 
-export const SubscriptionContext = createContext<SubscriptionContextType | null>(null)
+// Settings edits replace the outer response while the subscription stays the same.
+// Keep the value stable for every subscriber outside the settings list.
+const selectSubscription = createSelector(
+  [
+    (row: SubscriptionRow | null) => row,
+    (_row: SubscriptionRow | null, loading: boolean) => loading,
+  ],
+  (row, isLoading): SubscriptionContextType => ({
+    isLoading,
+    isSubscribed: isSubscriptionActive({ status: row?.status }),
+    subscription: row && {
+      ...row,
+      currentPeriodEnd: row.currentPeriodEnd ? new Date(row.currentPeriodEnd) : null,
+    },
+  }),
+)
 
 export const SubscriptionProviderMain = ({ children }: { children: React.ReactNode }) => {
   const router = useRouter()
-  const queryUserId = router.query.userId
-  const userId = Array.isArray(queryUserId) ? queryUserId[0] : queryUserId
-
-  const routeNeedsSubscription =
-    router.pathname.startsWith('/dashboard') || router.pathname.startsWith('/overlay')
-
-  const shouldFetch = router.isReady && (Boolean(userId) || routeNeedsSubscription)
-  const subscriptionPath = shouldFetch
-    ? userId
-      ? `/api/settings?id=${userId}`
-      : '/api/settings'
-    : null
   const { data, isLoading } = useSWR<SettingsSubscriptionResponse>(
-    subscriptionPath,
+    settingsPath(router.isReady, router.pathname, router.query.userId),
     fetcher,
     SETTINGS_SWR_OPTIONS,
   )
-
-  // Transform data to add proper Date objects for currentPeriodEnd
-  const subscription = useMemo<SubscriptionRow | null>(() => {
-    if (!data?.subscription) {
-      return null
-    }
-
-    const rawSubscription = data.subscription
-    return {
-      ...rawSubscription,
-      currentPeriodEnd: rawSubscription.currentPeriodEnd
-        ? new Date(rawSubscription.currentPeriodEnd)
-        : null,
-    }
-  }, [data])
-
+  const value = selectSubscription(data?.subscription ?? null, isLoading)
   return (
-    <SubscriptionContext.Provider
-      value={{
-        isLoading,
-        isSubscribed: isSubscriptionActive({ status: subscription?.status }),
-        subscription,
-      }}
-    >
+    <SubscriptionContext.Provider value={value}>
       <SettingsListContext.Provider value={data?.settings}>{children}</SettingsListContext.Provider>
     </SubscriptionContext.Provider>
   )

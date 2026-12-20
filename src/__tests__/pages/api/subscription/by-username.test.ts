@@ -1,42 +1,22 @@
-import { createMocks } from 'node-mocks-http'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { User } from '@prisma/client'
+import { describe, expect, it, vi } from 'vitest'
 
 import prisma from '@/lib/db'
 import handler from '@/pages/api/subscription/by-username'
-import { getSubscription, isInGracePeriod, SUBSCRIPTION_TIERS } from '@/utils/subscription'
+import { SUBSCRIPTION_TIERS } from '@/utils/subscription'
 
-// Mock prisma
-vi.mock('@/lib/db', () => ({
-  default: {
-    user: {
-      findFirst: vi.fn(),
-    },
-  },
-}))
+import { createApiMocks } from '../api-fixtures'
 
-// Mock subscription utilities
-vi.mock('@/utils/subscription', () => ({
-  SUBSCRIPTION_TIERS: {
-    FREE: 'FREE',
-    PRO: 'PRO',
-  },
-  getSubscription: vi.fn(),
-  isInGracePeriod: vi.fn(),
-}))
-
-// Import mocked modules
+const subscriptions = await import('@/utils/subscription')
 
 describe('subscription/by-username API', () => {
-  beforeEach(() => {
-    vi.resetAllMocks()
-  })
-
-  afterEach(() => {
-    vi.clearAllMocks()
-  })
+  const users: { findFirst: () => Promise<Pick<User, 'id'> | null> } = prisma.user
+  const findFirst = vi.spyOn(users, 'findFirst')
+  const getSubscription = vi.spyOn(subscriptions, 'getSubscription')
+  const isInGracePeriod = vi.spyOn(subscriptions, 'isInGracePeriod')
 
   it('returns 400 when username is missing', async () => {
-    const { req, res } = createMocks({
+    const { req, res } = createApiMocks({
       method: 'GET',
       query: {},
     })
@@ -48,7 +28,7 @@ describe('subscription/by-username API', () => {
   })
 
   it('returns 404 when user is not found', async () => {
-    const { req, res } = createMocks({
+    const { req, res } = createApiMocks({
       method: 'GET',
       query: {
         username: 'nonexistentuser',
@@ -56,11 +36,11 @@ describe('subscription/by-username API', () => {
     })
 
     // Mock user not found
-    vi.mocked(prisma.user.findFirst).mockResolvedValueOnce(null)
+    findFirst.mockResolvedValueOnce(null)
 
     await handler(req, res)
 
-    expect(prisma.user.findFirst).toHaveBeenCalledWith({
+    expect(findFirst).toHaveBeenCalledWith({
       select: {
         id: true,
       },
@@ -73,54 +53,20 @@ describe('subscription/by-username API', () => {
   })
 
   it('returns FREE tier when user has no subscription', async () => {
-    const { req, res } = createMocks({
+    const { req, res } = createApiMocks({
       method: 'GET',
       query: {
         username: 'testuser',
       },
     })
 
-    // Mock user found
-    vi.mocked(prisma.user.findFirst).mockResolvedValueOnce({
-      bannedAt: null,
-      bannedBy: null,
-      bannedReason: null,
-      beta_tester: false,
-      createdAt: new Date(),
-      currentViewers: null,
-      displayName: null,
-      email: null,
-      emailVerified: null,
-      followers: null,
-      hideFromLeaderboard: false,
-      id: 'user-123',
-      image: null,
-      kick: null,
-      kickUsername: null,
-      lastStreamCheck: null,
-      locale: '',
-      mmr: 0,
-      name: '',
-      proExpiration: null,
-      steam32Id: null,
-      streamCategory: null,
-      streamPlatform: null,
-      streamStartedAt: null,
-      streamTitle: null,
-      stream_delay: null,
-      stream_online: false,
-      stream_start_date: null,
-      twitchUsername: null,
-      updatedAt: new Date(),
-      youtube: null,
-      youtubeChannelId: null,
-    })
+    findFirst.mockResolvedValueOnce({ id: 'user-123' })
 
     // Mock no subscription found
-    vi.mocked(getSubscription).mockResolvedValueOnce(null)
+    getSubscription.mockResolvedValueOnce(null)
 
     // Mock not in grace period
-    vi.mocked(isInGracePeriod).mockReturnValueOnce(false)
+    isInGracePeriod.mockReturnValueOnce(false)
 
     await handler(req, res)
 
@@ -138,51 +84,17 @@ describe('subscription/by-username API', () => {
   })
 
   it('returns PRO tier for active subscription', async () => {
-    const { req, res } = createMocks({
+    const { req, res } = createApiMocks({
       method: 'GET',
       query: {
         username: 'prouser',
       },
     })
 
-    // Mock user found
-    vi.mocked(prisma.user.findFirst).mockResolvedValueOnce({
-      bannedAt: null,
-      bannedBy: null,
-      bannedReason: null,
-      beta_tester: false,
-      createdAt: new Date(),
-      currentViewers: null,
-      displayName: null,
-      email: null,
-      emailVerified: null,
-      followers: null,
-      hideFromLeaderboard: false,
-      id: 'user-456',
-      image: null,
-      kick: null,
-      kickUsername: null,
-      lastStreamCheck: null,
-      locale: '',
-      mmr: 0,
-      name: '',
-      proExpiration: null,
-      steam32Id: null,
-      streamCategory: null,
-      streamPlatform: null,
-      streamStartedAt: null,
-      streamTitle: null,
-      stream_delay: null,
-      stream_online: false,
-      stream_start_date: null,
-      twitchUsername: null,
-      updatedAt: new Date(),
-      youtube: null,
-      youtubeChannelId: null,
-    })
+    findFirst.mockResolvedValueOnce({ id: 'user-456' })
 
     // Mock active PRO subscription
-    vi.mocked(getSubscription).mockResolvedValueOnce({
+    getSubscription.mockResolvedValueOnce({
       cancelAtPeriodEnd: false,
       createdAt: new Date(),
       currentPeriodEnd: null,
@@ -199,7 +111,7 @@ describe('subscription/by-username API', () => {
     })
 
     // Mock not in grace period
-    vi.mocked(isInGracePeriod).mockReturnValueOnce(false)
+    isInGracePeriod.mockReturnValueOnce(false)
 
     await handler(req, res)
 
@@ -216,51 +128,17 @@ describe('subscription/by-username API', () => {
   })
 
   it('returns PRO tier for lifetime subscription', async () => {
-    const { req, res } = createMocks({
+    const { req, res } = createApiMocks({
       method: 'GET',
       query: {
         username: 'lifetimeuser',
       },
     })
 
-    // Mock user found
-    vi.mocked(prisma.user.findFirst).mockResolvedValueOnce({
-      bannedAt: null,
-      bannedBy: null,
-      bannedReason: null,
-      beta_tester: false,
-      createdAt: new Date(),
-      currentViewers: null,
-      displayName: null,
-      email: null,
-      emailVerified: null,
-      followers: null,
-      hideFromLeaderboard: false,
-      id: 'user-789',
-      image: null,
-      kick: null,
-      kickUsername: null,
-      lastStreamCheck: null,
-      locale: '',
-      mmr: 0,
-      name: '',
-      proExpiration: null,
-      steam32Id: null,
-      streamCategory: null,
-      streamPlatform: null,
-      streamStartedAt: null,
-      streamTitle: null,
-      stream_delay: null,
-      stream_online: false,
-      stream_start_date: null,
-      twitchUsername: null,
-      updatedAt: new Date(),
-      youtube: null,
-      youtubeChannelId: null,
-    })
+    findFirst.mockResolvedValueOnce({ id: 'user-789' })
 
     // Mock lifetime PRO subscription
-    vi.mocked(getSubscription).mockResolvedValueOnce({
+    getSubscription.mockResolvedValueOnce({
       cancelAtPeriodEnd: false,
       createdAt: new Date(),
       currentPeriodEnd: null,
@@ -277,7 +155,7 @@ describe('subscription/by-username API', () => {
     })
 
     // Mock not in grace period
-    vi.mocked(isInGracePeriod).mockReturnValueOnce(false)
+    isInGracePeriod.mockReturnValueOnce(false)
 
     await handler(req, res)
 
@@ -294,50 +172,16 @@ describe('subscription/by-username API', () => {
   })
 
   it('returns PRO tier for gift subscription', async () => {
-    const { req, res } = createMocks({
+    const { req, res } = createApiMocks({
       method: 'GET',
       query: {
         username: 'giftuser',
       },
     })
 
-    // Mock user found
-    vi.mocked(prisma.user.findFirst).mockResolvedValueOnce({
-      bannedAt: null,
-      bannedBy: null,
-      bannedReason: null,
-      beta_tester: false,
-      createdAt: new Date(),
-      currentViewers: null,
-      displayName: null,
-      email: null,
-      emailVerified: null,
-      followers: null,
-      hideFromLeaderboard: false,
-      id: 'user-101',
-      image: null,
-      kick: null,
-      kickUsername: null,
-      lastStreamCheck: null,
-      locale: '',
-      mmr: 0,
-      name: '',
-      proExpiration: null,
-      steam32Id: null,
-      streamCategory: null,
-      streamPlatform: null,
-      streamStartedAt: null,
-      streamTitle: null,
-      stream_delay: null,
-      stream_online: false,
-      stream_start_date: null,
-      twitchUsername: null,
-      updatedAt: new Date(),
-      youtube: null,
-      youtubeChannelId: null,
-    })
+    findFirst.mockResolvedValueOnce({ id: 'user-101' })
     // Mock gift PRO subscription
-    vi.mocked(getSubscription).mockResolvedValueOnce({
+    getSubscription.mockResolvedValueOnce({
       cancelAtPeriodEnd: false,
       createdAt: new Date(),
       currentPeriodEnd: null,
@@ -359,7 +203,7 @@ describe('subscription/by-username API', () => {
     })
 
     // Mock not in grace period
-    vi.mocked(isInGracePeriod).mockReturnValueOnce(false)
+    isInGracePeriod.mockReturnValueOnce(false)
 
     await handler(req, res)
 
@@ -376,50 +220,16 @@ describe('subscription/by-username API', () => {
   })
 
   it('returns grace period PRO tier when in grace period without paid plan', async () => {
-    const { req, res } = createMocks({
+    const { req, res } = createApiMocks({
       method: 'GET',
       query: {
         username: 'graceuser',
       },
     })
 
-    // Mock user found
-    vi.mocked(prisma.user.findFirst).mockResolvedValueOnce({
-      bannedAt: null,
-      bannedBy: null,
-      bannedReason: null,
-      beta_tester: false,
-      createdAt: new Date(),
-      currentViewers: null,
-      displayName: null,
-      email: null,
-      emailVerified: null,
-      followers: null,
-      hideFromLeaderboard: false,
-      id: 'user-202',
-      image: null,
-      kick: null,
-      kickUsername: null,
-      lastStreamCheck: null,
-      locale: '',
-      mmr: 0,
-      name: '',
-      proExpiration: null,
-      steam32Id: null,
-      streamCategory: null,
-      streamPlatform: null,
-      streamStartedAt: null,
-      streamTitle: null,
-      stream_delay: null,
-      stream_online: false,
-      stream_start_date: null,
-      twitchUsername: null,
-      updatedAt: new Date(),
-      youtube: null,
-      youtubeChannelId: null,
-    })
+    findFirst.mockResolvedValueOnce({ id: 'user-202' })
     // Mock FREE tier subscription
-    vi.mocked(getSubscription).mockResolvedValueOnce({
+    getSubscription.mockResolvedValueOnce({
       cancelAtPeriodEnd: false,
       createdAt: new Date(),
       currentPeriodEnd: null,
@@ -436,7 +246,7 @@ describe('subscription/by-username API', () => {
     })
 
     // Mock in grace period
-    vi.mocked(isInGracePeriod).mockReturnValueOnce(true)
+    isInGracePeriod.mockReturnValueOnce(true)
 
     await handler(req, res)
 
@@ -453,7 +263,7 @@ describe('subscription/by-username API', () => {
   })
 
   it('handles server errors', async () => {
-    const { req, res } = createMocks({
+    const { req, res } = createApiMocks({
       method: 'GET',
       query: {
         username: 'erroruser',
@@ -461,7 +271,7 @@ describe('subscription/by-username API', () => {
     })
 
     // Mock error
-    vi.mocked(prisma.user.findFirst).mockRejectedValueOnce(new Error('Database error'))
+    findFirst.mockRejectedValueOnce(new Error('Database error'))
 
     await handler(req, res)
 

@@ -1,4 +1,3 @@
-import type { SubscriptionTier } from '@prisma/client'
 import type { NextApiRequest, NextApiResponse } from 'next'
 
 import prisma from '@/lib/db'
@@ -8,7 +7,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   try {
     const { username } = req.query
 
-    if (!username || typeof username !== 'string') {
+    if (username === undefined || username === '' || Array.isArray(username)) {
       res.status(400).json({ error: 'Username is required' })
       return
     }
@@ -35,9 +34,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const inGracePeriod = isInGracePeriod()
 
     // Determine if the user has an actual paid subscription or lifetime plan
-    const hasPaidOrLifetime =
+    const hasPaidOrLifetime = Boolean(
       subscription &&
-      (subscription.stripeSubscriptionId ?? subscription.transactionType === 'LIFETIME')
+      (subscription.stripeSubscriptionId ?? subscription.transactionType === 'LIFETIME'),
+    )
 
     // User is on grace period Pro if we're in grace period and they don't have a paid plan
     const isGracePeriodPro = inGracePeriod && !hasPaidOrLifetime
@@ -67,10 +67,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       status: subscription.status,
       tier: subscription.tier,
     })
-    return
   } catch (error) {
     console.error('Error in subscription by username route:', error)
     res.status(500).json({ error: 'Internal Server Error' })
-    return
   }
 }

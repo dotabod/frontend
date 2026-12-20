@@ -1,614 +1,263 @@
-// @ts-nocheck
-import type { Prisma } from '@prisma/client'
-import { SubscriptionStatus } from '@prisma/client'
+import type { Prisma, Subscription } from '@prisma/client'
 import type Stripe from 'stripe'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import prisma from '@/lib/db'
 import { stripe } from '@/lib/stripe-server'
-import {
-  createCryptoSubscription,
-  findExistingCryptoSubscription,
-} from '@/lib/stripe/utils/subscription-utils'
-import { CRYPTO_PRICE_IDS, getCurrentPeriod } from '@/utils/subscription'
 
-// Mock subscription utils
-vi.mock('@/utils/subscription', () => ({
-  CRYPTO_PRICE_IDS: ['crypto_monthly', 'crypto_annual', 'crypto_lifetime'],
-  getCurrentPeriod: vi.fn(),
-}))
+import { configureCheckout, retrieveInvoice } from './checkout-fixture'
 
-// Mock Prisma
-vi.mock('@/lib/db', () => ({
-  default: {
-    subscription: {
-      create: vi.fn(),
-      findFirst: vi.fn(),
-      findMany: vi.fn(),
-      update: vi.fn(),
-    },
-    transaction: {
-      create: vi.fn(),
-      findFirst: vi.fn(),
-    },
-  },
-}))
+const { CRYPTO_PRICE_IDS, getCurrentPeriod, getPriceId } = await import('@/utils/subscription')
+const { createCryptoSubscription, findExistingCryptoSubscription } =
+  await import('@/lib/stripe/utils/subscription-utils')
+const { handleCheckoutCompleted } = await import('@/lib/stripe/handlers/checkout-events')
+const { stripeEvent } = await import('./webhook-fixtures')
+const userId = 'user-123'
+const customerId = 'cus_123'
+const session = { id: 'cs_test', payment_intent: 'pi_test' }
+const existing = {
+  currentPeriodEnd: new Date('2026-04-12T12:00:00Z'),
+  id: 'old-sub',
+  metadata: { isCryptoPayment: 'true', renewalInvoiceId: 'in_pending' },
+  stripePriceId: 'price_mo',
+}
 
-// Mock Stripe
-vi.mock('@/lib/stripe-server', () => ({
-  stripe: {
-    invoiceItems: {
-      create: vi.fn(),
-    },
-    invoices: {
-      create: vi.fn(),
-      update: vi.fn(),
-    },
-    prices: {
-      retrieve: vi.fn(),
-    },
-  },
-}))
-
-describe('Crypto Subscription Utilities', () => {
-  const mockTx: Pick<Prisma.TransactionClient, 'subscription' | 'transaction'> = {
-    subscription: {
-      create: vi.fn(),
-      findFirst: vi.fn(),
-      findMany: vi.fn(),
-      update: vi.fn(),
-    },
-    transaction: {
-      create: vi.fn(),
-      findFirst: vi.fn(),
-    },
+type StoredPlan = Pick<Subscription, 'id'> &
+  Partial<Pick<Subscription, 'currentPeriodEnd' | 'metadata' | 'stripePriceId'>>
+const plans: {
+  create: (args: Prisma.SubscriptionCreateArgs) => Promise<Pick<Subscription, 'id'>>
+  findFirst: (args: Prisma.SubscriptionFindFirstArgs) => Promise<StoredPlan | null>
+  update: (args: Prisma.SubscriptionUpdateArgs) => Promise<Pick<Subscription, 'id'>>
+} = prisma.subscription
+const {
+  invoices,
+  invoiceItems,
+  prices,
+}: {
+  invoices: {
+    create: (params: Stripe.InvoiceCreateParams) => Promise<Pick<Stripe.Invoice, 'id'>>
+    del: (id: string) => Promise<Pick<Stripe.DeletedInvoice, 'id'>>
   }
+  invoiceItems: {
+    create: (params: Stripe.InvoiceItemCreateParams) => Promise<Pick<Stripe.InvoiceItem, 'id'>>
+  }
+  prices: { retrieve: (id: string) => Promise<Pick<Stripe.Price, 'unit_amount'>> }
+} = stripe
+const sessions: {
+  listLineItems: (id: string) => Promise<{ data: { price: Pick<Stripe.Price, 'id'> | null }[] }>
+} = stripe.checkout.sessions
 
-  const mockSession = {
-    customer: 'cus_test_123',
-    id: 'cs_test_123',
-  } as Stripe.Checkout.Session
+const findPlan = vi.spyOn(plans, 'findFirst')
+const savePlan = vi.spyOn(plans, 'create')
+const updatePlan = vi.spyOn(plans, 'update')
+const createRenewal = vi.spyOn(invoices, 'create')
+const removeInvoice = vi.spyOn(invoices, 'del')
+const retrievePrice = vi.spyOn(prices, 'retrieve')
+const addItem = vi.spyOn(invoiceItems, 'create')
+const listLineItems = vi.spyOn(sessions, 'listLineItems')
 
+const createPlan = async (priceId: string) =>
+  await createCryptoSubscription(
+    userId,
+    session,
+    priceId,
+    customerId,
+    prisma,
+    existing.currentPeriodEnd,
+  )
+
+const checkout = async (priceId: string) => {
+  listLineItems.mockResolvedValue({ data: [{ price: { id: priceId } }] })
+  const event = stripeEvent('checkout.session.completed', {
+    ...session,
+    customer: customerId,
+    metadata: { isCryptoPayment: 'true', userId },
+    mode: 'payment',
+    payment_status: 'paid',
+  })
+  if (event.type !== 'checkout.session.completed') {
+    throw new Error('Invalid checkout fixture')
+  }
+  return await handleCheckoutCompleted(event.data.object, prisma)
+}
+
+describe('crypto subscriptions', () => {
   beforeEach(() => {
-    vi.clearAllMocks()
-    vi.mocked(stripe.prices.retrieve).mockResolvedValue({
-      unit_amount: 600,
-    } as Stripe.Price)
+    configureCheckout()
+    findPlan.mockResolvedValue(null)
+    vi.spyOn(prisma.subscription, 'findMany').mockResolvedValue([])
+    savePlan.mockResolvedValue({ id: 'new-sub' })
+    updatePlan.mockResolvedValue({ id: existing.id })
+    createRenewal.mockResolvedValue({ id: 'in_renew' })
+    retrieveInvoice.mockResolvedValue({ id: 'in_pending', status: 'draft' })
+    removeInvoice.mockResolvedValue({ id: 'in_pending' })
+    retrievePrice.mockResolvedValue({ unit_amount: 600 })
+    addItem.mockResolvedValue({ id: 'ii_123' })
   })
 
-  afterEach(() => {
-    vi.restoreAllMocks()
+  it('looks up recurring crypto plans and one-time payments by session for the same user', async () => {
+    findPlan.mockResolvedValue(existing)
+    const result = await findExistingCryptoSubscription(userId, customerId, session.id, prisma)
+    expect(result).toStrictEqual(existing)
+    expect(findPlan).toHaveBeenCalledExactlyOnceWith({
+      where: {
+        OR: [
+          {
+            metadata: { equals: 'true', path: ['isCryptoPayment'] },
+            stripeCustomerId: customerId,
+            transactionType: 'RECURRING',
+          },
+          { stripeSubscriptionId: 'crypto_cs_test' },
+        ],
+        userId,
+      },
+    })
   })
 
-  describe(findExistingCryptoSubscription, () => {
-    it('should find existing crypto subscription by customer ID', async () => {
-      const mockSubscription = {
-        id: 'sub_123',
-        stripeCustomerId: 'cus_test_123',
+  it('returns null when there is no crypto subscription', async () => {
+    await expect(
+      findExistingCryptoSubscription(userId, customerId, session.id, prisma),
+    ).resolves.toBeNull()
+  })
+
+  it.each([
+    ['monthly', 'price_mo'],
+    ['annual', 'price_yr'],
+    ['lifetime', 'price_life'],
+  ] as const)('resolves the configured %s price', (period, id) => {
+    expect(CRYPTO_PRICE_IDS).toContainEqual({
+      annual: 'price_yr',
+      lifetime: 'price_life',
+      monthly: 'price_mo',
+      tier: 'PRO',
+    })
+    expect(getPriceId('PRO', period, true)).toBe(id)
+    expect(getCurrentPeriod(id)).toBe(period)
+  })
+
+  it.each([
+    ['monthly', 'price_mo', 600, '2026-05-12T12:00:00.000Z', '2026-05-05T12:00:00.000Z'],
+    ['annual', 'price_yr', 5700, '2027-04-12T12:00:00.000Z', '2027-04-05T12:00:00.000Z'],
+  ] as const)(
+    'creates a %s plan with renewal seven days before expiry',
+    async (period, priceId, amount, expiry, renewal) => {
+      retrievePrice.mockResolvedValue({ unit_amount: amount })
+      await expect(createPlan(priceId)).resolves.toBeTruthy()
+      expect(createRenewal.mock.calls[0][0]).toMatchObject({
+        automatically_finalizes_at: Date.parse(renewal) / 1000,
+        collection_method: 'send_invoice',
+        customer: customerId,
+        metadata: {
+          isCryptoPayment: 'true',
+          isRenewalInvoice: 'true',
+          originalCheckoutSession: session.id,
+          pricePeriod: period,
+          userId,
+        },
+      })
+      expect(addItem.mock.calls[0][0]).toMatchObject({
+        amount,
+        customer: customerId,
+        invoice: 'in_renew',
+      })
+      expect(savePlan.mock.calls[0][0].data).toMatchObject({
+        cancelAtPeriodEnd: true,
+        currentPeriodEnd: new Date(expiry),
+        metadata: {
+          checkoutSessionId: session.id,
+          isCryptoPayment: 'true',
+          paymentIntentId: 'pi_test',
+          priceType: period,
+          renewalDueDate: renewal,
+          renewalInvoiceId: 'in_renew',
+        },
+        status: 'ACTIVE',
+        stripeCustomerId: customerId,
+        stripePriceId: priceId,
+        stripeSubscriptionId: 'crypto_cs_test',
+        tier: 'PRO',
         transactionType: 'RECURRING',
-        userId: 'user_123',
-      }
-
-      mockTx.subscription.findFirst.mockResolvedValue(mockSubscription)
-
-      const result = await findExistingCryptoSubscription(
-        'user_123',
-        'cus_test_123',
-        'cs_test_123',
-        mockTx,
-      )
-
-      expect(result).toStrictEqual(mockSubscription)
-      expect(mockTx.subscription.findFirst).toHaveBeenCalledWith({
-        where: {
-          OR: [
-            {
-              metadata: {
-                equals: 'true',
-                path: ['isCryptoPayment'],
-              },
-              stripeCustomerId: 'cus_test_123',
-              transactionType: 'RECURRING',
-            },
-            {
-              stripeSubscriptionId: 'crypto_cs_test_123',
-            },
-          ],
-          userId: 'user_123',
-        },
+        userId,
       })
+    },
+  )
+
+  it('creates a lifetime plan without a renewal', async () => {
+    await expect(createPlan('price_life')).resolves.toBeTruthy()
+    expect(savePlan.mock.calls[0][0].data).toMatchObject({
+      cancelAtPeriodEnd: false,
+      status: 'ACTIVE',
+      stripeCustomerId: customerId,
+      stripePriceId: 'price_life',
+      tier: 'PRO',
+      transactionType: 'LIFETIME',
+      userId,
     })
-
-    it('should return null when no subscription found', async () => {
-      mockTx.subscription.findFirst.mockResolvedValue(null)
-
-      const result = await findExistingCryptoSubscription(
-        'user_123',
-        'cus_test_123',
-        'cs_test_123',
-        mockTx,
-      )
-
-      expect(result).toBeNull()
-    })
+    expect(createRenewal).not.toHaveBeenCalled()
   })
 
-  describe(createCryptoSubscription, () => {
-    const mockPriceId = 'crypto_monthly'
-    const mockCustomerId = 'cus_test_123'
-    const mockUserId = 'user_123'
-
-    beforeEach(() => {
-      // Mock getCurrentPeriod to return 'monthly' for crypto_monthly
-      vi.mocked(getCurrentPeriod).mockReturnValue('monthly')
-      vi.mocked(stripe.prices.retrieve).mockResolvedValue({
-        unit_amount: 600,
-      } as Stripe.Price)
-      mockTx.subscription.findFirst.mockResolvedValue(null)
+  it('does not duplicate an active lifetime plan', async () => {
+    findPlan.mockResolvedValue({ id: 'existing-lifetime' })
+    await expect(createPlan('price_life')).resolves.toBeTruthy()
+    expect(findPlan.mock.calls[0][0].where).toStrictEqual({
+      status: 'ACTIVE',
+      transactionType: 'LIFETIME',
+      userId,
     })
-
-    it('should create a monthly crypto subscription successfully', async () => {
-      const mockInvoice = {
-        id: 'in_test_123',
-        status: 'draft',
-      }
-
-      const mockSubscription = {
-        id: 'sub_123',
-        status: 'ACTIVE',
-        stripeSubscriptionId: 'crypto_cs_test_123',
-      }
-
-      // Mock Stripe invoice creation
-      vi.mocked(stripe.invoices.create).mockResolvedValue(mockInvoice as Stripe.Invoice)
-      vi.mocked(stripe.invoiceItems.create).mockResolvedValue({} as Stripe.InvoiceItem)
-
-      // Mock subscription creation
-      mockTx.subscription.create.mockResolvedValue(mockSubscription)
-
-      const result = await createCryptoSubscription(
-        mockUserId,
-        mockSession,
-        mockPriceId,
-        mockCustomerId,
-        mockTx,
-      )
-
-      expect(result).toBeTruthy()
-      expect(stripe.invoices.create).toHaveBeenCalledWith({
-        auto_advance: true,
-        automatically_finalizes_at: expect.any(Number),
-        collection_method: 'send_invoice',
-        customer: mockCustomerId,
-        description: 'Crypto Dotabod Pro Monthly subscription',
-        due_date: expect.any(Number),
-        metadata: {
-          isCryptoPayment: 'true',
-          isRenewalInvoice: 'true',
-          originalCheckoutSession: 'cs_test_123',
-          pricePeriod: 'monthly',
-          userId: mockUserId,
-        },
-      })
-    })
-
-    it('should create an annual crypto subscription successfully', async () => {
-      vi.mocked(getCurrentPeriod).mockReturnValue('annual')
-
-      const mockInvoice = {
-        id: 'in_test_123',
-        status: 'draft',
-      }
-
-      const mockSubscription = {
-        id: 'sub_123',
-        status: 'ACTIVE',
-        stripeSubscriptionId: 'crypto_cs_test_123',
-      }
-
-      vi.mocked(stripe.invoices.create).mockResolvedValue(mockInvoice as Stripe.Invoice)
-      vi.mocked(stripe.invoiceItems.create).mockResolvedValue({} as Stripe.InvoiceItem)
-      mockTx.subscription.create.mockResolvedValue(mockSubscription)
-
-      const result = await createCryptoSubscription(
-        mockUserId,
-        mockSession,
-        mockPriceId,
-        mockCustomerId,
-        mockTx,
-      )
-
-      expect(result).toBeTruthy()
-      expect(stripe.invoices.create).toHaveBeenCalledWith({
-        auto_advance: true,
-        automatically_finalizes_at: expect.any(Number),
-        collection_method: 'send_invoice',
-        customer: mockCustomerId,
-        description: 'Crypto Dotabod Pro Annual subscription',
-        due_date: expect.any(Number),
-        metadata: {
-          isCryptoPayment: 'true',
-          isRenewalInvoice: 'true',
-          originalCheckoutSession: 'cs_test_123',
-          pricePeriod: 'annual',
-          userId: mockUserId,
-        },
-      })
-    })
-
-    it('should handle lifetime crypto subscription', async () => {
-      vi.mocked(getCurrentPeriod).mockReturnValue('lifetime')
-
-      const mockSubscription = {
-        id: 'sub_123',
-        status: 'ACTIVE',
-        stripeSubscriptionId: 'crypto_cs_test_123',
-      }
-
-      mockTx.subscription.create.mockResolvedValue(mockSubscription)
-
-      const result = await createCryptoSubscription(
-        mockUserId,
-        mockSession,
-        'crypto_lifetime',
-        mockCustomerId,
-        mockTx,
-      )
-
-      expect(result).toBeTruthy()
-      expect(mockTx.subscription.create).toHaveBeenCalledWith({
-        data: {
-          cancelAtPeriodEnd: false,
-          currentPeriodEnd: expect.any(Date),
-          status: 'ACTIVE',
-          stripeCustomerId: mockCustomerId,
-          stripePriceId: 'crypto_lifetime',
-          tier: 'PRO',
-          transactionType: 'LIFETIME',
-          userId: mockUserId,
-        },
-        select: {
-          id: true,
-        },
-      })
-    })
-
-    it('should not create a duplicate lifetime crypto subscription', async () => {
-      vi.mocked(getCurrentPeriod).mockReturnValue('lifetime')
-
-      mockTx.subscription.findFirst.mockResolvedValue({
-        id: 'existing_lifetime_sub',
-      })
-
-      const result = await createCryptoSubscription(
-        mockUserId,
-        mockSession,
-        'crypto_lifetime',
-        mockCustomerId,
-        mockTx,
-      )
-
-      expect(result).toBeTruthy()
-      expect(mockTx.subscription.create).not.toHaveBeenCalled()
-      expect(mockTx.subscription.findFirst).toHaveBeenCalledWith({
-        select: {
-          id: true,
-        },
-        where: {
-          status: 'ACTIVE',
-          transactionType: 'LIFETIME',
-          userId: mockUserId,
-        },
-      })
-    })
-
-    it('should return false when invoice creation fails (creates subscription without renewal)', async () => {
-      vi.mocked(stripe.invoices.create).mockRejectedValue(new Error('Stripe error'))
-
-      const result = await createCryptoSubscription(
-        mockUserId,
-        mockSession,
-        mockPriceId,
-        mockCustomerId,
-        mockTx,
-      )
-
-      // Function still succeeds but creates subscription without renewal
-      expect(result).toBeTruthy()
-    })
-
-    it('should throw error when subscription creation fails for regular subscriptions', async () => {
-      vi.mocked(stripe.invoices.create).mockResolvedValue({ id: 'in_test_123' } as Stripe.Invoice)
-      vi.mocked(stripe.invoiceItems.create).mockResolvedValue({} as Stripe.InvoiceItem)
-      mockTx.subscription.create.mockRejectedValue(new Error('Database error'))
-
-      await expect(
-        createCryptoSubscription(mockUserId, mockSession, mockPriceId, mockCustomerId, mockTx),
-      ).rejects.toThrow('Database error')
-    })
+    expect(savePlan).not.toHaveBeenCalled()
   })
 
-  describe(CRYPTO_PRICE_IDS, () => {
-    it('should contain valid crypto price IDs', () => {
-      expect(CRYPTO_PRICE_IDS).toBeDefined()
-      expect(Array.isArray(CRYPTO_PRICE_IDS)).toBeTruthy()
-      expect(CRYPTO_PRICE_IDS.length).toBeGreaterThan(0)
-
-      // Check that all crypto price IDs start with 'crypto_'
-      CRYPTO_PRICE_IDS.forEach((priceId) => {
-        expect(priceId).toMatch(/^crypto_/u)
-      })
+  it('preserves paid time and records a failed renewal when creating the invoice fails', async () => {
+    createRenewal.mockRejectedValueOnce(new Error('Stripe unavailable'))
+    await expect(createPlan('price_mo')).resolves.toBeTruthy()
+    expect(savePlan.mock.calls[0][0].data).toMatchObject({
+      currentPeriodEnd: new Date('2026-05-12T12:00:00.000Z'),
+      metadata: { isCryptoPayment: 'true', renewalError: 'true' },
+      status: 'ACTIVE',
     })
-
-    it('should include monthly, annual, and lifetime crypto prices', () => {
-      expect(CRYPTO_PRICE_IDS).toContain('crypto_monthly')
-      expect(CRYPTO_PRICE_IDS).toContain('crypto_annual')
-      expect(CRYPTO_PRICE_IDS).toContain('crypto_lifetime')
-    })
+    expect(addItem).not.toHaveBeenCalled()
   })
 
-  describe('Upgrade Logic Checking', () => {
-    it('should allow valid upgrade from monthly to annual crypto subscription', async () => {
-      // Mock existing monthly subscription
-      const existingSubscription = {
-        currentPeriodEnd: new Date('2025-11-04T15:59:27.229Z'),
-        id: 'sub_existing',
-        metadata: {
-          isCryptoPayment: 'true',
-          renewalInvoiceId: 'in_renewal_123',
-        },
-        status: 'ACTIVE',
-        stripeCustomerId: 'cus_test_123',
-        stripePriceId: 'crypto_monthly',
-        userId: 'user_123',
-      }
-
-      // Mock finding existing subscription
-      mockTx.subscription.findFirst.mockResolvedValue(existingSubscription)
-      mockTx.subscription.update.mockResolvedValue({ ...existingSubscription, status: 'CANCELED' })
-
-      // Mock new annual subscription creation
-      vi.mocked(getCurrentPeriod).mockImplementation((priceId: string) => {
-        if (priceId === 'crypto_monthly') {
-          return 'monthly'
-        }
-        if (priceId === 'crypto_annual') {
-          return 'annual'
-        }
-        return 'monthly'
-      })
-
-      const mockInvoice = { id: 'in_new_123', status: 'draft' }
-      const mockNewSubscription = { id: 'sub_new', stripeSubscriptionId: 'crypto_cs_test_123' }
-
-      vi.mocked(stripe.invoices.create).mockResolvedValue(mockInvoice as Stripe.Invoice)
-      vi.mocked(stripe.invoiceItems.create).mockResolvedValue({} as Stripe.InvoiceItem)
-      mockTx.subscription.create.mockResolvedValue(mockNewSubscription)
-
-      // This would be called from checkout-events.ts upgrade logic
-      // First, cancel the existing subscription
-      await mockTx.subscription.update({
-        data: {
-          cancelAtPeriodEnd: true,
-          metadata: {
-            ...existingSubscription.metadata,
-            previousPriceId: 'crypto_monthly',
-            upgradedAt: new Date().toISOString(),
-            upgradedTo: 'annual',
-          },
-          status: SubscriptionStatus.CANCELED,
-          updatedAt: new Date(),
-        },
-        where: { id: existingSubscription.id },
-      })
-
-      // Then create new subscription starting from existing end date
-      const result = await createCryptoSubscription(
-        'user_123',
-        mockSession,
-        'crypto_annual',
-        'cus_test_123',
-        mockTx,
-        existingSubscription.currentPeriodEnd,
-      )
-
-      expect(result).toBeTruthy()
-      expect(mockTx.subscription.update).toHaveBeenCalledWith({
-        data: {
-          cancelAtPeriodEnd: true,
-          metadata: {
-            ...existingSubscription.metadata,
-            previousPriceId: 'crypto_monthly',
-            upgradedAt: expect.any(String),
-            upgradedTo: 'annual',
-          },
-          status: SubscriptionStatus.CANCELED,
-          updatedAt: expect.any(Date),
-        },
-        where: { id: existingSubscription.id },
-      })
-    })
-
-    it('should allow valid upgrade from annual to monthly crypto subscription', async () => {
-      // Mock existing annual subscription
-      const existingSubscription = {
-        currentPeriodEnd: new Date('2026-10-04T14:59:27.233Z'),
-        id: 'sub_existing',
-        metadata: {
-          isCryptoPayment: 'true',
-          renewalInvoiceId: 'in_renewal_456',
-        },
-        status: 'ACTIVE',
-        stripeCustomerId: 'cus_test_123',
-        stripePriceId: 'crypto_annual',
-        userId: 'user_123',
-      }
-
-      mockTx.subscription.findFirst.mockResolvedValue(existingSubscription)
-      mockTx.subscription.update.mockResolvedValue({ ...existingSubscription, status: 'CANCELED' })
-
-      vi.mocked(getCurrentPeriod).mockImplementation((priceId: string) => {
-        if (priceId === 'crypto_annual') {
-          return 'annual'
-        }
-        if (priceId === 'crypto_monthly') {
-          return 'monthly'
-        }
-        return 'monthly'
-      })
-
-      const mockInvoice = { id: 'in_new_456', status: 'draft' }
-      const mockNewSubscription = { id: 'sub_new', stripeSubscriptionId: 'crypto_cs_test_123' }
-
-      vi.mocked(stripe.invoices.create).mockResolvedValue(mockInvoice as Stripe.Invoice)
-      vi.mocked(stripe.invoiceItems.create).mockResolvedValue({} as Stripe.InvoiceItem)
-      mockTx.subscription.create.mockResolvedValue(mockNewSubscription)
-
-      // Cancel existing subscription
-      await mockTx.subscription.update({
-        data: {
-          cancelAtPeriodEnd: true,
-          metadata: {
-            ...existingSubscription.metadata,
-            previousPriceId: 'crypto_annual',
-            upgradedAt: new Date().toISOString(),
-            upgradedTo: 'monthly',
-          },
-          status: SubscriptionStatus.CANCELED,
-          updatedAt: new Date(),
-        },
-        where: { id: existingSubscription.id },
-      })
-
-      // Create new monthly subscription
-      const result = await createCryptoSubscription(
-        'user_123',
-        mockSession,
-        'crypto_monthly',
-        'cus_test_123',
-        mockTx,
-        existingSubscription.currentPeriodEnd,
-      )
-
-      expect(result).toBeTruthy()
-      expect(mockTx.subscription.update).toHaveBeenCalledWith({
-        data: {
-          cancelAtPeriodEnd: true,
-          metadata: {
-            ...existingSubscription.metadata,
-            previousPriceId: 'crypto_annual',
-            upgradedAt: expect.any(String),
-            upgradedTo: 'monthly',
-          },
-          status: SubscriptionStatus.CANCELED,
-          updatedAt: expect.any(Date),
-        },
-        where: { id: existingSubscription.id },
-      })
-    })
-
-    it('should prevent invalid upgrade from lifetime to monthly', async () => {
-      // Mock existing lifetime subscription
-      const existingSubscription = {
-        id: 'sub_existing',
-        metadata: {
-          isCryptoPayment: 'true',
-        },
-        status: 'ACTIVE',
-        stripeCustomerId: 'cus_test_123',
-        stripePriceId: 'crypto_lifetime',
-        transactionType: 'LIFETIME',
-        userId: 'user_123',
-      }
-
-      mockTx.subscription.findFirst.mockResolvedValue(existingSubscription)
-
-      vi.mocked(getCurrentPeriod).mockImplementation((priceId: string) => {
-        if (priceId === 'crypto_lifetime') {
-          return 'lifetime'
-        }
-        if (priceId === 'crypto_monthly') {
-          return 'monthly'
-        }
-        return 'monthly'
-      })
-
-      // This should not create a new subscription since lifetime can't be upgraded
-      // The logic should detect this is not a valid upgrade scenario
-      const result = await findExistingCryptoSubscription(
-        'user_123',
-        'cus_test_123',
-        'cs_test_123',
-        mockTx,
-      )
-
-      expect(result).toStrictEqual(existingSubscription)
-      // No upgrade should occur - lifetime subscriptions don't get upgraded
-    })
-
-    it('should handle same period subscription changes gracefully', async () => {
-      // Mock existing monthly subscription trying to "upgrade" to same monthly
-      const existingSubscription = {
-        id: 'sub_existing',
-        metadata: {
-          isCryptoPayment: 'true',
-        },
-        status: 'ACTIVE',
-        stripeCustomerId: 'cus_test_123',
-        stripePriceId: 'crypto_monthly',
-        userId: 'user_123',
-      }
-
-      mockTx.subscription.findFirst.mockResolvedValue(existingSubscription)
-
-      vi.mocked(getCurrentPeriod).mockReturnValue('monthly')
-
-      // Same period should not trigger upgrade logic
-      const result = await findExistingCryptoSubscription(
-        'user_123',
-        'cus_test_123',
-        'cs_test_123',
-        mockTx,
-      )
-
-      expect(result).toStrictEqual(existingSubscription)
-      // No upgrade operations should be performed
-    })
-
-    it('should validate upgrade periods correctly', () => {
-      // Test the period validation logic that would be in checkout-events.ts
-      const validUpgrades = [
-        { from: 'monthly', to: 'annual' },
-        { from: 'annual', to: 'monthly' },
-      ]
-
-      const invalidUpgrades = [
-        { from: 'monthly', to: 'monthly' },
-        { from: 'annual', to: 'annual' },
-        { from: 'lifetime', to: 'monthly' },
-        { from: 'lifetime', to: 'annual' },
-        { from: 'monthly', to: 'lifetime' },
-        { from: 'annual', to: 'lifetime' },
-      ]
-
-      // Valid upgrades should be between monthly and annual only
-      validUpgrades.forEach(({ from, to }) => {
-        expect(
-          from !== to &&
-            (from === 'monthly' || from === 'annual') &&
-            (to === 'monthly' || to === 'annual'),
-        ).toBeTruthy()
-      })
-
-      // Invalid upgrades should not meet the criteria
-      invalidUpgrades.forEach(({ from, to }) => {
-        expect(
-          !(
-            from !== to &&
-            (from === 'monthly' || from === 'annual') &&
-            (to === 'monthly' || to === 'annual')
-          ),
-        ).toBeTruthy()
-      })
-    })
+  it('propagates database errors when no subscription can be saved', async () => {
+    savePlan.mockRejectedValue(new Error('Database unavailable'))
+    await expect(createPlan('price_mo')).rejects.toThrow('Database unavailable')
   })
+
+  it.each([
+    ['price_mo', 'price_yr', 'annual', '2027-04-12T12:00:00.000Z'],
+    ['price_yr', 'price_mo', 'monthly', '2026-05-12T12:00:00.000Z'],
+  ])(
+    'replaces %s with %s while preserving paid time',
+    async (previousPriceId, priceId, period, expiry) => {
+      findPlan.mockResolvedValue({ ...existing, stripePriceId: previousPriceId })
+      await expect(checkout(priceId)).resolves.toBeTruthy()
+      expect(removeInvoice).toHaveBeenCalledExactlyOnceWith('in_pending')
+      expect(updatePlan.mock.calls[0][0]).toMatchObject({
+        data: {
+          metadata: { previousPriceId, previousRenewalInvoiceId: 'in_pending', upgradedTo: period },
+          status: 'CANCELED',
+        },
+        where: { id: existing.id },
+      })
+      expect(savePlan.mock.calls[0][0].data).toMatchObject({
+        currentPeriodEnd: new Date(expiry),
+        stripePriceId: priceId,
+      })
+    },
+  )
+
+  it.each(['price_life', 'price_mo'])(
+    'does not replace %s with a monthly plan',
+    async (stripePriceId) => {
+      findPlan.mockResolvedValue({
+        ...existing,
+        metadata: { isCryptoPayment: 'true' },
+        stripePriceId,
+      })
+      await expect(checkout('price_mo')).resolves.toBeTruthy()
+      expect(savePlan).not.toHaveBeenCalled()
+      expect(updatePlan).not.toHaveBeenCalled()
+      expect(createRenewal).not.toHaveBeenCalled()
+    },
+  )
 })

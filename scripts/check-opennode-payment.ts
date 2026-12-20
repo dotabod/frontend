@@ -12,26 +12,15 @@
  *   doppler run -- pnpm dlx tsx scripts/check-opennode-payment.ts --charge-id <id>     # Check specific charge
  */
 
-import type { OpenNodeCharge } from '@prisma/client'
+import type { OpenNodeCharge, Prisma } from '@prisma/client'
 import { PrismaClient, SubscriptionStatus, TransactionType } from '@prisma/client'
 
 import { stripe } from '@/lib/stripe-server'
+import { normalizeStripeId } from '@/lib/stripe/utils/billing-facts'
 
-// Parse command line arguments
-const args = process.argv.slice(2)
-let invoiceId: string | null = null
-let chargeId: string | null = null
+import { parseOpenNodeArgs, paymentMetadata } from './lib/opennode-payment'
 
-// Parse arguments
-for (let i = 0; i < args.length; i += 1) {
-  if (args[i] === '--charge-id' && args[i + 1]) {
-    chargeId = args[i + 1]
-    i += 1
-  } else if (!args[i].startsWith('--')) {
-    invoiceId = args[i]
-  }
-}
-
+const { chargeId, invoiceId, lookup } = parseOpenNodeArgs(process.argv.slice(2))
 const prisma = new PrismaClient()
 
 interface ChargeWithStatus {
@@ -147,34 +136,11 @@ const showDiscoverySummary = async function showDiscoverySummary(): Promise<void
   console.log()
 }
 
-const checkSingleCharge = async function checkSingleCharge(): Promise<void> {
-  console.log('='.repeat(80))
-  console.log('OpenNode Payment Diagnostic Check')
-  console.log('='.repeat(80))
-  console.log()
-
-  // Step 1: Find the OpenNode charge
+const findCharge = async function findCharge(where: Prisma.OpenNodeChargeWhereUniqueInput) {
   console.log('📋 OpenNode Charge Information')
   console.log('-'.repeat(80))
 
-  let charge: OpenNodeCharge | null = null
-
-  if (chargeId) {
-    charge = await prisma.openNodeCharge.findUnique({
-      where: { openNodeChargeId: chargeId },
-    })
-    if (charge) {
-      invoiceId = charge.stripeInvoiceId
-    }
-  } else if (invoiceId) {
-    charge = await prisma.openNodeCharge.findUnique({
-      where: { stripeInvoiceId: invoiceId },
-    })
-    if (charge) {
-      chargeId = charge.openNodeChargeId
-    }
-  }
-
+  const charge = await prisma.openNodeCharge.findUnique({ where })
   if (!charge) {
     console.log('❌ OpenNode charge NOT FOUND in database')
     if (chargeId) {
@@ -199,20 +165,22 @@ const checkSingleCharge = async function checkSingleCharge(): Promise<void> {
   console.log(`Customer ID:      ${charge.stripeCustomerId}`)
   console.log(`Amount:           ${charge.amount} ${charge.currency.toUpperCase()}`)
   console.log(`Status:           ${charge.status}`)
-  console.log(`Created At:       ${charge.createdAt}`)
-  console.log(`Updated At:       ${charge.updatedAt}`)
-  console.log(`Last Webhook At:  ${charge.lastWebhookAt ?? 'NULL ⚠️'}`)
+  console.log(`Created At:       ${String(charge.createdAt)}`)
+  console.log(`Updated At:       ${String(charge.updatedAt)}`)
+  console.log(`Last Webhook At:  ${charge.lastWebhookAt?.toString() ?? 'NULL ⚠️'}`)
 
-  if (charge.metadata) {
+  const hasMetadata = Boolean(charge.metadata)
+  if (hasMetadata) {
     console.log('Metadata:')
-    const metadata = charge.metadata as Record<string, unknown>
-    for (const [key, value] of Object.entries(metadata)) {
+    for (const [key, value] of Object.entries(paymentMetadata(charge.metadata))) {
       console.log(`  • ${key}: ${JSON.stringify(value)}`)
     }
   }
   console.log()
+  return charge
+}
 
-  // Step 2: Check Stripe invoice
+const checkStripeInvoice = async function checkStripeInvoice(charge: OpenNodeCharge) {
   console.log('📋 Stripe Invoice Information')
   console.log('-'.repeat(80))
 
@@ -223,7 +191,7 @@ const checkSingleCharge = async function checkSingleCharge(): Promise<void> {
     console.log()
     console.log(`Invoice ID:       ${invoice.id}`)
     console.log(`Status:           ${invoice.status}`)
-    console.log(`Customer ID:      ${invoice.customer}`)
+    console.log(`Customer ID:      ${normalizeStripeId(invoice.customer)}`)
     console.log(`Amount Due:       ${invoice.amount_due} ${invoice.currency?.toUpperCase()}`)
     console.log(`Amount Paid:      ${invoice.amount_paid} ${invoice.currency?.toUpperCase()}`)
     console.log(`Created:          ${new Date(invoice.created * 1000).toISOString()}`)
@@ -257,8 +225,9 @@ const checkSingleCharge = async function checkSingleCharge(): Promise<void> {
     console.log(`   Error: ${err.message}`)
     console.log()
   }
+}
 
-  // Step 3: Check user subscription
+const checkSubscriptions = async function checkSubscriptions(charge: OpenNodeCharge) {
   console.log('📋 User Subscription Information')
   console.log('-'.repeat(80))
 
@@ -283,17 +252,15 @@ const checkSingleCharge = async function checkSingleCharge(): Promise<void> {
       console.log(`  Status:          ${sub.status}`)
       console.log(`  Tier:            ${sub.tier}`)
       console.log(`  Price ID:        ${sub.stripePriceId ?? 'N/A'}`)
-      console.log(`  Period End:      ${sub.currentPeriodEnd}`)
+      console.log(`  Period End:      ${String(sub.currentPeriodEnd)}`)
       console.log(`  Cancel At End:   ${sub.cancelAtPeriodEnd}`)
-      console.log(`  Created:         ${sub.createdAt}`)
+      console.log(`  Created:         ${String(sub.createdAt)}`)
 
-      if (sub.metadata) {
-        const metadata = sub.metadata as Record<string, unknown>
-        if (Object.keys(metadata).length > 0) {
-          console.log('  Metadata:')
-          for (const [key, value] of Object.entries(metadata)) {
-            console.log(`    • ${key}: ${JSON.stringify(value)}`)
-          }
+      const entries = Object.entries(paymentMetadata(sub.metadata))
+      if (entries.length > 0) {
+        console.log('  Metadata:')
+        for (const [key, value] of entries) {
+          console.log(`    • ${key}: ${JSON.stringify(value)}`)
         }
       }
       console.log()
@@ -301,12 +268,24 @@ const checkSingleCharge = async function checkSingleCharge(): Promise<void> {
   }
 
   // Check for active lifetime subscription
-  const lifetimeSubscription = subscriptions.find(
+  return subscriptions.some(
     (sub) =>
       sub.transactionType === TransactionType.LIFETIME && sub.status === SubscriptionStatus.ACTIVE,
   )
+}
 
-  // Step 4: Analysis and recommendations
+const printFindings = (title: string, findings: string[]) => {
+  if (findings.length === 0) {
+    return
+  }
+  console.log(title)
+  for (const finding of findings) {
+    console.log(`   • ${finding}`)
+  }
+  console.log()
+}
+
+const showRecommendations = (charge: OpenNodeCharge, hasLifetimeSubscription: boolean) => {
   console.log('='.repeat(80))
   console.log('🔍 Analysis & Recommendations')
   console.log('='.repeat(80))
@@ -317,19 +296,20 @@ const checkSingleCharge = async function checkSingleCharge(): Promise<void> {
   const recommendations: string[] = []
 
   // Analyze the situation
-  if (charge.status !== 'paid' && charge.status !== 'confirmed') {
+  const confirmed = charge.status === 'paid' || charge.status === 'confirmed'
+  if (!confirmed) {
     issues.push(`OpenNode charge status is '${charge.status}' (expected 'paid' or 'confirmed')`)
     recommendations.push('Wait for OpenNode to confirm payment before proceeding')
   }
 
   if (!charge.lastWebhookAt) {
     issues.push('OpenNode charge has never received a webhook (lastWebhookAt is NULL)')
-    if (charge.status === 'paid' || charge.status === 'confirmed') {
+    if (confirmed) {
       recommendations.push('This indicates webhook processing failed or never occurred')
     }
   }
 
-  if (lifetimeSubscription) {
+  if (hasLifetimeSubscription) {
     console.log('✅ User has an active LIFETIME subscription')
     if (!charge.lastWebhookAt) {
       warnings.push('Subscription exists but lastWebhookAt is NULL')
@@ -337,7 +317,7 @@ const checkSingleCharge = async function checkSingleCharge(): Promise<void> {
     }
   } else {
     issues.push('User does not have an active LIFETIME subscription')
-    if (charge.status === 'paid' || charge.status === 'confirmed') {
+    if (confirmed) {
       recommendations.push('Run the recovery script to complete payment processing')
     }
   }
@@ -346,36 +326,13 @@ const checkSingleCharge = async function checkSingleCharge(): Promise<void> {
   if (issues.length === 0 && warnings.length === 0) {
     console.log('✅ No issues detected - payment appears to be processed correctly')
   } else {
-    if (issues.length > 0) {
-      console.log('❌ Issues Found:')
-      for (const issue of issues) {
-        console.log(`   • ${issue}`)
-      }
-      console.log()
-    }
-
-    if (warnings.length > 0) {
-      console.log('⚠️  Warnings:')
-      for (const warning of warnings) {
-        console.log(`   • ${warning}`)
-      }
-      console.log()
-    }
-
-    if (recommendations.length > 0) {
-      console.log('💡 Recommendations:')
-      for (const rec of recommendations) {
-        console.log(`   • ${rec}`)
-      }
-      console.log()
-    }
+    printFindings('❌ Issues Found:', issues)
+    printFindings('⚠️  Warnings:', warnings)
+    printFindings('💡 Recommendations:', recommendations)
   }
 
   // Show command to run recovery script
-  if (
-    (charge.status === 'paid' || charge.status === 'confirmed') &&
-    (!lifetimeSubscription || !charge.lastWebhookAt)
-  ) {
+  if (confirmed && (!hasLifetimeSubscription || !charge.lastWebhookAt)) {
     console.log('To fix this issue, run:')
     console.log()
     console.log('  # Dry run (safe, no changes):')
@@ -396,14 +353,24 @@ const checkSingleCharge = async function checkSingleCharge(): Promise<void> {
   console.log()
 }
 
+const checkSingleCharge = async function checkSingleCharge(
+  where: Prisma.OpenNodeChargeWhereUniqueInput,
+): Promise<void> {
+  console.log('='.repeat(80))
+  console.log('OpenNode Payment Diagnostic Check')
+  console.log('='.repeat(80))
+  console.log()
+
+  const charge = await findCharge(where)
+  await checkStripeInvoice(charge)
+  const hasLifetimeSubscription = await checkSubscriptions(charge)
+  showRecommendations(charge, hasLifetimeSubscription)
+}
+
 const main = async function main() {
   try {
     // If no arguments provided, run discovery mode
-    if (!invoiceId && !chargeId) {
-      await showDiscoverySummary()
-    } else {
-      await checkSingleCharge()
-    }
+    await (lookup === null ? showDiscoverySummary() : checkSingleCharge(lookup))
   } catch (error) {
     console.error()
     console.error('='.repeat(80))
@@ -425,4 +392,4 @@ const main = async function main() {
   }
 }
 
-main()
+await main()

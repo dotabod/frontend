@@ -1,5 +1,4 @@
-import { useRouter } from 'next/router'
-import { useEffect } from 'react'
+import type { GetServerSidePropsContext, GetServerSidePropsResult } from 'next'
 import type { ReactElement } from 'react'
 
 import { GiftSubscriptionForm } from '@/components/Gift/GiftSubscriptionForm/gift-subscription-form'
@@ -7,19 +6,31 @@ import HomepageShell from '@/components/Homepage/homepage-shell'
 import type { NextPageWithLayout } from '@/pages/_app'
 import { createGiftLink } from '@/utils/gift-links'
 
-const GiftSubscriptionPage: NextPageWithLayout = () => {
-  const router = useRouter()
-  const { canceled } = router.query
+interface GiftPageProps {
+  canceled: boolean
+}
 
-  // Check if username is provided in the query
-  useEffect(() => {
-    const { username } = router.query
-    if (username && typeof username === 'string' && router.pathname === '/gift') {
-      void router.push(createGiftLink(username))
+const GiftSubscriptionPage: NextPageWithLayout<GiftPageProps> = ({ canceled }) => (
+  <GiftSubscriptionForm canceled={canceled} />
+)
+
+export const getServerSideProps = async ({
+  query,
+}: Pick<GetServerSidePropsContext, 'query'>): Promise<GetServerSidePropsResult<GiftPageProps>> => {
+  const { username } = query
+  const canceled = query.canceled === 'true'
+  if (username !== undefined && !Array.isArray(username)) {
+    const destination = createGiftLink(username)
+    if (destination !== '/gift') {
+      return {
+        redirect: {
+          destination: canceled ? `${destination}?canceled=true` : destination,
+          permanent: false,
+        },
+      }
     }
-  }, [router])
-
-  return <GiftSubscriptionForm canceled={canceled === 'true'} />
+  }
+  return await Promise.resolve({ props: { canceled } })
 }
 
 GiftSubscriptionPage.getLayout = function getLayout(page: ReactElement) {

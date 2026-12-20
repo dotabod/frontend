@@ -1,4 +1,5 @@
 import type { NextApiRequest, NextApiResponse } from 'next'
+import { z } from 'zod'
 
 import { getServerSession } from '@/lib/api/get-server-session'
 import { authOptions } from '@/lib/auth'
@@ -29,23 +30,23 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return
     }
 
-    const { period } = (await req.body) as { period?: string }
-    if (period !== 'monthly' && period !== 'annual' && period !== 'lifetime') {
+    const body = z
+      .object({ period: z.enum(['monthly', 'annual', 'lifetime']) })
+      .safeParse(await req.body)
+    if (!body.success) {
       res.status(400).json({ error: 'Valid period is required' })
       return
     }
 
     const url = await createPaypalApproval({
       email: session.user.email ?? undefined,
-      period,
+      period: body.data.period,
       userId: session.user.id,
     })
 
     res.status(200).json({ url })
-    return
   } catch (error) {
     console.error('PayPal checkout creation failed:', error)
     res.status(500).json({ error: 'Failed to create PayPal checkout' })
-    return
   }
 }

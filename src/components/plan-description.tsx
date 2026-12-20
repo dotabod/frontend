@@ -1,132 +1,88 @@
-import { SubscriptionStatus } from '@prisma/client'
-import { useEffect, useState } from 'react'
+import type { HolidayOffer } from '@/lib/stripe/holiday-offer'
 
-import { useSubscriptionContext } from '@/contexts/subscription-context'
-import {
-  GRACE_PERIOD_END,
-  gracePeriodPrettyDate,
-  isInGracePeriod,
-  SUBSCRIPTION_TIERS,
-} from '@/utils/subscription'
-
-import ErrorBoundary from './error-boundary'
+import type { CheckoutAction } from './Plan/checkout'
+import { noteFor, providers } from './Plan/payment-method-note'
+import type { Selection } from './Plan/resolve-payment-method'
 
 interface PlanDescriptionProps {
-  tier: string
-  activePeriod: string
-  payWithCrypto: boolean
-  payWithPaypal: boolean
-  description: string
-  hasCreditBalance: boolean
-  formattedCreditBalance: string
-  hasTrial: boolean
+  action: CheckoutAction
+  selection: Selection
+  price: string
+  credit?: string
+  trial?: string
+  offer?: HolidayOffer | null
+  signedIn: boolean
 }
 
-export const PlanDescription = ({
-  tier,
-  activePeriod,
-  payWithCrypto,
-  payWithPaypal,
-  description,
-  hasCreditBalance,
-  formattedCreditBalance,
-  hasTrial,
-}: PlanDescriptionProps) => {
-  const { subscription, hasActivePlan } = useSubscriptionContext()
-  const [daysRemaining, setDaysRemaining] = useState<number | null>(null)
-  const [messageType, setMessageType] = useState<string>('none')
+const PaymentTerms = ({ action, selection, price, credit, trial, offer }: PlanDescriptionProps) => {
+  const { method, period } = selection
+  if (action === 'manage-card') {
+    return <>Review your current subscription, payment method and next bill in Stripe.</>
+  }
+  if (action === 'manage-paypal') {
+    return <>Update your payment method or cancel renewal in PayPal’s automatic payments.</>
+  }
+  if (action === 'pay-invoice') {
+    return <>Review your next invoice in NOWPayments. Pay it manually to renew early.</>
+  }
 
-  // Calculate days remaining and determine message type on client-side only
-  useEffect(() => {
-    // Calculate days remaining if in grace period
-    if (isInGracePeriod()) {
-      setDaysRemaining(Math.ceil((GRACE_PERIOD_END.getTime() - Date.now()) / (1000 * 60 * 60 * 24)))
-    }
-
-    // Determine which message to show
-    const showProContent = tier === SUBSCRIPTION_TIERS.PRO && activePeriod !== 'lifetime'
-
-    // Determine message type
-    let newMessageType = 'none'
-
-    if (showProContent) {
-      if (payWithCrypto) {
-        newMessageType = 'crypto'
-      } else if (payWithPaypal) {
-        newMessageType = 'paypal'
-      } else if (hasCreditBalance && !hasActivePlan) {
-        newMessageType = 'credit-checkout'
-      } else if (hasActivePlan && hasCreditBalance) {
-        newMessageType = 'credit-invoice'
-      } else if (
-        isInGracePeriod() &&
-        (!subscription || subscription.status !== SubscriptionStatus.ACTIVE)
-      ) {
-        newMessageType = 'grace-period'
-      } else if (hasTrial && (!subscription || subscription.status !== SubscriptionStatus.ACTIVE)) {
-        newMessageType = 'trial'
-      }
-    }
-
-    setMessageType(newMessageType)
-  }, [
-    tier,
-    activePeriod,
-    payWithCrypto,
-    payWithPaypal,
-    hasCreditBalance,
-    hasActivePlan,
-    hasTrial,
-    subscription,
-  ])
-
+  const hasCredit = credit !== undefined && method !== 'paypal'
+  let amountLabel = hasCredit ? 'Price before credit' : 'Due at checkout'
+  if (offer) {
+    amountLabel = 'Regular price'
+  } else if (trial !== undefined) {
+    amountLabel = 'Due today if eligible'
+  }
   return (
-    <ErrorBoundary>
-      <div className='plan-description'>
-        <span>{description}</span>
+    <>
+      <span className='flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 font-medium text-gray-100'>
+        <span>{amountLabel}</span>
+        <span className='text-base font-semibold tabular-nums'>
+          {offer || trial === undefined ? price : '$0'} USD
+        </span>
+      </span>
+      <span className='block'>
+        {trial !== undefined && (
+          <>
+            Eligible accounts get {trial}. {!offer && <>Otherwise, {price} is due today. </>}
+          </>
+        )}
+        {noteFor(method, period)}
+      </span>
+    </>
+  )
+}
 
-        {/* Always render a message container, but only show content based on messageType */}
-        <div className='additional-message'>
-          {messageType === 'crypto' && (
-            <span className='mt-1 block translate-y-0 transform text-amber-400 opacity-100 transition-all duration-300 ease-in-out'>
-              Note: Free trial is not available with crypto payments
-            </span>
-          )}
-
-          {messageType === 'paypal' && (
-            <span className='mt-1 block translate-y-0 transform text-amber-400 opacity-100 transition-all duration-300 ease-in-out'>
-              {hasCreditBalance
-                ? `Note: PayPal checkout will not apply your ${formattedCreditBalance} account credit, and free trials are not available with PayPal.`
-                : 'Note: Free trial is not available with PayPal payments'}
-            </span>
-          )}
-
-          {messageType === 'credit-checkout' && (
-            <span className='mt-1 block text-purple-400 transition-all duration-300 ease-in-out'>
-              You have {formattedCreditBalance} credit that will be applied at checkout
-            </span>
-          )}
-
-          {messageType === 'credit-invoice' && (
-            <span className='mt-1 block text-purple-400 transition-all duration-300 ease-in-out'>
-              You have {formattedCreditBalance} credit that will be applied to your next invoice
-            </span>
-          )}
-
-          {messageType === 'grace-period' && (
-            <span className='mt-1 block translate-y-0 transform text-purple-400 opacity-100 transition-all duration-300 ease-in-out'>
-              Includes free trial until {gracePeriodPrettyDate}{' '}
-              {daysRemaining !== null && `(${daysRemaining} days)`}
-            </span>
-          )}
-
-          {messageType === 'trial' && (
-            <span className='mt-1 block translate-y-0 transform text-purple-400 opacity-100 transition-all duration-300 ease-in-out'>
-              Includes 14 day free trial
-            </span>
-          )}
-        </div>
-      </div>
-    </ErrorBoundary>
+export const PlanDescription = (props: PlanDescriptionProps) => {
+  const { credit, selection, offer, signedIn } = props
+  const { method } = selection
+  return (
+    <output
+      aria-atomic='true'
+      className='mt-4 block space-y-1 border-t border-white/10 pt-4 text-sm leading-5 text-gray-300'
+    >
+      {offer && (
+        <span className='mb-3 block rounded-lg bg-emerald-400/10 px-3 py-2 text-emerald-100'>
+          <strong className='block font-semibold wrap-anywhere'>{offer.label}</strong>
+          <span className='wrap-anywhere'>{offer.code}</span>
+          {signedIn
+            ? ' applies automatically. Review your discount in Stripe before confirming.'
+            : ' is for first-time subscribers. Sign in to check eligibility.'}
+        </span>
+      )}
+      <PaymentTerms {...props} />
+      {credit !== undefined && (
+        <span className='block text-purple-200'>
+          {method === 'paypal'
+            ? `Your ${credit} account credit doesn’t apply to PayPal.`
+            : `You have ${credit} in account credit. Check your next eligible invoice for the applied amount.`}
+        </span>
+      )}
+      {method !== 'card' && (
+        <span className='block text-xs text-gray-400'>
+          {providers[method]} availability depends on your region.
+        </span>
+      )}
+    </output>
   )
 }
