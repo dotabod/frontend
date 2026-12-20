@@ -22,22 +22,25 @@ if (result.error) {
 const reportSchema = z.object({ diagnostics: z.array(z.unknown()) })
 const { diagnostics } = reportSchema.parse(JSON.parse(result.stdout))
 
-const unused = diagnostics
-  .filter((entry) => unusedCodeSchema.safeParse(entry).success)
-  .map((entry) => diagnosticSchema.parse(entry))
-console.log(`Found ${unused.length} no-unused-vars diagnostics`)
+const byFile = new Map<string, Diagnostic[]>()
+let unusedCount = 0
+for (const entry of diagnostics) {
+  if (!unusedCodeSchema.safeParse(entry).success) {
+    continue
+  }
+
+  const diagnostic = diagnosticSchema.parse(entry)
+  const group = byFile.get(diagnostic.filename) ?? []
+  group.push(diagnostic)
+  byFile.set(diagnostic.filename, group)
+  unusedCount += 1
+}
+console.log(`Found ${unusedCount} no-unused-vars diagnostics`)
 
 const project = new Project({
   skipAddingFilesFromTsConfig: true,
   tsConfigFilePath: 'tsconfig.json',
 })
-
-const byFile = new Map<string, Diagnostic[]>()
-for (const d of unused) {
-  const arr = byFile.get(d.filename) ?? []
-  arr.push(d)
-  byFile.set(d.filename, arr)
-}
 
 let removed = 0
 let renamed = 0
