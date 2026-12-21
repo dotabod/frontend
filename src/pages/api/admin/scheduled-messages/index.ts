@@ -1,9 +1,11 @@
+import type { MessageStatus } from '@prisma/client'
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { z } from 'zod'
 
 import { getServerSession } from '@/lib/api/get-server-session'
 import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/db'
+import { deliveryStats } from '@/lib/server/delivery-stats'
 
 const scheduledMessageInput = z.object({
   isForAllUsers: z.boolean().optional(),
@@ -43,30 +45,14 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     // Deliveries are already loaded via `include` above; count in-memory instead
     // of issuing one groupBy per message (N+1 against connection_limit).
     const messagesWithStats = scheduledMessages.map((message) => {
-      const stats = {
-        cancelled: 0,
-        delivered: 0,
-        pending: 0,
+      const counts: Partial<Record<MessageStatus, number>> = {}
+      for (const { status } of message.deliveries) {
+        counts[status] = (counts[status] ?? 0) + 1
       }
-
-      for (const delivery of message.deliveries) {
-        const key: string = delivery.status
-        if (key === 'cancelled' || key === 'delivered' || key === 'pending') {
-          stats[key] += 1
-        }
-      }
-
-      const targetUserCount = message.isForAllUsers ? totalUsers : 1
 
       return {
         ...message,
-        deliveryStats: {
-          ...stats,
-          cancelledPercent: Math.round((stats.cancelled / targetUserCount) * 100),
-          deliveredPercent: Math.round((stats.delivered / targetUserCount) * 100),
-          pendingPercent: Math.round((stats.pending / targetUserCount) * 100),
-          totalTargetUsers: targetUserCount,
-        },
+        deliveryStats: deliveryStats(counts, message.isForAllUsers ? totalUsers : 1),
       }
     })
 
