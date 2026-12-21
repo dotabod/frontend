@@ -5,6 +5,7 @@ import { z } from 'zod'
 
 import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/db'
+import { deliveryStats } from '@/lib/server/delivery-stats'
 
 const NOT_FOUND = 'Scheduled message not found'
 const messageUpdate = z.object({
@@ -114,7 +115,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
 
     // Get delivery stats
-    const deliveryStats = await prisma.messageDelivery.groupBy({
+    const groups = await prisma.messageDelivery.groupBy({
       _count: {
         status: true,
       },
@@ -124,26 +125,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       },
     })
 
-    const stats = {
-      cancelled: 0,
-      delivered: 0,
-      pending: 0,
-      ...Object.fromEntries(deliveryStats.map((stat) => [stat.status, stat._count.status])),
-    }
-
-    // Get total user count for percentage calculations
-    const totalUsers = await prisma.user.count()
-    const targetUserCount = scheduledMessage.isForAllUsers ? totalUsers : 1
+    const counts = Object.fromEntries(groups.map((group) => [group.status, group._count.status]))
+    const targetUserCount = scheduledMessage.isForAllUsers ? await prisma.user.count() : 1
 
     res.status(200).json({
       ...scheduledMessage,
-      deliveryStats: {
-        ...stats,
-        cancelledPercent: Math.round((stats.cancelled / targetUserCount) * 100),
-        deliveredPercent: Math.round((stats.delivered / targetUserCount) * 100),
-        pendingPercent: Math.round((stats.pending / targetUserCount) * 100),
-        totalTargetUsers: targetUserCount,
-      },
+      // Keep the raw grouped counts already exposed by the detail endpoint.
+      deliveryStats: { ...counts, ...deliveryStats(counts, targetUserCount) },
     })
     return
   }

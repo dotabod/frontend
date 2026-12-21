@@ -35,11 +35,11 @@ export const activeSubscription = (tier: 'FREE' | 'PRO' = 'PRO') => ({
 })
 
 // These routes use NextAuth directly, so exercise its normal cookie/session path.
-export const sessionCookies = async (id: string) => {
+export const sessionCookies = async (id: string, role?: Session['user']['role']) => {
   const { encode } = await import('next-auth/jwt')
   const secret = 'api-session-fixture'
   vi.stubEnv('NEXTAUTH_SECRET', secret)
   vi.stubEnv('NEXTAUTH_URL', 'https://dotabod.com')
-  const token = await encode({ secret, token: { ...apiSession({ id }).user } })
+  const token = await encode({ secret, token: { ...apiSession({ id, role }).user } })
   return { '__Secure-next-auth.session-token': token }
 }

@@ -1,14 +1,30 @@
+import { createHmac } from 'node:crypto'
 import { formatWithOptions } from 'node:util'
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { verifyOpenNodeWebhook } from '@/lib/opennode'
 import {
   getDuplicateOpenNodeWebhookAt,
   logOpenNodePaymentFailure,
 } from '@/pages/api/webhooks/opennode'
 
-vi.hoisted(() => {
-  vi.stubEnv('OPENNODE_API_KEY', 'test-api-key')
+const apiKey = vi.hoisted(() => {
+  const key = crypto.randomUUID()
+  vi.stubEnv('OPENNODE_API_KEY', key)
+  return key
+})
+
+describe(verifyOpenNodeWebhook, () => {
+  it('verifies a partial notification using only the signed charge ID', async () => {
+    const id = 'charge_test'
+    const signature = createHmac('sha256', apiKey).update(id).digest('hex')
+    const event = { hashed_order: signature, id }
+    await expect(verifyOpenNodeWebhook(event)).resolves.toBeTruthy()
+    await expect(verifyOpenNodeWebhook({ ...event, id: 'another_charge' })).resolves.toBeFalsy()
+    await expect(verifyOpenNodeWebhook({ hashed_order: 'short', id })).resolves.toBeFalsy()
+    await expect(verifyOpenNodeWebhook({ id })).resolves.toBeFalsy()
+  })
 })
 
 describe(logOpenNodePaymentFailure, () => {

@@ -14,6 +14,7 @@ This repository contains the Dotabod website, dashboard, and OBS overlay. It is 
 - Local production build: `pnpm build-local`
 - Targeted test: `pnpm exec vitest run <test file or pattern>`
 - Dashboard command search and row persistence: `pnpm exec vitest run src/__tests__/pages/dashboard/commands.test.tsx src/components/Dashboard/__tests__/matches-command.test.ts`
+- Offline request checks for scheduled delivery counts, Steam callback replay, release note redirects and partial OpenNode notifications: `pnpm exec vitest run src/__tests__/pages/api/scheduled-messages.test.ts src/__tests__/pages/verify.test.tsx src/__tests__/pages/whats-new.test.ts src/__tests__/pages/api/webhooks/opennode.test.ts`
 - All tests: `pnpm test`
 - Lint ratchet: `pnpm lint`
 - Typecheck: `pnpm typecheck`
@@ -28,7 +29,7 @@ Install dependencies only when package or lockfile inputs changed, or when the i
 
 ## Verification environment
 
-Run tests, builds, and browser checks locally with isolated fixtures and local services.
+Run tests, builds, and browser checks locally with isolated fixtures and local services. Finish `pnpm build:vinext` before running Node tests in the same checkout. It generates the Worker Prisma client, so run `pnpm exec prisma generate` afterward to restore the Node client before Vitest.
 
 For pre-merge verification, push a feature branch, dispatch `ci.yml` for that branch, and wait for a successful conclusion. Do not merge or push the change to `master` until remote CI passes.
 
