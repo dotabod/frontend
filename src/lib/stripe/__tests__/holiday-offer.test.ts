@@ -11,7 +11,7 @@ import { holidayOfferResponseSchema } from '../holiday-offer'
 import { createCardCheckout, createHolidayPreview, holidayBilling } from '../holiday-offer-service'
 import type { CustomerMatch } from '../holiday-offer-service'
 
-const { apiSession, getServerSession, subscriptions } =
+const { apiSession, getServerSession, subscriptionLookup } =
   await import('@/__tests__/pages/api/session-fixture')
 const { default: getOffer } = await import('@/pages/api/stripe/holiday-offer')
 const { default: startCheckout } = await import('@/pages/api/stripe/create-checkout')
@@ -158,7 +158,7 @@ describe('Stripe holiday offers', () => {
       vi.spyOn(plans, 'findFirst').mockResolvedValue(null)
       vi.spyOn(prisma.subscription, 'findMany').mockResolvedValue([])
       vi.spyOn(prisma.subscription, 'updateMany').mockResolvedValue({ count: 0 })
-      vi.spyOn(subscriptions, 'getSubscription').mockResolvedValue(null)
+      vi.spyOn(subscriptionLookup, 'getSubscription').mockResolvedValue(null)
       vi.spyOn(holidayBilling, 'findCustomers').mockResolvedValue(customerMatch)
       vi.spyOn(holidayBilling, 'hasStripeSubscription').mockResolvedValue(false)
       vi.spyOn(holidayBilling, 'hasPaymentHistory').mockResolvedValue(false)

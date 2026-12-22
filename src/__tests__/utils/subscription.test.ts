@@ -3,7 +3,8 @@ import type { Subscription } from '@prisma/client'
 import { describe, expect, it, vi } from 'vitest'
 
 import { createNodePrismaClient } from '@/lib/db'
-import { getBillingSummaryInfo, getSubscription, getSubscriptionTier } from '@/utils/subscription'
+import { getSubscription } from '@/lib/server/get-subscription'
+import { getBillingSummaryInfo, getSubscriptionTier } from '@/utils/subscription'
 
 describe('Subscription priority logic', () => {
   it('should prioritize non-gift active subscription over gift subscription', async () => {

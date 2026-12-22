@@ -8,11 +8,12 @@ import { SUBSCRIPTION_TIERS } from '@/utils/subscription'
 import { createApiMocks } from '../api-fixtures'
 
 const subscriptions = await import('@/utils/subscription')
+const subscriptionLookup = await import('@/lib/server/get-subscription')
 
 describe('subscription/by-username API', () => {
   const users: { findFirst: () => Promise<Pick<User, 'id'> | null> } = prisma.user
   const findFirst = vi.spyOn(users, 'findFirst')
-  const getSubscription = vi.spyOn(subscriptions, 'getSubscription')
+  const getSubscription = vi.spyOn(subscriptionLookup, 'getSubscription')
   const isInGracePeriod = vi.spyOn(subscriptions, 'isInGracePeriod')
 
   it('returns 400 when username is missing', async () => {

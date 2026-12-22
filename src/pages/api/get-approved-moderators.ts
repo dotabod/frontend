@@ -4,7 +4,8 @@ import { withAuthentication } from '@/lib/api-middlewares/with-authentication'
 import { getServerSession } from '@/lib/api/get-server-session'
 import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/db'
-import { canAccessFeature, getSubscription } from '@/utils/subscription'
+import { getSubscription } from '@/lib/server/get-subscription'
+import { canAccessFeature } from '@/utils/subscription'
 
 const getApprovedModerators = async function getApprovedModerators(
   req: NextApiRequest,

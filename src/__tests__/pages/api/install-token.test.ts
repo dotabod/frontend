@@ -5,14 +5,20 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import prisma from '@/lib/db'
 
 import { createApiMocks } from './api-fixtures'
-import { activeSubscription, apiSession, getServerSession, subscriptions } from './session-fixture'
+import {
+  activeSubscription,
+  apiSession,
+  getServerSession,
+  subscriptionLookup,
+  subscriptions,
+} from './session-fixture'
 
 const { default: handler } = await import('@/pages/api/install/[token]')
 
 describe('install/[token] API', () => {
   const users: { findFirstOrThrow: () => Promise<Pick<User, 'name'>> } = prisma.user
   const findFirstOrThrow = vi.spyOn(users, 'findFirstOrThrow')
-  const getSubscription = vi.spyOn(subscriptions, 'getSubscription')
+  const getSubscription = vi.spyOn(subscriptionLookup, 'getSubscription')
   const canAccessFeature = vi.spyOn(subscriptions, 'canAccessFeature')
   const captureException = vi.spyOn(getCurrentScope(), 'captureException')
 

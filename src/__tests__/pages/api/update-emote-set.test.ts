@@ -5,7 +5,13 @@ import { CHANGE_EMOTE_IN_SET, GET_EMOTE_SET_FOR_CARD } from '@/lib/gql'
 import { emotesRequired } from '@/lib/required-emotes'
 
 import { createApiMocks } from './api-fixtures'
-import { activeSubscription, apiSession, getServerSession, subscriptions } from './session-fixture'
+import {
+  activeSubscription,
+  apiSession,
+  getServerSession,
+  subscriptionLookup,
+  subscriptions,
+} from './session-fixture'
 
 const sevenTV = await import('@/lib/7tv')
 const { default: handler } = await import('@/pages/api/update-emote-set')
@@ -28,7 +34,7 @@ describe('update-emote-set API', () => {
   const configured = [...emotesRequired]
   const lookup = vi.spyOn(sevenTV, 'get7TVUser')
   const request = vi.spyOn(GraphQLClient.prototype, 'request')
-  const getSubscription = vi.spyOn(subscriptions, 'getSubscription')
+  const getSubscription = vi.spyOn(subscriptionLookup, 'getSubscription')
   const canAccessFeature = vi.spyOn(subscriptions, 'canAccessFeature')
 
   beforeEach(() => {

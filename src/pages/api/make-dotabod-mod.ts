@@ -7,7 +7,8 @@ import { withMethods } from '@/lib/api-middlewares/with-methods'
 import { getServerSession } from '@/lib/api/get-server-session'
 import { authOptions } from '@/lib/auth'
 import { getTwitchTokens } from '@/lib/get-twitch-tokens'
-import { canAccessFeature, getSubscription } from '@/utils/subscription'
+import { getSubscription } from '@/lib/server/get-subscription'
+import { canAccessFeature } from '@/utils/subscription'
 
 const addModerator = async function addModerator(
   broadcasterId: string | undefined,

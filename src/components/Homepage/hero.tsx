@@ -121,7 +121,7 @@ export const Hero = () => {
             <Image
               src='/images/hero/anti-mage.webp'
               alt=''
-              priority
+              preload
               width={1200}
               height={690}
               unoptimized

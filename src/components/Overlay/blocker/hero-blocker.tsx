@@ -19,7 +19,7 @@ export const HeroBlocker = ({
   return (
     <Image
       id={`hero-blocker-${type}`}
-      priority
+      preload
       unoptimized
       alt={`${type} blocker`}
       width={res({ w: 1920 })}

@@ -7,7 +7,8 @@ import { getServerSession } from '@/lib/api/get-server-session'
 import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/db'
 import { buildGsiConfig } from '@/lib/gsi-config'
-import { canAccessFeature, getSubscription } from '@/utils/subscription'
+import { getSubscription } from '@/lib/server/get-subscription'
+import { canAccessFeature } from '@/utils/subscription'
 
 const handler = async function handler(req: NextApiRequest, res: NextApiResponse) {
   const session = await getServerSession(req, res, authOptions)

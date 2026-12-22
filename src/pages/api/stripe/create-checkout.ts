@@ -9,6 +9,7 @@ import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/db'
 import { featureFlags } from '@/lib/feature-flags'
 import { createAndStoreCryptoInvoice } from '@/lib/nowpayments-checkout'
+import { getSubscription } from '@/lib/server/get-subscription'
 import { stripe } from '@/lib/stripe-server'
 import { getCheckoutPricePeriod } from '@/lib/stripe/checkout-prices'
 import type { CheckoutPricePeriod } from '@/lib/stripe/checkout-prices'
@@ -17,7 +18,7 @@ import { HOLIDAY_OFFER_UNAVAILABLE } from '@/lib/stripe/holiday-offer'
 import { createCardCheckout, holidayBilling } from '@/lib/stripe/holiday-offer-service'
 import type { CustomerMatch } from '@/lib/stripe/holiday-offer-service'
 import { LIVE_SUBSCRIPTION_CODE, isLiveStripeSubscription } from '@/lib/stripe/live-subscription'
-import { GRACE_PERIOD_END, getSubscription, isInGracePeriod } from '@/utils/subscription'
+import { GRACE_PERIOD_END, isInGracePeriod } from '@/utils/subscription'
 
 // The client can ask to stop if a displayed offer disappeared. Only the server
 // chooses the actual promotion, customer, price and trial.

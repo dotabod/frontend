@@ -4,8 +4,8 @@ import { z } from 'zod'
 
 import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/db'
+import { getSubscription } from '@/lib/server/get-subscription'
 import { stripe } from '@/lib/stripe-server'
-import { getSubscription } from '@/utils/subscription'
 
 const requestSchema = z.object({
   action: z.enum(['export', 'delete']),

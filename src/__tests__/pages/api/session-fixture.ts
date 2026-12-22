@@ -17,6 +17,7 @@ export const apiSession = (user?: Partial<Session['user']>): Session => {
 }
 
 export const subscriptions = await import('@/utils/subscription')
+export const subscriptionLookup = await import('@/lib/server/get-subscription')
 
 export const activeSubscription = (tier: 'FREE' | 'PRO' = 'PRO') => ({
   cancelAtPeriodEnd: false,

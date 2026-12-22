@@ -8,12 +8,12 @@ import { getServerSession } from '@/lib/api/get-server-session'
 import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/db'
 import { Settings } from '@/lib/default-settings'
+import { getSubscription } from '@/lib/server/get-subscription'
 import { readOverlaySettings } from '@/lib/server/overlay-settings'
 import { dynamicSettingSchema, settingKeySchema } from '@/lib/validations/setting'
 import {
   FEATURE_TIERS,
   GRACE_PERIOD_END,
-  getSubscription,
   isInGracePeriod,
   isSubscriptionActive,
   SUBSCRIPTION_TIERS,

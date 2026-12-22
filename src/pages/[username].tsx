@@ -24,10 +24,10 @@ import { serializeJsonLd } from '@/lib/json-ld'
 import type { ProfileJsonLd } from '@/lib/json-ld'
 import { buildHeroPerformance, buildMatchRows, loadMatchResults } from '@/lib/match-history'
 import type { HeroPerformance, MatchHistoryRow } from '@/lib/match-history'
+import { getSubscription } from '@/lib/server/get-subscription'
 import { getValueOrDefault } from '@/lib/settings'
 import { formatMonthYear } from '@/utils/format-date'
 import { formatCount } from '@/utils/format-number'
-import { getSubscription } from '@/utils/subscription'
 
 const commands = Object.entries(CommandDetail)
 const statusOptions = ['All', 'Enabled', 'Disabled']

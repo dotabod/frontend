@@ -1,3 +1,5 @@
+// The CI run posts to a real local Worker, which happy-dom treats as another origin.
+// @vitest-environment-options {"settings":{"fetch":{"disableSameOriginPolicy":true}}}
 import { createHmac, randomUUID } from 'node:crypto'
 
 import { afterAll, afterEach, describe, expect, test } from 'vitest'

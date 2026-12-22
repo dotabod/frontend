@@ -7,7 +7,7 @@ import { getServerSession } from '@/lib/api/get-server-session'
 import { authOptions } from '@/lib/auth'
 import { runBackgroundTask } from '@/lib/background-task'
 import { subscriptionToValue, syncHubSpotContact } from '@/lib/hubspot'
-import { getSubscription } from '@/utils/subscription'
+import { getSubscription } from '@/lib/server/get-subscription'
 
 const HUBSPOT_VISITOR_TOKEN_URL =
   'https://api.hubapi.com/visitor-identification/2026-03/tokens/create'

@@ -3,8 +3,8 @@ import { getServerSession } from 'next-auth'
 
 import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/db'
+import { getSubscription } from '@/lib/server/get-subscription'
 import { stripe } from '@/lib/stripe-server'
-import { getSubscription } from '@/utils/subscription'
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== 'POST') {

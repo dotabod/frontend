@@ -11,9 +11,9 @@ import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/db'
 import { Settings } from '@/lib/default-settings'
 import { manualSettingUpdate } from '@/lib/manual-setting-update'
+import { getSubscription } from '@/lib/server/get-subscription'
 import { dynamicSettingSchema, settingKeySchema } from '@/lib/validations/setting'
 import { whatsNew } from '@/lib/whats-new'
-import { getSubscription } from '@/utils/subscription'
 
 const handleGetRequest = async function handleGetRequest(
   req: NextApiRequest,

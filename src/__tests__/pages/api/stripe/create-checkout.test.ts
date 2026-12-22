@@ -11,7 +11,7 @@ import type { CustomerMatch } from '@/lib/stripe/holiday-offer-service'
 import { createApiMocks } from '../api-fixtures'
 import { configureCheckout, createInvoice, finalizeInvoice, saveInvoice } from './checkout-fixture'
 
-const { apiSession, getServerSession, subscriptions } = await import('../session-fixture')
+const { apiSession, getServerSession, subscriptionLookup } = await import('../session-fixture')
 const { default: handler } = await import('@/pages/api/stripe/create-checkout')
 const checkoutResponseSchema = z.object({ url: z.url() })
 const session = apiSession({
@@ -66,7 +66,7 @@ type CheckoutPrice = Partial<
 > & { recurring?: Pick<Stripe.Price.Recurring, 'interval' | 'interval_count'> | null }
 const prices: { retrieve: (id: string) => Promise<CheckoutPrice> } = stripe.prices
 
-const getSubscription = vi.spyOn(subscriptions, 'getSubscription')
+const getSubscription = vi.spyOn(subscriptionLookup, 'getSubscription')
 const transaction = vi.spyOn(prisma, '$transaction')
 const findCustomer = vi.spyOn(plans, 'findFirst')
 const findPlans = vi.spyOn(plans, 'findMany')

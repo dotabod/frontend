@@ -21,7 +21,7 @@ import type { Prisma, User } from '@prisma/client'
 
 import prisma from '@/lib/db'
 import { subscriptionToValue, syncHubSpotContact } from '@/lib/hubspot'
-import { getSubscription } from '@/utils/subscription'
+import { getSubscription } from '@/lib/server/get-subscription'
 
 const PAGE_SIZE = 1000
 // Bound in-flight HubSpot requests to stay well under the private-app rate
