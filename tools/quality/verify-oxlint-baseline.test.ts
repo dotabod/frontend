@@ -5,6 +5,7 @@ import {
   canonicalJson,
   compareDiagnostics,
   policyDifferences,
+  portableConfig,
   summarizeDiagnostic,
 } from './verify-oxlint-baseline'
 import type { OxlintDiagnostic } from './verify-oxlint-baseline'
@@ -27,6 +28,9 @@ const diagnostic = (overrides: Partial<OxlintDiagnostic> = {}): OxlintDiagnostic
   severity: 'error',
   ...overrides,
 })
+
+const pluginConfig = (root: string) =>
+  JSON.stringify({ jsPlugins: [{ specifier: `${root}/node_modules/ultracite/plugin.mjs` }] })
 
 describe('Oxlint baseline summaries', () => {
   it('canonicalizes resolved configuration object keys while retaining array order', () => {
@@ -54,6 +58,12 @@ describe('Oxlint baseline summaries', () => {
       '{"overrides":[{"plugins":["react","vitest"],"files":["*.tsx","*.ts"]}],"jsPlugins":[{"specifier":"oxlint-plugin-react-doctor","name":"react-doctor"},{"specifier":"eslint-plugin-sonarjs","name":"sonarjs"}],"plugins":["typescript","react","unicorn"]}'
 
     expect(canonicalJson(armConfig)).toBe(canonicalJson(x64Config))
+  })
+
+  it('resolves the same configuration from any checkout directory', () => {
+    expect(portableConfig(pluginConfig('/home/runner/frontend'), '/home/runner/frontend')).toBe(
+      portableConfig(pluginConfig('/Users/dev/frontend'), '/Users/dev/frontend'),
+    )
   })
 
   it('identifies the exact resolved configuration policy field that changes', () => {

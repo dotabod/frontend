@@ -171,6 +171,10 @@ const canonicalizeJsonValue = (value: JsonValue, parentKey?: string): JsonValue 
 export const canonicalJson = (value: string): string =>
   JSON.stringify(canonicalizeJsonValue(jsonValueSchema.parse(JSON.parse(value))))
 
+// Ultracite names its own plugin by absolute path, which differs on every machine.
+export const portableConfig = (config: string, root: string): string =>
+  config.replaceAll(`${JSON.stringify(root).slice(1, -1)}/`, '')
+
 const normalizedFile = (filename: string): string => {
   const absoluteFile = path.resolve(repositoryRoot, filename)
   const relativeFile = path.relative(repositoryRoot, absoluteFile)
@@ -555,7 +559,7 @@ const resolvedConfigDigest = (target: Target): string => {
   if (result.status !== 0) {
     throw new Error(`Could not resolve ${target.config}: ${result.stderr}`)
   }
-  return sha256(canonicalJson(result.stdout))
+  return sha256(canonicalJson(portableConfig(result.stdout, repositoryRoot)))
 }
 
 const currentPolicy = (): Policy => {
