@@ -24,7 +24,7 @@ export const PredictionSettingsForm = () => {
   const disabled = setting.loading || !hasAccess
 
   return (
-    <Spin spinning={setting.loading} tip='Loading'>
+    <Spin spinning={setting.loading} description='Loading'>
       {Boolean(setting.error) && setting.data === undefined ? (
         <div role='alert'>
           Couldn’t load prediction settings.{' '}

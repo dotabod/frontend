@@ -2,7 +2,7 @@ import { Alert, Tag } from 'antd'
 
 const RegionalBlockingNote = () => (
   <Alert
-    message='Overlay works in your browser but stays blank in OBS?'
+    title='Overlay works in your browser but stays blank in OBS?'
     description={
       <div className='space-y-2'>
         <p>

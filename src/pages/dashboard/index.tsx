@@ -226,14 +226,14 @@ const SetupPage = () => {
         description,
         duration: 55,
         key: 'paid',
-        message: '',
+        title: '',
       })
     } else {
       notification.success({
         description,
         duration: 55,
         key: 'paid',
-        message: 'Dotabod Pro Unlocked',
+        title: 'Dotabod Pro Unlocked',
       })
     }
     const { step } = router.query

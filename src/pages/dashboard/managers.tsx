@@ -64,16 +64,16 @@ const ModeratorsPage = () => {
       if (data.ok) {
         await mutate()
         setDraft(undefined)
-        notification.success({ message: 'Managers updated' })
+        notification.success({ title: 'Managers updated' })
         track('approve_moderators_success')
       } else {
-        notification.error({ message: 'Could not update managers' })
+        notification.error({ title: 'Could not update managers' })
         track('approve_moderators_failure', { status: data.status })
       }
     } catch (error) {
       console.error('Failed to approve moderators:', error)
       notification.error({
-        message: 'Could not update managers',
+        title: 'Could not update managers',
       })
       track('approve_moderators_failure', {
         error: error instanceof Error ? error.message : 'Unexpected error',
@@ -124,7 +124,7 @@ const ModeratorsPage = () => {
           <div className='flex max-w-sm flex-col gap-4'>
             <Select<string[]>
               disabled={!tierAccess.hasAccess || loading || loadingApprovedMods}
-              optionFilterProp='label'
+              showSearch={{ optionFilterProp: 'label' }}
               loading={loadingModList || loadingApprovedMods}
               mode='multiple'
               style={{ width: '100%' }}

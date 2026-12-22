@@ -5,7 +5,7 @@ export const LiveRequiredNote = () => (
   <Alert
     type='warning'
     showIcon
-    message='Steam only connects while your stream is live'
+    title='Steam only connects while your stream is live'
     description='You need to be live on Twitch the first time Steam connects. After that, every future match works automatically, even offline.'
   />
 )

@@ -39,7 +39,7 @@ const OverlayPage = () => {
       />
       <Spin
         size='large'
-        tip='Loading overlay...'
+        description='Loading overlay...'
         spinning={userId === undefined || loadedUser !== userId}
       >
         <div

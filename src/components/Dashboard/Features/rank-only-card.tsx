@@ -76,7 +76,7 @@ export const RankOnlyCard = () => {
       </div>
 
       <div className={clsx(!isEnabled && 'opacity-40', 'mt-6')}>
-        <Spin spinning={loading} tip='Loading'>
+        <Spin spinning={loading} description='Loading'>
           <Form<FormValues>
             key={minimumRank}
             layout='vertical'
@@ -88,13 +88,10 @@ export const RankOnlyCard = () => {
           >
             <div className='flex flex-col md:flex-row md:gap-4'>
               <Form.Item colon={false} label='Minimum Rank' name='minimumRank'>
-                <Select style={{ width: 150 }}>
-                  {ranks.map((rank) => (
-                    <Select.Option key={rank} value={rank}>
-                      {rank}
-                    </Select.Option>
-                  ))}
-                </Select>
+                <Select
+                  style={{ width: 150 }}
+                  options={ranks.map((rank) => ({ label: rank, value: rank }))}
+                />
               </Form.Item>
             </div>
             <Form.Item colon={false} shouldUpdate>

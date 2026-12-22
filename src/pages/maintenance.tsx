@@ -9,7 +9,7 @@ const Maintenance: NextPageWithLayout = () => (
   <Container className='py-24'>
     <Alert
       description='Dotabod is temporarily offline. Check back soon.'
-      message='Scheduled maintenance'
+      title='Scheduled maintenance'
       type='warning'
       showIcon
     />

@@ -40,7 +40,7 @@ const QueueCard = () => {
           label='Show finding match'
         />
       </div>
-      <Spin spinning={loading} tip='Loading'>
+      <Spin spinning={loading} description='Loading'>
         <Form<{ text: string }>
           key={findMatchText}
           layout='vertical'

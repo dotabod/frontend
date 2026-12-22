@@ -25,8 +25,7 @@ const CookieSettings = ({ initial, onSave, onClose, onAccept, onReject }: Cookie
       placement='bottom'
       onClose={onClose}
       open
-      height={600}
-      width='100%'
+      size={600}
       style={{ maxWidth: '100%' }}
       styles={{
         body: {

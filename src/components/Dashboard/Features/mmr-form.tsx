@@ -44,7 +44,7 @@ const EmptyAccountsState = () => {
       <Alert
         type='info'
         showIcon
-        message='No Steam account detected yet'
+        title='No Steam account detected yet'
         description={
           <div>
             <p className='mb-3'>

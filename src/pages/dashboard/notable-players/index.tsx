@@ -336,7 +336,7 @@ const NotablePlayersPage: NextPageWithLayout = () => {
                   setPageSize(size)
                 },
                 pageSize,
-                position: ['bottomCenter'],
+                placement: ['bottomCenter'],
                 showSizeChanger: true,
               }}
               bordered

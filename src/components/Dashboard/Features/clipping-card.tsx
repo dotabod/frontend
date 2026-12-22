@@ -55,7 +55,7 @@ const ClippingCard = (): React.ReactNode => {
 
       {isDisabled && (
         <Alert
-          message='Commands Disabled'
+          title='Commands Disabled'
           description={
             <div>
               <p className='mb-2'>

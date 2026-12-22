@@ -49,7 +49,7 @@ const InstallPage = () => {
           type='info'
           showIcon
           className='mb-4 max-w-2xl'
-          message='Showing manual install for your operating system'
+          title='Showing manual install for your operating system'
           description={
             <span>
               The Automatic installer is Windows only. If you play Dota 2 on Windows,{' '}

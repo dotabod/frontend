@@ -64,11 +64,11 @@ const ObsAlerts = ({
   const { connected, error, scenes = [] } = status
   const installed = scenes.filter((scene) => scene.installed)
   return (
-    <Space direction='vertical' size='middle' className='mb-4 max-w-full'>
+    <Space orientation='vertical' size='middle' className='mb-4 max-w-full'>
       {permission === 'denied' && !connected && (
         <Alert
           className='max-w-2xl'
-          message='Local network access denied'
+          title='Local network access denied'
           description={
             <span>
               Your browser has denied permission to connect to OBS. Please allow local network
@@ -83,7 +83,7 @@ const ObsAlerts = ({
       {permission === 'prompt' && !connected && (
         <Alert
           className='max-w-2xl'
-          message='Browser permission required'
+          title='Browser permission required'
           description={
             <span>
               Chrome will ask for permission to connect to OBS on your computer when you attempt to
@@ -96,7 +96,7 @@ const ObsAlerts = ({
       )}
       {!error && installed.length > 0 && (
         <Alert
-          message='Overlay setup complete'
+          title='Overlay setup complete'
           type='success'
           description={`Added the Dotabod overlay on scene(s): ${installed.map((scene) => scene.sceneName).join(', ')}`}
           showIcon
@@ -108,12 +108,12 @@ const ObsAlerts = ({
         />
       )}
       {!error && connected && installed.length === 0 && (
-        <Alert message='Connected to OBS, now select your scenes below' type='info' showIcon />
+        <Alert title='Connected to OBS, now select your scenes below' type='info' showIcon />
       )}
 
       {error && (
         <Alert
-          message={`${error.message}${error.code === 'VERSION_TOO_NEW' ? '' : '. Make sure OBS is running and the WebSocket server is enabled. Press OK after enabling the server.'}`}
+          title={`${error.message}${error.code === 'VERSION_TOO_NEW' ? '' : '. Make sure OBS is running and the WebSocket server is enabled. Press OK after enabling the server.'}`}
           type={error.actionable ? 'error' : 'warning'}
           showIcon
           action={
@@ -128,7 +128,7 @@ const ObsAlerts = ({
       {error?.actionable !== true && (
         <Alert
           className='max-sm:flex-wrap max-sm:gap-y-3 max-sm:[&_.ant-alert-content]:min-w-36'
-          message='OBS v30.2.3 is recommended. Versions below 30.2.3 or 31.0 and above are not supported.'
+          title='OBS v30.2.3 is recommended. Versions below 30.2.3 or 31.0 and above are not supported.'
           type='warning'
           showIcon
           action={<DownloadObs />}
@@ -137,7 +137,7 @@ const ObsAlerts = ({
 
       {error?.code === 'VERSION_TOO_NEW' && (
         <Alert
-          message='Some users experience completely blank overlays in OBS v31+ due to Chromium changes. If your overlay appears correctly, you can continue using your current version. Otherwise, download v30.2.3 and run the installer to downgrade - no need to uninstall first.'
+          title='Some users experience completely blank overlays in OBS v31+ due to Chromium changes. If your overlay appears correctly, you can continue using your current version. Otherwise, download v30.2.3 and run the installer to downgrade - no need to uninstall first.'
           type='info'
           showIcon
         />

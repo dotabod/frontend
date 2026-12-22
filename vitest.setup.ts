@@ -7,8 +7,28 @@ if ('Element' in globalThis) {
   const originalAnimate = Element.prototype.animate
   // oxlint-disable-next-line sonarjs/class-prototype -- Patches the test DOM only.
   Element.prototype.animate = function animate(...args) {
+    let finishListener: AbortController | undefined
     const animation = originalAnimate.apply(this, args)
     animation.finished.catch(() => null)
+    // happy-dom calls `onfinish` without `this`, which framer-motion reads.
+    let onfinish: Animation['onfinish'] = null
+    Object.defineProperty(animation, 'onfinish', {
+      get: () => onfinish,
+      set(listener: Animation['onfinish']) {
+        onfinish = listener
+        finishListener?.abort()
+        finishListener = new AbortController()
+        if (listener) {
+          animation.addEventListener(
+            'finish',
+            (event) => {
+              listener.call(animation, event)
+            },
+            { signal: finishListener.signal },
+          )
+        }
+      },
+    })
     return animation
   }
 }

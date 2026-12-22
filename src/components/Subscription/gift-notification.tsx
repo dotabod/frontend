@@ -43,7 +43,7 @@ export const useGiftNotification = (gift: GiftNotificationProps | null, onDismis
     notification.success({
       className: 'gift-notification',
       description: (
-        <Space direction='vertical' size='small'>
+        <Space orientation='vertical' size='small'>
           <Text>
             {senderName || 'Someone'} has gifted you {giftTypeDisplay}!
           </Text>
@@ -59,7 +59,7 @@ export const useGiftNotification = (gift: GiftNotificationProps | null, onDismis
       duration: 0,
       icon: <GiftOutlined style={{ color: '#52c41a' }} />,
       key,
-      message: "You've received a gift!",
+      title: "You've received a gift!",
       onClose: () => {
         dismiss()
       },

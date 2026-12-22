@@ -152,7 +152,7 @@ const NewPaymentLink = () => {
   const { open, opening } = usePaymentRedirect((description) => {
     notification.error({
       description,
-      message: 'Could not refresh payment link',
+      title: 'Could not refresh payment link',
       placement: 'bottomRight',
     })
   })

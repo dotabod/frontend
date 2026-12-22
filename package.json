@@ -56,9 +56,8 @@
     "deploy:vinext": "npm run generate:styles && npm run cloudflare:secrets:sync && doppler run -- sh -c 'exec env NEXT_PUBLIC_LASTFM_API_KEY=\"$LASTFM_API_KEY\" VINEXT=1 VERCEL=1 vinext-cloudflare deploy --name frontend'"
   },
   "dependencies": {
-    "@ant-design/cssinjs": "^1.24.0",
+    "@ant-design/cssinjs": "~2.1.2",
     "@ant-design/icons": "^6.3.4",
-    "@ant-design/v5-patch-for-react-19": "^1.0.3",
     "@csstools/postcss-oklab-function": "^5.0.17",
     "@headlessui/react": "^2.2.9",
     "@heroicons/react": "^2.2.0",
@@ -75,7 +74,7 @@
     "@tailwindcss/postcss": "^4.3.5",
     "@tailwindcss/typography": "^0.5.20",
     "@vinext/cloudflare": "1.5.1",
-    "antd": "^5.29.1",
+    "antd": "^6.7.4",
     "axios": "^1.22.0",
     "canvas-confetti": "^1.9.4",
     "clsx": "^2.1.1",

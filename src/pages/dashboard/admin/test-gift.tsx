@@ -11,7 +11,6 @@ import { requireDashboardAccess } from '@/lib/server/dashboard-access'
 import type { NextPageWithLayout } from '@/pages/_app'
 
 const { Text, Paragraph } = Typography
-const { Option } = Select
 
 const TestGiftPage: NextPageWithLayout = () => {
   const { status } = useSession()
@@ -69,13 +68,13 @@ const TestGiftPage: NextPageWithLayout = () => {
           <Paragraph>You must be logged in to use this page.</Paragraph>
         )}
         {status === 'authenticated' && (
-          <Space direction='vertical' style={{ width: '100%' }}>
+          <Space orientation='vertical' style={{ width: '100%' }}>
             <Paragraph>Create a test notification in your dashboard.</Paragraph>
 
             {giftNotificationData?.hasLifetime === true && (
               <Alert
                 type='info'
-                message='You already have a Lifetime subscription. In a real scenario, users would not be able to gift you additional subscriptions.'
+                title='You already have a Lifetime subscription. In a real scenario, users would not be able to gift you additional subscriptions.'
                 style={{ marginBottom: 16 }}
               />
             )}
@@ -92,11 +91,12 @@ const TestGiftPage: NextPageWithLayout = () => {
                     setGiftQuantity(1)
                   }
                 }}
-              >
-                <Option value='monthly'>Monthly</Option>
-                <Option value='annual'>Annual</Option>
-                <Option value='lifetime'>Lifetime</Option>
-              </Select>
+                options={[
+                  { label: 'Monthly', value: 'monthly' },
+                  { label: 'Annual', value: 'annual' },
+                  { label: 'Lifetime', value: 'lifetime' },
+                ]}
+              />
             </div>
 
             {giftType !== 'lifetime' && (

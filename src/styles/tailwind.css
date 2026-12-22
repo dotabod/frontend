@@ -693,7 +693,7 @@ body:has(.site-header, .dashboard-main) {
     font-family: var(--font-sans);
   }
 
-  .ant-popover-inner {
+  .ant-popover-container {
     background: var(--color-gray-800);
     border: 1px solid var(--color-gray-700);
   }

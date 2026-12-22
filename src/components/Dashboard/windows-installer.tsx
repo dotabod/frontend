@@ -13,12 +13,10 @@ import CodeBlock from './code-block'
 import { startInstallerPoll } from './installer-poll'
 import { useLocalPermission } from './use-local-permission'
 
-const { Step } = Steps
-
 const InstallationSteps = ({ currentStep }: { currentStep: number }) => {
   const steps = [
     {
-      description: (
+      content: (
         <div>
           <div>Run the script above to connect to the Dotabod installer!</div>
           {currentStep === 0 && (
@@ -39,26 +37,24 @@ const InstallationSteps = ({ currentStep }: { currentStep: number }) => {
       title: 'Connection check',
     },
     {
-      description: 'Processing the provided token...',
+      content: 'Processing the provided token...',
       title: 'Process Token',
     },
     {
-      description: 'Running the installer script',
+      content: 'Running the installer script',
       title: 'Install Dotabod',
     },
   ]
 
   return (
-    <Steps direction='vertical' current={currentStep}>
-      {steps.map((step, index) => (
-        <Step
-          key={step.title}
-          title={step.title}
-          description={step.description}
-          icon={currentStep === index ? <LoadingOutlined /> : undefined}
-        />
-      ))}
-    </Steps>
+    <Steps
+      orientation='vertical'
+      current={currentStep}
+      items={steps.map((step, index) => ({
+        ...step,
+        icon: currentStep === index ? <LoadingOutlined /> : undefined,
+      }))}
+    />
   )
 }
 
@@ -147,7 +143,7 @@ const WindowsInstaller = () => {
       {lnaPermissionState === 'denied' && (
         <Alert
           className='mb-4 max-w-2xl'
-          message='Browser blocked the installer connection'
+          title='Browser blocked the installer connection'
           description={
             <span>
               The Dotabod installer runs on your own computer, and your browser needs permission to
@@ -163,7 +159,7 @@ const WindowsInstaller = () => {
       {lnaPermissionState === 'prompt' && !success && (
         <Alert
           className='mb-4 max-w-2xl'
-          message="When your browser asks, click 'Allow'"
+          title="When your browser asks, click 'Allow'"
           description='Your browser needs one-time permission to connect to the installer running on your computer. Without it, the install will silently fail.'
           type='info'
           showIcon
@@ -172,7 +168,7 @@ const WindowsInstaller = () => {
       {success && (
         <Alert
           className='max-w-2xl'
-          message='Config installed. Continue to the next step.'
+          title='Config installed. Continue to the next step.'
           type='success'
           showIcon
         />

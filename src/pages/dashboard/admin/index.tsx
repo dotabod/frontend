@@ -158,7 +158,7 @@ const AdminPage = () => {
         }
 
         return (
-          <Space direction='vertical' style={{ width: '100%' }}>
+          <Space orientation='vertical' style={{ width: '100%' }}>
             <Tooltip title={`Delivered: ${stats.delivered}/${stats.totalTargetUsers}`}>
               <Progress
                 percent={stats.deliveredPercent}

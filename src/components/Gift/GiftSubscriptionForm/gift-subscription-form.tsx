@@ -428,7 +428,7 @@ export const GiftSubscriptionForm = ({
         <Container className='pt-7 sm:pt-9'>
           {canceled && (
             <Alert
-              message='Payment canceled'
+              title='Payment canceled'
               description="Your gift checkout was canceled. Nothing was charged. Pick up where you left off whenever you're ready."
               type='info'
               showIcon

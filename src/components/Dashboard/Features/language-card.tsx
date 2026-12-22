@@ -72,8 +72,7 @@ const LanguageCard = () => {
       )}
       <div>
         <Select
-          showSearch
-          optionFilterProp='name'
+          showSearch={{ optionFilterProp: 'name' }}
           loading={loadingLocale || isLoading}
           placeholder='Language selector'
           className='w-full'

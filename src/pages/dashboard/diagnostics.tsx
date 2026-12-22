@@ -146,7 +146,7 @@ const DiagnosticChecks = ({ token, endpoint }: { token: string; endpoint: string
       <Alert
         showIcon
         type={diagnosis.severity}
-        message={copy.message}
+        title={copy.message}
         description={copy.description}
       />
       <Card
@@ -188,7 +188,7 @@ const DiagnosticChecks = ({ token, endpoint }: { token: string; endpoint: string
       </Card>
       <Alert
         type='info'
-        message='Browser VPNs do not cover OBS or Dota'
+        title='Browser VPNs do not cover OBS or Dota'
         description='If this browser passes while OBS or Dota remains missing, use a system-wide connection. zapret can target Dotabod without routing your Dota match through a VPN; Cloudflare WARP is simpler but may affect game latency.'
       />
     </div>

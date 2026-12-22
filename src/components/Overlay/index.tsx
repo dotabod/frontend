@@ -218,7 +218,7 @@ const OverlayContent = ({
         description: 'Please delete your overlay and setup Dotabod again by visiting dotabod.com',
         duration: 0,
         key: 'auth-error',
-        message: 'Authentication failed',
+        title: 'Authentication failed',
         placement: 'bottomLeft',
         type: 'error',
       })
@@ -276,7 +276,7 @@ const OverlayContent = ({
           key='not-live'
           {...motionProps}
         >
-          <Alert message='Dotabod is disabled!' />
+          <Alert title='Dotabod is disabled!' />
         </m.div>
         <DevImage key='dev-image' block={block} />
       </>
