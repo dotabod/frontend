@@ -20,4 +20,4 @@ allowBuilds:
   workerd: true
 
 patchedDependencies:
-  '@prisma/client@6.19.3': patches/@prisma__client@6.19.3.patch
+  '@prisma/client@7.10.1': patches/@prisma__client@7.10.1.patch

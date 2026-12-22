@@ -27,6 +27,10 @@ export const isDroppedConnectionError = function isDroppedConnectionError(cause:
   if (!(cause instanceof Error)) {
     return false
   }
+  // Prisma 7 reports a reset socket as P1017 without pg's message.
+  if ('code' in cause && cause.code === 'P1017') {
+    return true
+  }
   return (
     DROPPED_CONNECTION_MESSAGES.some((message) => cause.message.includes(message)) ||
     isDroppedConnectionError(cause.cause)

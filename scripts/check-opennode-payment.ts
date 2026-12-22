@@ -13,15 +13,16 @@
  */
 
 import type { OpenNodeCharge, Prisma } from '@prisma/client'
-import { PrismaClient, SubscriptionStatus, TransactionType } from '@prisma/client'
+import { SubscriptionStatus, TransactionType } from '@prisma/client'
 
+import { createNodePrismaClient } from '@/lib/db'
 import { stripe } from '@/lib/stripe-server'
 import { normalizeStripeId } from '@/lib/stripe/utils/billing-facts'
 
 import { parseOpenNodeArgs, paymentMetadata } from './lib/opennode-payment'
 
 const { chargeId, invoiceId, lookup } = parseOpenNodeArgs(process.argv.slice(2))
-const prisma = new PrismaClient()
+const prisma = createNodePrismaClient()
 
 interface ChargeWithStatus {
   charge: OpenNodeCharge

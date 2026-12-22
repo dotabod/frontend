@@ -1,7 +1,8 @@
-import { PrismaClient, SubscriptionStatus, SubscriptionTier, TransactionType } from '@prisma/client'
+import { SubscriptionStatus, SubscriptionTier, TransactionType } from '@prisma/client'
 import type { Subscription } from '@prisma/client'
 import { describe, expect, it, vi } from 'vitest'
 
+import { createNodePrismaClient } from '@/lib/db'
 import { getBillingSummaryInfo, getSubscription, getSubscriptionTier } from '@/utils/subscription'
 
 describe('Subscription priority logic', () => {
@@ -41,7 +42,7 @@ describe('Subscription priority logic', () => {
       userId: 'test-user-id',
     }
 
-    const tx = new PrismaClient()
+    const tx = createNodePrismaClient()
     vi.spyOn(tx.subscription, 'findMany').mockResolvedValue([giftSubscription, selfSubscription])
 
     const result = await getSubscription('test-user-id', tx)
@@ -52,7 +53,7 @@ describe('Subscription priority logic', () => {
   })
 
   it('returns null when no subscriptions exist and grace period check fails', async () => {
-    const tx = new PrismaClient()
+    const tx = createNodePrismaClient()
     vi.spyOn(tx.subscription, 'findMany').mockResolvedValue([])
 
     const result = await getSubscription('test-user-id', tx)

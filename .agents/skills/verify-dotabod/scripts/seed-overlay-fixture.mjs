@@ -1,3 +1,4 @@
+import { PrismaPg } from '@prisma/adapter-pg'
 import { PrismaClient } from '@prisma/client'
 import fs from 'node:fs/promises'
 import path from 'node:path'
@@ -26,7 +27,9 @@ const output = path.resolve(
     path.join(process.env.FRONTEND_OUTPUT_DIR ?? 'artifacts/verify-dotabod', 'overlay-fixture.json'),
   ),
 )
-const prisma = new PrismaClient()
+const prisma = new PrismaClient({
+  adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
+})
 
 try {
   const user = await prisma.user.findFirst({

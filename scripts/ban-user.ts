@@ -19,7 +19,7 @@
  *   doppler run -- pnpm dlx tsx scripts/ban-user.ts --by-name <twitchLogin> "<reason>"
  */
 
-import { PrismaClient } from '@prisma/client'
+import { createNodePrismaClient } from '@/lib/db'
 
 const args = process.argv.slice(2)
 let userIdArg: string | null = null
@@ -52,7 +52,7 @@ if (userIdArg === null || userIdArg === '' || reasonArg === null || reasonArg ==
   process.exit(2)
 }
 
-const prisma = new PrismaClient()
+const prisma = createNodePrismaClient()
 
 const resolveTarget = async function resolveTarget(): Promise<{ id: string; name: string }> {
   if (byNameArg !== null && byNameArg !== '') {

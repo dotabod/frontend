@@ -1,12 +1,12 @@
 import type { Prisma } from '@prisma/client'
-import { PrismaClient } from '@prisma/client'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { createNodePrismaClient } from '@/lib/db'
 import type { BillingFacts } from '@/lib/stripe/utils/billing-facts'
 import { processEventIdempotently } from '@/lib/stripe/utils/idempotency'
 
 describe(processEventIdempotently, () => {
-  const tx = new PrismaClient()
+  const tx = createNodePrismaClient()
   const create = vi.spyOn(tx.webhookEvent, 'create')
   const remove = vi.spyOn(tx.webhookEvent, 'delete')
   const findUnique = vi.spyOn(tx.webhookEvent, 'findUnique')

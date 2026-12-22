@@ -1,7 +1,7 @@
-import { PrismaClient } from '@prisma/client'
 import type { Prisma, User } from '@prisma/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { createNodePrismaClient } from '@/lib/db'
 import { reconcileTwitchProfile } from '@/lib/reconcile-twitch-profile'
 
 const mockHelix = (data: { id: string; login: string; display_name: string }[]) => {
@@ -9,7 +9,7 @@ const mockHelix = (data: { id: string; login: string; display_name: string }[]) 
 }
 
 const makePrisma = () => {
-  const prisma = new PrismaClient()
+  const prisma = createNodePrismaClient()
   const users: { update: (args: Prisma.UserUpdateArgs) => Promise<Partial<User>> } = prisma.user
   const update = vi.spyOn(users, 'update').mockResolvedValue({})
   return { prisma, update }

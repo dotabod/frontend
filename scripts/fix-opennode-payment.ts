@@ -17,8 +17,9 @@
 import { createInterface } from 'node:readline/promises'
 
 import type { OpenNodeCharge, Prisma } from '@prisma/client'
-import { PrismaClient, SubscriptionStatus, TransactionType } from '@prisma/client'
+import { SubscriptionStatus, TransactionType } from '@prisma/client'
 
+import { createNodePrismaClient } from '@/lib/db'
 import { stripe } from '@/lib/stripe-server'
 import { handleInvoiceEvent } from '@/lib/stripe/handlers/invoice-events'
 import { isPresentStripeId, normalizeStripeId } from '@/lib/stripe/utils/billing-facts'
@@ -26,7 +27,7 @@ import { isPresentStripeId, normalizeStripeId } from '@/lib/stripe/utils/billing
 import { parseOpenNodeArgs, paymentMetadata } from './lib/opennode-payment'
 
 const { chargeId, dryRun, invoiceId, lookup } = parseOpenNodeArgs(process.argv.slice(2))
-const prisma = new PrismaClient()
+const prisma = createNodePrismaClient()
 
 interface ChargeToFix {
   charge: OpenNodeCharge

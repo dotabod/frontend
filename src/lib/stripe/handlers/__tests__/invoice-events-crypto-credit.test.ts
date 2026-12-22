@@ -1,8 +1,8 @@
-import { PrismaClient } from '@prisma/client'
 import type { Subscription } from '@prisma/client'
 import { Stripe } from 'stripe'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { createNodePrismaClient } from '@/lib/db'
 import { stripe } from '@/lib/stripe-server'
 import { handleInvoiceEvent } from '@/lib/stripe/handlers/invoice-events'
 
@@ -113,7 +113,7 @@ const creditedSubscription: Subscription = {
 }
 
 const createTransaction = (existingCredit: Subscription | null) => {
-  const tx = new PrismaClient()
+  const tx = createNodePrismaClient()
   vi.spyOn(tx, '$executeRaw').mockResolvedValue(0)
   const findFirst = vi.spyOn(tx.subscription, 'findFirst').mockResolvedValue(existingCredit)
   const create = vi.spyOn(tx.subscription, 'create').mockResolvedValue(creditedSubscription)

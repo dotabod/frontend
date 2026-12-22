@@ -1,3 +1,4 @@
+import { PrismaPg } from '@prisma/adapter-pg'
 import { PrismaClient } from '@prisma/client'
 
 import { retryReadOnDroppedConnection } from '@/lib/dropped-connection-retry'
@@ -25,6 +26,16 @@ export const createCloudflarePrismaClient = (adapter: PrismaAdapter) =>
     },
   })
 
+// The adapter connects on the first query. pg waits forever by default, so keep
+// the five second limit Prisma applied before it moved to driver adapters.
+export const createNodePrismaClient = () =>
+  new PrismaClient({
+    adapter: new PrismaPg({
+      connectionString: process.env.DATABASE_URL,
+      connectionTimeoutMillis: 5000,
+    }),
+  })
+
 const createCloudflarePrismaProxy = () =>
   // oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment, typescript/no-unsafe-type-assertion -- SAFETY: The Proxy forwards every requested member to a real per-request PrismaClient instance.
   new Proxy({} as PrismaClient, {
@@ -43,7 +54,7 @@ const createCloudflarePrismaProxy = () =>
 
 const prisma = isCloudflareRuntime
   ? createCloudflarePrismaProxy()
-  : (globalThis.prismaGlobal ?? new PrismaClient())
+  : (globalThis.prismaGlobal ?? createNodePrismaClient())
 
 // Only store the instance on the global object in development to prevent
 // Multiple instances during hot-reloading

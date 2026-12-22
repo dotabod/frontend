@@ -36,8 +36,8 @@ const createLoader = (extension: string) => {
   )
   const start = source.indexOf('async loadQueryCompiler(')
   const method = source.slice(start, source.indexOf('}};', start) + 1)
-  const cache = /var (?<cache>\w+)=\{\},\w+=\{$/u.exec(source.slice(0, start))?.groups?.cache
-  const errorClass = /throw new (?<errorClass>[$\w]+)\(/u.exec(method)?.groups?.errorClass
+  const cache = /\b(?<cache>\w+)=\{\},\w+=\{$/u.exec(source.slice(start - 40, start))?.groups?.cache
+  const errorClass = /throw new (?<errorClass>[$\w.]+)\(/u.exec(method)?.groups?.errorClass
   if (cache === undefined || errorClass === undefined) {
     throw new Error('Prisma compiler loader shape changed; review the patch')
   }
@@ -45,7 +45,10 @@ const createLoader = (extension: string) => {
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion, sonarjs/code-eval -- SAFETY: Execute only the pinned, installed Prisma method in an isolated VM with fake WASM; Loader matches that method's checked dependency contract.
   const loader = runInNewContext(`({${method}})`, {
     [cache]: {},
-    [errorClass]: Error,
+    // The CommonJS build reads the error class from an imported module object.
+    [errorClass.split('.')[0]]: errorClass.includes('.')
+      ? { [errorClass.split('.')[1]]: Error }
+      : Error,
     WebAssembly: {
       Instance: class {
         exports = { __wbindgen_start: vi.fn<() => void>() }
@@ -60,7 +63,7 @@ const createLoader = (extension: string) => {
     load: async (compilerWasm: CompilerWasm) =>
       await loader.loadQueryCompiler({
         activeProvider: 'postgresql',
-        clientVersion: '6.19.3',
+        clientVersion: '7.10.1',
         compilerWasm,
       }),
   }

@@ -1,6 +1,6 @@
 # Prisma compiler cache patch
 
-`@prisma/client@6.19.3` caches the pending WASM query-compiler promise by provider in `wasm-compiler-edge.js` and `.mjs`. A later Cloudflare request can await a promise owned by a completed request and fail with “This promise was created by a request that has since ended” (DOTABOD-FRONTEND-17F). A rejected initial load also leaves the cache permanently rejected for the life of the isolate.
+`@prisma/client@7.10.1` caches the pending WASM query-compiler promise by provider in `wasm-compiler-edge.js` and `.mjs`. A later Cloudflare request can await a promise owned by a completed request and fail with “This promise was created by a request that has since ended” (DOTABOD-FRONTEND-17F). A rejected initial load also leaves the cache permanently rejected for the life of the isolate.
 
 The patch caches only the initialized compiler constructor. Imports finish in the calling request, then the cache is checked again before synchronous WASM instantiation. That second check prevents concurrent requests from replacing an already initialized WASM instance. Failures leave no cached promise behind.
 

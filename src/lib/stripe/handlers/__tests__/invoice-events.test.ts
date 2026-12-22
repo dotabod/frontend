@@ -1,7 +1,7 @@
-import { PrismaClient } from '@prisma/client'
 import { Stripe } from 'stripe'
 import { describe, expect, it, vi } from 'vitest'
 
+import { createNodePrismaClient } from '@/lib/db'
 import { stripe } from '@/lib/stripe-server'
 import { handleInvoiceEvent } from '@/lib/stripe/handlers/invoice-events'
 
@@ -49,7 +49,7 @@ describe('crypto invoice handling', () => {
     vi.spyOn(stripe.invoices, 'create').mockResolvedValue(renewalInvoice)
     vi.spyOn(stripe.prices, 'retrieve').mockResolvedValue(price)
     vi.spyOn(stripe.invoiceItems, 'create').mockResolvedValue(invoiceItem)
-    const tx = new PrismaClient()
+    const tx = createNodePrismaClient()
     vi.spyOn(tx, '$executeRaw').mockResolvedValue(0)
     vi.spyOn(tx.subscription, 'findFirst').mockResolvedValue(null)
     vi.spyOn(tx.subscription, 'findMany').mockResolvedValue([])
