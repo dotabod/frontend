@@ -1,7 +1,5 @@
 import crypto from 'node:crypto'
 
-import type { GetPaymentStatusReturn } from '@nowpaymentsio/nowpayments-api-js/src/actions/get-payment-status'
-import type { ICreateInvoice } from '@nowpaymentsio/nowpayments-api-js/src/types'
 import type { Prisma } from '@prisma/client'
 import { z } from 'zod'
 
@@ -23,7 +21,17 @@ const getIpnSecret = function getIpnSecret(): string {
   return secret
 }
 
-export type CreateInvoiceParams = ICreateInvoice
+export interface CreateInvoiceParams {
+  price_amount: number
+  price_currency: string
+  pay_currency?: string
+  ipn_callback_url?: string
+  order_id?: string
+  order_description?: string
+  success_url?: string
+  cancel_url?: string
+}
+
 const invoiceResponse = z.object({
   id: z.union([z.number(), z.string().min(1)]),
   invoice_url: z.string().min(1),
@@ -46,12 +54,25 @@ const NOWPAYMENTS_STATUS_VALUES = [
 type NowPaymentsStatus = (typeof NOWPAYMENTS_STATUS_VALUES)[number]
 
 /**
- * Webhook (IPN) body. The SDK's `GetPaymentStatusReturn` covers the manual
- * status-check endpoint and is missing fields NOWPayments sends in webhooks
- * (parent_payment_id, invoice_id, payin_extra_id, fee). This extends it.
+ * Payment body shared by the status endpoint and webhooks (IPNs). The optional
+ * fields are ones NOWPayments sends in webhooks.
  */
-export interface NowPaymentsPaymentStatus extends Omit<GetPaymentStatusReturn, 'payment_status'> {
+export interface NowPaymentsPaymentStatus {
+  payment_id: number
   payment_status: NowPaymentsStatus
+  pay_address: string
+  price_amount: number
+  price_currency: string
+  pay_amount: number
+  actually_paid: number
+  pay_currency: string
+  order_id: string
+  order_description: string
+  purchase_id: number
+  created_at: string
+  updated_at: string
+  outcome_amount: number
+  outcome_currency: string
   parent_payment_id?: number | null
   invoice_id?: number | null
   payin_extra_id?: string | null
