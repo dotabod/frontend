@@ -17,6 +17,7 @@ const renderBilling = async () => {
 
 describe('Dashboard Billing Page', () => {
   beforeEach(dashboardEnvironment)
+
   afterEach(() => {
     vi.unstubAllGlobals()
   })
@@ -46,8 +47,8 @@ describe('Dashboard Billing Page', () => {
     vi.stubGlobal('fetch', request)
     await renderBilling()
     fireEvent.click(screen.getByRole('button', { name: /open billing portal/iu }))
-    const alert = await screen.findByText(guidance)
-    expect(alert).toBeVisible()
+    // happy-dom keeps antd's enter animation at zero opacity, so check the content only.
+    await expect(screen.findByText(guidance)).resolves.toBeInTheDocument()
     expect(request).toHaveBeenCalledWith('/api/stripe/portal', { method: 'POST' })
   })
 })

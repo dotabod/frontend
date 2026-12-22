@@ -74,6 +74,7 @@ const fixDeclaration = (source: SourceFile, diagnostic: Diagnostic) => {
   let toRemove = parent
   const kind = parent.getKind()
   if (kind === SyntaxKind.VariableDeclaration || kind === SyntaxKind.BindingElement) {
+    // oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment -- ts-morph creates its own nodes.
     toRemove = parent.getFirstAncestorByKind(SyntaxKind.VariableStatement) ?? parent
   }
   if (!isRemovable(toRemove)) {

@@ -37,14 +37,12 @@ const UserSelector = ({
     <Tooltip title="This selector returns the user's provider account ID (e.g., Twitch ID)">
       <Select
         allowClear
-        showSearch
+        showSearch={{ onSearch: searchChannels, optionFilterProp: 'name' }}
         value={value}
         onChange={onChange}
-        onSearch={searchChannels}
         notFoundContent={fetching ? <Spin size='small' /> : null}
         placeholder={placeholder}
         style={style}
-        optionFilterProp='name'
         loading={fetching}
         options={fullOptions}
         disabled={disabled}

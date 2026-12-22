@@ -18,7 +18,7 @@ import {
 
 const { apiSession, getServerSession } = await import('../session-fixture')
 const { default: handler } = await import('@/pages/api/stripe/crypto-invoice')
-const cryptoInvoiceResponseSchema = z.object({ url: z.string().url() })
+const cryptoInvoiceResponseSchema = z.object({ url: z.url() })
 const buildReq = () => createApiMocks({ method: 'POST' })
 const subscriptions: {
   findFirst: () => Promise<Pick<

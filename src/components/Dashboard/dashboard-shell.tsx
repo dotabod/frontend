@@ -231,7 +231,7 @@ const MobileMenu = (props: NavProps) => {
         onClose={() => {
           setDrawerOpen(false)
         }}
-        width={250}
+        size={250}
         closable={false}
         rootClassName='md:hidden'
         styles={{

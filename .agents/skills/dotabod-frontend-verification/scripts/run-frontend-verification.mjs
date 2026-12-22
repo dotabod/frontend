@@ -48,7 +48,7 @@ function parseArgs(argv) {
     buildCommand: 'pnpm exec next build --webpack',
     cdpPort: 9223,
     checkCommands: [],
-    databaseSetupCommand: 'pnpm exec prisma db push --skip-generate',
+    databaseSetupCommand: 'pnpm exec prisma db push',
     env: {},
     generateCommand: 'pnpm generate:all',
     keepTemporaries: false,

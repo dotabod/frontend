@@ -22,7 +22,7 @@ export const Badge = ({
 
   return (
     <Image
-      priority
+      preload
       alt={alt}
       width={width ?? res({ w: 72 })}
       height={height ?? res({ h: 72 })}

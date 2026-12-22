@@ -77,7 +77,7 @@ const EmoteSetupStatus = ({
     return (
       <div className='m-4'>
         <Alert
-          message='There was an error adding the emotes to your 7TV account. Check back again later, or add the emotes manually.'
+          title='There was an error adding the emotes to your 7TV account. Check back again later, or add the emotes manually.'
           type='error'
           showIcon
         />

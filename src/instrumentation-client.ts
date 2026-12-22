@@ -7,6 +7,7 @@ import { addIntegration, init, replayIntegration } from '@sentry/nextjs'
 import { reloadOnChunkError } from '@/lib/chunk-reload'
 import { analyticsEnabled, subscribeToConsent } from '@/lib/cookie-manager'
 import { dropExtensionNoise } from '@/lib/sentry-client-filters'
+import { sharedSentryOptions } from '@/lib/sentry-options'
 import { createReplayGate } from '@/lib/sentry-replay'
 import { guardDomAgainstTranslation } from '@/lib/translate-dom-guard'
 
@@ -19,6 +20,7 @@ const SENTRY_DSN = process.env.SENTRY_DSN ?? process.env.NEXT_PUBLIC_SENTRY_DSN
 
 if (SENTRY_DSN !== undefined && SENTRY_DSN !== '') {
   init({
+    ...sharedSentryOptions,
     beforeSend: dropExtensionNoise,
     debug: false,
     dsn: SENTRY_DSN,

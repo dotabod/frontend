@@ -8,17 +8,13 @@ const getStripe = function getStripe(): Stripe {
     throw new Error('Missing STRIPE_SECRET_KEY environment variable')
   }
   instance ??= new Stripe(key, {
+    // Stay on the version our checkout and webhook code was written for. Newer ones reject
+    // `payment_method_types` and move a promotion's coupon.
+    // @ts-expect-error -- The SDK only types its own latest API version.
     apiVersion: '2025-03-31.basil',
     typescript: true,
   })
   return instance
-}
-
-type StripeMember = Stripe[keyof Stripe]
-const isStripeMethod = function isStripeMethod(
-  value: StripeMember,
-): value is Extract<StripeMember, CallableFunction> {
-  return typeof value === 'function'
 }
 
 // A separate prototype gives the proxy its own target without instantiating Stripe
@@ -29,7 +25,12 @@ export const stripe = new Proxy(StripeProxyTarget.prototype, {
   get(_target, property: keyof Stripe) {
     const client = getStripe()
     // Accessors and methods must use the actual Stripe instance as their receiver.
-    const value = client[property]
-    return isStripeMethod(value) ? value.bind(client) : value
+    const value: unknown = client[property]
+    // oxlint-disable-next-line anti-slop/no-runtime-typeof -- The SDK exposes both methods and plain properties here.
+    if (typeof value === 'function') {
+      const method: unknown = value.bind(client)
+      return method
+    }
+    return value
   },
 })

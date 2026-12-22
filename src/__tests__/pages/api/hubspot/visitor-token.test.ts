@@ -1,7 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createApiMocks } from '../api-fixtures'
-import { activeSubscription, apiSession, getServerSession, subscriptions } from '../session-fixture'
+import {
+  activeSubscription,
+  apiSession,
+  getServerSession,
+  subscriptionLookup,
+} from '../session-fixture'
 
 const hubspot = await import('@/lib/hubspot')
 const { default: handler } = await import('@/pages/api/hubspot/visitor-token')
@@ -11,7 +16,7 @@ const session = (overrides?: { isImpersonating: boolean }) =>
 
 describe('GET /api/hubspot/visitor-token', () => {
   const fetchMock = vi.fn<typeof fetch>()
-  const getSubscription = vi.spyOn(subscriptions, 'getSubscription')
+  const getSubscription = vi.spyOn(subscriptionLookup, 'getSubscription')
   const syncHubSpotContact = vi.spyOn(hubspot, 'syncHubSpotContact')
   const subscriptionToValue = vi.spyOn(hubspot, 'subscriptionToValue')
 

@@ -25,10 +25,10 @@ const BlogIndex: NextPageWithLayout<BlogIndexProps> = ({ posts }) => (
         Updates, announcements, and insights about Dotabod.
       </Paragraph>
 
-      <Space direction='vertical' size='large' className='w-full'>
+      <Space orientation='vertical' size='large' className='w-full'>
         {posts.map((post) => (
           <Card key={post.slug}>
-            <Space direction='vertical' size='small'>
+            <Space orientation='vertical' size='small'>
               <Text type='secondary' className='mb-2 block'>
                 {formatDate(post.date)}
               </Text>

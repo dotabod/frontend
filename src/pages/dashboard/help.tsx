@@ -1,6 +1,6 @@
 import { MessageOutlined, SearchOutlined } from '@ant-design/icons'
 import { Alert, App, Button, Collapse, Form, Input, Steps, Tag } from 'antd'
-import type { StepProps, StepsProps } from 'antd'
+import type { StepsProps } from 'antd'
 import axios from 'axios'
 import { useSession } from 'next-auth/react'
 import Head from 'next/head'
@@ -34,7 +34,7 @@ export const StepComponent: React.FC<{
   initialStep?: number
   status?: StepsProps['status']
   hideTitle?: boolean
-  stepProps?: StepProps[]
+  stepProps?: NonNullable<StepsProps['items']>
 }> = ({ steps, initialStep = 0, status, hideTitle, stepProps }) => {
   const [current, setCurrent] = useState(initialStep)
 
@@ -48,9 +48,9 @@ export const StepComponent: React.FC<{
       size='small'
       current={current}
       onChange={onChange}
-      direction='vertical'
+      orientation='vertical'
       items={steps.map((step, index) => ({
-        description: step,
+        content: step,
         title: hideTitle === true ? undefined : `Step ${index + 1}`,
         ...stepProps?.[index],
       }))}
@@ -109,7 +109,7 @@ const faqs: Faq[] = [
         <Alert
           type='error'
           showIcon
-          message='Still not connecting after you played while live?'
+          title='Still not connecting after you played while live?'
           description={
             <StepComponent
               hideTitle
@@ -529,7 +529,7 @@ const TroubleshootPage = () => {
       <div className='max-w-4xl space-y-6'>
         {!isLive && (
           <Alert
-            message="Your stream is offline. Some features (like first-time Steam detection) only run while you're live."
+            title="Your stream is offline. Some features (like first-time Steam detection) only run while you're live."
             type='warning'
             showIcon
           />
@@ -541,7 +541,7 @@ const TroubleshootPage = () => {
           {chatBlocked && (
             <Alert
               banner
-              message="Live chat couldn't load. Your browser or an extension may be blocking it."
+              title="Live chat couldn't load. Your browser or an extension may be blocking it."
               type='warning'
               showIcon
             />

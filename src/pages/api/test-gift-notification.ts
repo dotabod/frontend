@@ -26,7 +26,7 @@ const summarizeGifts = function summarizeGifts(
 
 const giftBody = z.object({
   giftMessage: z.string().nullish(),
-  giftQuantity: z.unknown(),
+  giftQuantity: z.unknown().optional(),
 })
 
 const getGiftEndDate = function getGiftEndDate(giftType: string, finalGiftQuantity: number) {

@@ -1,7 +1,7 @@
-import { PrismaClient } from '@prisma/client'
 import type { Subscription } from '@prisma/client'
 import { describe, expect, it, vi } from 'vitest'
 
+import { createNodePrismaClient } from '@/lib/db'
 import { hasCryptoInvoiceBeenCredited } from '@/lib/stripe/utils/crypto-invoice-credit'
 
 const subscription: Subscription = {
@@ -23,7 +23,7 @@ const subscription: Subscription = {
 
 describe(hasCryptoInvoiceBeenCredited, () => {
   it('looks for every marker the invoice handlers write for a credited invoice', async () => {
-    const db = new PrismaClient()
+    const db = createNodePrismaClient()
     const findFirst = vi.spyOn(db.subscription, 'findFirst').mockResolvedValue(subscription)
 
     await expect(hasCryptoInvoiceBeenCredited(db, 'in_paid')).resolves.toBeTruthy()
@@ -42,7 +42,7 @@ describe(hasCryptoInvoiceBeenCredited, () => {
   })
 
   it('reports an invoice that nothing was credited for', async () => {
-    const db = new PrismaClient()
+    const db = createNodePrismaClient()
     vi.spyOn(db.subscription, 'findFirst').mockResolvedValue(null)
 
     await expect(hasCryptoInvoiceBeenCredited(db, 'in_unpaid')).resolves.toBeFalsy()

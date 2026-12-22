@@ -111,7 +111,7 @@ export const DisableToggle = () => {
         description,
         duration: 0,
         key: 'dotabod-disabled',
-        message,
+        title: message,
         placement: 'bottomLeft',
         type: 'warning',
       })
@@ -143,7 +143,7 @@ export const DisableToggle = () => {
         ),
         duration: 0,
         key: 'dotabod-banned',
-        message: 'Dotabod is disabled because you banned it from the channel.',
+        title: 'Dotabod is disabled because you banned it from the channel.',
         placement: 'bottomLeft',
         type: 'error',
       })

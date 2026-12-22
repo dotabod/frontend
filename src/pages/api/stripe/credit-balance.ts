@@ -4,8 +4,8 @@ import type Stripe from 'stripe'
 import { getServerSession } from '@/lib/api/get-server-session'
 import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/db'
+import { getSubscription } from '@/lib/server/get-subscription'
 import { stripe } from '@/lib/stripe-server'
-import { getSubscription } from '@/utils/subscription'
 
 /**
  * API endpoint to fetch a user's credit balance from Stripe

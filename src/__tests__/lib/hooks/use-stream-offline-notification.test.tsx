@@ -41,7 +41,7 @@ describe(useStreamOfflineNotification, () => {
       expect.objectContaining({
         duration: 0,
         key: 'stream-offline',
-        message: 'Twitch stream is offline',
+        title: 'Twitch stream is offline',
         placement: 'bottomLeft',
         type: 'error',
       }),

@@ -1,7 +1,8 @@
 import type { NextApiRequest, NextApiResponse } from 'next'
 
 import prisma from '@/lib/db'
-import { getSubscription, isInGracePeriod, SUBSCRIPTION_TIERS } from '@/utils/subscription'
+import { getSubscription } from '@/lib/server/get-subscription'
+import { isInGracePeriod, SUBSCRIPTION_TIERS } from '@/utils/subscription'
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   try {

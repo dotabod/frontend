@@ -1,13 +1,14 @@
 import { captureException } from '@sentry/nextjs'
 import type { NextApiRequest, NextApiResponse } from 'next'
-import { z } from 'zod/v4'
+import { z } from 'zod'
 
 import { withAuthentication } from '@/lib/api-middlewares/with-authentication'
 import { withMethods } from '@/lib/api-middlewares/with-methods'
 import { getServerSession } from '@/lib/api/get-server-session'
 import { authOptions } from '@/lib/auth'
 import { getTwitchTokens } from '@/lib/get-twitch-tokens'
-import { canAccessFeature, getSubscription } from '@/utils/subscription'
+import { getSubscription } from '@/lib/server/get-subscription'
+import { canAccessFeature } from '@/utils/subscription'
 
 const TWITCH_MODERATED_CHANNELS_URL = 'https://api.twitch.tv/helix/moderation/moderators'
 

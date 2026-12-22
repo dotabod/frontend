@@ -102,7 +102,7 @@ const showLoginError = function showLoginError(notification: NotificationApi, co
     description: describeLoginError(code),
     duration: 50_000,
     key: 'login-error',
-    message: code === 'SignInExpired' ? 'Sign-in expired' : 'Login error',
+    title: code === 'SignInExpired' ? 'Sign-in expired' : 'Login error',
   })
 }
 
@@ -125,7 +125,7 @@ const Login: NextPageWithLayout = () => {
         ),
         duration: 50_000,
         key: 'scope-setup',
-        message: 'Relink account',
+        title: 'Relink account',
       })
     }
   }, [router.asPath, router.query.error, notification])

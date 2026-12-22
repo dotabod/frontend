@@ -1,4 +1,4 @@
-import type { ThemeConfig } from 'antd'
+import type { ConfigProviderProps, ThemeConfig } from 'antd'
 import { theme } from 'antd'
 
 const colors = {
@@ -17,6 +17,12 @@ const colors = {
   purple700: 'var(--color-purple-700)',
   purple800: 'var(--color-purple-800)',
   purple900: 'var(--color-purple-900)',
+}
+
+// Tags lost their border and trailing gap in antd 6. Keep both.
+export const tagConfig: ConfigProviderProps['tag'] = {
+  styles: { root: { marginInlineEnd: 8 } },
+  variant: 'outlined',
 }
 
 // Create a stable theme configuration that won't change between renders

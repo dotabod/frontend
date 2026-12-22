@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import prisma from '@/lib/db'
 
 import { createApiMocks } from './api-fixtures'
-import { apiSession, getServerSession, subscriptions } from './session-fixture'
+import { apiSession, getServerSession, subscriptionLookup, subscriptions } from './session-fixture'
 
 const { default: handler } = await import('@/pages/api/settings')
 const OWNER_ID = 'owner-id'
@@ -43,7 +43,7 @@ describe('settings API', () => {
 
   beforeEach(() => {
     vi.spyOn(subscriptions, 'isInGracePeriod').mockReturnValue(false)
-    vi.spyOn(subscriptions, 'getSubscription').mockResolvedValue(null)
+    vi.spyOn(subscriptionLookup, 'getSubscription').mockResolvedValue(null)
     vi.spyOn(subscriptions, 'canAccessFeature').mockReturnValue({
       hasAccess: true,
       requiredTier: 'FREE',

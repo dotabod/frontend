@@ -6,7 +6,7 @@ import prisma from '@/lib/db'
 import { stripe } from '@/lib/stripe-server'
 
 import { createApiMocks } from '../api-fixtures'
-import { activeSubscription, sessionCookies, subscriptions } from '../session-fixture'
+import { activeSubscription, sessionCookies, subscriptionLookup } from '../session-fixture'
 
 const { default: handler } = await import('@/pages/api/stripe/portal')
 
@@ -14,7 +14,7 @@ describe('/api/stripe/portal', () => {
   const records: { findFirst: () => Promise<Pick<Subscription, 'stripeCustomerId'> | null> } =
     prisma.subscription
   const historicalSubscriptionFindFirstMock = vi.spyOn(records, 'findFirst')
-  const getSubscriptionMock = vi.spyOn(subscriptions, 'getSubscription')
+  const getSubscriptionMock = vi.spyOn(subscriptionLookup, 'getSubscription')
   vi.stubEnv('STRIPE_SECRET_KEY', 'sk_test_dummy')
   const sessions: {
     create: (

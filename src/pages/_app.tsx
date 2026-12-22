@@ -1,5 +1,4 @@
 import { StyleProvider } from '@ant-design/cssinjs'
-import '@ant-design/v5-patch-for-react-19'
 import { MantineProvider } from '@mantine/core'
 import { GoogleAnalytics } from '@next/third-parties/google'
 import { App as AntProvider, ConfigProvider } from 'antd'
@@ -12,6 +11,8 @@ import '@/styles/crypto-animations.css'
 import { SessionProvider } from 'next-auth/react'
 import type { AppProps } from 'next/app'
 
+import '@mantine/core/styles/baseline.css'
+import '@mantine/core/styles/default-css-variables.css'
 import '@mantine/core/styles/global.css'
 import '@mantine/core/styles/Center.css'
 import '@mantine/core/styles/Progress.css'
@@ -29,7 +30,7 @@ import { useSentrySession } from '@/components/sentry-session'
 import { SubscriptionProvider } from '@/contexts/subscription-context'
 import { SubscriptionProviderMain } from '@/hooks/subscription-provider'
 import { googleConsent, useCookiePreferences } from '@/lib/cookie-manager'
-import themeConfig from '@/lib/theme/theme-config'
+import themeConfig, { tagConfig } from '@/lib/theme/theme-config'
 
 export type NextPageWithLayout<P = object, IP = P> = NextPage<P, IP> & {
   getLayout?: (page: ReactElement) => ReactNode
@@ -77,7 +78,7 @@ const App = ({ Component, pageProps: { session, ...pageProps } }: AppPropsWithLa
   const getLayout = Component.getLayout ?? ((page) => page)
 
   const content = (
-    <ConfigProvider theme={themeConfig}>
+    <ConfigProvider theme={themeConfig} tag={tagConfig}>
       <Head>
         <meta name='viewport' content='width=device-width, initial-scale=1, viewport-fit=cover' />
       </Head>

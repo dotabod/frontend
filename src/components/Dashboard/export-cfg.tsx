@@ -26,6 +26,7 @@ const InstallPage = () => {
   const activeKey = gsiType === 'manual' ? 'manual' : 'windows'
   const [autoRoutedToManual, setAutoRoutedToManual] = useState(false)
 
+  // oxlint-disable-next-line react-doctor/no-set-state-after-await-in-effect -- The redirect runs once; the flag only ever turns on.
   useEffect(() => {
     if (!router.isReady || gsiType !== undefined) {
       return
@@ -48,7 +49,7 @@ const InstallPage = () => {
           type='info'
           showIcon
           className='mb-4 max-w-2xl'
-          message='Showing manual install for your operating system'
+          title='Showing manual install for your operating system'
           description={
             <span>
               The Automatic installer is Windows only. If you play Dota 2 on Windows,{' '}

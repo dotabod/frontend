@@ -165,7 +165,7 @@ async function clickElement(expression, label) {
 
 async function chooseSelect(index, label) {
   await clickElement(
-    `[...document.querySelectorAll('.ant-select')][${index}]?.querySelector('.ant-select-selector')`,
+    `[...document.querySelectorAll('.ant-select')][${index}]`,
     `Overlay select ${index}`,
   )
   const optionExpression = `[...document.querySelectorAll('.ant-select-item-option-content')]
@@ -187,7 +187,7 @@ async function chooseSelect(index, label) {
     `${label} select option`,
   )
   await waitFor(
-    `[...document.querySelectorAll('.ant-select-selection-item')][${index}]?.textContent.trim() === ${JSON.stringify(label)}`,
+    `[...document.querySelectorAll('.ant-select-content')][${index}]?.textContent.trim() === ${JSON.stringify(label)}`,
     `${label} selection`,
   )
 }
@@ -330,7 +330,7 @@ for (const viewport of viewports) {
   )
   await chooseSelect(0, 'Dire')
   const picksState = await evaluate(`({
-    controls: [...document.querySelectorAll('.ant-select-selection-item')]
+    controls: [...document.querySelectorAll('.ant-select-content')]
       .map((node) => node.textContent.trim()),
     picksBlocker: Boolean(document.querySelector('#picks-blocker-parent')),
     picksHud: Boolean(document.querySelector('#pick-screen-hud')),

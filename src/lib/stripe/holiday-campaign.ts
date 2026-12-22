@@ -72,12 +72,25 @@ type Promotion = Pick<
   | 'max_redemptions'
   | 'restrictions'
   | 'times_redeemed'
-> & {
-  coupon: Pick<
-    Stripe.Coupon,
-    'applies_to' | 'currency' | 'max_redemptions' | 'redeem_by' | 'times_redeemed' | 'valid'
-  >
-}
+> & { coupon: z.infer<typeof promotionCoupon>['coupon'] }
+
+// Our pinned API version returns the coupon on the promotion itself. The SDK types a later
+// version, which nests it under `promotion`.
+const promotionCoupon = z.object({
+  coupon: z.object({
+    applies_to: z.object({ products: z.array(z.string()) }).optional(),
+    currency: z.string().nullable(),
+    max_redemptions: z.number().nullable(),
+    redeem_by: z.number().nullable(),
+    times_redeemed: z.number(),
+    valid: z.boolean(),
+  }),
+})
+
+export const readPromotion = (promotion: Stripe.PromotionCode): Promotion => ({
+  ...promotion,
+  coupon: promotionCoupon.parse(promotion).coupon,
+})
 
 export interface HolidayCatalog {
   getPrice: (period: HolidayPeriod) => Promise<CheckoutPrice | null>

@@ -10,7 +10,7 @@ import prisma from '@/lib/db'
 const CROWDIN_API_BASE_URL = 'https://api.crowdin.com/api/v2'
 const token = process.env.CROWDIN_TOKEN
 const projectId = 564_471
-const crowdinResponse = z.object({ data: z.unknown() }).nullish()
+const crowdinResponse = z.object({ data: z.unknown().optional() }).nullish()
 
 const getTotalUsersForLanguage = async function getTotalUsersForLanguage(
   languageId: NextApiRequest['query']['languageId'],

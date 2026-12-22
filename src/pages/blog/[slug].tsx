@@ -42,7 +42,7 @@ const BlogPost = ({ source, meta }: BlogArticle) => (
       </div>
 
       <article>
-        <Space direction='vertical' size='small' className='mb-4'>
+        <Space orientation='vertical' size='small' className='mb-4'>
           <Text type='secondary'>{formatDate(meta.date)}</Text>
           {Boolean(meta.author) && <Text type='secondary'>By {meta.author}</Text>}
         </Space>

@@ -46,11 +46,10 @@ const token = async function token() {
     },
     method: 'POST',
   })
-  const data = z.unknown().parse(await res.json())
   if (!res.ok) {
-    throw new Error(`token failed: ${res.status} ${JSON.stringify(data)}`)
+    throw new Error(`token failed: ${res.status} ${await res.text()}`)
   }
-  return paypalTokenSchema.parse(data).access_token
+  return paypalTokenSchema.parse(await res.json()).access_token
 }
 
 /**
@@ -68,11 +67,10 @@ const api = async function api(accessToken, path, body) {
     },
     method: 'POST',
   })
-  const data = z.unknown().parse(await res.json())
   if (!res.ok) {
-    throw new Error(`${path} failed: ${res.status} ${JSON.stringify(data)}`)
+    throw new Error(`${path} failed: ${res.status} ${await res.text()}`)
   }
-  return paypalResourceSchema.parse(data).id
+  return paypalResourceSchema.parse(await res.json()).id
 }
 
 const main = async function main() {

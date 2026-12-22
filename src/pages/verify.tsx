@@ -143,10 +143,10 @@ const useSteamVerification = (router: NextRouter, userId: string | undefined) =>
   })
   const report = useEffectEvent((steam32Id: string | null) => {
     if (steam32Id === null) {
-      notification.error({ message: 'Could not verify your Steam account. Try again.' })
+      notification.error({ title: 'Could not verify your Steam account. Try again.' })
       track('steam_verification_error')
     } else {
-      notification.success({ message: 'Steam account linked' })
+      notification.success({ title: 'Steam account linked' })
       track('steam_verification_success', { steam32Id })
     }
   })
@@ -424,7 +424,7 @@ const SteamAccounts = ({ name }: { name: string }) => {
       )
       if (active.current) {
         notification.success({
-          message: unlink ? 'Steam account unlinked' : 'Primary Steam account updated',
+          title: unlink ? 'Steam account unlinked' : 'Primary Steam account updated',
         })
       }
     } catch (error) {
@@ -433,7 +433,7 @@ const SteamAccounts = ({ name }: { name: string }) => {
       }
       console.error('Error updating Steam account:', error)
       notification.error({
-        message: unlink
+        title: unlink
           ? 'Could not unlink the Steam account. Try again.'
           : 'Could not update the primary account. Try again.',
       })
@@ -451,7 +451,7 @@ const SteamAccounts = ({ name }: { name: string }) => {
     return (
       <Alert
         type='error'
-        message='Could not load linked Steam accounts.'
+        title='Could not load linked Steam accounts.'
         action={
           <Button
             onClick={() => {
@@ -480,7 +480,7 @@ const SteamAccounts = ({ name }: { name: string }) => {
   return (
     <>
       {linked && (
-        <Alert type='success' message="You're Dotabod Verified!" showIcon className='mb-4!' />
+        <Alert type='success' title="You're Dotabod Verified!" showIcon className='mb-4!' />
       )}
       <Card
         title='Steam Authentication'
@@ -490,7 +490,7 @@ const SteamAccounts = ({ name }: { name: string }) => {
         <RankPreview name={name} steam32Id={primary?.steam32Id} reportProfile={reportProfile} />
         {linked && (
           <>
-            <Divider orientation='left'>Linked Accounts</Divider>
+            <Divider titlePlacement='left'>Linked Accounts</Divider>
             <List
               className='max-w-3xl'
               itemLayout='horizontal'
@@ -543,7 +543,7 @@ const SteamAccounts = ({ name }: { name: string }) => {
         {accountToUnlink?.isPrimary === true && (
           <Alert
             type='warning'
-            message='This is your primary account'
+            title='This is your primary account'
             description='Unlinking your primary account will make another account primary if available.'
             className='mt-4'
           />
@@ -582,7 +582,7 @@ const VerifyPage: NextPageWithLayout = () => {
         description: <StreamerLogin />,
         duration: 0,
         key: 'chatter-error',
-        message: 'Login error',
+        title: 'Login error',
       })
     }
     previous.current = { chatterError, signedOut }

@@ -7,7 +7,7 @@ import prisma from '@/lib/db'
 import { whatsNew } from '@/lib/whats-new'
 
 import { createApiMocks } from './api-fixtures'
-import { apiSession, getServerSession, subscriptions } from './session-fixture'
+import { apiSession, getServerSession, subscriptionLookup, subscriptions } from './session-fixture'
 
 const { default: handler } = await import('@/pages/api/settings/[setting-key]')
 const USER_ID = 'user-id'
@@ -43,7 +43,7 @@ describe('settings/[setting-key] API', () => {
   const updateUser = vi.spyOn(users, 'update')
   const transaction = vi.spyOn(prisma, '$transaction')
   const canAccessFeature = vi.spyOn(subscriptions, 'canAccessFeature')
-  const getSubscription = vi.spyOn(subscriptions, 'getSubscription')
+  const getSubscription = vi.spyOn(subscriptionLookup, 'getSubscription')
   const timestamp: unknown = expect.any(Date)
 
   beforeEach(() => {

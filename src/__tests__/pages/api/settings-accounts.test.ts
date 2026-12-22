@@ -83,6 +83,19 @@ describe('settings/accounts API', () => {
     expect(transaction).not.toHaveBeenCalled()
   })
 
+  it('rejects an oversized account list with a single issue', async () => {
+    mockSession(USER_ID)
+    const { req, res } = patchRequest(
+      Array.from({ length: 501 }, () => ({ mmr: -1, steam32Id: 222 })),
+    )
+
+    await handler(req, res)
+
+    expect(res.statusCode).toBe(422)
+    expect(res._getJSONData()).toHaveLength(1)
+    expect(findMany).not.toHaveBeenCalled()
+  })
+
   it('marks owned accounts editable and linked accounts read-only', async () => {
     mockSession(USER_ID)
     findMany.mockResolvedValue([

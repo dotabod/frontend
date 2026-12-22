@@ -131,7 +131,7 @@ const DataPage = () => {
 
       <div className='max-w-3xl space-y-6'>
         <Card title='Export your data'>
-          <Space direction='vertical' className='w-full' size='large'>
+          <Space orientation='vertical' className='w-full' size='large'>
             <Text>You&apos;ll get a JSON file with:</Text>
             <ul className='grid list-disc gap-x-8 gap-y-1 ps-4 @xl:grid-cols-2'>
               <li>Account details</li>
@@ -162,7 +162,7 @@ const DataPage = () => {
             Permanently removes your account, settings, match history and support history. You
             can&apos;t undo this.
           </div>
-          <Space direction='vertical' className='w-full' size='large'>
+          <Space orientation='vertical' className='w-full' size='large'>
             <Button
               key='delete'
               danger

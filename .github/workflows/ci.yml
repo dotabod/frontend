@@ -38,7 +38,7 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
       - name: Prepare test database
-        run: pnpm exec prisma db push --skip-generate
+        run: pnpm exec prisma db push
         env:
           DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/dotabod_test
           DIRECT_URL: postgresql://postgres:postgres@127.0.0.1:5432/dotabod_test
@@ -183,6 +183,19 @@ jobs:
               exit 1
             fi
           done
+
+          # The word filter loads its lists inside the bundle, which unit tests can't exercise.
+          status=$(curl --silent --show-error \
+            --output "${RUNNER_TEMP}/word-filter-smoke.json" \
+            --write-out '%{http_code}' \
+            --header 'Content-Type: application/json' \
+            --data '{"recipientUsername":"ci_probe","priceId":"price_ci","quantity":1,"giftMessage":"fuck"}' \
+            http://127.0.0.1:8787/api/stripe/create-gift-checkout)
+          if [ "${status}" != '400' ] || ! grep -q 'inappropriate language' "${RUNNER_TEMP}/word-filter-smoke.json"; then
+            cat "${log_file}"
+            cat "${RUNNER_TEMP}/word-filter-smoke.json"
+            exit 1
+          fi
 
           for smoke_path in \
             /api/latest-post \

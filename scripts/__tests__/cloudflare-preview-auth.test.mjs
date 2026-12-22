@@ -18,7 +18,7 @@ describe('Cloudflare Preview auth origin', () => {
   it('uses the stable branch URL and preserves the exact Preview name', () => {
     expect(
       previewAuthTarget(deployment('https://feature-login-frontend.ketodev.workers.dev/')),
-    ).toEqual({
+    ).toStrictEqual({
       name: 'feature/login',
       origin: 'https://feature-login-frontend.ketodev.workers.dev',
       workerName: 'frontend',
@@ -47,8 +47,10 @@ describe('Cloudflare Preview auth origin', () => {
   })
 
   it('rejects console output and incomplete deployments', () => {
-    expect(() => previewAuthTarget('Using redirected Wrangler configuration.')).toThrow()
-    expect(() => previewAuthTarget('{"type":"wrangler-session","version":1}\n')).toThrow()
+    expect(() => previewAuthTarget('Using redirected Wrangler configuration.')).toThrow('JSON')
+    expect(() => previewAuthTarget('{"type":"wrangler-session","version":1}\n')).toThrow(
+      'preview_name',
+    )
   })
 
   it.each([
@@ -65,12 +67,12 @@ describe('Cloudflare Preview auth origin', () => {
     'https://branch.dev.dotabod.com?redirect=evil',
     'https://branch.dev.dotabod.com#fragment',
   ])('rejects unsafe or non-preview origin %s', (url) => {
-    expect(() => previewAuthTarget(deployment(url))).toThrow()
+    expect(() => previewAuthTarget(deployment(url))).toThrow('unexpected Preview origin')
   })
 
   it('fails closed for missing metadata and other Workers', () => {
-    expect(() => previewAuthTarget('{}')).toThrow()
-    expect(() => previewAuthTarget('not json')).toThrow()
-    expect(() => previewAuthTarget(deployment(branchOrigin, 'other'))).toThrow()
+    expect(() => previewAuthTarget('{}')).toThrow('preview_name')
+    expect(() => previewAuthTarget('not json')).toThrow('JSON')
+    expect(() => previewAuthTarget(deployment(branchOrigin, 'other'))).toThrow('worker_name')
   })
 })

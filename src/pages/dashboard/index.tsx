@@ -44,6 +44,7 @@ const paymentDescription = (query: NextRouter['query']) => {
 const loadConfetti = async () => await import('canvas-confetti')
 
 const PaymentCelebration = ({ crypto, description }: { crypto: boolean; description: string }) => {
+  // oxlint-disable-next-line react-doctor/effect-needs-cleanup -- The cleanup below clears the timer and stops later bursts.
   useEffect(() => {
     let stopped = false
     let timer: number
@@ -225,14 +226,14 @@ const SetupPage = () => {
         description,
         duration: 55,
         key: 'paid',
-        message: '',
+        title: '',
       })
     } else {
       notification.success({
         description,
         duration: 55,
         key: 'paid',
-        message: 'Dotabod Pro Unlocked',
+        title: 'Dotabod Pro Unlocked',
       })
     }
     const { step } = router.query

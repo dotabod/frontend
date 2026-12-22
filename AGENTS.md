@@ -1,6 +1,6 @@
 # Dotabod frontend agent guidance
 
-This repository contains the Dotabod website, dashboard, and OBS overlay. It is a Next.js application using TypeScript, React, Tailwind CSS, Redux, Prisma/Postgres, and a smaller Mongo Prisma schema.
+This repository contains the Dotabod website, dashboard, and OBS overlay. It is a Next.js application using TypeScript, React, Tailwind CSS, Redux, Prisma/Postgres, and the MongoDB driver for notable players.
 
 ## Work safely
 

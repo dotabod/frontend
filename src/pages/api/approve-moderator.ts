@@ -6,7 +6,8 @@ import { withMethods } from '@/lib/api-middlewares/with-methods'
 import { getServerSession } from '@/lib/api/get-server-session'
 import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/db'
-import { canAccessFeature, getSubscription } from '@/utils/subscription'
+import { getSubscription } from '@/lib/server/get-subscription'
+import { canAccessFeature } from '@/utils/subscription'
 
 const approvedModeratorSchema = z.array(z.number())
 
@@ -82,7 +83,9 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
   }
 
   if (method === 'POST') {
-    const body = z.object({ moderatorChannelIds: z.array(z.unknown()) }).safeParse(req.body)
+    const body = z
+      .object({ moderatorChannelIds: z.array(z.unknown()).max(1000) })
+      .safeParse(req.body)
     if (!body.success) {
       res.status(400).json({ message: 'moderatorChannelIds must be an array' })
       return
@@ -95,7 +98,7 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
     const parseResult = approvedModeratorSchema.safeParse(parsedModeratorChannelIds)
     if (!parseResult.success) {
       res.status(400).json({
-        errors: parseResult.error.errors,
+        errors: parseResult.error.issues,
         message: 'Invalid moderatorChannelIds',
       })
       return

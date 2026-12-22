@@ -63,7 +63,8 @@ const verifyOpenId = async function verifyOpenId(params: z.infer<typeof openIdPa
     method: 'POST',
   })
 
-  return await verifyResponse.text()
+  // An empty body fails verification.
+  return verifyResponse.ok ? await verifyResponse.text() : ''
 }
 
 const handler = async function handler(req: NextApiRequest, res: NextApiResponse) {

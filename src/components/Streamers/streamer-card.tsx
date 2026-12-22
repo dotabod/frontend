@@ -90,7 +90,6 @@ export const StreamerCard: FC<{ streamer: StreamerSummary }> = ({ streamer }) =>
               alt='Rank medal'
               width={32}
               height={32}
-              priority={false}
               className='h-8 w-8 flex-shrink-0 object-contain'
             />
           )}

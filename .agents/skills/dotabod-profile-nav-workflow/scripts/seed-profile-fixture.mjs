@@ -1,3 +1,4 @@
+import { PrismaPg } from '@prisma/adapter-pg'
 import { PrismaClient } from '@prisma/client'
 import heroes from 'dotaconstants/build/heroes.json' with { type: 'json' }
 
@@ -55,7 +56,9 @@ if (!Array.isArray(collection.cards) || collection.cards.length === 0) {
 }
 if (!Array.isArray(detail.items)) {throw new Error('Public hero detail fixture contains no items')}
 
-const prisma = new PrismaClient()
+const prisma = new PrismaClient({
+  adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
+})
 try {
   const existing = await prisma.user.findFirst({ where: { name: username }, select: { id: true } })
   if (existing) {await prisma.user.delete({ where: { id: existing.id } })}

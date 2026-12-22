@@ -22,7 +22,7 @@ const OriginalMinimapBlocker = () => {
     <Image
       id='minimap-blocker'
       unoptimized
-      priority
+      preload
       alt='minimap blocker'
       width={res({ w: isXL ? 280 : 244 })}
       height={res({ h: isXL ? 280 : 244 })}

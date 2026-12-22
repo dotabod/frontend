@@ -8,10 +8,6 @@ export default defineConfig({
   plugins: [react()],
   resolve: {
     alias: {
-      '.prisma-mongo/client': path.resolve(
-        import.meta.dirname,
-        './node_modules/.prisma-mongo/client',
-      ),
       '@': path.resolve(import.meta.dirname, './src'),
     },
   },
@@ -19,7 +15,9 @@ export default defineConfig({
     resolve: {
       // DOM tests should load browser exports instead of Sentry's server-only
       // instrumentation graph, which expects a real Node file URL at import time.
-      conditions: ['browser', 'import', 'default'],
+      // Vite adds `import` for ESM itself. Listing it here also applies it to require(),
+      // which hands pg the ESM build of pg-pool.
+      conditions: ['browser', 'default'],
     },
   },
   test: {

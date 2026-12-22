@@ -21,7 +21,7 @@ const frontmatter = z.object({
   author: z.string().nullish(),
   date: z.union([z.date(), z.string(), z.number()]).nullish(),
   description: z.string().nullish(),
-  draft: z.coerce.boolean(),
+  draft: z.coerce.boolean().default(false),
   image: z.string().nullish(),
   title: z.string().nullish(),
 })

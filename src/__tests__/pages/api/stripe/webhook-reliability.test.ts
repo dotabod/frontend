@@ -1,9 +1,9 @@
-import { PrismaClient } from '@prisma/client'
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { createMocks } from 'node-mocks-http'
 import { Stripe } from 'stripe'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { createNodePrismaClient } from '@/lib/db'
 import { stripe } from '@/lib/stripe-server'
 import type { WebhookHandlerDependencies } from '@/pages/api/stripe/webhook'
 import webhookHandler, { createWebhookHandler } from '@/pages/api/stripe/webhook'
@@ -113,7 +113,7 @@ const createRequestResponse = (method: 'GET' | 'POST' = 'POST') =>
   })
 
 describe('Stripe webhook reliability', () => {
-  const tx = new PrismaClient()
+  const tx = createNodePrismaClient()
   const create = vi.spyOn(tx.webhookEvent, 'create')
   const findUnique = vi.spyOn(tx.webhookEvent, 'findUnique')
   const processWebhookEventMock = vi.fn<WebhookHandlerDependencies['processWebhookEvent']>()

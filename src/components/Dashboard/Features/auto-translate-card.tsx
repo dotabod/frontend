@@ -58,11 +58,7 @@ const AutoTranslateCard = (): React.ReactNode => {
             Target Language
           </label>
           <Select
-            showSearch
-            filterOption={(input, option) =>
-              (option?.label ?? '').toLowerCase().includes(input.toLowerCase())
-            }
-            optionFilterProp='children'
+            showSearch={{ optionFilterProp: 'label' }}
             id='translation-language-select'
             value={targetLanguage || 'en'}
             onChange={handleLanguageChange}

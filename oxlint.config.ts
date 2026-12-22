@@ -29,7 +29,28 @@ export default defineConfig({
     typeAware: true,
     typeCheck: true,
   },
+  overrides: [
+    {
+      // The Vitest preset sets these in its own override, so `rules` can't reach them.
+      files: ['**/*.{test,spec}.{ts,tsx,js,jsx,mjs}', '**/__tests__/**/*.{ts,tsx,js,jsx,mjs}'],
+      plugins: ['vitest'],
+      rules: {
+        'vitest/padding-around-after-each-blocks': 'off',
+        'vitest/padding-around-all': 'off',
+        'vitest/padding-around-before-each-blocks': 'off',
+        'vitest/padding-around-expect-groups': 'off',
+        'vitest/padding-around-test-blocks': 'off',
+      },
+    },
+  ],
   rules: {
+    // Blank-line and property-order style. The formatter owns layout, and
+    // object keys here are alphabetical, which shorthand grouping would undo.
+    'anti-slop/require-readable-spacing': 'off',
+    'sonarjs/shorthand-property-grouping': 'off',
+    // typescript/consistent-return already covers this and accepts effects that
+    // only sometimes need a cleanup.
+    'sonarjs/no-inconsistent-returns': 'off',
     'no-unused-vars': [
       'error',
       {

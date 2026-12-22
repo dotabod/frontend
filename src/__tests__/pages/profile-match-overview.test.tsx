@@ -12,7 +12,7 @@ import ProfilePage, { getServerSideProps } from '@/pages/[username]'
 
 const winLoss = await import('@/lib/hooks/use-win-loss')
 const homepage = await import('@/components/Homepage/homepage-shell')
-const subscriptions = await import('@/utils/subscription')
+const subscriptionLookup = await import('@/lib/server/get-subscription')
 const overview = await import('@/components/profile-match-overview')
 const commandCards = await import('@/components/Dashboard/Features/commands-card')
 
@@ -214,7 +214,7 @@ describe('public profile match overview', () => {
       stream_online: false,
     }
     vi.spyOn(users, 'findFirst').mockResolvedValue(streamer)
-    vi.spyOn(subscriptions, 'getSubscription').mockResolvedValue(null)
+    vi.spyOn(subscriptionLookup, 'getSubscription').mockResolvedValue(null)
     const groups = [
       { _count: { _all: 3 }, hero_name: 'npc_dota_hero_axe', won: true },
       { _count: { _all: 1 }, hero_name: 'npc_dota_hero_axe', won: false },

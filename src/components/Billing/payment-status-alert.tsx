@@ -3,7 +3,7 @@ import { Loader2Icon } from 'lucide-react'
 import { useRouter } from 'next/router'
 import { useEffect, useState } from 'react'
 import { useSWRConfig } from 'swr'
-import { z } from 'zod/v4'
+import { z } from 'zod'
 
 import { usePaymentRedirect } from '@/components/Subscription/use-payment-redirect'
 
@@ -79,6 +79,7 @@ const usePaymentStatus = (invoiceId: string) => {
   const [result, setResult] = useState<PaymentResult>()
   const [checking, setChecking] = useState(true)
 
+  // oxlint-disable-next-line react-doctor/no-set-state-after-await-in-effect -- check() stops when this effect's AbortController is aborted.
   useEffect(() => {
     const controller = new AbortController()
     const check = async () => {
@@ -132,8 +133,7 @@ const usePaymentStatus = (invoiceId: string) => {
   return { checking, refresh, result }
 }
 
-const requestPaymentLink = async (signal: AbortSignal) => {
-  const response = await fetch('/api/stripe/crypto-invoice', { method: 'POST', signal })
+const readPaymentLink = async (response: Response) => {
   const body: unknown = await response.json()
   const link = paymentLink.safeParse(body)
   if (response.ok && link.success) {
@@ -142,12 +142,17 @@ const requestPaymentLink = async (signal: AbortSignal) => {
   return { error: serviceError.safeParse(body).data?.error ?? 'Try again or contact support.' }
 }
 
+const requestPaymentLink = async (signal: AbortSignal) => {
+  const response = await fetch('/api/stripe/crypto-invoice', { method: 'POST', signal })
+  return await readPaymentLink(response)
+}
+
 const NewPaymentLink = () => {
   const { notification } = App.useApp()
   const { open, opening } = usePaymentRedirect((description) => {
     notification.error({
       description,
-      message: 'Could not refresh payment link',
+      title: 'Could not refresh payment link',
       placement: 'bottomRight',
     })
   })

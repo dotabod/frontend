@@ -1,7 +1,7 @@
-import { PrismaClient } from '@prisma/client'
 import type { Stripe } from 'stripe'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { createNodePrismaClient } from '@/lib/db'
 import { calculateGiftEndDate } from '@/lib/gift-subscription'
 import type { WebhookHandlerDependencies } from '@/pages/api/stripe/webhook'
 import handler, { config, createWebhookHandler } from '@/pages/api/stripe/webhook'
@@ -114,7 +114,7 @@ describe('Stripe webhook handler', () => {
     expect(saveReceipt).toHaveBeenCalledOnce()
   })
 
-  const tx = new PrismaClient()
+  const tx = createNodePrismaClient()
   const eventTypes: Stripe.Event.Type[] = [
     'customer.subscription.created',
     'customer.subscription.updated',

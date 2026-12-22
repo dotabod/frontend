@@ -11,9 +11,9 @@ import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/db'
 import { Settings } from '@/lib/default-settings'
 import { manualSettingUpdate } from '@/lib/manual-setting-update'
+import { getSubscription } from '@/lib/server/get-subscription'
 import { dynamicSettingSchema, settingKeySchema } from '@/lib/validations/setting'
 import { whatsNew } from '@/lib/whats-new'
-import { getSubscription } from '@/utils/subscription'
 
 const handleGetRequest = async function handleGetRequest(
   req: NextApiRequest,
@@ -59,7 +59,9 @@ const handlePatchRequest = async function handlePatchRequest(
     // Get user's subscription
     const subscription = await getSubscription(userId)
 
-    const { value } = z.object({ value: z.unknown() }).parse(JSON.parse(String(req.body)))
+    const { value } = z
+      .object({ value: z.unknown().optional() })
+      .parse(JSON.parse(String(req.body)))
 
     // Pass subscription to schema validation
     const schema = dynamicSettingSchema(settingKey, subscription)

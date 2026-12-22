@@ -1,10 +1,10 @@
-import { z } from 'zod/v4'
+import { z } from 'zod'
 
 export const giftTextSchema = z
   .string()
   .max(200, 'Gift text must be 200 characters or fewer')
   .refine((text) => !text.includes('<') && !text.includes('>'), {
-    message: 'Gift text cannot contain HTML markup',
+    error: 'Gift text cannot contain HTML markup',
   })
 
 export const giftCheckoutSchema = z.object({

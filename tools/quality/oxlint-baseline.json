@@ -1,17 +1,18 @@
 {
   "diagnostics": {},
   "policy": {
-    "oxlintVersion": "Version: 1.81.0",
+    "oxlintVersion": "Version: 1.98.0",
     "targets": [
       {
         "config": "oxlint.config.ts",
-        "configSha256": "47e261cec189a995d53afb92d66cbb73cc787d712b4820fc70985bbdf62c6777",
+        "configSha256": "3ce811e648bec62832907d226bc29f54954b8d7fcd312ffbc072885721d749fd",
         "files": [
           "next.config.mjs",
           "oxfmt.config.ts",
           "oxlint.config.ts",
           "oxlint.deno.config.ts",
           "postcss.config.mjs",
+          "prisma.config.ts",
           "scripts/__tests__/cloudflare-preview-auth.test.mjs",
           "scripts/__tests__/finding-match-overlay.test.mjs",
           "scripts/__tests__/opennode-payment.test.ts",
@@ -78,7 +79,9 @@
           "src/__tests__/lib/blog.test.ts",
           "src/__tests__/lib/chunk-reload.test.ts",
           "src/__tests__/lib/crypto-payment-fixtures.ts",
+          "src/__tests__/lib/delete-account.test.ts",
           "src/__tests__/lib/dota-finding-match-label.test.ts",
+          "src/__tests__/lib/dropped-connection-prisma.test.ts",
           "src/__tests__/lib/dropped-connection-retry.test.ts",
           "src/__tests__/lib/expire-lapsed-subscriptions.test.ts",
           "src/__tests__/lib/gift-subscription.test.ts",
@@ -109,6 +112,7 @@
           "src/__tests__/lib/release-recycled-twitch-login.test.ts",
           "src/__tests__/lib/scheduled-jobs.test.ts",
           "src/__tests__/lib/sentry-client-filters.test.ts",
+          "src/__tests__/lib/sentry-replay.test.ts",
           "src/__tests__/lib/server/dashboard-access.test.ts",
           "src/__tests__/lib/setting-validation.test.ts",
           "src/__tests__/lib/stripe-server.test.ts",
@@ -130,8 +134,10 @@
           "src/__tests__/pages/api/install-token.test.ts",
           "src/__tests__/pages/api/is-dotabod-live.test.ts",
           "src/__tests__/pages/api/languages.test.ts",
+          "src/__tests__/pages/api/notable-players.test.ts",
           "src/__tests__/pages/api/notifications.test.ts",
           "src/__tests__/pages/api/payment-status.test.ts",
+          "src/__tests__/pages/api/scheduled-messages.test.ts",
           "src/__tests__/pages/api/session-fixture.ts",
           "src/__tests__/pages/api/settings-accounts.test.ts",
           "src/__tests__/pages/api/settings-setting-key.test.ts",
@@ -168,6 +174,8 @@
           "src/__tests__/pages/match-history.test.tsx",
           "src/__tests__/pages/profile-match-overview.test.tsx",
           "src/__tests__/pages/sitemap.test.ts",
+          "src/__tests__/pages/verify.test.tsx",
+          "src/__tests__/pages/whats-new.test.ts",
           "src/__tests__/supabase/sync-hubspot/error-response.test.ts",
           "src/__tests__/types/twitch.test.ts",
           "src/__tests__/utils/gift-links.test.ts",
@@ -364,6 +372,7 @@
           "src/components/container.tsx",
           "src/components/cookie-consent.tsx",
           "src/components/cookie-settings.tsx",
+          "src/components/cookie-table.tsx",
           "src/components/error-boundary.tsx",
           "src/components/hub-spot.tsx",
           "src/components/hydrated-content.tsx",
@@ -377,6 +386,7 @@
           "src/components/navigation.ts",
           "src/components/plan-description.tsx",
           "src/components/pricing.tsx",
+          "src/components/privacy-choices.tsx",
           "src/components/profile-match-overview.tsx",
           "src/components/profile-section-nav.tsx",
           "src/components/profile-sections.tsx",
@@ -408,6 +418,7 @@
           "src/lib/cookie-manager.ts",
           "src/lib/db.ts",
           "src/lib/default-settings.ts",
+          "src/lib/delete-account.ts",
           "src/lib/dev-consts.ts",
           "src/lib/diagnostics/diagnose-setup.test.ts",
           "src/lib/diagnostics/diagnose-setup.ts",
@@ -443,6 +454,7 @@
           "src/lib/hooks/use-update-setting.tsx",
           "src/lib/hooks/use-win-loss.ts",
           "src/lib/hooks/use-window-size.ts",
+          "src/lib/hubspot-scripts.ts",
           "src/lib/hubspot.ts",
           "src/lib/install-script.ts",
           "src/lib/json-ld.ts",
@@ -473,10 +485,14 @@
           "src/lib/required-emotes.ts",
           "src/lib/scheduled-jobs.ts",
           "src/lib/sentry-client-filters.ts",
+          "src/lib/sentry-options.ts",
+          "src/lib/sentry-replay.ts",
           "src/lib/server/__tests__/overlay-settings.postgres.test.ts",
           "src/lib/server/__tests__/public-page-cache.test.ts",
           "src/lib/server/__tests__/request-database.test.ts",
           "src/lib/server/dashboard-access.ts",
+          "src/lib/server/delivery-stats.ts",
+          "src/lib/server/get-subscription.ts",
           "src/lib/server/overlay-settings.ts",
           "src/lib/server/public-page-cache.ts",
           "src/lib/server/request-database.ts",
@@ -520,6 +536,7 @@
           "src/lib/stripe/utils/replaced-subscription.ts",
           "src/lib/stripe/utils/subscription-utils.ts",
           "src/lib/stripe/utils/transaction.ts",
+          "src/lib/support-chat.ts",
           "src/lib/theme/theme-config.ts",
           "src/lib/track.ts",
           "src/lib/translate-dom-guard.ts",
@@ -668,7 +685,7 @@
           "."
         ],
         "name": "app",
-        "resolvedConfigSha256": "c0c208cf8ff15b7a20a4ff6c86712ca2289f5ddd5cc522b89a67ca1704f34fa1",
+        "resolvedConfigSha256": "07758c162cca86f9c916b06f1292ea264e482c80c247173ecb4f710fd1295a37",
         "scope": {
           "ignorePatterns": ["supabase/functions/**"],
           "paths": ["."]
@@ -676,7 +693,7 @@
       },
       {
         "config": "oxlint.deno.config.ts",
-        "configSha256": "081b2c77b1b0b0cd395e99fe89d62d01d7820994b3f9e22367a6ff9dddf56fbd",
+        "configSha256": "6ac934ec3eefdd47e1ff9a43bdb818b78e1010b63b5aeb59591fd288bb750010",
         "files": [
           "supabase/functions/sync-hubspot/error-response.ts",
           "supabase/functions/sync-hubspot/index.ts"
@@ -691,7 +708,7 @@
           "supabase/functions"
         ],
         "name": "deno",
-        "resolvedConfigSha256": "6c6c97b8453def202543b9830ada155f95f1a1375685319dec3501f5c65e59a1",
+        "resolvedConfigSha256": "034f0bef5ca64a50cb915789fd8c8133361e6008270a22167fffb21543527ce9",
         "scope": {
           "ignorePatterns": [],
           "paths": ["supabase/functions"]

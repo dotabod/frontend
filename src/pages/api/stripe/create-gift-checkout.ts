@@ -2,7 +2,7 @@ import { detect } from 'curse-filter'
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { getServerSession } from 'next-auth'
 import type { Session } from 'next-auth'
-import { z } from 'zod/v4'
+import { z } from 'zod'
 
 import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/db'
@@ -116,6 +116,7 @@ const createGiftCheckout = async ({
       useCustomerBalance: 'true',
     },
     mode: 'payment',
+    // @ts-expect-error -- Our pinned API version still takes this name; the SDK types a later one.
     payment_method_types: ['card'],
     success_url: `${baseUrl}/gift-success?session_id={CHECKOUT_SESSION_ID}`,
   })

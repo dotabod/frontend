@@ -63,15 +63,14 @@ const ModeratedChannels = () => {
           onClick={() => {
             track('selected_moderated_channel')
           }}
-          optionFilterProp='name'
-          showSearch={canSearch}
+          showSearch={canSearch && { onSearch: searchChannels, optionFilterProp: 'name' }}
           onChange={handleOnChange}
-          onSearch={searchChannels}
           notFoundContent={fetching ? <Spin size='small' /> : null}
           labelRender={() => channelLabel(user?.name ?? '', user?.image)}
           loading={isLoading || switching}
           defaultValue={user?.twitchId}
-          style={{ width: '90%' }}
+          className='text-sm! [&_.ant-select-content]:text-sm'
+          style={{ height: 40, width: '90%' }}
           size='large'
           options={Array.from(options.values(), ({ image, label, value }) => ({
             label: channelLabel(label, image),

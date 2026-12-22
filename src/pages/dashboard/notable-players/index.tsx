@@ -26,8 +26,8 @@ import DashboardShell from '@/components/Dashboard/dashboard-shell'
 import Header from '@/components/Dashboard/header'
 import ErrorBoundary from '@/components/error-boundary'
 import { CountryFlag } from '@/components/Overlay/country-flag'
-import type { NotablePlayer } from '@/lib/db'
 import { fetcher } from '@/lib/fetcher'
+import type { NotablePlayer } from '@/lib/notable-players-db'
 import { requireDashboardAccess } from '@/lib/server/dashboard-access'
 import type { NextPageWithLayout } from '@/pages/_app'
 import { Card } from '@/ui/card'
@@ -36,13 +36,13 @@ const { Text } = Typography
 
 // Form schema for creating/updating a notable player
 const notablePlayerSchema = z.object({
-  account_id: z.coerce.number().int().positive({ message: 'Account ID must be a positive number' }),
+  account_id: z.coerce.number().int().positive({ error: 'Account ID must be a positive number' }),
   country_code: z
     .string()
-    .length(2, { message: 'Use the 2-letter ISO country code' })
+    .length(2, { error: 'Use the 2-letter ISO country code' })
     .optional()
     .or(z.literal('')),
-  name: z.string().min(1, { message: 'Name is required' }).max(50),
+  name: z.string().min(1, { error: 'Name is required' }).max(50),
 })
 
 type NotablePlayerFormValues = z.infer<typeof notablePlayerSchema>
@@ -336,7 +336,7 @@ const NotablePlayersPage: NextPageWithLayout = () => {
                   setPageSize(size)
                 },
                 pageSize,
-                position: ['bottomCenter'],
+                placement: ['bottomCenter'],
                 showSizeChanger: true,
               }}
               bordered

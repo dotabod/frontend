@@ -1,4 +1,4 @@
-/* oxlint-disable typescript/no-unsafe-argument, typescript/no-unsafe-assignment, typescript/no-unsafe-call, typescript/no-unsafe-member-access, typescript/no-unsafe-return, typescript/strict-boolean-expressions, typescript/strict-void-return -- This Node-only MJS boundary consumes execFile errors and JSON emitted by the owned PowerShell script; TypeScript 7 cannot infer those runtime shapes. */
+/* oxlint-disable typescript/strict-void-return -- This Node-only MJS boundary consumes execFile errors and JSON emitted by the owned PowerShell script; TypeScript 7 cannot infer those runtime shapes. */
 import { execFile } from 'node:child_process'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'

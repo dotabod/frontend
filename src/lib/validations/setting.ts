@@ -13,14 +13,14 @@ type WritableSettingKey = Exclude<SettingKeys, 'customMmr'>
 type ExplicitSettingKey = Exclude<WritableSettingKey, BooleanSettingKey>
 
 const explicitSettingSchemas = {
-  autoCommandsOnMatchStart: z.array(z.string().max(45)),
+  autoCommandsOnMatchStart: z.array(z.string().max(45)).max(100),
   betsInfo: z.object({
     duration: z
       .string()
       .regex(/^\d+$/u, 'Duration must be a numeric string')
       .transform((str) => Math.trunc(Number(str)))
       .refine((num) => num >= 30 && num <= 1800, {
-        message: 'Duration must be between 30 and 1800 seconds',
+        error: 'Duration must be between 30 and 1800 seconds',
       }),
     no: z.string().max(25),
     title: z.string().max(45),
@@ -115,7 +115,7 @@ export const dynamicSettingSchema = (
       value: hasExplicitSettingSchema(key) ? explicitSettingSchemas[key] : booleanSettingSchema,
     })
     .refine(() => canAccessFeature(key, subscription).hasAccess, {
-      message: 'Your subscription tier does not have access to this feature',
+      error: 'Your subscription tier does not have access to this feature',
     })
 
 export const localePatchSchema = z.enum([

@@ -38,7 +38,7 @@ describe(logOpenNodePaymentFailure, () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
     logOpenNodePaymentFailure('%s', error)
 
-    const [logArguments] = consoleError.mock.calls
+    const [logArguments]: unknown[][] = consoleError.mock.calls
     expect(logArguments).toBeDefined()
     const output = formatWithOptions({}, ...logArguments)
 

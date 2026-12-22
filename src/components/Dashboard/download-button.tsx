@@ -11,11 +11,12 @@ const DownloadButton = ({
 }) => {
   const download = () => {
     const link = document.createElement('a')
-    link.href = URL.createObjectURL(new Blob([buildGsiConfig(user.id)], { type: 'text/plain' }))
+    const url = URL.createObjectURL(new Blob([buildGsiConfig(user.id)], { type: 'text/plain' }))
+    link.href = url
     link.download = `gamestate_integration_dotabod-${user.name}.cfg`
     link.click()
     window.setTimeout(() => {
-      URL.revokeObjectURL(link.href)
+      URL.revokeObjectURL(url)
     }, 1000)
   }
 

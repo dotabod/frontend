@@ -175,31 +175,29 @@ export const filterNav = function filterNav(
 ): NavItem[] {
   const { isImpersonating = false, isAdmin = false } = opts
 
-  return items
-    .map((item): NavItem | null => {
-      if (isImpersonating && item.hideForImpersonator === true) {
-        return null
+  return items.flatMap((item): NavItem[] => {
+    if (isImpersonating && item.hideForImpersonator === true) {
+      return []
+    }
+
+    if (item.adminOnly === true && !isAdmin) {
+      return []
+    }
+
+    if (item.children) {
+      const filteredChildren = item.children.filter(
+        (child) => !(isImpersonating && child.hideForImpersonator === true),
+      )
+
+      if (filteredChildren.length === 0) {
+        return []
       }
 
-      if (item.adminOnly === true && !isAdmin) {
-        return null
-      }
+      return [{ ...item, children: filteredChildren }]
+    }
 
-      if (item.children) {
-        const filteredChildren = item.children.filter(
-          (child) => !(isImpersonating && child.hideForImpersonator === true),
-        )
-
-        if (filteredChildren.length === 0) {
-          return null
-        }
-
-        return { ...item, children: filteredChildren }
-      }
-
-      return item
-    })
-    .filter((item): item is NavItem => Boolean(item))
+    return [item]
+  })
 }
 
 // Dashboard root is matched exactly only — it's the ancestor of every dashboard

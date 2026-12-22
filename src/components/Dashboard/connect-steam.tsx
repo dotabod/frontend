@@ -81,7 +81,7 @@ const TroubleshootingContent = ({ isLive }: { isLive: boolean }) => (
       <Alert
         type='warning'
         showIcon
-        message='Your stream needs to be online for the link to happen.'
+        title='Your stream needs to be online for the link to happen.'
       />
     )}
     <p>Two ways to trigger the first connection:</p>
@@ -147,7 +147,7 @@ const ConnectSteam = ({ isLive }: Props) => {
           className='mt-4'
           type='warning'
           showIcon
-          message="We couldn't check your Steam connection status."
+          title="We couldn't check your Steam connection status."
           description={
             <span>
               The page will keep retrying in the background. If this sticks,{' '}

@@ -9,6 +9,7 @@ export const guardDomAgainstTranslation = function guardDomAgainstTranslation() 
 
   // oxlint-disable-next-line typescript/unbound-method -- re-applied with .call(this) below
   const originalRemoveChild = Node.prototype.removeChild
+  // oxlint-disable-next-line sonarjs/class-prototype -- Patching the browser's own Node is the purpose of this guard.
   Node.prototype.removeChild = function removeChild<T extends Node>(this: Node, child: T): T {
     if (child.parentNode === this) {
       originalRemoveChild.call(this, child)
@@ -18,6 +19,7 @@ export const guardDomAgainstTranslation = function guardDomAgainstTranslation() 
 
   // oxlint-disable-next-line typescript/unbound-method -- re-applied with .call(this) below
   const originalInsertBefore = Node.prototype.insertBefore
+  // oxlint-disable-next-line sonarjs/class-prototype -- Patching the browser's own Node is the purpose of this guard.
   Node.prototype.insertBefore = function insertBefore<T extends Node>(
     this: Node,
     node: T,

@@ -88,7 +88,7 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
       console.error('Error saving Steam ID:', error)
 
       if (error instanceof z.ZodError) {
-        res.status(400).json({ errors: error.errors, message: 'Invalid request data' })
+        res.status(400).json({ errors: error.issues, message: 'Invalid request data' })
         return
       }
 

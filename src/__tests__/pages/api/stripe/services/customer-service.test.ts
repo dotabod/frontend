@@ -1,14 +1,14 @@
-import { PrismaClient } from '@prisma/client'
 import type Stripe from 'stripe'
 import { describe, expect, it, vi } from 'vitest'
 
+import { createNodePrismaClient } from '@/lib/db'
 import { stripe } from '@/lib/stripe-server'
 import { CustomerService } from '@/lib/stripe/services/customer-service'
 
 describe('CustomerService.ensureCustomer', () => {
   it('creates a Stripe customer when user email is missing', async () => {
     vi.stubEnv('STRIPE_SECRET_KEY', 'sk_test_dummy')
-    const tx = new PrismaClient()
+    const tx = createNodePrismaClient()
     vi.spyOn(tx.subscription, 'findFirst').mockResolvedValue(null)
     vi.spyOn(tx.subscription, 'updateMany').mockResolvedValue({ count: 0 })
 

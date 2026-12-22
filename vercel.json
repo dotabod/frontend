@@ -1,5 +1,5 @@
 {
-  "buildCommand": "prisma generate && prisma generate --schema=./prisma-mongo/schema.prisma && next build",
+  "buildCommand": "prisma generate && next build",
   "installCommand": "pnpm install --frozen-lockfile",
   "outputDirectory": ".next",
   "functions": {

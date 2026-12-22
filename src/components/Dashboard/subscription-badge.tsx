@@ -129,6 +129,7 @@ const ExpandedBadge = ({
         ) : (
           <Tag
             color={badgeDetails?.color ?? statusInfo?.badge}
+            variant={badgeDetails?.color === 'black' ? 'solid' : undefined}
             className='m-0! rounded-md! px-2! py-0.5! transition-colors hover:border-purple-400!'
           >
             <div className='flex items-center justify-center gap-1.5 font-medium'>

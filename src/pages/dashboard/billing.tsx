@@ -90,8 +90,9 @@ const BillingPage = () => {
 
   const handlePortalAccess = async () => {
     setIsLoading(true)
-    await openPortal()
-    setIsLoading(false)
+    await openPortal().finally(() => {
+      setIsLoading(false)
+    })
   }
 
   if (session?.user?.isImpersonating === true) {

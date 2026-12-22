@@ -1,4 +1,4 @@
-/* oxlint-disable sonarjs/expression-complexity, sonarjs/no-duplicate-string, typescript/no-unsafe-argument, typescript/no-unsafe-assignment, typescript/no-unsafe-call, typescript/no-unsafe-member-access, typescript/strict-void-return -- These MJS integration fixtures intentionally use literal pixel bounds and Node error shapes so their expectations stay independent of production helpers. */
+/* oxlint-disable sonarjs/expression-complexity, typescript/strict-void-return -- These MJS integration fixtures intentionally use literal pixel bounds and Node error shapes so their expectations stay independent of production helpers. */
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { mkdtemp, readFile } from 'node:fs/promises'
@@ -149,8 +149,7 @@ describe('finding match overlay generation', () => {
       .raw()
       .toBuffer({ resolveWithObject: true })
 
-    expect(generated.info.width).toBe(840)
-    expect(generated.info.height).toBe(355)
+    expect(generated.info).toMatchObject({ height: 355, width: 840 })
     expect(brightNeutralPixels(sourceCrop.data, sourceCrop.info)).toBeGreaterThan(100)
     expect(brightNeutralPixels(generated.data, generated.info)).toBeLessThan(20)
     // The mode/region/timer line goes too: the overlay redraws it from the
@@ -183,13 +182,12 @@ describe('finding match overlay generation', () => {
     await generateFindingMatchOverlay({ input, output, state: 'idle' })
 
     const expected = await sharp(source).extract(FINDING_MATCH_CROP).png().toBuffer()
+    const actual = await readFile(output)
     const [expectedPixels, generatedPixels] = await Promise.all([
       sharp(expected).raw().toBuffer(),
-      sharp(await readFile(output))
-        .raw()
-        .toBuffer(),
+      sharp(actual).raw().toBuffer(),
     ])
-    expect(generatedPixels).toEqual(expectedPixels)
+    expect(generatedPixels).toStrictEqual(expectedPixels)
   })
 
   it('creates the parent directories for an explicit output path', async () => {
@@ -322,7 +320,7 @@ describe('finding match overlay generation', () => {
       await readFile(path.join(directory, 'finding-match-source.json'), 'utf-8'),
     )
     expect(manifest.menuFingerprint).toBe('new-menu')
-    expect(Object.keys(manifest.states)).toEqual(['finding'])
+    expect(Object.keys(manifest.states)).toStrictEqual(['finding'])
   })
 })
 
@@ -399,6 +397,7 @@ try {
 }
 `
 
+    // oxlint-disable-next-line vitest/no-standalone-expect -- Inside a Windows-only it.runIf block.
     await expect(
       run('powershell.exe', ['-NoProfile', '-Command', command], {
         env: { ...process.env, DOTABOD_CAPTURE_NATIVE_TEST: nativeSource },

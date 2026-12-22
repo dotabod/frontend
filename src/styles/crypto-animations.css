@@ -209,7 +209,7 @@
   border-color: #8b5cf6 !important;
 }
 
-.crypto-payment-success .ant-progress-bg {
+.crypto-payment-success .ant-progress-track {
   background: linear-gradient(to right, #7c3aed, #8b5cf6) !important;
 }
 

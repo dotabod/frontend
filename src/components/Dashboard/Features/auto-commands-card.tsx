@@ -64,11 +64,11 @@ export const AutoCommandsCard = () => {
       </div>
 
       {isEnabled && selectedCommands.length === 0 && (
-        <Alert className='mt-4' type='info' showIcon message='Select at least one command.' />
+        <Alert className='mt-4' type='info' showIcon title='Select at least one command.' />
       )}
 
       <div className={clsx(!isEnabled && 'opacity-40', 'mt-6')}>
-        <Spin spinning={loading} tip='Loading'>
+        <Spin spinning={loading} description='Loading'>
           <Collapse bordered={false} className='bg-transparent'>
             {AUTO_COMMAND_KEYS.map((key) => {
               const command = CommandDetail[key]

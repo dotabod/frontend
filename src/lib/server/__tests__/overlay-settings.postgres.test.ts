@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { randomUUID } from 'node:crypto'
 
-import { afterAll, describe, expect, it } from 'vitest'
+import { afterAll, describe, expect, test } from 'vitest'
 
 import prisma from '@/lib/db'
 
@@ -15,7 +15,7 @@ describePostgres('Overlay settings snapshot', () => {
     await prisma.$disconnect()
   })
 
-  it('reads linked records and fresh entitlements without returning the OBS password', async () => {
+  test('reads linked records and fresh entitlements without returning the OBS password', async () => {
     const id = randomUUID()
     const user = await prisma.user.create({
       data: { id, name: id },

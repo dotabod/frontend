@@ -35,6 +35,9 @@ export default defineConfig({
     typeCheck: false,
   },
   rules: {
+    // Matches oxlint.config.ts: the formatter owns blank lines.
+    'anti-slop/require-readable-spacing': 'off',
+    'sonarjs/no-inconsistent-returns': 'off',
     'no-unused-vars': [
       'error',
       {

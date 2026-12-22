@@ -21,8 +21,7 @@ describe(startSevenTvPolling, () => {
     const poll = vi.fn<(signal: AbortSignal) => Promise<boolean>>(async (_signal) => {
       const request = Promise.withResolvers<boolean>()
       resolveRequest = request.resolve
-      const shouldContinue = await request.promise
-      return shouldContinue
+      return await request.promise
     })
 
     const stop = startSevenTvPolling({ poll })
@@ -106,8 +105,7 @@ describe(startSevenTvPolling, () => {
         activeRequests -= 1
         request.reject(new DOMException('Aborted', 'AbortError'))
       })
-      const shouldContinue = await request.promise
-      return shouldContinue
+      return await request.promise
     })
     const stop = startSevenTvPolling({ documentObject, poll })
 
@@ -149,8 +147,7 @@ describe(startSevenTvPolling, () => {
       const request = Promise.withResolvers<boolean>()
       requestSignal = signal
       resolveRequest = request.resolve
-      const shouldContinue = await request.promise
-      return shouldContinue
+      return await request.promise
     })
     const stop = startSevenTvPolling({ documentObject, poll })
 
