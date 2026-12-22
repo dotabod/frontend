@@ -187,11 +187,10 @@ export default withSentryConfig(nextConfig, {
     delete: true,
   },
 
-  // Uncomment to route browser requests to Sentry through a Next.js rewrite to circumvent ad-blockers.
-  // This can increase your server load as well as your hosting bill.
-  // Note: Check that the configured route will not match with your Next.js middleware, otherwise reporting of client-
-  // Side errors will fail.
-  // TunnelRoute: "/monitoring",
+  // The browser reports straight to Sentry. Left unset, a build with VERCEL=1, which our Worker
+  // build uses, writes a public relay route into src/pages/api.
+  // oxlint-disable-next-line typescript/no-deprecated -- No other option turns the route off.
+  tunnelRoute: false,
 
   // Webpack-only options; ignored under the default Turbopack build (Next 16),
   // So they only take effect with `next build --webpack`.
