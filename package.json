@@ -113,7 +113,7 @@
     "tailwindcss": "^4.3.5",
     "use-debounce": "^10.0.6",
     "vinext": "1.0.0-beta.10",
-    "zod": "^3.25.76"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "1.56.0",

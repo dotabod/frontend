@@ -59,7 +59,9 @@ const handlePatchRequest = async function handlePatchRequest(
     // Get user's subscription
     const subscription = await getSubscription(userId)
 
-    const { value } = z.object({ value: z.unknown() }).parse(JSON.parse(String(req.body)))
+    const { value } = z
+      .object({ value: z.unknown().optional() })
+      .parse(JSON.parse(String(req.body)))
 
     // Pass subscription to schema validation
     const schema = dynamicSettingSchema(settingKey, subscription)

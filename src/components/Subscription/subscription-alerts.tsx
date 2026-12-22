@@ -2,7 +2,7 @@ import { App, Button, Skeleton } from 'antd'
 import { AlertTriangleIcon, ClockIcon, CreditCardIcon, GiftIcon } from 'lucide-react'
 import { useState } from 'react'
 import { useSWRConfig } from 'swr'
-import { z } from 'zod/v4'
+import { z } from 'zod'
 
 import { BillingNotice } from '@/components/Billing/billing-notice'
 import { useSubscriptionContext } from '@/contexts/subscription-context'

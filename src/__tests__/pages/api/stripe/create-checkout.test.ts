@@ -13,7 +13,7 @@ import { configureCheckout, createInvoice, finalizeInvoice, saveInvoice } from '
 
 const { apiSession, getServerSession, subscriptions } = await import('../session-fixture')
 const { default: handler } = await import('@/pages/api/stripe/create-checkout')
-const checkoutResponseSchema = z.object({ url: z.string().url() })
+const checkoutResponseSchema = z.object({ url: z.url() })
 const session = apiSession({
   email: 'user@example.com',
   id: 'user_1',

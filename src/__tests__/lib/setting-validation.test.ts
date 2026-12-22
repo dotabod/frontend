@@ -56,3 +56,24 @@ describe('discardZeroBets setting', () => {
     expect(schema.safeParse({ key: 'discardZeroBets', value: true }).success).toBeFalsy()
   })
 })
+
+describe('auto command setting', () => {
+  const schema = dynamicSettingSchema('autoCommandsOnMatchStart', {
+    isGift: false,
+    status: 'ACTIVE',
+    tier: 'PRO',
+  })
+
+  it('accepts a normal selection and stops at the first oversized list', () => {
+    expect(
+      schema.safeParse({ key: 'autoCommandsOnMatchStart', value: ['commandNP', 'commandGM'] })
+        .success,
+    ).toBeTruthy()
+
+    const oversized = schema.safeParse({
+      key: 'autoCommandsOnMatchStart',
+      value: Array.from({ length: 101 }, () => 1),
+    })
+    expect(oversized.error?.issues).toHaveLength(1)
+  })
+})

@@ -8,14 +8,16 @@ import { getServerSession } from '@/lib/api/get-server-session'
 import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/db'
 
-const accountUpdateSchema = z.array(
-  z.object({
-    delete: z.boolean().optional(),
-    mmr: z.number().min(0).max(30_000),
-    name: z.string().max(500).optional(),
-    steam32Id: z.number().min(0),
-  }),
-)
+const accountUpdateSchema = z
+  .array(
+    z.object({
+      delete: z.boolean().optional(),
+      mmr: z.number().min(0).max(30_000),
+      name: z.string().max(500).optional(),
+      steam32Id: z.number().min(0),
+    }),
+  )
+  .max(500)
 
 const getAccounts = async function getAccounts(userId: string) {
   try {

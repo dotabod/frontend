@@ -1,5 +1,5 @@
 import type { CosmeticLoadout, Prisma } from '@prisma/client'
-import { z } from 'zod/v4'
+import { z } from 'zod'
 
 import { bestRarity, rarityMeta, STEAM_CDN } from './cosmetics'
 import type { CosmeticItem } from './cosmetics'

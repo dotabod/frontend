@@ -1,5 +1,5 @@
 import type { matches as Match, Prisma, PrismaClient } from '@prisma/client'
-import { z } from 'zod/v4'
+import { z } from 'zod'
 
 const STEAM_CDN = 'https://cdn.cloudflare.steamstatic.com'
 

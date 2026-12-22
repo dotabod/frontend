@@ -2,7 +2,7 @@ import { Prisma } from '@prisma/client'
 import type { NextApiRequest, NextApiResponse } from 'next'
 import type { Session } from 'next-auth'
 import type Stripe from 'stripe'
-import { z } from 'zod/v4'
+import { z } from 'zod'
 
 import { getServerSession } from '@/lib/api/get-server-session'
 import { authOptions } from '@/lib/auth'

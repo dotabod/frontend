@@ -3,7 +3,7 @@ import { Loader2Icon } from 'lucide-react'
 import { useRouter } from 'next/router'
 import { useEffect, useState } from 'react'
 import { useSWRConfig } from 'swr'
-import { z } from 'zod/v4'
+import { z } from 'zod'
 
 import { usePaymentRedirect } from '@/components/Subscription/use-payment-redirect'
 

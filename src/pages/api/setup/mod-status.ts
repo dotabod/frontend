@@ -42,7 +42,7 @@ const isModerator = async function isModerator(
   if (!response.ok) {
     throw new HelixStatusError(response.status)
   }
-  const body = z.object({ data: z.unknown() }).parse(await response.json())
+  const body = z.object({ data: z.unknown().optional() }).parse(await response.json())
   return Array.isArray(body.data) && body.data.length > 0
 }
 

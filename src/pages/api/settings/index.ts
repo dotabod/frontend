@@ -276,7 +276,7 @@ const createSetting = async (
     } catch (error) {
       if (error instanceof z.ZodError) {
         // Check if error is related to subscription access
-        const subscriptionError = error.errors.find(
+        const subscriptionError = error.issues.find(
           (e) => e.message === 'Your subscription tier does not have access to this feature',
         )
         if (subscriptionError) {

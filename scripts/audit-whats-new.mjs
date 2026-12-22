@@ -52,7 +52,7 @@ await connection.promise
 const replySchema = z.object({
   error: z.object({ message: z.string() }).optional(),
   id: z.number().optional(),
-  result: z.unknown(),
+  result: z.unknown().optional(),
 })
 
 socket.addEventListener('message', (event) => {
@@ -93,7 +93,7 @@ const evaluationSchema = z.object({
       text: z.string().optional(),
     })
     .optional(),
-  result: z.object({ value: z.unknown() }),
+  result: z.object({ value: z.unknown().optional() }),
 })
 
 /**

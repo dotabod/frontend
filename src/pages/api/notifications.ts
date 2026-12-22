@@ -112,9 +112,10 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
       try {
         const validationResult = markAsReadSchema.safeParse(req.body)
         if (!validationResult.success) {
-          res
-            .status(400)
-            .json({ errors: validationResult.error.format(), message: 'Invalid request body' })
+          res.status(400).json({
+            errors: z.treeifyError(validationResult.error),
+            message: 'Invalid request body',
+          })
           return
         }
 

@@ -36,13 +36,13 @@ const { Text } = Typography
 
 // Form schema for creating/updating a notable player
 const notablePlayerSchema = z.object({
-  account_id: z.coerce.number().int().positive({ message: 'Account ID must be a positive number' }),
+  account_id: z.coerce.number().int().positive({ error: 'Account ID must be a positive number' }),
   country_code: z
     .string()
-    .length(2, { message: 'Use the 2-letter ISO country code' })
+    .length(2, { error: 'Use the 2-letter ISO country code' })
     .optional()
     .or(z.literal('')),
-  name: z.string().min(1, { message: 'Name is required' }).max(50),
+  name: z.string().min(1, { error: 'Name is required' }).max(50),
 })
 
 type NotablePlayerFormValues = z.infer<typeof notablePlayerSchema>

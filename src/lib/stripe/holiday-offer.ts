@@ -2,7 +2,7 @@ import { z } from 'zod'
 
 export const HOLIDAY_OFFER_UNAVAILABLE = 'HOLIDAY_OFFER_UNAVAILABLE'
 
-const utcTimestamp = z.string().regex(z.datetimeRegex({ local: false, offset: false }))
+const utcTimestamp = z.iso.datetime()
 
 // This is the entire public contract. Billing identifiers stay on the server.
 export const holidayOfferSchema = z.object({

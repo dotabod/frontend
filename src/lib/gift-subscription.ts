@@ -1,4 +1,4 @@
-import { z } from 'zod/v4'
+import { z } from 'zod'
 
 import { getSafeStripeCheckoutUrl } from '@/lib/stripe/checkout-redirect'
 import type { GiftCheckoutRequest } from '@/lib/stripe/gift-checkout-request'

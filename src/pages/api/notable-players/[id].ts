@@ -15,13 +15,13 @@ import {
 
 // Define validation schema for updating a notable player
 const updateNotablePlayerSchema = z.object({
-  account_id: z.coerce.number().int().positive({ message: 'Account ID must be a positive number' }),
+  account_id: z.coerce.number().int().positive({ error: 'Account ID must be a positive number' }),
   country_code: z.string().max(3).optional(),
   name: z
     .string()
     .min(1)
     .refine((name) => !name || !detect(name), {
-      message: 'Name contains inappropriate language. Please revise it.',
+      error: 'Name contains inappropriate language. Please revise it.',
     }),
 })
 
@@ -75,7 +75,7 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
     res.status(405).json({ error: 'Method not allowed' })
   } catch (error) {
     if (error instanceof z.ZodError) {
-      res.status(400).json({ error: error.errors })
+      res.status(400).json({ error: error.issues })
       return
     }
 
