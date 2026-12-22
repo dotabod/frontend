@@ -56,10 +56,7 @@ const get = async (path) => {
 }
 
 try {
-  for (let count = 0; count < 12; count += 1) {
-    // oxlint-disable-next-line no-await-in-loop -- Warm requests, one at a time.
-    await get('/api/auth/session')
-  }
+  await Promise.all(Array.from({ length: 12 }, async () => await get('/api/auth/session')))
   // Span batches leave about five seconds after the first span.
   await delay(7000)
   if (received.length > 0) {
