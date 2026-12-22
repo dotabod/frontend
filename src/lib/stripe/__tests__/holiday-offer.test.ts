@@ -124,6 +124,23 @@ describe('Stripe holiday offers', () => {
     vi.unstubAllEnvs()
   })
 
+  it('reads the coupon where our pinned Stripe version puts it', async () => {
+    const promotionCodes: { retrieve: (id: string) => Promise<Partial<Promotion>> } =
+      stripe.promotionCodes
+    const retrieve = vi.spyOn(promotionCodes, 'retrieve').mockResolvedValue(promotion)
+
+    await expect(holidayBilling.getPromotion(promotionId)).resolves.toMatchObject({
+      coupon: { valid: true },
+      id: promotionId,
+    })
+
+    // Later API versions nest it, which must fail loudly instead of offering a bad discount.
+    const { coupon: _coupon, ...nested } = promotion
+    retrieve.mockResolvedValue(nested)
+    await expect(holidayBilling.getPromotion(promotionId)).rejects.toThrow('coupon')
+    retrieve.mockRestore()
+  })
+
   describe('API requests', () => {
     const prices: { retrieve: (id: string) => Promise<CheckoutPrice> } = stripe.prices
     const sessions: { create: Checkout[3] } = stripe.checkout.sessions

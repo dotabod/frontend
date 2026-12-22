@@ -67,6 +67,7 @@ export const createOpenNodeCharge = async function createOpenNodeCharge(
     const response = await createCharge(params)
     return {
       ...response,
+      amount: response.price,
       hosted_checkout_url: buildCheckoutUrl(response.id),
     }
   } catch (error) {
@@ -110,6 +111,7 @@ export const getOpenNodeChargeStatus = async function getOpenNodeChargeStatus(
 
     return {
       ...response,
+      amount: response.price,
       hosted_checkout_url: buildCheckoutUrl(response.id),
     }
   } catch (error) {

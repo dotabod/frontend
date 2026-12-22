@@ -116,6 +116,7 @@ const createGiftCheckout = async ({
       useCustomerBalance: 'true',
     },
     mode: 'payment',
+    // @ts-expect-error -- Our pinned API version still takes this name; the SDK types a later one.
     payment_method_types: ['card'],
     success_url: `${baseUrl}/gift-success?session_id={CHECKOUT_SESSION_ID}`,
   })

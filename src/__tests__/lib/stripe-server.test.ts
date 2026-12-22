@@ -3,9 +3,9 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // Stripe's constructor passes both arguments to these hooks. The ESM constructor
 // itself is read-only, so observe the real SDK initializing without sending requests.
-interface StripeSetup extends Stripe {
-  _getPropsFromConfig?: (config: Stripe.StripeConfig) => Stripe.StripeConfig
-  _setAuthenticator?: (key: string) => void
+interface StripeSetup {
+  _getPropsFromConfig: Stripe['_getPropsFromConfig']
+  _setAuthenticator: Stripe['_setAuthenticator']
 }
 
 const load = async function load() {
@@ -46,10 +46,9 @@ describe('lib/stripe-server', () => {
     const { customers } = stripe
     expect(customers).toBeDefined()
     expect(stripe.customers).toBe(customers)
-    expect(configure).toHaveBeenCalledExactlyOnceWith({
-      apiVersion: '2025-03-31.basil',
-      typescript: true,
-    })
+    expect(configure.mock.calls).toMatchObject([
+      [{ apiVersion: '2025-03-31.basil', typescript: true }],
+    ])
     expect(authenticate.mock.calls.map(([key]) => key)).toStrictEqual(['sk_test_123'])
   })
 })

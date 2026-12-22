@@ -6,7 +6,7 @@ import { isInGracePeriod } from '@/utils/subscription'
 
 import { getCheckoutPricePeriod } from './checkout-prices'
 import type { CheckoutPricePeriod } from './checkout-prices'
-import { getHolidayCampaign, verifyHolidayOffer } from './holiday-campaign'
+import { getHolidayCampaign, readPromotion, verifyHolidayOffer } from './holiday-campaign'
 import type { CheckoutPrice, HolidayCatalog } from './holiday-campaign'
 import type { HolidayOffer } from './holiday-offer'
 
@@ -38,7 +38,7 @@ export const holidayBilling: HolidayBilling = {
     }
     return await stripe.prices.retrieve(id)
   },
-  getPromotion: async (id) => await stripe.promotionCodes.retrieve(id),
+  getPromotion: async (id) => readPromotion(await stripe.promotionCodes.retrieve(id)),
   hasLocalSubscription: async (userId) =>
     (await prisma.subscription.findFirst({ select: { id: true }, where: { userId } })) !== null,
   hasPaymentHistory: async (customer) => {

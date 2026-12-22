@@ -391,7 +391,7 @@ const getInvoicePriceId = function getInvoicePriceId(invoice: Stripe.Invoice): s
     return priceId
   }
   const line = invoice.lines?.data?.at(0)
-  return line?.parent ? (line.pricing?.price_details?.price ?? null) : null
+  return line?.parent ? normalizeStripeId(line.pricing?.price_details?.price) : null
 }
 
 const applyProviderPayment = async function applyProviderPayment(
