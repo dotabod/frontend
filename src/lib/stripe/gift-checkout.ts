@@ -26,15 +26,15 @@ export const getGiftDuration = (
   return 'monthly'
 }
 
-export const getGiftTextValidationError = (
+export const getGiftTextValidationError = async (
   { giftMessage, giftSenderName }: GiftText,
-  isProfane: (text: string) => boolean,
-): GiftTextField | undefined => {
-  if (giftMessage !== undefined && giftMessage !== '' && isProfane(giftMessage)) {
+  isProfane: (text: string) => Promise<boolean>,
+): Promise<GiftTextField | undefined> => {
+  if (giftMessage !== undefined && giftMessage !== '' && (await isProfane(giftMessage))) {
     return 'message'
   }
 
-  if (giftSenderName !== undefined && giftSenderName !== '' && isProfane(giftSenderName)) {
+  if (giftSenderName !== undefined && giftSenderName !== '' && (await isProfane(giftSenderName))) {
     return 'senderName'
   }
 

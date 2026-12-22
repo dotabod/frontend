@@ -51,8 +51,7 @@ const validateCleanGiftText = async (
   value: string | undefined,
   errorMessage: string,
 ): Promise<void> => {
-  await Promise.resolve()
-  if (value !== undefined && value.length > 0 && detect(value)) {
+  if (value !== undefined && value.length > 0 && (await detect(value))) {
     throw new Error(errorMessage)
   }
 }

@@ -20,7 +20,7 @@ const updateNotablePlayerSchema = z.object({
   name: z
     .string()
     .min(1)
-    .refine((name) => !name || !detect(name), {
+    .refine(async (name) => !name || !(await detect(name)), {
       error: 'Name contains inappropriate language. Please revise it.',
     }),
 })
@@ -56,7 +56,7 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
 
     // PUT - Update a notable player
     if (req.method === 'PUT') {
-      const validatedData = updateNotablePlayerSchema.parse(req.body)
+      const validatedData = await updateNotablePlayerSchema.parseAsync(req.body)
 
       const updatedPlayer = await updateNotablePlayer(id, validatedData)
 

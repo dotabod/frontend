@@ -25,19 +25,18 @@ describe(getGiftDuration, () => {
   })
 })
 
+const isProfane = async (text: string) => await Promise.resolve(text === 'bad')
+
 describe(getGiftTextValidationError, () => {
-  it('identifies which profane gift field must be rejected', () => {
-    expect(
-      getGiftTextValidationError(
-        { giftMessage: 'bad', giftSenderName: 'sender' },
-        (text) => text === 'bad',
-      ),
-    ).toBe('message')
-    expect(
-      getGiftTextValidationError(
-        { giftMessage: 'message', giftSenderName: 'bad' },
-        (text) => text === 'bad',
-      ),
-    ).toBe('senderName')
+  it('identifies which profane gift field must be rejected', async () => {
+    await expect(
+      getGiftTextValidationError({ giftMessage: 'bad', giftSenderName: 'sender' }, isProfane),
+    ).resolves.toBe('message')
+    await expect(
+      getGiftTextValidationError({ giftMessage: 'message', giftSenderName: 'bad' }, isProfane),
+    ).resolves.toBe('senderName')
+    await expect(
+      getGiftTextValidationError({ giftMessage: 'message', giftSenderName: '' }, isProfane),
+    ).resolves.toBeUndefined()
   })
 })
