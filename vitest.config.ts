@@ -8,10 +8,6 @@ export default defineConfig({
   plugins: [react()],
   resolve: {
     alias: {
-      '.prisma-mongo/client': path.resolve(
-        import.meta.dirname,
-        './node_modules/.prisma-mongo/client',
-      ),
       '@': path.resolve(import.meta.dirname, './src'),
     },
   },

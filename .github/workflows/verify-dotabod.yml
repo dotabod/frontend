@@ -9,7 +9,7 @@ on:
       - '.agents/skills/dotabod-profile-nav-workflow/**'
       - '.github/workflows/verify-dotabod.yml'
       - 'prisma/**'
-      - 'prisma-mongo/**'
+      - 'prisma.config.ts'
       - 'src/components/CosmeticSet/**'
       - 'src/components/Overlay/dev-controls.tsx'
       - 'src/components/profile-match-overview.tsx'
