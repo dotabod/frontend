@@ -1,5 +1,7 @@
 generator client {
   provider = "prisma-client-js"
+  // The default "fast" build doubles the CPU of the first query in each new Worker isolate.
+  compilerBuild = "small"
 }
 
 datasource db {

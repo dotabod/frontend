@@ -5,31 +5,14 @@
 
 import { init } from '@sentry/nextjs'
 
-import { sharedSentryOptions } from './src/lib/sentry-options'
+import { serverSentryOptions } from './src/lib/server/sentry-options'
 
 const SENTRY_DSN = process.env.SENTRY_DSN ?? process.env.NEXT_PUBLIC_SENTRY_DSN
-const isProduction = process.env.NODE_ENV === 'production'
-const defaultEdgeTraceSampleRate = isProduction ? 0.5 : 1
 
 if (SENTRY_DSN !== undefined && SENTRY_DSN !== '') {
   init({
-    ...sharedSentryOptions,
+    ...serverSentryOptions,
     debug: false,
     dsn: SENTRY_DSN,
-
-    // Define how likely traces are sampled. Adjust this value in production, or use tracesSampler for greater control.
-    tracesSampleRate: defaultEdgeTraceSampleRate,
-    tracesSampler: (samplingContext) => {
-      if (!isProduction) {
-        return 1
-      }
-
-      const requestUrl = samplingContext.normalizedRequest?.url
-      if (requestUrl?.includes('/api/settings') === true) {
-        return 0
-      }
-
-      return defaultEdgeTraceSampleRate
-    },
   })
 }

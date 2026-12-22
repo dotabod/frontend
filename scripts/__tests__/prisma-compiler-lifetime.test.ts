@@ -84,6 +84,33 @@ const compilerWasm = () => {
   }
 }
 
+describe.each(['js', 'mjs'])('Prisma %s parameter graph', (extension) => {
+  it('decodes a schema once for every client that uses it', () => {
+    const source = readFileSync(
+      require.resolve(`@prisma/client/runtime/wasm-compiler-edge.${extension}`),
+      'utf-8',
+    )
+    const start = source.indexOf('var graphCache=')
+    const end = 'graph)),graph}'
+    const cached = source.slice(start, source.indexOf(end, start) + end.length)
+    const { decoder = '', name = '' } =
+      /function (?<name>\w+)\(.*new (?<decoder>\w+)\(\w\)\.deserialize/u.exec(cached)?.groups ?? {}
+    const decode = vi.fn<() => Record<string, never>>(() => ({}))
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion, sonarjs/code-eval -- SAFETY: Runs only the patched function from the pinned package with a fake decoder.
+    const read = runInNewContext(`${cached};${name}`, {
+      // Called with `new`, so the returned object stands in for the decoder instance.
+      [decoder]: function decoderStub() {
+        return { deserialize: decode }
+      },
+    }) as (schema: Record<string, string>) => Record<string, never>
+    const schema = { graph: '' }
+
+    expect(read(schema)).toBe(read(schema))
+    expect(decode).toHaveBeenCalledOnce()
+    expect(read({ graph: '' })).not.toBe(read(schema))
+  })
+})
+
 describe.each(['js', 'mjs'])('Prisma %s compiler request lifetime', (extension) => {
   it('lets a second request initialize while the first request is stalled', async () => {
     const { load, instantiate } = createLoader(extension)
