@@ -20,6 +20,7 @@ const HubSpot = () => {
   const enabled =
     status !== 'loading' &&
     !pathname.startsWith('/overlay/[userId]') &&
+    // oxlint-disable-next-line react-doctor/no-hydration-branch-on-browser-global -- The session is still loading while React hydrates, so both renders are empty.
     typeof window !== 'undefined' &&
     window.location.protocol === 'https:'
   const email = status === 'authenticated' ? (data.user.email ?? '') : ''

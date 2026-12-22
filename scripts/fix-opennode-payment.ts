@@ -530,8 +530,7 @@ const runSingleChargeMode = async function runSingleChargeMode(
   const result = await prisma.$transaction(async (tx) => {
     // Re-fetch invoice to get the latest status
     const updatedInvoice = await stripe.invoices.retrieve(singleInvoiceId)
-    const success = await handleInvoiceEvent(updatedInvoice, tx)
-    return success
+    return await handleInvoiceEvent(updatedInvoice, tx)
   })
 
   if (!result) {

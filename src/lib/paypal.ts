@@ -40,6 +40,9 @@ const tokenResponse = z.object({
   error_description: z.string().optional(),
 })
 
+// PayPal explains a rejected token request in the same JSON shape.
+const readToken = async (res: Response) => tokenResponse.parse(await res.json())
+
 const getAccessToken = async function getAccessToken(): Promise<string> {
   const auth = Buffer.from(`${getClientId()}:${getClientSecret()}`).toString('base64')
   const res = await fetch(`${getBaseUrl()}/v1/oauth2/token`, {
@@ -50,7 +53,7 @@ const getAccessToken = async function getAccessToken(): Promise<string> {
     },
     method: 'POST',
   })
-  const data = tokenResponse.parse(await res.json())
+  const data = await readToken(res)
   if (!res.ok || data.access_token === undefined || data.access_token === '') {
     throw new Error(`PayPal token request failed: ${res.status} ${data.error_description ?? ''}`)
   }
@@ -94,6 +97,15 @@ export const isPayPalResourceNotFound = function isPayPalResourceNotFound(
   )
 }
 
+const readBody = async (res: Response): Promise<{ parsed: unknown; text: string }> => {
+  const text = await res.text()
+  try {
+    return { parsed: text ? JSON.parse(text) : {}, text }
+  } catch {
+    return { parsed: text, text }
+  }
+}
+
 const authedRequest = async function authedRequest<T>(
   schema: z.ZodType<T>,
   method: 'GET' | 'POST',
@@ -114,13 +126,7 @@ const authedRequest = async function authedRequest<T>(
     options.body = body
   }
   const res = await fetch(`${getBaseUrl()}${path}`, options)
-  const text = await res.text()
-  let parsed: unknown
-  try {
-    parsed = text ? JSON.parse(text) : {}
-  } catch {
-    parsed = text
-  }
+  const { parsed, text } = await readBody(res)
   if (!res.ok) {
     const errorBody = payPalErrorBody.safeParse(parsed)
     throw new PayPalApiError(

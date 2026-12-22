@@ -19,7 +19,7 @@ export class CustomerService {
 
   /**
    * Ensures a customer exists for a user, either by finding an existing one or creating a new one
-   * @param user The user object
+   * @param user - The user object
    * @returns The Stripe customer ID
    */
   async ensureCustomer(user: {
@@ -97,7 +97,7 @@ export class CustomerService {
 
   /**
    * Creates a new Stripe customer for a user
-   * @param user The user object
+   * @param user - The user object
    * @returns The created Stripe customer
    */
   private static async createStripeCustomer(user: {
@@ -121,7 +121,7 @@ export class CustomerService {
 
   /**
    * Handles a customer deletion event from Stripe
-   * @param customer The Stripe customer object
+   * @param customer - The Stripe customer object
    * @returns True if the operation was successful, false otherwise
    */
   async handleCustomerDeleted(customer: Stripe.Customer): Promise<boolean> {

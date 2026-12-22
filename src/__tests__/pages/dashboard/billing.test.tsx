@@ -17,6 +17,7 @@ const renderBilling = async () => {
 
 describe('Dashboard Billing Page', () => {
   beforeEach(dashboardEnvironment)
+
   afterEach(() => {
     vi.unstubAllGlobals()
   })

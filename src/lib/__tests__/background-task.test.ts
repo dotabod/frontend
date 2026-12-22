@@ -22,6 +22,7 @@ describe('background tasks', () => {
     let completed = false
     const result = runBackgroundTask(deferred.promise).then(() => {
       completed = true
+      return completed
     })
 
     await Promise.resolve()

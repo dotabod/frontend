@@ -79,6 +79,7 @@ const usePaymentStatus = (invoiceId: string) => {
   const [result, setResult] = useState<PaymentResult>()
   const [checking, setChecking] = useState(true)
 
+  // oxlint-disable-next-line react-doctor/no-set-state-after-await-in-effect -- check() stops when this effect's AbortController is aborted.
   useEffect(() => {
     const controller = new AbortController()
     const check = async () => {
@@ -132,14 +133,18 @@ const usePaymentStatus = (invoiceId: string) => {
   return { checking, refresh, result }
 }
 
-const requestPaymentLink = async (signal: AbortSignal) => {
-  const response = await fetch('/api/stripe/crypto-invoice', { method: 'POST', signal })
+const readPaymentLink = async (response: Response) => {
   const body: unknown = await response.json()
   const link = paymentLink.safeParse(body)
   if (response.ok && link.success) {
     return link.data
   }
   return { error: serviceError.safeParse(body).data?.error ?? 'Try again or contact support.' }
+}
+
+const requestPaymentLink = async (signal: AbortSignal) => {
+  const response = await fetch('/api/stripe/crypto-invoice', { method: 'POST', signal })
+  return await readPaymentLink(response)
 }
 
 const NewPaymentLink = () => {

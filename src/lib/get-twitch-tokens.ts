@@ -23,17 +23,16 @@ const refreshedTokens = z.object({
 })
 
 const validateToken = async function validateToken(accessToken: string) {
-  const response = await fetch(TWITCH_VALIDATE_URL, {
+  return await fetch(TWITCH_VALIDATE_URL, {
     headers: {
       Authorization: `OAuth ${accessToken}`,
     },
     method: 'GET',
   })
-  return response
 }
 
 const refreshToken = async function refreshToken(token: string) {
-  const response = await fetch(TWITCH_TOKEN_URL, {
+  return await fetch(TWITCH_TOKEN_URL, {
     body: new URLSearchParams({
       client_id: CLIENT_ID,
       client_secret: CLIENT_SECRET,
@@ -45,7 +44,6 @@ const refreshToken = async function refreshToken(token: string) {
     },
     method: 'POST',
   })
-  return response
 }
 
 export const getTwitchTokens = async function getTwitchTokens(userId: string) {

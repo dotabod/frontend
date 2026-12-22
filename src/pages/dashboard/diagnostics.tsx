@@ -56,6 +56,7 @@ const diagnosisCopy = {
 
 const seenDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'medium' })
 const formatSeen = (value: string | null) =>
+  // oxlint-disable-next-line react-doctor/no-locale-format-in-render -- Timestamps arrive from SWR after hydration; the server always renders Never.
   value === null ? 'Never' : seenDate.format(new Date(value))
 const statusLabels = {
   failed: 'Blocked',

@@ -147,7 +147,7 @@ const nextConfig = {
       '@ant-design/cssinjs': '@ant-design/cssinjs/lib',
     },
   },
-  /** @param {{ resolve: { alias: Record<string, string> } }} config Webpack configuration from Next.js. */
+  /** @param {{ resolve: { alias: Record<string, string> } }} config - Webpack configuration from Next.js. */
   webpack: (config, { dev, isServer }) => {
     // Fix for the "Cannot read properties of null (reading '1')" error in production
     if (!dev && !isServer) {

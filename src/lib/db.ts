@@ -29,7 +29,7 @@ export const createCloudflarePrismaClient = (adapter: PrismaAdapter) =>
   })
 
 const createCloudflarePrismaProxy = () =>
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- SAFETY: The Proxy forwards every requested member to a real per-request PrismaClient instance.
+  // oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment, typescript/no-unsafe-type-assertion -- SAFETY: The Proxy forwards every requested member to a real per-request PrismaClient instance.
   new Proxy({} as PrismaClient, {
     get(_target, property) {
       const client = globalThis.cloudflarePrisma?.()
@@ -45,7 +45,7 @@ const createCloudflarePrismaProxy = () =>
   })
 
 const createUnavailableMongoProxy = () =>
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- SAFETY: The Proxy deliberately rejects every MongoDB client member on the unsupported Workers runtime.
+  // oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment, typescript/no-unsafe-type-assertion -- SAFETY: The Proxy deliberately rejects every MongoDB client member on the unsupported Workers runtime.
   new Proxy({} as PrismaMongo, {
     get() {
       throw new Error('MongoDB Prisma is not supported on Cloudflare Workers')

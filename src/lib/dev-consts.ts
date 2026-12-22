@@ -45,6 +45,7 @@ export const devPoll: PollData = {
       totalVotes: 323_909,
     },
   ],
+  // oxlint-disable-next-line react-doctor/no-impure-call-at-module-scope -- Development fixture; the poll only needs to end after the page loads.
   endDate: Date.now() + 300_000,
   title: 'Will we win with Muerta?',
 }

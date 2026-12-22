@@ -27,6 +27,7 @@ export const PredictionForm = ({ settings, disabled, save }: Props) => {
     dispatch({ settings, type: 'refresh' })
   }, [settings])
 
+  // oxlint-disable-next-line react-doctor/no-set-state-after-await-in-effect -- The reducer ignores a settled request that is no longer pending.
   useEffect(() => {
     if (!pending || started.current === pending) {
       return

@@ -86,7 +86,8 @@ export const SettingsSearch = () => {
     if (count === 0) {
       return
     }
-    if (event.key === 'Enter') {
+    // Enter accepts a suggestion while an input method is composing text.
+    if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
       event.preventDefault()
       void navigateToSetting(orderedResults[selectedIndex] ?? orderedResults[0])
       return
@@ -119,6 +120,58 @@ export const SettingsSearch = () => {
     }
   }, [])
 
+  // data-index spans both sections so it stays in sync with keyboard selection
+  // (navResults/settingResults are the same split orderedResults uses).
+  const renderRow = (result: SearchResult, index: number) => {
+    const Icon: NavIcon = isNavResult(result) ? (result.icon ?? CornerDownRight) : Settings
+    const categoryLabel = isNavResult(result) ? null : categoryLabels[result.category]
+    const description = isNavResult(result) ? null : result.description
+
+    return (
+      <List.Item
+        key={result.key}
+        data-index={index}
+        className={clsx(
+          'mx-2 cursor-pointer rounded-md transition-colors',
+          selectedIndex === index && 'bg-gray-700',
+        )}
+        onClick={() => {
+          void navigateToSetting(result)
+        }}
+        onMouseMove={() => {
+          if (selectedIndex !== index) {
+            setSelectedIndex(index)
+          }
+        }}
+        style={{
+          backgroundColor: selectedIndex === index ? 'var(--color-gray-700)' : 'transparent',
+          margin: '0 8px',
+          padding: '8px 12px',
+        }}
+      >
+        <List.Item.Meta
+          avatar={<Icon className='h-4 w-4 text-gray-400' />}
+          title={
+            <div className='flex items-center justify-between gap-2'>
+              <div className='flex min-w-0 flex-wrap items-center gap-2'>
+                <span className='text-sm text-gray-100'>{result.label}</span>
+                {categoryLabel !== null && (
+                  <span className='text-xs text-gray-400'>{categoryLabel}</span>
+                )}
+              </div>
+              <ChevronRight className='h-4 w-4 shrink-0 text-gray-400 rtl:rotate-180' />
+            </div>
+          }
+          description={
+            (description ?? '') ? (
+              <span className='text-xs text-gray-300'>{description}</span>
+            ) : null
+          }
+        />
+      </List.Item>
+    )
+  }
+
   const searchResultsContent = (() => {
     if (!isOpen) {
       return null
@@ -142,58 +195,6 @@ export const SettingsSearch = () => {
 
     if (orderedResults.length === 0) {
       return null
-    }
-
-    // data-index spans both sections so it stays in sync with keyboard selection
-    // (navResults/settingResults are the same split orderedResults uses).
-    const renderRow = (result: SearchResult, index: number) => {
-      const Icon: NavIcon = isNavResult(result) ? (result.icon ?? CornerDownRight) : Settings
-      const categoryLabel = isNavResult(result) ? null : categoryLabels[result.category]
-      const description = isNavResult(result) ? null : result.description
-
-      return (
-        <List.Item
-          key={result.key}
-          data-index={index}
-          className={clsx(
-            'mx-2 cursor-pointer rounded-md transition-colors',
-            selectedIndex === index && 'bg-gray-700',
-          )}
-          onClick={() => {
-            void navigateToSetting(result)
-          }}
-          onMouseMove={() => {
-            if (selectedIndex !== index) {
-              setSelectedIndex(index)
-            }
-          }}
-          style={{
-            backgroundColor: selectedIndex === index ? 'var(--color-gray-700)' : 'transparent',
-            margin: '0 8px',
-            padding: '8px 12px',
-          }}
-        >
-          <List.Item.Meta
-            avatar={<Icon className='h-4 w-4 text-gray-400' />}
-            title={
-              <div className='flex items-center justify-between gap-2'>
-                <div className='flex min-w-0 flex-wrap items-center gap-2'>
-                  <span className='text-sm text-gray-100'>{result.label}</span>
-                  {categoryLabel !== null && (
-                    <span className='text-xs text-gray-400'>{categoryLabel}</span>
-                  )}
-                </div>
-                <ChevronRight className='h-4 w-4 shrink-0 text-gray-400 rtl:rotate-180' />
-              </div>
-            }
-            description={
-              (description ?? '') ? (
-                <span className='text-xs text-gray-300'>{description}</span>
-              ) : null
-            }
-          />
-        </List.Item>
-      )
     }
 
     return (

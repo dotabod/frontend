@@ -10,6 +10,10 @@ const giftCheckoutResponse = z.object({
 })
 const checkoutError = 'Could not start gift checkout. Please try again.'
 
+// Failed requests carry their reason in the same JSON shape.
+const readGiftCheckout = async (response: Response) =>
+  giftCheckoutResponse.parse(await response.json())
+
 export const createGiftCheckoutSession = async function createGiftCheckoutSession(
   params: GiftCheckoutRequest,
   signal?: AbortSignal,
@@ -21,7 +25,7 @@ export const createGiftCheckoutSession = async function createGiftCheckoutSessio
       method: 'POST',
       signal,
     })
-    const data = giftCheckoutResponse.parse(await response.json())
+    const data = await readGiftCheckout(response)
     const error = data.message ?? data.error
     if (!response.ok || error !== undefined || data.url === undefined) {
       return { error: error ?? checkoutError }

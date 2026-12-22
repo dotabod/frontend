@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-/* oxlint-disable typescript/consistent-return, typescript/no-unsafe-argument, typescript/no-unsafe-assignment, typescript/no-unsafe-member-access -- node:util parseArgs values are runtime-validated at each CLI boundary, but TypeScript 7 treats them as any in this MJS script. */
+/* oxlint-disable typescript/consistent-return -- node:util parseArgs values are runtime-validated at each CLI boundary, but TypeScript 7 treats them as any in this MJS script. */
 
 // Refreshes the queue-blocker art the overlay draws over a streamer's main menu.
 //

@@ -324,7 +324,7 @@ const ProfileHeader = ({
 )
 
 interface CommandRow {
-  active: ReturnType<typeof getValueOrDefault>
+  active: boolean
   command: (typeof commands)[number][1]
   card: ReactElement
 }
@@ -341,7 +341,7 @@ const createCommandRow = (
       <PublicCommandCard
         isOpen={close !== undefined}
         onClose={() => close?.()}
-        isEnabled={Boolean(active)}
+        isEnabled={active}
         command={command}
       />
     </div>
@@ -353,7 +353,7 @@ const getCommandRows = (settings: Profile['settings']) =>
   new Map(
     commands.map(([key, command]) => [
       key,
-      createCommandRow(key, command, getValueOrDefault(command.key, settings)),
+      createCommandRow(key, command, Boolean(getValueOrDefault(command.key, settings))),
     ]),
   )
 
@@ -362,10 +362,7 @@ const CommandList = ({ displayName, rows }: { displayName: string | null; rows: 
   const [enabled, setEnabled] = useState('All')
   const [searchTerm, setSearchTerm] = useState('')
   const filteredCommands = rows.filter(({ active, command }) => {
-    if (
-      (enabled === 'Enabled' && active !== true) ||
-      (enabled === 'Disabled' && active !== false)
-    ) {
+    if ((enabled === 'Enabled' && !active) || (enabled === 'Disabled' && active)) {
       return false
     }
     if (permission === 'Mods' && command.allowed !== 'mods') {
@@ -432,8 +429,8 @@ const ProfileCommands = ({
   const rows = Array.from(commandsByKey, ([key, row]) =>
     key === openCardKey ? createCommandRow(key, row.command, row.active, closeCard) : row,
   )
-  const enabledFeaturedCommands = FEATURED_COMMAND_KEYS.filter((key) =>
-    Boolean(commandsByKey.get(key)?.active),
+  const enabledFeaturedCommands = FEATURED_COMMAND_KEYS.filter(
+    (key) => commandsByKey.get(key)?.active === true,
   )
 
   return (
@@ -486,7 +483,7 @@ const PageContent = ({
 }: UserProfileProps & { userData: Profile }) => {
   const login = normalizeProfileLogin(username) ?? ''
   const commandsByKey = getCommandRows(userData.settings)
-  const activeCount = [...commandsByKey.values()].filter((row) => Boolean(row.active)).length
+  const activeCount = [...commandsByKey.values()].filter((row) => row.active).length
 
   return (
     <>

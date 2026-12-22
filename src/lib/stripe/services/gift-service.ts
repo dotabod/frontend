@@ -72,7 +72,7 @@ export class GiftService {
 
   /**
    * Processes a gift checkout session using customer balance credits
-   * @param session The Stripe checkout session
+   * @param session - The Stripe checkout session
    * @returns True if the operation was successful, false otherwise
    */
   async processGiftCheckout(session: Stripe.Checkout.Session): Promise<boolean> {
@@ -218,8 +218,8 @@ export class GiftService {
 
   /**
    * Calculates the amount of credit to give based on gift type and quantity
-   * @param giftType The type of gift (monthly, annual, lifetime)
-   * @param giftQuantity The quantity of the gift
+   * @param giftType - The type of gift (monthly, annual, lifetime)
+   * @param giftQuantity - The quantity of the gift
    * @returns The credit amount in cents (negative value to reduce what customer owes)
    */
   private static calculateCreditAmount(giftType: string, giftQuantity: number): number {
@@ -254,9 +254,9 @@ export class GiftService {
 
   /**
    * Adds credit to a customer's balance
-   * @param customerId The Stripe customer ID
-   * @param amount The amount to credit (negative value for credit, positive for debit)
-   * @param metadata Additional metadata to store with the transaction
+   * @param customerId - The Stripe customer ID
+   * @param amount - The amount to credit (negative value for credit, positive for debit)
+   * @param metadata - Additional metadata to store with the transaction
    * @returns The created customer balance transaction
    */
   private static async addCustomerBalanceCredit(
@@ -265,15 +265,13 @@ export class GiftService {
     metadata: Record<string, string>,
   ): Promise<Stripe.CustomerBalanceTransaction> {
     try {
-      const balanceTransaction = await stripe.customers.createBalanceTransaction(customerId, {
+      return await stripe.customers.createBalanceTransaction(customerId, {
         // Negative amount to credit the customer
         amount,
         currency: 'usd',
         description: `Gift subscription credit: ${metadata.giftType} x ${metadata.giftQuantity}`,
         metadata,
       })
-
-      return balanceTransaction
     } catch (error) {
       console.error(`Failed to add credit to customer ${customerId}:`, error)
       throw error

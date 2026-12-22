@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { setTimeout } from 'node:timers/promises'
 
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
 import prisma from '@/lib/db'
 import type { BillingFacts } from '@/lib/stripe/utils/billing-facts'
@@ -34,7 +34,7 @@ describePostgres('Stripe webhook PostgreSQL reliability', () => {
     await prisma.$disconnect()
   })
 
-  it('rolls back the receipt and prior processor writes when the processor throws', async () => {
+  test('rolls back the receipt and prior processor writes when the processor throws', async () => {
     const eventId = `evt_rollback_${randomUUID()}`
     const scheduledMessageId = randomUUID()
     let processorCalls = 0
@@ -89,7 +89,7 @@ describePostgres('Stripe webhook PostgreSQL reliability', () => {
     ).resolves.toStrictEqual([null, null])
   })
 
-  it('rejects the racing insert and lets a later delivery return the duplicate', async () => {
+  test('rejects the racing insert and lets a later delivery return the duplicate', async () => {
     const eventId = `evt_concurrent_${randomUUID()}`
     receiptIds.add(eventId)
     let processorCalls = 0
@@ -152,7 +152,7 @@ describePostgres('Stripe webhook PostgreSQL reliability', () => {
     await expect(prisma.webhookEvent.count({ where: { stripeEventId: eventId } })).resolves.toBe(1)
   }, 20_000)
 
-  it('keeps the original billing fact when a later delivery is a duplicate', async () => {
+  test('keeps the original billing fact when a later delivery is a duplicate', async () => {
     const eventId = `evt_fact_${randomUUID()}`
     receiptIds.add(eventId)
     const originalFact = {

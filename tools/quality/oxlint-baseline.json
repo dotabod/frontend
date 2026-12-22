@@ -1,11 +1,11 @@
 {
   "diagnostics": {},
   "policy": {
-    "oxlintVersion": "Version: 1.81.0",
+    "oxlintVersion": "Version: 1.98.0",
     "targets": [
       {
         "config": "oxlint.config.ts",
-        "configSha256": "47e261cec189a995d53afb92d66cbb73cc787d712b4820fc70985bbdf62c6777",
+        "configSha256": "3ce811e648bec62832907d226bc29f54954b8d7fcd312ffbc072885721d749fd",
         "files": [
           "next.config.mjs",
           "oxfmt.config.ts",
@@ -132,6 +132,7 @@
           "src/__tests__/pages/api/languages.test.ts",
           "src/__tests__/pages/api/notifications.test.ts",
           "src/__tests__/pages/api/payment-status.test.ts",
+          "src/__tests__/pages/api/scheduled-messages.test.ts",
           "src/__tests__/pages/api/session-fixture.ts",
           "src/__tests__/pages/api/settings-accounts.test.ts",
           "src/__tests__/pages/api/settings-setting-key.test.ts",
@@ -168,6 +169,8 @@
           "src/__tests__/pages/match-history.test.tsx",
           "src/__tests__/pages/profile-match-overview.test.tsx",
           "src/__tests__/pages/sitemap.test.ts",
+          "src/__tests__/pages/verify.test.tsx",
+          "src/__tests__/pages/whats-new.test.ts",
           "src/__tests__/supabase/sync-hubspot/error-response.test.ts",
           "src/__tests__/types/twitch.test.ts",
           "src/__tests__/utils/gift-links.test.ts",
@@ -477,6 +480,7 @@
           "src/lib/server/__tests__/public-page-cache.test.ts",
           "src/lib/server/__tests__/request-database.test.ts",
           "src/lib/server/dashboard-access.ts",
+          "src/lib/server/delivery-stats.ts",
           "src/lib/server/overlay-settings.ts",
           "src/lib/server/public-page-cache.ts",
           "src/lib/server/request-database.ts",
@@ -668,7 +672,7 @@
           "."
         ],
         "name": "app",
-        "resolvedConfigSha256": "c0c208cf8ff15b7a20a4ff6c86712ca2289f5ddd5cc522b89a67ca1704f34fa1",
+        "resolvedConfigSha256": "e9c66e9bf11ee249ae6fe87a10aff0a101b9061dcf56ae46961f89bb22c98a02",
         "scope": {
           "ignorePatterns": ["supabase/functions/**"],
           "paths": ["."]
@@ -676,7 +680,7 @@
       },
       {
         "config": "oxlint.deno.config.ts",
-        "configSha256": "081b2c77b1b0b0cd395e99fe89d62d01d7820994b3f9e22367a6ff9dddf56fbd",
+        "configSha256": "6ac934ec3eefdd47e1ff9a43bdb818b78e1010b63b5aeb59591fd288bb750010",
         "files": [
           "supabase/functions/sync-hubspot/error-response.ts",
           "supabase/functions/sync-hubspot/index.ts"
@@ -691,7 +695,7 @@
           "supabase/functions"
         ],
         "name": "deno",
-        "resolvedConfigSha256": "6c6c97b8453def202543b9830ada155f95f1a1375685319dec3501f5c65e59a1",
+        "resolvedConfigSha256": "cfde9ffdd3e2d1136f63320842b4ed2321e076b258a9f1e19206fa4a15519d16",
         "scope": {
           "ignorePatterns": [],
           "paths": ["supabase/functions"]

@@ -1,6 +1,6 @@
 import { createHmac, randomUUID } from 'node:crypto'
 
-import { afterAll, afterEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, describe, expect, test } from 'vitest'
 
 import prisma from '@/lib/db'
 import type { NowPaymentsPaymentStatus } from '@/lib/nowpayments'
@@ -57,7 +57,7 @@ describePostgres('NOWPayments invoice progress in PostgreSQL', () => {
     await prisma.$disconnect()
   })
 
-  it('keeps a finished invoice when progress writes from a stale read', async () => {
+  test('keeps a finished invoice when progress writes from a stale read', async () => {
     const { recordNowPaymentsProgress } = await import('@/lib/nowpayments-progress')
     const waiting = await createInvoice()
     await prisma.nowPaymentsInvoice.update({
@@ -72,7 +72,7 @@ describePostgres('NOWPayments invoice progress in PostgreSQL', () => {
     expect(invoice.actuallyPaid).toBe(6)
   })
 
-  it('warns once when two sources deliver the same partially paid status', async () => {
+  test('warns once when two sources deliver the same partially paid status', async () => {
     const { recordNowPaymentsProgress } = await import('@/lib/nowpayments-progress')
     const waiting = await createInvoice()
     const payment = partialPayment(waiting.stripeInvoiceId)
@@ -92,7 +92,7 @@ describePostgres('NOWPayments invoice progress in PostgreSQL', () => {
     expect(warnings).toBe(1)
   })
 
-  it.runIf(webhookOrigin !== undefined)('honors signed progress over HTTP', async () => {
+  test.runIf(webhookOrigin !== undefined)('honors signed progress over HTTP', async () => {
     const waiting = await createInvoice()
     const endpoint = `${webhookOrigin}/api/webhooks/nowpayments`
     const secret = process.env.NOWPAYMENTS_IPN_SECRET

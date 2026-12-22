@@ -47,6 +47,10 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
       }`,
     )
 
+    if (!response.ok) {
+      throw new Error(`Steam profile request failed: ${response.status}`)
+    }
+
     const json = playerSummaries.parse(await response.json())
     // Return an array of avatars for each steam id from the input
 

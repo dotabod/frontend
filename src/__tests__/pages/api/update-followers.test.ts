@@ -10,6 +10,12 @@ import { apiSession, getServerSession } from './session-fixture'
 const tokens = await import('@/lib/get-twitch-tokens')
 const { default: handler } = await import('@/pages/api/update-followers')
 
+const request = async () => {
+  const { req, res } = createApiMocks({ method: 'GET' })
+  await handler(req, res)
+  return res
+}
+
 describe('update-followers API', () => {
   const users: {
     update: (args: Prisma.UserUpdateArgs) => Promise<Pick<User, 'id' | 'followers'>>
@@ -18,11 +24,6 @@ describe('update-followers API', () => {
   const captureException = vi.spyOn(getCurrentScope(), 'captureException')
   const fetchFollowers = vi.fn<typeof fetch>()
   const getTwitchTokens = vi.spyOn(tokens, 'getTwitchTokens')
-  const request = async () => {
-    const { req, res } = createApiMocks({ method: 'GET' })
-    await handler(req, res)
-    return res
-  }
 
   beforeEach(() => {
     vi.stubEnv('TWITCH_CLIENT_ID', 'mock-client-id')

@@ -26,6 +26,7 @@ const InstallPage = () => {
   const activeKey = gsiType === 'manual' ? 'manual' : 'windows'
   const [autoRoutedToManual, setAutoRoutedToManual] = useState(false)
 
+  // oxlint-disable-next-line react-doctor/no-set-state-after-await-in-effect -- The redirect runs once; the flag only ever turns on.
   useEffect(() => {
     if (!router.isReady || gsiType !== undefined) {
       return
