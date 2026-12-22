@@ -20,7 +20,7 @@ const createNotablePlayerSchema = z.object({
   name: z
     .string()
     .min(1)
-    .refine(async (name) => !name || !(await detect(name)), {
+    .refine((name) => !name || !detect(name), {
       error: 'Name contains inappropriate language. Please revise it.',
     }),
 })
@@ -47,7 +47,7 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
 
     // POST - Create a new notable player
     if (req.method === 'POST') {
-      const validatedData = await createNotablePlayerSchema.parseAsync(req.body)
+      const validatedData = createNotablePlayerSchema.parse(req.body)
 
       // Check if player with this account_id already exists for this channel
       const existingPlayer = await findNotablePlayerByAccountId(channel, validatedData.account_id)

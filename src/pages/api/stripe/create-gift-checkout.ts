@@ -13,7 +13,12 @@ import type { GiftCheckoutRequest } from '@/lib/stripe/gift-checkout-request'
 import { GIFT_PRICE_IDS } from '@/utils/subscription'
 
 // Function to check for profanity in text
-const checkForProfanity = async (text: string): Promise<boolean> => await detect(text)
+const checkForProfanity = (text: string | undefined): boolean => {
+  if (text === undefined || text === '') {
+    return false
+  }
+  return detect(text)
+}
 
 export type { GiftCheckoutRequest } from '@/lib/stripe/gift-checkout-request'
 
@@ -149,7 +154,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const { recipientUsername, priceId, giftMessage, giftSenderName, giftSenderEmail, quantity } =
       validationResult.data
 
-    const textValidationError = await getGiftTextValidationError(
+    const textValidationError = getGiftTextValidationError(
       { giftMessage, giftSenderName },
       checkForProfanity,
     )
