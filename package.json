@@ -93,7 +93,7 @@
     "js-cookie": "^3.0.8",
     "lucide-react": "^0.487.0",
     "mantine-flagpack": "^4.1.1",
-    "mongodb": "^7.9.0",
+    "mongodb": "^8.0.0",
     "next": "^16.4.5",
     "next-auth": "4.24.15",
     "obs-websocket-js": "^5.0.7",
@@ -117,7 +117,7 @@
     "tailwindcss": "^4.3.3",
     "use-debounce": "^10.0.6",
     "vinext": "1.0.0-beta.10",
-    "zod": "^3.25.76"
+    "zod": "^4.6.6"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "1.56.0",
@@ -135,7 +135,7 @@
     "@vitest/coverage-v8": "5.0.0",
     "eslint": "10.10.0",
     "eslint-plugin-sonarjs": "4.2.0",
-    "happy-dom": "^20.9.0",
+    "happy-dom": "^21.0.4",
     "knip": "^6.34.0",
     "node-mocks-http": "^1.17.2",
     "oxfmt": "0.66.0",
@@ -144,7 +144,7 @@
     "oxlint-tsgolint": "7.0.2001",
     "postcss": "^8.5.23",
     "prisma": "^6.19.0",
-    "sharp": "0.35.4",
+    "sharp": "0.35.5",
     "ts-morph": "^28.0.0",
     "typescript": "7.0.2",
     "ultracite": "7.10.8",
