@@ -1,3 +1,4 @@
+// @vitest-environment-options {"settings":{"disableJavaScriptFileLoading":true,"handleDisabledFileLoadingAsSuccess":true}}
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { message } from 'antd'
 import axios from 'axios'
@@ -51,20 +52,24 @@ describe(ContactPage, () => {
     expect(messageInput()).toHaveValue('Draft support request')
   })
 
-  it('opens and closes live chat on successive clicks', () => {
+  it('opens live chat on request, without cookie consent', async () => {
+    vi.stubGlobal('location', new URL('https://example.com/contact'))
+    vi.stubGlobal('hsConversationsOnReady', [])
+    const open = vi.fn<HubSpotConversationsWidget['open']>()
     const widget = {
-      close: vi.fn<HubSpotConversationsWidget['close']>(),
       load: vi.fn<HubSpotConversationsWidget['load']>(),
-      open: vi.fn<HubSpotConversationsWidget['open']>(),
+      open,
+      status: () => ({ loaded: true }),
     }
     vi.stubGlobal('HubSpotConversations', { widget })
     render(page())
-    const chat = screen.getByRole('button', { name: /Live chat/u })
-    fireEvent.click(chat)
-    expect(widget.load).toHaveBeenCalledWith({ widgetOpen: true })
-    expect(widget.open).toHaveBeenCalledOnce()
-    fireEvent.click(chat)
-    expect(widget.close).toHaveBeenCalledOnce()
+    expect(widget.load).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: /Live chat/u }))
+    await waitFor(() => {
+      expect(open).toHaveBeenCalledOnce()
+    })
+    expect(widget.load).toHaveBeenCalledOnce()
+    document.querySelector('#hubspot-messages-loader')?.remove()
   })
 
   it('requires at least two words before sending and clears a successful message', async () => {

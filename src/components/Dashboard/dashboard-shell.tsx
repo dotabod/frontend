@@ -19,6 +19,7 @@ import { PastDueNotice } from '@/components/Dashboard/past-due-notice'
 import { SubscriptionBadge } from '@/components/Dashboard/subscription-badge'
 import HubSpot from '@/components/hub-spot'
 import { DarkLogo } from '@/components/logo'
+import { PrivacyChoices } from '@/components/privacy-choices'
 import { useGiftNotification } from '@/components/Subscription/gift-notification'
 import { UserAccountNav } from '@/components/user-account-nav'
 import { useFeatureAccess, useSubscription } from '@/hooks/use-subscription'
@@ -402,7 +403,8 @@ const DashboardShell = ({ children, seo }: { children: React.ReactElement; seo?:
                   {children}
                 </Content>
                 <footer className='shrink-0 border-t border-white/8 bg-gray-950 px-6 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-center text-xs text-gray-400'>
-                  <p className='m-0!'>
+                  <PrivacyChoices />
+                  <p className='mt-3! mb-0!'>
                     Dota 2 and the Dota 2 logo are registered trademarks of Valve Corporation. This
                     site is not affiliated with Valve Corporation.
                   </p>

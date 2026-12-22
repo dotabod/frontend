@@ -1,13 +1,15 @@
 // @vitest-environment-options {"settings":{"disableJavaScriptFileLoading":true,"handleDisabledFileLoadingAsSuccess":true}}
 import { act, render, waitFor } from '@testing-library/react'
+import Cookies from 'js-cookie'
 import { SessionContext } from 'next-auth/react'
 import type { SessionContextValue } from 'next-auth/react'
 import { RouterContext } from 'next/dist/shared/lib/router-context.shared-runtime'
 import { StrictMode } from 'react'
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createMockRouter, createMockSession } from '@/__tests__/utils/mock-factories'
 import HubSpot from '@/components/hub-spot'
+import { forgetChatRequest, openSupportChat } from '@/lib/support-chat'
 
 const widget = {
   close: vi.fn<HubSpotConversationsWidget['close']>(),
@@ -15,6 +17,7 @@ const widget = {
   open: vi.fn<HubSpotConversationsWidget['open']>(),
   refresh: vi.fn<HubSpotConversationsWidget['refresh']>(),
   remove: vi.fn<HubSpotConversationsWidget['remove']>(),
+  status: vi.fn<HubSpotConversationsWidget['status']>(),
 }
 const conversations = { clear: vi.fn<HubSpotConversations['clear']>(), widget }
 const request = vi.fn<typeof fetch>()
@@ -39,10 +42,29 @@ const chat = (session: SessionContextValue = guest, route = router) => (
   </RouterContext.Provider>
 )
 
+const allow = (choice: { marketing?: boolean; preferences?: boolean }) => {
+  Cookies.set(
+    'cookieConsent',
+    JSON.stringify({
+      analytics: false,
+      marketing: false,
+      necessary: true,
+      preferences: false,
+      version: 2,
+      ...choice,
+    }),
+  )
+}
+const chatScript = () => document.querySelector('#hubspot-messages-loader')
+const tracker = () => document.querySelector('#hs-script')
+
 describe(HubSpot, () => {
   beforeEach(() => {
+    allow({ preferences: true })
+    widget.status.mockReturnValue({ loaded: true })
     vi.stubGlobal('location', new URL('https://example.com/dashboard'))
     vi.stubGlobal('_hsq', [])
+    vi.stubGlobal('_hsp', [])
     vi.stubGlobal('hsConversationsOnReady', [])
     delete window.hsConversationsSettings
     vi.stubGlobal('HubSpotConversations', conversations)
@@ -52,31 +74,71 @@ describe(HubSpot, () => {
   afterEach(() => {
     vi.restoreAllMocks()
     vi.unstubAllGlobals()
+    act(forgetChatRequest)
+    Cookies.remove('cookieConsent')
+    chatScript()?.remove()
+    tracker()?.remove()
   })
 
-  afterAll(() => {
-    // Next.js keeps a single script per document across page transitions.
-    document.querySelector('#hs-script')?.remove()
+  it('loads nothing from HubSpot before the visitor chooses', () => {
+    Cookies.remove('cookieConsent')
+    render(chat(signedIn()))
+    expect(chatScript()).toBeNull()
+    expect(tracker()).toBeNull()
+    expect(widget.load).not.toHaveBeenCalled()
+    expect(request).not.toHaveBeenCalled()
+  })
+
+  it('loads chat, but no tracking, when a visitor without consent opens it', async () => {
+    Cookies.remove('cookieConsent')
+    render(chat())
+    await act(async () => {
+      await expect(openSupportChat()).resolves.toBeTruthy()
+    })
+    expect(chatScript()).toBeInTheDocument()
+    expect(tracker()).toBeNull()
+    expect(widget.load).toHaveBeenCalledOnce()
+    expect(widget.open).toHaveBeenCalledOnce()
+  })
+
+  it('tracks and identifies only with marketing consent, without opening the chat', () => {
+    allow({ marketing: true })
+    render(chat(signedIn()))
+    expect(tracker()).toHaveAttribute('src', 'https://js-na1.hs-scripts.com/39771134.js')
+    expect(window._hsq).toStrictEqual([['identify', visitor], ['trackPageView']])
+    expect(window.hsConversationsSettings).toStrictEqual({ loadImmediately: false })
+    expect(widget.load).not.toHaveBeenCalled()
+    expect(request).not.toHaveBeenCalled()
+  })
+
+  it('stops tracking and removes the chat when consent is withdrawn', () => {
+    allow({ marketing: true, preferences: true })
+    render(chat())
+    expect(widget.load).toHaveBeenCalledOnce()
+    allow({})
+    act(() => {
+      window.dispatchEvent(new Event('consentUpdate'))
+    })
+    expect(window._hsq).toContainEqual(['doNotTrack'])
+    expect(widget.remove).toHaveBeenCalledOnce()
   })
 
   it('skips the script and identity request over HTTP, even on localhost', () => {
     vi.stubGlobal('location', new URL('http://localhost:3000/dashboard'))
-    const previousScript = document.querySelector('#hs-script')
     const { container } = render(chat(signedIn()))
     expect(container).toBeEmptyDOMElement()
-    expect(document.querySelector('#hs-script')).toBe(previousScript)
+    expect(chatScript()).toBeNull()
     expect(window.hsConversationsSettings).toBeUndefined()
     expect(widget.load).not.toHaveBeenCalled()
     expect(request).not.toHaveBeenCalled()
   })
 
   it('renders nothing and never touches HubSpot on /overlay/[userId]', () => {
-    const previousScript = document.querySelector('#hs-script')
     const { container } = render(
       chat(signedIn(), createMockRouter({ pathname: '/overlay/[userId]' })),
     )
     expect(container).toBeEmptyDOMElement()
-    expect(document.querySelector('#hs-script')).toBe(previousScript)
+    expect(chatScript()).toBeNull()
     expect(window.hsConversationsSettings).toBeUndefined()
     expect(widget.load).not.toHaveBeenCalled()
     expect(request).not.toHaveBeenCalled()
@@ -90,10 +152,8 @@ describe(HubSpot, () => {
 
   it('loads the widget without identification for anonymous visitors', () => {
     render(chat())
-    expect(document.querySelector('#hs-script')).toHaveAttribute(
-      'src',
-      'https://js-na1.hs-scripts.com/39771134.js',
-    )
+    expect(chatScript()).toHaveAttribute('src', 'https://js.usemessages.com/conversations-embed.js')
+    expect(tracker()).toBeNull()
     expect(widget.load).toHaveBeenCalledOnce()
     expect(window.hsConversationsSettings).toStrictEqual({ loadImmediately: false })
     expect(request).not.toHaveBeenCalled()
@@ -117,7 +177,7 @@ describe(HubSpot, () => {
     }
     expect(settingsOnLoad).toHaveBeenCalledWith(expected)
     expect(window.hsConversationsSettings).toStrictEqual(expected)
-    expect(window._hsq).toStrictEqual([['identify', visitor], ['trackPageView']])
+    expect(window._hsq).toHaveLength(0)
   })
 
   it('loads unidentified on a 204 response without parsing an empty body', async () => {
@@ -151,7 +211,6 @@ describe(HubSpot, () => {
       expect(widget.load).toHaveBeenCalledOnce()
     })
     expect(request).toHaveBeenCalledOnce()
-    expect(window._hsq).toStrictEqual([['identify', visitor], ['trackPageView']])
   })
 
   it('uses the latest name without requesting another token for the same account', async () => {
@@ -169,7 +228,6 @@ describe(HubSpot, () => {
       expect(widget.load).toHaveBeenCalledOnce()
     })
     expect(request).toHaveBeenCalledOnce()
-    expect(window._hsq).toContainEqual(['identify', renamed])
   })
 
   it('aborts a superseded request and ignores its response after logout', async () => {
