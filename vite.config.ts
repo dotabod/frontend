@@ -28,7 +28,7 @@ export default defineConfig({
       // The release withSentryConfig in next.config.mjs stamps on events. Both fall
       // Back to the git commit SHA when this is unset.
       release: { name: process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA },
-      sourcemaps: { filesToDeleteAfterUpload: ['./dist/**/*.map'] },
+      sourcemaps: { delete: true },
     }),
   ],
   resolve: {

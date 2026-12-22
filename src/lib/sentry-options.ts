@@ -1,0 +1,28 @@
+import type { init } from '@sentry/nextjs'
+
+type DataCollection = NonNullable<NonNullable<Parameters<typeof init>[0]>['dataCollection']>
+
+// Header, cookie and query names that can identify someone. Sentry already strips credentials.
+const identifying = {
+  deny: ['forwarded', '-ip', 'remote-', 'via', '-user'],
+}
+
+// Sentry 11 collects user details, cookies, request bodies and query values unless told
+// otherwise. Keep sending only what version 10 did.
+const dataCollection: DataCollection = {
+  cookies: identifying,
+  databaseQueryData: false,
+  frameContextLines: 7,
+  genAI: { inputs: false, outputs: false },
+  httpBodies: [],
+  httpHeaders: { request: identifying, response: identifying },
+  queues: false,
+  urlQueryParams: identifying,
+  userInfo: false,
+}
+
+export const sharedSentryOptions = {
+  // A stack trace on captured messages would split them from their existing issues.
+  attachStacktrace: false,
+  dataCollection,
+}

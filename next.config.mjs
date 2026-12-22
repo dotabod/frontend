@@ -163,12 +163,7 @@ nextConfig.headers = async () =>
 
 export default withSentryConfig(nextConfig, {
   // Annotate React components in breadcrumbs and session replay.
-  // Turbopack equivalent of webpack.reactComponentAnnotation (Sentry >= 10.43.0).
-  _experimental: {
-    turbopackReactComponentAnnotation: {
-      enabled: true,
-    },
-  },
+  reactComponentAnnotation: { enabled: true },
 
   // For all available options, see:
   // https://github.com/getsentry/sentry-webpack-plugin#options
@@ -189,7 +184,7 @@ export default withSentryConfig(nextConfig, {
   // Hides source maps from generated client bundles
   sourcemaps: {
     assets: './**/*.map',
-    deleteSourcemapsAfterUpload: true,
+    delete: true,
   },
 
   // Uncomment to route browser requests to Sentry through a Next.js rewrite to circumvent ad-blockers.

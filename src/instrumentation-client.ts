@@ -6,6 +6,7 @@ import { init, replayIntegration } from '@sentry/nextjs'
 
 import { reloadOnChunkError } from '@/lib/chunk-reload'
 import { dropExtensionNoise } from '@/lib/sentry-client-filters'
+import { sharedSentryOptions } from '@/lib/sentry-options'
 import { guardDomAgainstTranslation } from '@/lib/translate-dom-guard'
 
 export { captureRouterTransitionStart as onRouterTransitionStart } from '@sentry/nextjs'
@@ -34,6 +35,7 @@ if (SENTRY_DSN !== undefined && SENTRY_DSN !== '') {
   }
 
   init({
+    ...sharedSentryOptions,
     beforeSend: dropExtensionNoise,
     debug: false,
     dsn: SENTRY_DSN,
