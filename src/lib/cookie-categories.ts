@@ -1,110 +1,174 @@
 import type { CookiePreferences } from './cookie-manager'
 
-// Define cookie categories and their descriptions
 const dotabodDomain = '.dotabod.com'
-interface ListedCookie {
+const halfHour = '30 minutes'
+const sixMonths = '6 months'
+const localStorageExpiry = 'Until you clear it (local storage)'
+
+export interface ListedCookie {
   name: string
   description: string
   domain: string
   expiry: string
-  pattern?: boolean
-  type: string
 }
 interface CookieCategory {
   cookies: ListedCookie[]
   description: string
   title: string
 }
+
+// Keep this list in step with what the site sets. The Cookie Policy renders it.
 export const cookieCategories: Record<keyof CookiePreferences, CookieCategory> = {
   analytics: {
     cookies: [
       {
-        description: 'Google Analytics cookie used to distinguish users',
+        description: 'Google Analytics cookie that tells visitors apart',
         domain: dotabodDomain,
         expiry: '2 years',
         name: '_ga',
-        type: 'analytics',
       },
       {
-        description: 'Google Analytics cookie used to persist session state',
+        description: 'Google Analytics cookie that keeps track of a visit',
         domain: dotabodDomain,
         expiry: '2 years',
         name: '_ga_*',
-        pattern: true,
-        type: 'analytics',
+      },
+      {
+        description:
+          'Links a Sentry recording of the page, with text and media hidden, to an error you ran into',
+        domain: 'current',
+        expiry: 'Session (session storage)',
+        name: 'sentryReplaySession',
       },
     ],
     description:
-      'These cookies help us understand how visitors interact with our website by collecting and reporting information anonymously.',
+      'Shows us which pages and features people use, and what happened on screen before an error. If you are signed in, this is linked to your account.',
     title: 'Analytics',
   },
   marketing: {
     cookies: [
       {
-        description: 'HubSpot cookie used to track visitors across HubSpot sites',
+        description: 'HubSpot cookie that identifies a visitor',
         domain: dotabodDomain,
-        expiry: '13 months',
+        expiry: sixMonths,
         name: 'hubspotutk',
-        type: 'marketing',
       },
       {
-        description: 'HubSpot cookie for session tracking',
+        description: 'HubSpot cookie that records visits over time',
         domain: dotabodDomain,
-        expiry: '30 minutes',
-        name: '__hssc',
-        type: 'marketing',
+        expiry: sixMonths,
+        name: '__hstc',
       },
       {
-        description: 'HubSpot cookie to determine if the user has restarted their browser',
+        description: 'HubSpot cookie that keeps track of a visit',
+        domain: dotabodDomain,
+        expiry: halfHour,
+        name: '__hssc',
+      },
+      {
+        description: 'HubSpot cookie that detects a browser restart',
         domain: dotabodDomain,
         expiry: 'Session',
         name: '__hssrc',
-        type: 'marketing',
-      },
-      {
-        description: 'HubSpot main cookie for tracking visitors',
-        domain: dotabodDomain,
-        expiry: '13 months',
-        name: '__hstc',
-        type: 'marketing',
       },
     ],
     description:
-      'These cookies are used to track visitors across websites to display relevant advertisements.',
+      'Lets HubSpot record the pages you visit and, if you are signed in, link them to your contact record.',
     title: 'Marketing',
   },
   necessary: {
     cookies: [
       {
-        description: 'Stores your cookie consent preferences',
+        description: 'Remembers your cookie choices',
         domain: 'current',
-        expiry: '1 year',
+        expiry: sixMonths,
         name: 'cookieConsent',
-        type: 'necessary',
       },
       {
-        description: 'Authentication session token',
+        description: 'Tells your other open Dotabod tabs that your cookie choices changed',
+        domain: 'current',
+        expiry: localStorageExpiry,
+        name: 'cookieConsent:v1',
+      },
+      {
+        description: 'Tells HubSpot to stop tracking after you turn marketing off',
+        domain: dotabodDomain,
+        expiry: sixMonths,
+        name: '__hs_do_not_track',
+      },
+      {
+        description: 'Keeps you signed in',
+        domain: 'current',
+        expiry: '3 days',
+        name: '__Secure-next-auth.session-token',
+      },
+      {
+        description: 'Protects sign-in forms from forged requests',
         domain: 'current',
         expiry: 'Session',
-        name: 'next-auth.session-token',
-        type: 'necessary',
+        name: '__Host-next-auth.csrf-token',
+      },
+      {
+        description: 'Returns you to the right page after you sign in',
+        domain: 'current',
+        expiry: 'Session',
+        name: '__Secure-next-auth.callback-url',
+      },
+      {
+        description: 'Confirms that a Twitch sign-in started in your browser',
+        domain: 'current',
+        expiry: '15 minutes',
+        name: '__Secure-next-auth.state',
+      },
+      {
+        description: 'Remembers which announcement you closed',
+        domain: 'current',
+        expiry: localStorageExpiry,
+        name: 'dotabod-banner-dismissed-slug',
+      },
+      {
+        description: 'Limits how often the dashboard refreshes your Twitch details',
+        domain: 'current',
+        expiry: localStorageExpiry,
+        name: 'lastSingleRunAPI',
       },
     ],
     description:
-      'These cookies are required for the website to function properly and cannot be disabled.',
+      'Needed to sign you in, keep the site secure and remember your choices. These are always on.',
     title: 'Necessary',
   },
   preferences: {
     cookies: [
       {
-        description: 'Stores your theme preference (light/dark)',
-        domain: 'current',
-        expiry: '1 year',
-        name: 'theme',
-        type: 'preferences',
+        description: 'Recognizes you in HubSpot support chat so you can see earlier messages',
+        domain: dotabodDomain,
+        expiry: sixMonths,
+        name: 'messagesUtk',
+      },
+      {
+        description: 'Remembers whether the chat window is open',
+        domain: dotabodDomain,
+        expiry: halfHour,
+        name: 'hs-messages-is-open',
+      },
+      {
+        description: 'Remembers that you closed the chat welcome message',
+        domain: dotabodDomain,
+        expiry: '1 day',
+        name: 'hs-messages-hide-welcome-message',
+      },
+      {
+        description: "Protects HubSpot's chat servers from bots",
+        domain: 'HubSpot domains',
+        expiry: halfHour,
+        name: '__cf_bm',
       },
     ],
-    description: 'These cookies enable personalized features and functionality on our website.',
-    title: 'Preferences',
+    description:
+      'Loads HubSpot support chat on every page. If you leave this off, chat loads only when you open it, and sets these cookies then.',
+    title: 'Functional',
   },
 }
+
+// The order visitors see them in.
+export const categoryOrder = ['necessary', 'preferences', 'analytics', 'marketing'] as const

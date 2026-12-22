@@ -2,9 +2,10 @@ import { MessageOutlined } from '@ant-design/icons'
 import { Button, Form, Input, message } from 'antd'
 import axios, { isAxiosError } from 'axios'
 import { useSession } from 'next-auth/react'
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 
 import HomepageShell from '@/components/Homepage/homepage-shell'
+import { openSupportChat } from '@/lib/support-chat'
 import { Card } from '@/ui/card'
 
 interface ContactFormValues {
@@ -16,41 +17,28 @@ const CONTACT_ENDPOINT =
   'https://api.hsforms.com/submissions/v3/integration/submit/39771134/a394f067-5026-42bd-8e2d-c556ffd6499f'
 
 const LiveChatButton = () => {
-  const chatOpen = useRef(false)
+  const [opening, setOpening] = useState(false)
 
-  const toggleChat = () => {
-    const widget = window.HubSpotConversations?.widget
-    if (!widget) {
-      chatOpen.current = false
+  const openChat = async () => {
+    setOpening(true)
+    if (!(await openSupportChat())) {
       message.error(
         'Chat support is unavailable at the moment. It might be blocked by your browser or extensions.',
       )
-      return
     }
-
-    try {
-      if (chatOpen.current) {
-        widget.close()
-        chatOpen.current = false
-      } else {
-        // load handles a lazy widget, open handles an already loaded one.
-        widget.load({ widgetOpen: true })
-        widget.open()
-        chatOpen.current = true
-      }
-    } catch {
-      try {
-        widget.open()
-        chatOpen.current = true
-      } catch {
-        chatOpen.current = false
-        message.error('Could not open chat support.')
-      }
-    }
+    setOpening(false)
   }
 
   return (
-    <Button icon={<MessageOutlined />} onClick={toggleChat} type='default' size='large'>
+    <Button
+      icon={<MessageOutlined />}
+      loading={opening}
+      onClick={() => {
+        void openChat()
+      }}
+      type='default'
+      size='large'
+    >
       Live chat
     </Button>
   )

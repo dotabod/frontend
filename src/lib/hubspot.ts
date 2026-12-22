@@ -1,4 +1,5 @@
 import { captureException } from '@sentry/nextjs'
+import { z } from 'zod'
 
 const CRM_BASE = 'https://api.hubapi.com/crm/v3'
 
@@ -160,6 +161,45 @@ export const syncHubSpotContact = async function syncHubSpotContact(
     throw new Error(
       `Failed to update HubSpot contact: ${patchRes.status} ${patchRes.statusText} ${patchDetail}`,
     )
+  } catch (error) {
+    captureException(error instanceof Error ? error : new Error(String(error)))
+    return false
+  }
+}
+
+const contactResponse = z.object({ id: z.string().min(1) })
+
+/**
+ * Permanently erases a contact and its support history. Returns false when HubSpot could not
+ * confirm it, so the caller can tell the user instead of claiming everything is gone.
+ */
+export const deleteHubSpotContact = async function deleteHubSpotContact(
+  token: string,
+  email: string,
+): Promise<boolean> {
+  try {
+    const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }
+    // Erasing by an unknown email makes HubSpot block that address for good, so look it up first.
+    const lookup = await fetch(
+      `${CRM_BASE}/objects/contacts/${encodeURIComponent(email)}?idProperty=email`,
+      { headers },
+    )
+    if (lookup.status === 404) {
+      return true
+    }
+    if (!lookup.ok) {
+      throw new Error(`HubSpot contact lookup before erasure failed: ${lookup.status}`)
+    }
+    const { id } = contactResponse.parse(await lookup.json())
+    const erasure = await fetch(`${CRM_BASE}/objects/contacts/gdpr-delete`, {
+      body: JSON.stringify({ objectId: id }),
+      headers,
+      method: 'POST',
+    })
+    if (!erasure.ok) {
+      throw new Error(`HubSpot contact erasure failed: ${erasure.status}`)
+    }
+    return true
   } catch (error) {
     captureException(error instanceof Error ? error : new Error(String(error)))
     return false

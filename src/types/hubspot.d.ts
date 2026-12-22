@@ -4,6 +4,7 @@ interface HubSpotConversationsWidget {
   remove: () => void
   open: () => void
   close: () => void
+  status: () => { loaded: boolean; pending?: boolean }
 }
 
 interface HubSpotConversations {
@@ -18,7 +19,8 @@ interface HubSpotConversationsSettings {
 }
 
 interface Window {
-  _hsq: unknown[]
+  _hsp?: unknown[]
+  _hsq?: unknown[]
   hsConversationsOnReady?: (() => void)[]
   hsConversationsSettings?: HubSpotConversationsSettings
   HubSpotConversations?: HubSpotConversations

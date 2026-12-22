@@ -102,6 +102,16 @@ const sections = [
           Any breach of these Intellectual Property Rights will constitute a material breach of our
           Legal Terms and your right to use our Services will terminate immediately.
         </div>
+        <br />
+        <div>
+          We publish much of Dotabod&apos;s source code under open-source licenses at{' '}
+          <a href='https://github.com/dotabod' target='_blank' rel='noreferrer'>
+            https://github.com/dotabod
+          </a>
+          . Those licenses govern that code. Nothing in these Legal Terms limits the rights they
+          give you.
+        </div>
+        <br />
         <div>
           <strong>Your submissions</strong>
         </div>
@@ -202,11 +212,9 @@ const sections = [
       <>
         <div>We accept the following forms of payment:</div>
         <ul className='list-inside list-disc'>
-          <li>- Visa</li>
-          <li>- Mastercard</li>
-          <li>- American Express</li>
-          <li>- PayPal</li>
-          <li>- Discover</li>
+          <li>Visa, Mastercard, American Express and Discover, processed by Stripe</li>
+          <li>PayPal</li>
+          <li>Cryptocurrency, processed by NOWPayments</li>
         </ul>
         <br />
         <div>
@@ -215,7 +223,8 @@ const sections = [
           payment information, including email address, payment method, and payment card expiration
           date, so that we can complete your transactions and contact you as needed. Sales tax will
           be added to the price of purchases as deemed required by us. We may change prices at any
-          time. All payments shall be in US dollars.
+          time. Prices are in US dollars. If you pay with cryptocurrency, the processor sets the
+          amount from the US dollar price when you pay.
         </div>
         <br />
         <div>
@@ -246,28 +255,32 @@ const sections = [
           <strong>Billing and Renewal</strong>
         </div>
         <div>
-          Your subscription will continue and automatically renew unless canceled. You consent to
-          our charging your payment method on a recurring basis without requiring your prior
-          approval for each recurring charge, until such time as you cancel the applicable order.
-          The length of your billing cycle will depend on the type of subscription plan you choose
-          when you subscribed to the Services.
+          Monthly and annual subscriptions paid by card or PayPal renew automatically at the end of
+          each billing cycle until you cancel. By subscribing, you authorize us to charge your
+          payment method for each renewal. Subscriptions paid with cryptocurrency do not renew
+          automatically. You pay a new invoice for each period. Lifetime access is a single payment
+          with no renewal.
         </div>
         <br />
         <div>
           <strong>Free Trial</strong>
         </div>
         <div>
-          We offer a 14-day free trial to new users who register with the Services. The account will
-          be charged according to the user&apos;s chosen subscription at the end of the free trial.
+          If you have never had a Dotabod subscription, your first monthly or annual subscription
+          paid by card may start with a 14-day free trial. Checkout shows whether your account is
+          eligible. We charge your card when the trial ends unless you cancel first. PayPal,
+          cryptocurrency and lifetime purchases do not include a trial.
         </div>
         <br />
         <div>
           <strong>Cancellation</strong>
         </div>
         <div>
-          You can cancel your subscription at any time by logging into your account. Your
-          cancellation will take effect at the end of the current paid term. If you have any
-          questions or are unsatisfied with our Services, please email us at{' '}
+          You can cancel at any time. If you pay by card, cancel from the{' '}
+          <a href='https://dotabod.com/dashboard/billing'>billing page</a>. If you pay with PayPal,
+          cancel automatic payments in your PayPal account. You keep access until the end of the
+          period you paid for. Deleting your Dotabod account cancels card and PayPal subscriptions
+          and ends your access right away. If you have questions, email us at{' '}
           <a href='mailto:tos@dotabod.com'>tos@dotabod.com</a>.
         </div>
         <br />
@@ -529,14 +542,11 @@ const sections = [
           AGREEMENT(S) WITH SUCH THIRD-PARTY SERVICE PROVIDERS. We make no effort to review any
           Social Network Content for any purpose, including but not limited to, for accuracy,
           legality, or non-infringement, and we are not responsible for any Social Network Content.
-          You acknowledge and agree that we may access your email address book associated with a
-          Third-Party Account and your contacts list stored on your mobile device or tablet computer
-          solely for purposes of identifying and informing you of those contacts who have also
-          registered to use the Services. You can deactivate the connection between the Services and
-          your Third-Party Account by contacting us using the contact information below or through
-          your account settings (if applicable). We will attempt to delete any information stored on
-          our servers that was obtained through such Third-Party Account, except the username and
-          profile picture that become associated with your account.
+          You can deactivate the connection between the Services and your Third-Party Account by
+          contacting us using the contact information below or through your account settings (if
+          applicable). We will attempt to delete any information stored on our servers that was
+          obtained through such Third-Party Account, except the username and profile picture that
+          become associated with your account.
         </div>
         <br />
       </>
@@ -606,19 +616,22 @@ const sections = [
     text: (
       <>
         <div>
-          We care about data privacy and security. Please review our Privacy Policy:{' '}
-          <strong>
-            <a href='https://dotabod.com/privacy-policy' target='_blank' rel='noreferrer'>
-              https://dotabod.com/privacy-policy
-            </a>
-          </strong>
-          . By using the Services, you agree to be bound by our Privacy Policy, which is
-          incorporated into these Legal Terms. Please be advised the Services are hosted in the
-          United States. If you access the Services from any other region of the world with laws or
-          other requirements governing personal data collection, use, or disclosure that differ from
-          applicable laws in the United States, then through your continued use of the Services, you
-          are transferring your data to the United States, and you expressly consent to have your
-          data transferred to and processed in the United States.
+          Our{' '}
+          <a href='https://dotabod.com/privacy-policy' target='_blank' rel='noreferrer'>
+            Privacy Policy
+          </a>{' '}
+          explains what personal information we collect, why, and the choices and rights you have.
+          Our{' '}
+          <a href='https://dotabod.com/cookies' target='_blank' rel='noreferrer'>
+            Cookie Policy
+          </a>{' '}
+          covers cookies. They are notices, not contract terms, and using the Services does not
+          count as consent to optional cookies.
+        </div>
+        <br />
+        <div>
+          We are based in the United States and process data there. The Privacy Policy explains how
+          this affects you if you live elsewhere.
         </div>
         <br />
       </>
@@ -926,7 +939,38 @@ const sections = [
     ),
   },
   {
-    heading: '25. MISCELLANEOUS',
+    heading: '25. CONSUMERS IN THE EEA, UK AND SWITZERLAND',
+    id: 'euconsumers',
+    text: (
+      <>
+        <div>
+          This section applies if you are a consumer who lives in the European Economic Area, the
+          United Kingdom or Switzerland. Where it conflicts with another section, this one applies.
+        </div>
+        <ul className='list-inside list-disc'>
+          <li>
+            You keep every right that the mandatory consumer law of your country gives you. Nothing
+            in these Legal Terms, including the disclaimer and the limits on liability, takes those
+            rights away.
+          </li>
+          <li>
+            You can bring a claim in the courts of the country where you live. The arbitration,
+            class action and one-year time limit provisions in section 17 do not apply to you.
+          </li>
+          <li>
+            If the law of your country gives you a right to withdraw from an online purchase, you
+            usually have 14 days from the day you buy. Email{' '}
+            <a href='mailto:tos@dotabod.com'>tos@dotabod.com</a> with your name, your Twitch
+            username and a clear statement that you are withdrawing. You do not need to give a
+            reason.
+          </li>
+        </ul>
+        <br />
+      </>
+    ),
+  },
+  {
+    heading: '26. MISCELLANEOUS',
     id: 'misc',
     text: (
       <>
@@ -953,7 +997,7 @@ const sections = [
     ),
   },
   {
-    heading: '26. CONTACT US',
+    heading: '27. CONTACT US',
     id: 'contact',
     text: (
       <>
@@ -1006,7 +1050,7 @@ const TermsOfService: NextPageWithLayout = () => (
           <strong>TERMS OF SERVICE</strong>
         </div>
         <div>
-          <strong>Last updated</strong> <strong>February 23, 2025</strong>
+          <strong>Last updated</strong> <strong>December 22, 2026</strong>
         </div>
         <br />
         <br />
@@ -1056,12 +1100,12 @@ const TermsOfService: NextPageWithLayout = () => (
           Supplemental terms and conditions or documents that may be posted on the Services from
           time to time are hereby expressly incorporated herein by reference. We reserve the right,
           in our sole discretion, to make changes or modifications to these Legal Terms from time to
-          time. We will alert you about any changes by updating the &quot;Last updated&quot; date of
-          these Legal Terms, and you waive any right to receive specific notice of each such change.
-          It is your responsibility to periodically review these Legal Terms to stay informed of
-          updates. You will be subject to, and will be deemed to have been made aware of and to have
-          accepted, the changes in any revised Legal Terms by your continued use of the Services
-          after the date such revised Legal Terms are posted.
+          time. We will update the &quot;Last updated&quot; date of these Legal Terms when we change
+          them. If a change materially affects your rights, we will tell you on the Site or by email
+          before it takes effect. It is your responsibility to periodically review these Legal Terms
+          to stay informed of updates. You will be subject to, and will be deemed to have been made
+          aware of and to have accepted, the changes in any revised Legal Terms by your continued
+          use of the Services after the date such revised Legal Terms are posted.
         </div>
         <br />
         <div>

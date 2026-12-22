@@ -647,9 +647,11 @@ html,
   margin: 0;
 }
 
-/* Keep the support widget clear of the cookie choices on narrow screens. */
+/* Keep the chat bubble clear of the cookie choices, but never hide a chat someone opened. */
 @media (width < 48rem) {
-  body:has([aria-label='Cookie consent']) #hubspot-messages-iframe-container {
+  html:not(.hs-messages-widget-open)
+    body:has([aria-label='Cookie consent'], .privacy-choices-drawer)
+    #hubspot-messages-iframe-container {
     display: none !important;
   }
 }

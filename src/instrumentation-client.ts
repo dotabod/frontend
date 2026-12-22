@@ -2,10 +2,12 @@
 // The config you add here will be used whenever a users loads a page in their browser.
 // https://docs.sentry.io/platforms/javascript/guides/nextjs/
 
-import { init, replayIntegration } from '@sentry/nextjs'
+import { addIntegration, init, replayIntegration } from '@sentry/nextjs'
 
 import { reloadOnChunkError } from '@/lib/chunk-reload'
+import { analyticsEnabled, subscribeToConsent } from '@/lib/cookie-manager'
 import { dropExtensionNoise } from '@/lib/sentry-client-filters'
+import { createReplayGate } from '@/lib/sentry-replay'
 import { guardDomAgainstTranslation } from '@/lib/translate-dom-guard'
 
 export { captureRouterTransitionStart as onRouterTransitionStart } from '@sentry/nextjs'
@@ -16,23 +18,6 @@ reloadOnChunkError()
 const SENTRY_DSN = process.env.SENTRY_DSN ?? process.env.NEXT_PUBLIC_SENTRY_DSN
 
 if (SENTRY_DSN !== undefined && SENTRY_DSN !== '') {
-  const replay = replayIntegration({
-    blockAllMedia: false,
-    maskAllText: false,
-  })
-
-  const handleNavigation = function handleNavigation(url: URL) {
-    try {
-      if (url.pathname.startsWith('/overlay')) {
-        void replay.stop()
-      } else {
-        replay.start()
-      }
-    } catch {
-      // Navigation can race replay teardown.
-    }
-  }
-
   init({
     beforeSend: dropExtensionNoise,
     debug: false,
@@ -45,24 +30,36 @@ if (SENTRY_DSN !== undefined && SENTRY_DSN !== '') {
       /Failed to fetch \(localhost:/iu,
       /NetworkError when attempting to fetch resource\.? \(localhost:/iu,
     ],
-    integrations: [replay],
+    // Replay itself is added below, once the visitor allows analytics.
     replaysOnErrorSampleRate: 1,
     replaysSessionSampleRate: 0,
     tracesSampleRate: 0.5,
   })
 
   if (typeof window !== 'undefined') {
-    // vinext doesn't fire a navigation for the initial page load, so the
-    // listener below never sees an overlay that OBS opens directly.
-    if (window.location.pathname.startsWith('/overlay')) {
-      void replay.stop()
+    const setReplay = createReplayGate(() => {
+      const replay = replayIntegration({ blockAllMedia: true, maskAllText: true })
+      addIntegration(replay)
+      return replay
+    })
+
+    let { pathname } = window.location
+    const updateReplay = () => {
+      setReplay(analyticsEnabled() && !pathname.startsWith('/overlay'))
     }
+    const handleNavigation = (url: URL) => {
+      ;({ pathname } = url)
+      updateReplay()
+    }
+
+    subscribeToConsent(updateReplay)
+    // vinext doesn't fire a navigation for the initial page load.
+    updateReplay()
 
     if (window.navigation === undefined) {
       // Fallback for browsers that do not support the Navigation API
       const handleFallbackNavigation = () => {
-        const url = new URL(window.location.href)
-        handleNavigation(url)
+        handleNavigation(new URL(window.location.href))
       }
 
       window.addEventListener('popstate', handleFallbackNavigation)
@@ -72,8 +69,7 @@ if (SENTRY_DSN !== undefined && SENTRY_DSN !== '') {
       window.navigation.addEventListener(
         'navigate',
         (event: Event & { destination: { url: string } }) => {
-          const url = new URL(event.destination.url)
-          handleNavigation(url)
+          handleNavigation(new URL(event.destination.url))
         },
       )
     }

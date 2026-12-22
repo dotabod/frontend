@@ -26,6 +26,7 @@ const requestData = async (action: 'export' | 'delete') => {
 }
 
 const exportPayload = z.object({ data: z.unknown() })
+const deletePayload = z.object({ supportHistoryDeleted: z.boolean() })
 
 const downloadData = async () => {
   const response = await requestData('export')
@@ -41,6 +42,10 @@ const downloadData = async () => {
   } finally {
     window.URL.revokeObjectURL(url)
   }
+}
+
+const leave = () => {
+  void signOut({ callbackUrl: '/', redirect: true })
 }
 
 const DataPage = () => {
@@ -75,12 +80,16 @@ const DataPage = () => {
           <Paragraph>This permanently:</Paragraph>
           <ul>
             <li>Erases your profile, settings, and preferences</li>
-            <li>Cancels any active Dotabod subscription</li>
+            <li>Cancels any active Stripe or PayPal subscription</li>
             <li>Deletes your saved Dota 2 match history</li>
             <li>Disconnects your Twitch and Steam accounts</li>
             <li>Invalidates your overlay URL and Dota 2 token</li>
+            <li>Erases your support chats and contact record</li>
           </ul>
-          <Paragraph>You can&apos;t undo this.</Paragraph>
+          <Paragraph>
+            You can&apos;t undo this. Payment companies keep the transaction records the law
+            requires.
+          </Paragraph>
         </div>
       ),
       icon: <ExclamationCircleOutlined />,
@@ -89,10 +98,20 @@ const DataPage = () => {
       async onOk() {
         try {
           setLoading('delete')
-          await requestData('delete')
-
-          message.success('Your account has been deleted. Signing you out…', 0)
-          void signOut({ callbackUrl: '/', redirect: true })
+          const response = await requestData('delete')
+          const { supportHistoryDeleted } = deletePayload.parse(await response.json())
+          if (supportHistoryDeleted) {
+            message.success('Your account has been deleted. Signing you out…', 0)
+            leave()
+          } else {
+            modal.warning({
+              content:
+                "We couldn't confirm that your support history was erased too. Email privacy@dotabod.com from the address on your account and we'll finish it by hand.",
+              okText: 'Sign out',
+              onOk: leave,
+              title: 'Your account has been deleted',
+            })
+          }
         } catch (error) {
           message.error("We couldn't delete your account. Try again or contact support.")
           console.error(error)
@@ -121,6 +140,7 @@ const DataPage = () => {
               <li>Connected Steam accounts</li>
               <li>Saved Dota 2 match history</li>
               <li>Approved team managers</li>
+              <li>Subscriptions and payment records</li>
             </ul>
             <Button
               key='export'
@@ -139,7 +159,8 @@ const DataPage = () => {
 
         <Card title='Delete your account' className='border-red-400/30!'>
           <div className='subtitle'>
-            Permanently removes everything we have about your account. You can&apos;t undo this.
+            Permanently removes your account, settings, match history and support history. You
+            can&apos;t undo this.
           </div>
           <Space direction='vertical' className='w-full' size='large'>
             <Button

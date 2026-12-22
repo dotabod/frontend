@@ -4,6 +4,8 @@ import { MessageCircle } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
 
+import { openSupportChat } from '@/lib/support-chat'
+
 import { isExternalNavItem, navConfig } from './navigation'
 
 interface HelpMenuProps {
@@ -17,6 +19,11 @@ interface HelpMenuProps {
 // "Help" rows; everything stays one click away without bloating the rail.
 export const HelpMenu = ({ collapsed = false, onNavigate }: HelpMenuProps) => {
   const router = useRouter()
+  const openChat = async () => {
+    if (!(await openSupportChat())) {
+      await router.push('/dashboard/help')
+    }
+  }
   const content = (
     <div className='flex w-48 flex-col'>
       <button
@@ -24,11 +31,7 @@ export const HelpMenu = ({ collapsed = false, onNavigate }: HelpMenuProps) => {
         className='flex items-center gap-2 rounded-md px-3 py-2 text-sm text-gray-200 hover:bg-gray-700'
         onClick={() => {
           onNavigate?.()
-          if (window.HubSpotConversations) {
-            window.HubSpotConversations.widget.open()
-          } else {
-            void router.push('/dashboard/help')
-          }
+          void openChat()
         }}
       >
         <MessageCircle className='size-4' aria-hidden /> Chat with support

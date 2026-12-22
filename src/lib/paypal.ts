@@ -298,6 +298,30 @@ export const getSubscription = async function getSubscription(
   }
 }
 
+// PayPal answers this when the subscription was never approved or has already ended.
+const isAlreadyInactive = (error: unknown): error is PayPalApiError =>
+  error instanceof PayPalApiError &&
+  error.status === 422 &&
+  error.codes.includes('SUBSCRIPTION_STATUS_INVALID')
+
+export const cancelSubscription = async function cancelSubscription(
+  subscriptionId: string,
+  reason: string,
+): Promise<void> {
+  try {
+    await authedRequest(
+      z.unknown(),
+      'POST',
+      `/v1/billing/subscriptions/${encodeURIComponent(subscriptionId)}/cancel`,
+      JSON.stringify({ reason }),
+    )
+  } catch (error) {
+    if (!isPayPalResourceNotFound(error) && !isAlreadyInactive(error)) {
+      throw error
+    }
+  }
+}
+
 const verificationResponse = z.object({
   verification_status: z.enum(['SUCCESS', 'FAILURE']),
 })
