@@ -10,105 +10,62 @@ const sections = [
     id: 'infocollect',
     text: (
       <>
-        <h3 id='personalinfo'>Personal information you disclose to us</h3>
-        <p>
-          <strong>
-            <em>In Short:</em>
-          </strong>{' '}
-          We collect personal information that you provide to us.
-        </p>
-        <p>
-          We collect personal information that you voluntarily provide to us when you register on
-          the Services, express an interest in obtaining information about us or our products and
-          Services, when you participate in activities on the Services, or otherwise when you
-          contact us.
-        </p>
-        <p id='sensitiveinfo'>
-          <strong>Sensitive Information.</strong> We do not process sensitive information.
-        </p>
-        <p>
-          <strong>Payment Data.</strong> We may collect data necessary to process your payment if
-          you choose to make purchases, such as your payment instrument number, and the security
-          code associated with your payment instrument. All payment data is handled and stored by
-          <a href='https://stripe.com/privacy' target='_blank' rel='noreferrer'>
-            Stripe
-          </a>
-          . You may find their privacy notice link(s) here:
-          <a href='https://stripe.com/privacy' target='_blank' rel='noreferrer'>
-            https://stripe.com/privacy
-          </a>
-          .
-        </p>
-        <p>
-          <strong>Social Media Login Data.</strong> We may provide you with the option to register
-          with us using your existing social media account details, like your Facebook, X, or other
-          social media account. If you choose to register in this way, we will collect certain
-          profile information about you from the social media provider, as described in the section
-          called
-          <a href='#sociallogins'>HOW DO WE HANDLE YOUR SOCIAL LOGINS?</a> below.
-        </p>
-        <p>
-          All personal information that you provide to us must be true, complete, and accurate, and
-          you must notify us of any changes to such personal information.
-        </p>
-        <h3>Information automatically collected</h3>
-        <p>
-          <strong>
-            <em>In Short:</em>
-          </strong>{' '}
-          Some information — such as your Internet Protocol (IP) address and/or browser and device
-          characteristics — is collected automatically when you visit our Services.
-        </p>
-        <p>
-          We automatically collect certain information when you visit, use, or navigate the
-          Services. This information does not reveal your specific identity (like your name or
-          contact information) but may include device and usage information, such as your IP
-          address, browser and device characteristics, operating system, language preferences,
-          referring URLs, device name, country, location, information about how and when you use our
-          Services, and other technical information. This information is primarily needed to
-          maintain the security and operation of our Services, and for our internal analytics and
-          reporting purposes.
-        </p>
-        <p>
-          Like many businesses, we also collect information through cookies and similar
-          technologies. You can find out more about this in our Cookie Policy:
-          <a href='https://dotabod.com/cookies' target='_blank' rel='noreferrer'>
-            https://dotabod.com/cookies
-          </a>
-          .
-        </p>
-        <p>The information we collect includes:</p>
+        <h3 id='personalinfo'>Information you give us</h3>
         <ul className='list-inside list-disc'>
           <li>
-            <em>Log and Usage Data.</em> Log and usage data is service-related, diagnostic, usage,
-            and performance information our servers automatically collect when you access or use our
-            Services and which we record in log files. Depending on how you interact with us, this
-            log data may include your IP address, device information, browser type, and settings and
-            information about your activity in the Services (such as the date/time stamps associated
-            with your usage, pages and files viewed, searches, and other actions you take such as
-            which features you use), device event information (such as system activity, error
-            reports (sometimes called &quot;crash dumps&quot;), and hardware settings).
+            <strong>Support messages.</strong> What you write in chat or a contact form, and the
+            email address you give us.
+          </li>
+          <li>
+            <strong>Settings.</strong> Your Dotabod settings, including usernames you add for other
+            services such as Last.fm, and the people you approve to manage your account.
+          </li>
+          <li>
+            <strong>Purchases.</strong> Your plan, payment status, transaction IDs and any gift
+            message. Stripe, PayPal or the crypto processor collects your card, bank or wallet
+            details. We never receive full card numbers.
           </li>
         </ul>
-        <h3>Google API</h3>
+        <h3>Information from Twitch</h3>
         <p>
-          Our use of information received from Google APIs will adhere to
-          <a
-            href='https://developers.google.com/terms/api-services-user-data-policy'
-            target='_blank'
-            rel='noreferrer'
-          >
-            Google API Services User Data Policy
-          </a>
-          , including the
-          <a
-            href='https://developers.google.com/terms/api-services-user-data-policy#limited-use'
-            target='_blank'
-            rel='noreferrer'
-          >
-            Limited Use requirements
-          </a>
-          .
+          When you sign in, Twitch gives us your user ID, username, display name, email address and
+          profile picture. If you connect your channel, we also get follower counts, stream status
+          and title, moderators, VIPs, chat messages, polls and predictions, and access tokens that
+          let Dotabod act on your channel within the permissions you approved.
+        </p>
+        <h3>Information from Dota 2 and Steam</h3>
+        <p>
+          If you install the Dota 2 integration, your game sends us live match data. This includes
+          your Steam ID, hero, items, score and in-game chat. We also get match, rank and profile
+          details from Steam and OpenDota.
+        </p>
+        <h3>Information about other people</h3>
+        <p>
+          Dotabod handles some information about people who do not have an account. This includes
+          the Steam IDs, names, ranks and in-game chat of players in a streamer&apos;s match, the
+          Twitch messages of viewers in a connected channel, and what is visible in Twitch clips we
+          read to work out who is playing.
+        </p>
+        <h3>Information collected automatically</h3>
+        <p>
+          Our servers and hosting providers process your IP address, browser type and the pages you
+          request. When something breaks, we receive an error report with technical details about
+          your browser and what led to the error. We also measure how quickly some pages load.
+        </p>
+        <p>
+          With your permission, we also collect analytics, recordings of the page around an error,
+          and HubSpot visit history. Our{' '}
+          <a href='https://dotabod.com/cookies' target='_blank' rel='noreferrer'>
+            Cookie Policy
+          </a>{' '}
+          lists each cookie.
+        </p>
+        <h3 id='sensitiveinfo'>Sensitive information</h3>
+        <p>
+          We do not ask for information about your health, religion, politics, sexuality, ethnicity
+          or similar topics. Some US states treat account credentials as sensitive. The only ones we
+          hold are the Twitch access tokens described above, and we use them only to run Dotabod for
+          you.
         </p>
       </>
     ),
@@ -122,144 +79,109 @@ const sections = [
           <strong>
             <em>In Short:</em>
           </strong>{' '}
-          We process your information to provide, improve, and administer our Services, communicate
-          with you, for security and fraud prevention, and to comply with law. We may also process
-          your information for other purposes with your consent.
-        </p>
-        <p>
-          <strong>
-            We process your personal information for a variety of reasons, depending on how you
-            interact with our Services, including:
-          </strong>
+          We use your information to run Dotabod, take payments, help you, fix problems and keep the
+          service safe. Analytics and marketing tracking happen only with your permission.
         </p>
         <ul className='list-inside list-disc'>
           <li>
-            <strong>
-              To facilitate account creation and authentication and otherwise manage user accounts.
-            </strong>{' '}
-            We may process your information so you can create and log in to your account, as well as
-            keep your account in working order.
+            <strong>To run your account and Dotabod&apos;s features.</strong> This covers sign-in,
+            the overlay, chat commands, predictions, match history and your public profile.
           </li>
           <li>
-            <strong>To deliver and facilitate delivery of services to the user.</strong> We may
-            process your information to provide you with the requested service.
+            <strong>To translate and moderate text.</strong> If translation is on, we translate
+            in-game chat. We also check text for abuse before Dotabod posts or displays it.
           </li>
           <li>
-            <strong>To respond to user inquiries/offer support to users.</strong> We may process
-            your information to respond to your inquiries and solve any potential issues you might
-            have with the requested service.
+            <strong>To take payments and manage subscriptions.</strong>
           </li>
           <li>
-            <strong>To send administrative information to you.</strong> We may process your
-            information to send you details about our products and services, changes to our terms
-            and policies, and other similar information.
+            <strong>To answer you.</strong> We keep a support contact for each account that has an
+            email address, so we know who we are helping.
           </li>
           <li>
-            <strong>To fulfill and manage your orders.</strong> We may process your information to
-            fulfill and manage your orders, payments, returns, and exchanges made through the
-            Services.
+            <strong>To send service messages,</strong> such as billing notices and changes to our
+            terms.
           </li>
           <li>
-            <strong>To enable user-to-user communications.</strong> We may process your information
-            if you choose to use any of our offerings that allow for communication with another
-            user.
+            <strong>To fix errors, prevent abuse and keep Dotabod secure.</strong>
           </li>
           <li>
-            <strong>To request feedback.</strong> We may process your information when necessary to
-            request feedback and to contact you about your use of our Services.
+            <strong>To learn how Dotabod is used,</strong> if you allow analytics.
           </li>
           <li>
-            <strong>To protect our Services.</strong> We may process your information as part of our
-            efforts to keep our Services safe and secure, including fraud monitoring and prevention.
+            <strong>To see which pages lead people to contact us or subscribe,</strong> if you allow
+            marketing.
           </li>
           <li>
-            <strong>To identify usage trends.</strong> We may process information about how you use
-            our Services to better understand how they are being used so we can improve them.
-          </li>
-          <li>
-            <strong>
-              To determine the effectiveness of our marketing and promotional campaigns.
-            </strong>{' '}
-            We may process your information to better understand how to provide marketing and
-            promotional campaigns that are most relevant to you.
-          </li>
-          <li>
-            <strong>To save or protect an individual&apos;s vital interest.</strong> We may process
-            your information when necessary to save or protect an individual&apos;s vital interest,
-            such as to prevent harm.
+            <strong>To meet legal obligations,</strong> such as tax records.
           </li>
         </ul>
+        <h3>What is public</h3>
+        <p>
+          Dotabod shows each connected streamer a public page at dotabod.com with their Twitch name
+          and picture, recent matches, heroes, cosmetics and enabled commands. The overlay and chat
+          replies are visible to your viewers. If you do not want a public page, email{' '}
+          <a href='mailto:privacy@dotabod.com'>privacy@dotabod.com</a>.
+        </p>
+        <h3>Automated decisions</h3>
+        <p>
+          We do not use your information to make automated decisions that have legal or similarly
+          significant effects on you.
+        </p>
       </>
     ),
   },
   {
     heading: 'WHAT LEGAL BASES DO WE RELY ON TO PROCESS YOUR INFORMATION?',
     id: 'legalbases',
-    linkLabel: 'WHAT LEGAL BASES DO WE RELY ON TO PROCESS YOUR PERSONAL INFORMATION?',
     text: (
       <>
         <p>
           <strong>
             <em>In Short:</em>
           </strong>{' '}
-          We only process your personal information when we believe it is necessary and we have a
-          valid legal reason (i.e., legal basis) to do so under applicable law, like with your
-          consent, to comply with laws, to provide you with services to enter into or fulfill our
-          contractual obligations, to protect your rights, or to fulfill our legitimate business
-          interests.
+          We only process your information when the law gives us a valid reason to.
         </p>
-        <h3>
-          <u>
-            <em>If you are located in the EU or UK, this section applies to you.</em>
-          </u>
-        </h3>
+        <h3>If you are in the EEA, UK or Switzerland</h3>
+        <div className='my-4 overflow-x-auto'>
+          <table className='w-full text-start [&_td]:py-1.5 [&_td]:pe-4 [&_td]:align-top'>
+            <thead>
+              <tr>
+                <th className='text-start'>What we do</th>
+                <th className='text-start'>Legal basis</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Run your account, features, payments and the support you ask for</td>
+                <td>Contract: we need it to provide what you signed up for</td>
+              </tr>
+              <tr>
+                <td>
+                  Security, abuse prevention, error reports, support contact records, and match data
+                  about other players
+                </td>
+                <td>Legitimate interests: running a safe service that works</td>
+              </tr>
+              <tr>
+                <td>Analytics, error recordings and marketing cookies</td>
+                <td>Consent: off until you turn them on</td>
+              </tr>
+              <tr>
+                <td>Support chat cookies</td>
+                <td>Consent, or your request when you open the chat</td>
+              </tr>
+              <tr>
+                <td>Tax and accounting records, and responses to lawful requests</td>
+                <td>Legal obligation</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
         <p>
-          The General Data Protection Regulation (GDPR) and UK GDPR require us to explain the valid
-          legal bases we rely on in order to process your personal information. As such, we may rely
-          on the following legal bases to process your personal information:
+          You can object to anything we do on the basis of legitimate interests. See{' '}
+          <a href='#privacyrights'>your privacy rights</a>.
         </p>
-        <ul className='list-inside list-disc'>
-          <li>
-            <strong>Consent.</strong> We may process your information if you have given us
-            permission (i.e., consent) to use your personal information for a specific purpose. You
-            can withdraw your consent at any time. Learn more about
-            <a href='#withdrawconsent'>withdrawing your consent</a>.
-          </li>
-          <li>
-            <strong>Performance of a Contract.</strong> We may process your personal information
-            when we believe it is necessary to fulfill our contractual obligations to you, including
-            providing our Services or at your request prior to entering into a contract with you.
-          </li>
-          <li>
-            <strong>Legitimate Interests.</strong> We may process your information when we believe
-            it is reasonably necessary to achieve our legitimate business interests and those
-            interests do not outweigh your interests and fundamental rights and freedoms. For
-            example, we may process your personal information for some of the purposes described in
-            order to:
-            <ul className='list-inside list-disc'>
-              <li>
-                Analyze how our Services are used so we can improve them to engage and retain users
-              </li>
-              <li>Support our marketing activities</li>
-              <li>Diagnose problems and/or prevent fraudulent activities</li>
-              <li>
-                Understand how our users use our products and services so we can improve user
-                experience
-              </li>
-            </ul>
-          </li>
-          <li>
-            <strong>Legal Obligations.</strong> We may process your information where we believe it
-            is necessary for compliance with our legal obligations, such as to cooperate with a law
-            enforcement body or regulatory agency, exercise or defend our legal rights, or disclose
-            your information as evidence in litigation in which we are involved.
-          </li>
-          <li>
-            <strong>Vital Interests.</strong> We may process your information where we believe it is
-            necessary to protect your vital interests or the vital interests of a third party, such
-            as situations involving potential threats to the safety of any person.
-          </li>
-        </ul>
         <h3>
           <u>
             <em>If you are located in Canada, this section applies to you.</em>
@@ -268,7 +190,7 @@ const sections = [
         <p>
           We may process your information if you have given us specific permission (i.e., express
           consent) to use your personal information for a specific purpose, or in situations where
-          your permission can be inferred (i.e., implied consent). You can
+          your permission can be inferred (i.e., implied consent). You can{' '}
           <a href='#withdrawconsent'>withdraw your consent</a> at any time.
         </p>
         <p>
@@ -323,19 +245,167 @@ const sections = [
           <strong>
             <em>In Short:</em>
           </strong>{' '}
-          We may share information in specific situations described in this section and/or with the
-          following third parties.
+          We share information with the companies that help us run Dotabod. We do not sell it for
+          money.
         </p>
-        <p>We may need to share your personal information in the following situations:</p>
+        <div className='my-4 overflow-x-auto'>
+          <table className='w-full text-start [&_td]:py-1.5 [&_td]:pe-4 [&_td]:align-top'>
+            <thead>
+              <tr>
+                <th className='text-start'>Company</th>
+                <th className='text-start'>What for</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <a
+                    href='https://www.twitch.tv/p/legal/privacy-notice/'
+                    target='_blank'
+                    rel='noreferrer'
+                  >
+                    Twitch
+                  </a>
+                </td>
+                <td>Sign-in, chat, predictions and clips</td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href='https://store.steampowered.com/privacy_agreement/'
+                    target='_blank'
+                    rel='noreferrer'
+                  >
+                    Valve (Steam) and OpenDota
+                  </a>
+                </td>
+                <td>Match, rank and profile lookups by Steam ID</td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href='https://www.cloudflare.com/privacypolicy/'
+                    target='_blank'
+                    rel='noreferrer'
+                  >
+                    Cloudflare
+                  </a>
+                </td>
+                <td>Hosting, delivery and protection of the website</td>
+              </tr>
+              <tr>
+                <td>
+                  <a href='https://stripe.com/privacy' target='_blank' rel='noreferrer'>
+                    Stripe
+                  </a>
+                </td>
+                <td>Card payments and invoices</td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href='https://www.paypal.com/us/legalhub/privacy-full'
+                    target='_blank'
+                    rel='noreferrer'
+                  >
+                    PayPal
+                  </a>
+                </td>
+                <td>PayPal payments</td>
+              </tr>
+              <tr>
+                <td>
+                  <a href='https://nowpayments.io/privacy-policy' target='_blank' rel='noreferrer'>
+                    NOWPayments, and OpenNode for older invoices
+                  </a>
+                </td>
+                <td>Cryptocurrency payments</td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href='https://legal.hubspot.com/privacy-policy'
+                    target='_blank'
+                    rel='noreferrer'
+                  >
+                    HubSpot
+                  </a>
+                </td>
+                <td>
+                  Support chat, contact forms and contact records (email, Twitch username, plan,
+                  language and whether Dota 2 is connected). Visit tracking only with marketing
+                  consent
+                </td>
+              </tr>
+              <tr>
+                <td>
+                  <a href='https://sentry.io/privacy/' target='_blank' rel='noreferrer'>
+                    Sentry
+                  </a>
+                </td>
+                <td>
+                  Error reports and page speed. Recordings and your account details only with
+                  analytics consent
+                </td>
+              </tr>
+              <tr>
+                <td>
+                  <a href='https://policies.google.com/privacy' target='_blank' rel='noreferrer'>
+                    Google
+                  </a>
+                </td>
+                <td>Google Analytics, only with analytics consent</td>
+              </tr>
+              <tr>
+                <td>
+                  <a href='https://www.deepl.com/privacy' target='_blank' rel='noreferrer'>
+                    DeepL
+                  </a>
+                </td>
+                <td>Translation of in-game chat, if a streamer turns it on</td>
+              </tr>
+              <tr>
+                <td>
+                  <a
+                    href='https://openai.com/policies/privacy-policy/'
+                    target='_blank'
+                    rel='noreferrer'
+                  >
+                    OpenAI
+                  </a>
+                </td>
+                <td>Automated checks for abusive text</td>
+              </tr>
+              <tr>
+                <td>Last.fm and 7TV</td>
+                <td>Song and emote features, if you connect them</td>
+              </tr>
+              <tr>
+                <td>BetterTTV, 7TV, FrankerFaceZ, Imgur, Twitch and Steam image servers</td>
+                <td>
+                  Emotes and pictures on our pages. Your browser may load them directly, which
+                  shares your IP address
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          We also use hosting and backup providers for our servers and databases. We may share
+          information in these situations too:
+        </p>
         <ul className='list-inside list-disc'>
           <li>
-            <strong>Business Transfers.</strong> We may share or transfer your information in
-            connection with, or during negotiations of, any merger, sale of company assets,
-            financing, or acquisition of all or a portion of our business to another company.
+            <strong>People you choose.</strong> Managers and moderators you approve can see and
+            change your Dotabod settings.
           </li>
           <li>
-            <strong>Business Partners.</strong> We may share your information with our business
-            partners to offer you certain products, services, or promotions.
+            <strong>Legal reasons.</strong> When the law requires it, or to protect someone&apos;s
+            rights or safety.
+          </li>
+          <li>
+            <strong>Business transfers.</strong> If Dotabod is sold or merged, your information may
+            move to the new owner, who must keep honoring this notice.
           </li>
         </ul>
       </>
@@ -350,68 +420,18 @@ const sections = [
           <strong>
             <em>In Short:</em>
           </strong>{' '}
-          We may use cookies and other tracking technologies to collect and store your information.
+          Yes. Optional ones stay off until you allow them, wherever you live.
         </p>
         <p>
-          We may use cookies and similar tracking technologies (like web beacons and pixels) to
-          gather information when you interact with our Services. Some online tracking technologies
-          help us maintain the security of our Services and your account, prevent crashes, fix bugs,
-          save your preferences, and assist with basic site functions.
-        </p>
-        <p>
-          We also permit third parties and service providers to use online tracking technologies on
-          our Services for analytics and advertising, including to help manage and display
-          advertisements, to tailor advertisements to your interests, or to send abandoned shopping
-          cart reminders (depending on your communication preferences). The third parties and
-          service providers use their technology to provide advertising about products and services
-          tailored to your interests which may appear either on our Services or on other websites.
-        </p>
-        <p>
-          To the extent these online tracking technologies are deemed to be a
-          &quot;sale&quot;/&quot;sharing&quot; (which includes targeted advertising, as defined
-          under the applicable laws) under applicable US state laws, you can opt out of these online
-          tracking technologies by submitting a request as described below under section
-          <a href='#uslaws'>DO UNITED STATES RESIDENTS HAVE SPECIFIC PRIVACY RIGHTS?</a>
-        </p>
-        <p>
-          Specific information about how we use such technologies and how you can refuse certain
-          cookies is set out in our Cookie Policy:
+          Necessary cookies sign you in and keep the site secure. Support chat, analytics and
+          marketing cookies are optional. You can change your mind at any time through{' '}
+          <strong>Your Privacy Choices</strong> at the bottom of every page. The{' '}
           <a href='https://dotabod.com/cookies' target='_blank' rel='noreferrer'>
-            https://dotabod.com/cookies
-          </a>
-          .
-        </p>
-        <h3>Google Analytics</h3>
-        <p>
-          We may share your information with Google Analytics to track and analyze the use of the
-          Services. The Google Analytics Advertising Features that we may use include: Google
-          Analytics Demographics and Interests Reporting. To opt out of being tracked by Google
-          Analytics across the Services, visit
-          <a href='https://tools.google.com/dlpage/gaoptout' target='_blank' rel='noreferrer'>
-            https://tools.google.com/dlpage/gaoptout
-          </a>
-          . You can opt out of Google Analytics Advertising Features through
-          <a href='https://adssettings.google.com/' target='_blank' rel='noreferrer'>
-            Ads Settings
+            Cookie Policy
           </a>{' '}
-          and Ad Settings for mobile apps. Other opt out means include
-          <a href='https://optout.networkadvertising.org/' target='_blank' rel='noreferrer'>
-            https://optout.networkadvertising.org/
-          </a>{' '}
-          and
-          <a
-            href='https://www.networkadvertising.org/mobile-choice'
-            target='_blank'
-            rel='noreferrer'
-          >
-            https://www.networkadvertising.org/mobile-choice
-          </a>
-          . For more information on the privacy practices of Google, please visit the
-          <a href='https://policies.google.com/privacy' target='_blank' rel='noreferrer'>
-            Google Privacy &amp; Terms page
-          </a>
-          .
+          lists each cookie and how long it lasts.
         </p>
+        <p>We do not show third-party ads on Dotabod.</p>
       </>
     ),
   },
@@ -424,24 +444,16 @@ const sections = [
           <strong>
             <em>In Short:</em>
           </strong>{' '}
-          If you choose to register or log in to our Services using a social media account, we may
-          have access to certain information about you.
+          You sign in to Dotabod with Twitch.
         </p>
         <p>
-          Our Services offer you the ability to register and log in using your third-party social
-          media account details (like your Facebook or X logins). Where you choose to do this, we
-          will receive certain profile information about you from your social media provider. The
-          profile information we receive may vary depending on the social media provider concerned,
-          but will often include your name, email address, friends list, and profile picture, as
-          well as other information you choose to make public on such a social media platform.
-        </p>
-        <p>
-          We will use the information we receive only for the purposes that are described in this
-          Privacy Notice or that are otherwise made clear to you on the relevant Services. Please
-          note that we do not control, and are not responsible for, other uses of your personal
-          information by your third-party social media provider. We recommend that you review their
-          privacy notice to understand how they collect, use, and share your personal information,
-          and how you can set your privacy preferences on their sites and apps.
+          We never see your Twitch password. Twitch shows you which permissions we ask for before
+          you approve them. You can disconnect Dotabod at any time in your{' '}
+          <a href='https://www.twitch.tv/settings/connections' target='_blank' rel='noreferrer'>
+            Twitch connection settings
+          </a>
+          . Disconnecting stops our access but does not delete your Dotabod account. To do that, use{' '}
+          <a href='https://dotabod.com/dashboard/data'>your data page</a>.
         </p>
       </>
     ),
@@ -455,22 +467,54 @@ const sections = [
           <strong>
             <em>In Short:</em>
           </strong>{' '}
-          We keep your information for as long as necessary to fulfill the purposes outlined in this
-          Privacy Notice unless otherwise required by law.
+          We keep account information until you delete your account, and some records for longer
+          when the law requires it.
+        </p>
+        <ul className='list-inside list-disc'>
+          <li>
+            <strong>Account, settings and match history:</strong> until you delete your account.
+          </li>
+          <li>
+            <strong>Support history:</strong> until you delete your account or ask us to erase it.
+          </li>
+          <li>
+            <strong>Match data about other players, and results from reading Twitch clips:</strong>{' '}
+            as long as match features need it. Email us if you want yours erased.
+          </li>
+          <li>
+            <strong>Payment records:</strong> as long as tax and accounting law requires. Stripe,
+            PayPal and crypto processors keep their own records.
+          </li>
+          <li>
+            <strong>Error reports and analytics:</strong> for the retention period set in Sentry and
+            Google Analytics.
+          </li>
+          <li>
+            <strong>Backups:</strong> deleted information can stay in backups until they are
+            replaced. We do not use it for anything else.
+          </li>
+        </ul>
+      </>
+    ),
+  },
+  {
+    heading: 'IS YOUR INFORMATION TRANSFERRED INTERNATIONALLY?',
+    id: 'transfers',
+    text: (
+      <>
+        <p>
+          <strong>
+            <em>In Short:</em>
+          </strong>{' '}
+          Yes. Dotabod is based in the United States, and so are many of the companies we use.
         </p>
         <p>
-          We will only keep your personal information for as long as it is necessary for the
-          purposes set out in this Privacy Notice, unless a longer retention period is required or
-          permitted by law (such as tax, accounting, or other legal requirements). No purpose in
-          this notice will require us keeping your personal information for longer than the period
-          of time in which users have an account with us.
-        </p>
-        <p>
-          When we have no ongoing legitimate business need to process your personal information, we
-          will either delete or anonymize such information, or, if this is not possible (for
-          example, because your personal information has been stored in backup archives), then we
-          will securely store your personal information and isolate it from any further processing
-          until deletion is possible.
+          If you live in the EEA, UK or Switzerland, the United States may not protect your
+          information the way your own country does. When we send it to another company, we rely on
+          the safeguards the law provides for. These include the European Commission&apos;s standard
+          contractual clauses, the UK addendum, and the EU-US Data Privacy Framework for companies
+          that take part. Email <a href='mailto:privacy@dotabod.com'>privacy@dotabod.com</a> to ask
+          which one applies.
         </p>
       </>
     ),
@@ -520,8 +564,7 @@ const sections = [
           information from users less than 18 years of age has been collected, we will deactivate
           the account and take reasonable measures to promptly delete such data from our records. If
           you become aware of any data we may have collected from children under age 18, please
-          contact us at
-          <a href='mailto:dpo@dotabod.com'>dpo@dotabod.com</a>.
+          contact us at <a href='mailto:dpo@dotabod.com'>dpo@dotabod.com</a>.
         </p>
       </>
     ),
@@ -535,122 +578,91 @@ const sections = [
           <strong>
             <em>In Short:</em>
           </strong>{' '}
-          Depending on your state of residence in the US or in some regions, such as the European
-          Economic Area (EEA), United Kingdom (UK), Switzerland, and Canada, you have rights that
-          allow you greater access to and control over your personal information. You may review,
-          change, or terminate your account at any time, depending on your country, province, or
-          state of residence.
-        </p>
-        <p>
-          In some regions (like the EEA, UK, Switzerland, and Canada), you have certain rights under
-          applicable data protection laws. These may include the right (i) to request access and
-          obtain a copy of your personal information, (ii) to request rectification or erasure;
-          (iii) to restrict the processing of your personal information; (iv) if applicable, to data
-          portability; and (v) not to be subject to automated decision-making. In certain
-          circumstances, you may also have the right to object to the processing of your personal
-          information. You can make such a request by contacting us by using the contact details
-          provided in the section
-          <a href='#contact'>HOW CAN YOU CONTACT US ABOUT THIS NOTICE?</a> below.
-        </p>
-        <p>
-          We will consider and act upon any request in accordance with applicable data protection
-          laws.
-        </p>
-        <p>
-          If you are located in the EEA or UK and you believe we are unlawfully processing your
-          personal information, you also have the right to complain to your
-          <a
-            href='https://ec.europa.eu/justice/data-protection/bodies/authorities/index_en.htm'
-            target='_blank'
-            rel='noreferrer'
-          >
-            Member State data protection authority
-          </a>{' '}
-          or
-          <a
-            href='https://ico.org.uk/make-a-complaint/data-protection-complaints/data-protection-complaints/'
-            target='_blank'
-            rel='noreferrer'
-          >
-            UK data protection authority
-          </a>
-          .
-        </p>
-        <p>
-          If you are located in Switzerland, you may contact the
-          <a href='https://www.edoeb.admin.ch/edoeb/en/home.html' target='_blank' rel='noreferrer'>
-            Federal Data Protection and Information Commissioner
-          </a>
-          .
-        </p>
-        <h3 id='withdrawconsent'>
-          <u>Withdrawing your consent:</u>
-        </h3>
-        <p>
-          If we are relying on your consent to process your personal information, which may be
-          express and/or implied consent depending on the applicable law, you have the right to
-          withdraw your consent at any time. You can withdraw your consent at any time by contacting
-          us by using the contact details provided in the section
-          <a href='#contact'>HOW CAN YOU CONTACT US ABOUT THIS NOTICE?</a> below.
-        </p>
-        <p>
-          However, please note that this will not affect the lawfulness of the processing before its
-          withdrawal nor, when applicable law allows, will it affect the processing of your personal
-          information conducted in reliance on lawful processing grounds other than consent.
-        </p>
-        <h3>Account Information</h3>
-        <p>
-          If you would at any time like to review or change the information in your account or
-          terminate your account, you can:
+          Wherever you live, you can see, correct, download or delete your information, and change
+          your cookie choices.
         </p>
         <ul className='list-inside list-disc'>
-          <li>Log in to your account settings and update your user account.</li>
+          <li>
+            <strong>Access and copy.</strong> Download your data from{' '}
+            <a href='https://dotabod.com/dashboard/data'>your data page</a>.
+          </li>
+          <li>
+            <strong>Delete.</strong> Delete your account on the same page. This cancels card and
+            PayPal subscriptions and erases your support contact.
+          </li>
+          <li>
+            <strong>Correct.</strong> Change your settings in the dashboard. Your name, picture and
+            email come from Twitch.
+          </li>
+          <li>
+            <strong>Restrict or object.</strong> Ask us to stop or limit how we use your
+            information.
+          </li>
+          <li>
+            <strong>Move your data.</strong> The download is a JSON file you can take elsewhere.
+          </li>
+          <li>
+            <strong>Withdraw consent.</strong> See below.
+          </li>
         </ul>
         <p>
-          Upon your request to terminate your account, we will deactivate or delete your account and
-          information from our active databases. However, we may retain some information in our
-          files to prevent fraud, troubleshoot problems, assist with any investigations, enforce our
-          legal terms and/or comply with applicable legal requirements.
+          For anything you cannot do yourself, or if you do not have an account, email{' '}
+          <a href='mailto:privacy@dotabod.com'>privacy@dotabod.com</a>. It is free. We reply within
+          one month if you are in the EEA, UK or Switzerland, and within 45 days elsewhere, unless
+          the law sets a shorter time. If a request is complex and the law allows more time, we will
+          tell you why.
         </p>
-        <h3>
-          <u>Cookies and similar technologies:</u>
-        </h3>
+        <h3 id='withdrawconsent'>Withdrawing your consent</h3>
         <p>
-          Most Web browsers are set to accept cookies by default. If you prefer, you can usually
-          choose to set your browser to remove cookies and to reject cookies. If you choose to
-          remove cookies or reject cookies, this could affect certain features or services of our
-          Services. For further information, please see our Cookie Policy:
-          <a href='https://dotabod.com/cookies' target='_blank' rel='noreferrer'>
-            https://dotabod.com/cookies
+          Choose <strong>Your Privacy Choices</strong> at the bottom of any page. It is as easy to
+          turn cookies off as on. Withdrawing does not affect what we did before.
+        </p>
+        <h3>Complaints</h3>
+        <p>
+          Please contact us first so we can try to fix it. You can also complain to your{' '}
+          <a
+            href='https://www.edpb.europa.eu/about-edpb/about-edpb/members_en'
+            target='_blank'
+            rel='noreferrer'
+          >
+            data protection authority in the EEA
           </a>
-          .
-        </p>
-        <p>
-          If you have questions or comments about your privacy rights, you may email us at
-          <a href='mailto:privacy@dotabod.com'>privacy@dotabod.com</a>.
+          , the{' '}
+          <a href='https://ico.org.uk/make-a-complaint/' target='_blank' rel='noreferrer'>
+            UK Information Commissioner
+          </a>{' '}
+          or the{' '}
+          <a href='https://www.edoeb.admin.ch/en' target='_blank' rel='noreferrer'>
+            Swiss Federal Data Protection and Information Commissioner
+          </a>
+          . Elsewhere, contact your local regulator.
         </p>
       </>
     ),
   },
   {
-    heading: 'CONTROLS FOR DO-NOT-TRACK FEATURES',
+    heading: 'DO WE HONOR BROWSER PRIVACY SIGNALS?',
     id: 'DNT',
     text: (
       <>
         <p>
-          Most web browsers and some mobile operating systems and mobile applications include a
-          Do-Not-Track (&quot;DNT&quot;) feature or setting you can activate to signal your privacy
-          preference not to have data about your online browsing activities monitored and collected.
-          At this stage, no uniform technology standard for recognizing and implementing DNT signals
-          has been finalized. As such, we do not currently respond to DNT browser signals or any
-          other mechanism that automatically communicates your choice not to be tracked online. If a
-          standard for online tracking is adopted that we must follow in the future, we will inform
-          you about that practice in a revised version of this Privacy Notice.
+          <strong>
+            <em>In Short:</em>
+          </strong>{' '}
+          Yes, we honor Global Privacy Control.
         </p>
         <p>
-          California law requires us to let you know how we respond to web browser DNT signals.
-          Because there currently is not an industry or legal standard for recognizing or honoring
-          DNT signals, we do not respond to them at this time.
+          If your browser sends a{' '}
+          <a href='https://globalprivacycontrol.org/' target='_blank' rel='noreferrer'>
+            Global Privacy Control
+          </a>{' '}
+          signal, we treat it as a request to opt out of sale, sharing and targeted advertising. We
+          keep analytics and marketing off in that browser and show &quot;Opt-Out Request
+          Honored&quot; at the bottom of the page. You do not need an account.
+        </p>
+        <p>
+          We do not respond to the older Do Not Track setting, because there is no agreed standard
+          for it. Optional tracking is off by default either way.
         </p>
       </>
     ),
@@ -664,167 +676,114 @@ const sections = [
           <strong>
             <em>In Short:</em>
           </strong>{' '}
-          If you are a resident of California, Colorado, Connecticut, Delaware, Florida, Indiana,
-          Iowa, Kentucky, Minnesota, Montana, Nebraska, New Hampshire, New Jersey, Oregon,
-          Tennessee, Texas, Utah, or Virginia, you may have the right to request access to and
-          receive details about the personal information we maintain about you and how we have
-          processed it, correct inaccuracies, get a copy of, or delete your personal information.
-          You may also have the right to withdraw your consent to our processing of your personal
-          information. These rights may be limited in some circumstances by applicable law. More
-          information is provided below.
+          Yes, in many states. We offer the main ones to everyone.
+        </p>
+        <p>
+          This section covers residents of California, Colorado, Connecticut, Delaware, Florida,
+          Indiana, Iowa, Kentucky, Maryland, Minnesota, Montana, Nebraska, New Hampshire, New
+          Jersey, Oregon, Rhode Island, Tennessee, Texas, Utah and Virginia. It also covers
+          residents of Louisiana and Oklahoma from January 1, 2027, and Alabama from May 1, 2027.
+          Some of these laws apply only to businesses above a certain size. We honor requests from
+          residents of all these states either way.
         </p>
         <h3>Categories of Personal Information We Collect</h3>
-        <p>
-          We have collected the following categories of personal information in the past twelve (12)
-          months:
-        </p>
+        <p>In the past twelve (12) months, we have collected:</p>
         <div className='my-4 overflow-x-auto'>
-          <table className='w-full text-start'>
-            <tbody>
+          <table className='w-full text-start [&_td]:py-1.5 [&_td]:pe-4 [&_td]:align-top'>
+            <thead>
               <tr>
                 <th className='text-start'>Category</th>
                 <th className='text-start'>Examples</th>
-                <th style={{ textAlign: 'center' }}>Collected</th>
+                <th className='text-start'>Collected</th>
               </tr>
+            </thead>
+            <tbody>
               <tr>
                 <td>A. Identifiers</td>
-                <td>
-                  Contact details, such as real name, alias, postal address, telephone or mobile
-                  contact number, unique personal identifier, online identifier, Internet Protocol
-                  address, email address, and account name
-                </td>
-                <td style={{ textAlign: 'center' }}>YES</td>
+                <td>Name, username, email address, IP address, Twitch ID and Steam ID</td>
+                <td>YES</td>
               </tr>
               <tr>
-                <td>
-                  B. Personal information as defined in the California Customer Records statute
-                </td>
-                <td>
-                  Name, contact information, education, employment, employment history, and
-                  financial information
-                </td>
-                <td style={{ textAlign: 'center' }}>NO</td>
+                <td>B. Customer records</td>
+                <td>Name and contact information</td>
+                <td>YES</td>
               </tr>
               <tr>
-                <td>C. Protected classification characteristics under state or federal law</td>
-                <td>
-                  Gender, age, date of birth, race and ethnicity, national origin, marital status,
-                  and other demographic data
-                </td>
-                <td style={{ textAlign: 'center' }}>NO</td>
+                <td>C. Protected characteristics</td>
+                <td>Age, race, gender and similar</td>
+                <td>NO</td>
               </tr>
               <tr>
                 <td>D. Commercial information</td>
-                <td>
-                  Transaction information, purchase history, financial details, and payment
-                  information
-                </td>
-                <td style={{ textAlign: 'center' }}>NO</td>
+                <td>Plan, purchases and payment status</td>
+                <td>YES</td>
               </tr>
               <tr>
                 <td>E. Biometric information</td>
                 <td>Fingerprints and voiceprints</td>
-                <td style={{ textAlign: 'center' }}>NO</td>
+                <td>NO</td>
               </tr>
               <tr>
-                <td>F. Internet or other similar network activity</td>
-                <td>
-                  Browsing history, search history, online behavior, interest data, and interactions
-                  with our and other websites, applications, systems, and advertisements
-                </td>
-                <td style={{ textAlign: 'center' }}>NO</td>
+                <td>F. Internet or network activity</td>
+                <td>Pages viewed, features used, errors and match activity</td>
+                <td>YES</td>
               </tr>
               <tr>
                 <td>G. Geolocation data</td>
-                <td>Device location</td>
-                <td style={{ textAlign: 'center' }}>YES</td>
-              </tr>
-              <tr>
-                <td>H. Audio, electronic, sensory, or similar information</td>
                 <td>
-                  Images and audio, video or call recordings created in connection with our business
-                  activities
+                  Approximate location worked out from an IP address. We do not collect precise
+                  location
                 </td>
-                <td style={{ textAlign: 'center' }}>NO</td>
+                <td>YES</td>
               </tr>
               <tr>
-                <td>I. Professional or employment-related information</td>
+                <td>H. Audio, electronic or visual information</td>
                 <td>
-                  Business contact details in order to provide you our Services at a business level
-                  or job title, work history, and professional qualifications if you apply for a job
-                  with us
+                  Profile pictures, Twitch clips, and page recordings with text and media hidden
                 </td>
-                <td style={{ textAlign: 'center' }}>NO</td>
+                <td>YES</td>
               </tr>
               <tr>
-                <td>J. Education Information</td>
-                <td>Student records and directory information</td>
-                <td style={{ textAlign: 'center' }}>NO</td>
+                <td>I. Professional information</td>
+                <td>Work history</td>
+                <td>NO</td>
               </tr>
               <tr>
-                <td>K. Inferences drawn from collected personal information</td>
-                <td>
-                  Inferences drawn from any of the collected personal information listed above to
-                  create a profile or summary about, for example, an individual&apos;s preferences
-                  and characteristics
-                </td>
-                <td style={{ textAlign: 'center' }}>NO</td>
+                <td>J. Education information</td>
+                <td>Student records</td>
+                <td>NO</td>
               </tr>
               <tr>
-                <td>L. Sensitive personal Information</td>
-                <td aria-label='No examples' />
-                <td style={{ textAlign: 'center' }}>NO</td>
+                <td>K. Inferences</td>
+                <td>Profiles about your preferences or character</td>
+                <td>NO</td>
+              </tr>
+              <tr>
+                <td>L. Sensitive personal information</td>
+                <td>Twitch access tokens, used only to run Dotabod for you</td>
+                <td>YES</td>
               </tr>
             </tbody>
           </table>
         </div>
         <p>
-          We may also collect other personal information outside of these categories through
-          instances where you interact with us in person, online, or by phone or mail in the context
-          of:
+          We get this information from you, Twitch, Steam, OpenDota, your game and your browser.{' '}
+          <a href='#infouse'>How we process your information</a> explains why we use it, and{' '}
+          <a href='#inforetain'>how long we keep your information</a> explains retention.
         </p>
-        <ul className='list-inside list-disc'>
-          <li>Receiving help through our customer support channels;</li>
-          <li>Participation in customer surveys or contests; and</li>
-          <li>Facilitation in the delivery of our Services and to respond to your inquiries.</li>
-        </ul>
+        <h3>Disclosure, Sale and Sharing</h3>
         <p>
-          We will use and retain the collected personal information as needed to provide the
-          Services or for:
-        </p>
-        <ul className='list-inside list-disc'>
-          <li>Category A - As long as the user has an account with us</li>
-          <li>Category G - As long as the user has an account with us</li>
-        </ul>
-        <h3>Sources of Personal Information</h3>
-        <p>
-          Learn more about the sources of personal information we collect in
-          <a href='#infocollect'>WHAT INFORMATION DO WE COLLECT?</a>
-        </p>
-        <h3>How We Use and Share Personal Information</h3>
-        <p>
-          Learn more about how we use your personal information in the section,
-          <a href='#infouse'>HOW DO WE PROCESS YOUR INFORMATION?</a>
+          In the past twelve (12) months, we have disclosed categories A, B, D, F, G, H and L to the
+          companies listed in{' '}
+          <a href='#whoshare'>when and with whom we share your personal information</a>, for the
+          purposes shown there.
         </p>
         <p>
-          <strong>Will your information be shared with anyone else?</strong>
-        </p>
-        <p>
-          We may disclose your personal information with our service providers pursuant to a written
-          contract between us and each service provider. Learn more about how we disclose personal
-          information to in the section,
-          <a href='#whoshare'>WHEN AND WITH WHOM DO WE SHARE YOUR PERSONAL INFORMATION?</a>
-        </p>
-        <p>
-          We may use your personal information for our own business purposes, such as for
-          undertaking internal research for technological development and demonstration. This is not
-          considered to be &quot;selling&quot; of your personal information.
-        </p>
-        <p>
-          We have not disclosed, sold, or shared any personal information to third parties for a
-          business or commercial purpose in the preceding twelve (12) months. We will not sell or
-          share personal information in the future belonging to website visitors, users, and other
-          consumers.
+          We do not sell personal information for money, and we do not knowingly sell or share the
+          information of anyone under 18. Some state laws define &quot;sale&quot; or
+          &quot;sharing&quot; broadly enough that analytics and marketing cookies could count. To
+          opt out, choose <strong>Your Privacy Choices</strong> at the bottom of any page, or use a
+          browser that sends Global Privacy Control.
         </p>
         <h3>Your Rights</h3>
         <p>
@@ -847,7 +806,7 @@ const sections = [
           </li>
           <li>
             <strong>Right to obtain a copy</strong> of the personal data you previously shared with
-            us
+            us, in a format you can take elsewhere
           </li>
           <li>
             <strong>Right to non-discrimination</strong> for exercising your rights
@@ -891,13 +850,12 @@ const sections = [
         </ul>
         <h3>How to Exercise Your Rights</h3>
         <p>
-          To exercise these rights, you can contact us by visiting
+          To exercise these rights, you can contact us by visiting{' '}
           <a href='https://dotabod.com/dashboard/data' target='_blank' rel='noreferrer'>
             https://dotabod.com/dashboard/data
           </a>
-          , by emailing us at
-          <a href='mailto:usprivacy@dotabod.com'>usprivacy@dotabod.com</a>, or by referring to the
-          contact details at the bottom of this document.
+          , by emailing us at <a href='mailto:usprivacy@dotabod.com'>usprivacy@dotabod.com</a>, or
+          by referring to the contact details at the bottom of this document.
         </p>
         <h3>Request Verification</h3>
         <p>
@@ -916,7 +874,7 @@ const sections = [
         <h3>Appeals</h3>
         <p>
           Under certain US state data protection laws, if we decline to take action regarding your
-          request, you may appeal our decision by emailing us at
+          request, you may appeal our decision by emailing us at{' '}
           <a href='mailto:privacy@dotabod.com'>privacy@dotabod.com</a>. We will inform you in
           writing of any action taken or not taken in response to the appeal, including a written
           explanation of the reasons for the decisions. If your appeal is denied, you may submit a
@@ -931,8 +889,7 @@ const sections = [
           all third parties with which we shared personal information in the immediately preceding
           calendar year. If you are a California resident and would like to make such a request,
           please submit your request in writing to us by using the contact details provided in the
-          section
-          <a href='#contact'>HOW CAN YOU CONTACT US ABOUT THIS NOTICE?</a>
+          section <a href='#contact'>HOW CAN YOU CONTACT US ABOUT THIS NOTICE?</a>
         </p>
       </>
     ),
@@ -950,11 +907,10 @@ const sections = [
         </p>
         <p>
           We may update this Privacy Notice from time to time. The updated version will be indicated
-          by an updated &quot;Revised&quot; date at the top of this Privacy Notice. If we make
-          material changes to this Privacy Notice, we may notify you either by prominently posting a
-          notice of such changes or by directly sending you a notification. We encourage you to
-          review this Privacy Notice frequently to be informed of how we are protecting your
-          information.
+          by an updated &quot;Last updated&quot; date at the top of this Privacy Notice. If we make
+          material changes to this Privacy Notice, we will post a notice on the site or contact you
+          directly. We encourage you to review this Privacy Notice frequently to be informed of how
+          we are protecting your information.
         </p>
       </>
     ),
@@ -966,8 +922,8 @@ const sections = [
       <>
         <p>
           If you have questions or comments about this notice, you may contact our Data Protection
-          Officer (DPO) by email at
-          <a href='mailto:dpo@dotabod.com'>dpo@dotabod.com</a>, or contact us by post at:
+          Officer (DPO) by email at <a href='mailto:dpo@dotabod.com'>dpo@dotabod.com</a>, or contact
+          us by post at:
         </p>
         <address>
           Dotabod
@@ -992,7 +948,7 @@ const sections = [
         details about how we have processed it, correct inaccuracies, or delete your personal
         information. You may also have the right to withdraw your consent to our processing of your
         personal information. These rights may be limited in some circumstances by applicable law.
-        To request to review, update, or delete your personal information, please visit:
+        To request to review, update, or delete your personal information, please visit:{' '}
         <a href='https://dotabod.com/dashboard/data' target='_blank' rel='noreferrer'>
           https://dotabod.com/dashboard/data
         </a>
@@ -1002,9 +958,9 @@ const sections = [
   },
 ]
 
-const contents = sections.map(({ heading, id, linkLabel }) => (
+const contents = sections.map(({ heading, id }) => (
   <li key={id}>
-    <a href={`#${id}`}>{linkLabel ?? heading}</a>
+    <a href={`#${id}`}>{heading}</a>
   </li>
 ))
 
@@ -1021,7 +977,7 @@ const PrivacyPolicy: NextPageWithLayout = () => (
       <header>
         <h1>PRIVACY POLICY</h1>
         <div>
-          <strong>Last updated</strong> <strong>February 23, 2025</strong>
+          <strong>Last updated</strong> <strong>December 22, 2026</strong>
         </div>
       </header>
       <section>
@@ -1049,8 +1005,7 @@ const PrivacyPolicy: NextPageWithLayout = () => (
         <p>
           <strong>Questions or concerns?</strong> Reading this Privacy Notice will help you
           understand your privacy rights and choices. We are responsible for making decisions about
-          how your personal information is processed. If you do not agree with our policies and
-          practices, please do not use our Services. If you still have any questions or concerns,
+          how your personal information is processed. If you still have any questions or concerns,
           please contact us at <a href='mailto:privacy@dotabod.com'>privacy@dotabod.com</a>.
         </p>
       </section>
@@ -1078,31 +1033,31 @@ const PrivacyPolicy: NextPageWithLayout = () => (
             <strong>What personal information do we process?</strong> When you visit, use, or
             navigate our Services, we may process personal information depending on how you interact
             with us and the Services, the choices you make, and the products and features you use.
-            Learn more about
-            <a href='#personalinfo'>personal information you disclose to us</a>.
+            Learn more about <a href='#personalinfo'>personal information you disclose to us</a>.
           </li>
           <li>
-            <strong>Do we process any sensitive personal information?</strong> We do not process
-            sensitive personal information.
+            <strong>Do we process any sensitive personal information?</strong> Only the Twitch
+            access tokens that let Dotabod work on your channel, which some US states treat as
+            sensitive.{' '}
           </li>
           <li>
-            <strong>Do we collect any information from third parties?</strong> We do not collect any
-            information from third parties.
+            <strong>Do we collect any information from third parties?</strong> Yes. We get
+            information from Twitch, Steam and OpenDota.{' '}
           </li>
           <li>
             <strong>How do we process your information?</strong> We process your information to
             provide, improve, and administer our Services, communicate with you, for security and
             fraud prevention, and to comply with law. We may also process your information for other
             purposes with your consent. We process your information only when we have a valid legal
-            reason to do so. Learn more about
-            <a href='#infouse'>how we process your information</a>.
+            reason to do so. Learn more about <a href='#infouse'>how we process your information</a>
+            .
           </li>
           <li>
             <strong>
               In what situations and with which parties do we share personal information?
             </strong>{' '}
-            We may share information in specific situations and with specific third parties. Learn
-            more about
+            We share information with the companies that help us run Dotabod, and we name them. We
+            do not sell it for money. Learn more about{' '}
             <a href='#whoshare'>when and with whom we share your personal information</a>.
           </li>
           <li>
@@ -1112,18 +1067,16 @@ const PrivacyPolicy: NextPageWithLayout = () => (
             can be guaranteed to be 100% secure, so we cannot promise or guarantee that hackers,
             cybercriminals, or other unauthorized third parties will not be able to defeat our
             security and improperly collect, access, steal, or modify your information. Learn more
-            about
-            <a href='#infosafe'>how we keep your information safe</a>.
+            about <a href='#infosafe'>how we keep your information safe</a>.
           </li>
           <li>
-            <strong>What are your rights?</strong> Depending on where you are located
-            geographically, the applicable privacy law may mean you have certain rights regarding
-            your personal information. Learn more about
+            <strong>What are your rights?</strong> Wherever you live, you can see, correct, download
+            or delete your information. Learn more about{' '}
             <a href='#privacyrights'>your privacy rights</a>.
           </li>
           <li>
             <strong>How do you exercise your rights?</strong> The easiest way to exercise your
-            rights is by visiting
+            rights is by visiting{' '}
             <a href='https://dotabod.com/dashboard/data' target='_blank' rel='noreferrer'>
               https://dotabod.com/dashboard/data
             </a>

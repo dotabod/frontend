@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { Container } from '@/components/container'
 import { Logomark } from '@/components/logo'
 import { NavLinks } from '@/components/nav-links'
+import { PrivacyChoices } from '@/components/privacy-choices'
 
 import { QrCodeBorder } from './qr-code-border'
 
@@ -43,7 +44,8 @@ export const Footer = () => (
         </div>
       </div>
       <div className='border-t border-white/10 py-4 text-center text-xs text-gray-400'>
-        <p>
+        <PrivacyChoices />
+        <p className='mt-3!'>
           Dota 2 and the Dota 2 logo are registered trademarks of Valve Corporation. This site is
           not affiliated with Valve Corporation.
         </p>

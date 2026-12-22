@@ -4,8 +4,7 @@ import { z } from 'zod'
 
 import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/db'
-import { getSubscription } from '@/lib/server/get-subscription'
-import { stripe } from '@/lib/stripe-server'
+import { deleteAccount } from '@/lib/delete-account'
 
 const requestSchema = z.object({
   action: z.enum(['export', 'delete']),
@@ -71,14 +70,32 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       // Get all user data
       const userData = await prisma.user.findUnique({
         include: {
+          // Leave out the Twitch tokens, which would let anyone holding the file act as this user.
+          Account: {
+            select: {
+              createdAt: true,
+              provider: true,
+              providerAccountId: true,
+              scope: true,
+              updatedAt: true,
+            },
+          },
+          NowPaymentsInvoice: true,
+          OpenNodeCharge: true,
+          PayPalOrder: true,
+          PayPalSubscription: true,
           SteamAccount: true,
           approvedModerators: true,
+          cosmeticLoadouts: true,
+          disableNotifications: true,
           matches: true,
           mods_mods_mod_user_idTousers: true,
           mods_mods_streamer_user_idTousers: true,
+          notifications: true,
           settings: true,
           streams: true,
-          subscription: true,
+          subscription: { include: { giftDetails: true } },
+          winLossAdjustments: true,
         },
         where: { id: session.user.id },
       })
@@ -93,39 +110,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return
     }
 
-    if (action === 'delete') {
-      // First get the user's subscription info
-      const subscription = await getSubscription(session.user.id)
-
-      // Cancel Stripe subscription if it exists
-      const subscriptionId = subscription?.stripeSubscriptionId ?? ''
-      if (subscriptionId) {
-        try {
-          await stripe.subscriptions.cancel(subscriptionId)
-        } catch (error) {
-          console.error('Error canceling Stripe subscription:', error)
-        }
-      }
-
-      // Delete Stripe customer if it exists
-      const customerId = subscription?.stripeCustomerId ?? ''
-      if (customerId) {
-        try {
-          await stripe.customers.del(customerId)
-        } catch (error) {
-          console.error('Error deleting Stripe customer:', error)
-        }
-      }
-
-      // Delete user data - Prisma will handle cascading deletes
-      await prisma.user.delete({
-        where: { id: session.user.id },
-      })
-
-      res.status(200).json({
-        message: 'Account deleted successfully',
-      })
-    }
+    const { supportHistoryDeleted } = await deleteAccount(session.user.id)
+    res.status(200).json({ message: 'Account deleted successfully', supportHistoryDeleted })
   } catch (error) {
     console.error('Error managing data:', error)
     res.status(500).json({ error: 'Failed to process request' })

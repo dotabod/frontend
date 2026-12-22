@@ -141,6 +141,20 @@ const Login: NextPageWithLayout = () => {
           </div>
           <div>
             <UserAuthForm />
+            <Typography.Paragraph
+              type='secondary'
+              style={{ fontSize: '0.75rem', marginTop: '1rem', textAlign: 'center' }}
+            >
+              By signing in, you agree to our{' '}
+              <Link href='/terms-of-service' prefetch={false} className='underline'>
+                Terms of Service
+              </Link>
+              . Our{' '}
+              <Link href='/privacy-policy' prefetch={false} className='underline'>
+                Privacy Policy
+              </Link>{' '}
+              explains how we use your data.
+            </Typography.Paragraph>
             <Typography.Paragraph style={{ marginTop: '1rem', textAlign: 'center' }}>
               Only linking Steam for rank commands?{' '}
               <Link href='/verify' prefetch={false} className='text-purple-300! hover:underline'>

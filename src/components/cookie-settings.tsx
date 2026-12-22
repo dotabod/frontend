@@ -1,8 +1,9 @@
-import { Button, Checkbox, Collapse, Divider, Drawer, Table, Tag, Typography } from 'antd'
+import { Alert, Button, Checkbox, Collapse, Drawer, Typography } from 'antd'
 import Link from 'next/link'
 import { useState } from 'react'
 
-import { cookieCategories as categories } from '@/lib/cookie-categories'
+import { CookieTable } from '@/components/cookie-table'
+import { categoryOrder, cookieCategories } from '@/lib/cookie-categories'
 import type { CookiePreferences } from '@/lib/cookie-manager'
 
 const { Title, Paragraph } = Typography
@@ -13,15 +14,25 @@ interface CookieSettingsProps {
   onReject: () => void
   onClose: () => void
   onSave: (draft: CookiePreferences) => void
+  optedOut: boolean
 }
 
-const isPreference = (key: string): key is keyof typeof categories => Object.hasOwn(categories, key)
+const isLocked = (key: keyof CookiePreferences, optedOut: boolean) =>
+  key === 'necessary' || (optedOut && (key === 'analytics' || key === 'marketing'))
 
-const CookieSettings = ({ initial, onSave, onClose, onAccept, onReject }: CookieSettingsProps) => {
+const CookieSettings = ({
+  initial,
+  onSave,
+  onClose,
+  onAccept,
+  onReject,
+  optedOut,
+}: CookieSettingsProps) => {
   const [preferences, setPreferences] = useState(initial)
   return (
     <Drawer
-      title='Cookie Preferences'
+      title='Your privacy choices'
+      rootClassName='privacy-choices-drawer'
       placement='bottom'
       onClose={onClose}
       open
@@ -41,8 +52,8 @@ const CookieSettings = ({ initial, onSave, onClose, onAccept, onReject }: Cookie
       }}
       footer={
         <div className='mx-auto grid max-w-[1000px] grid-cols-2 gap-2 sm:flex sm:justify-end'>
-          <Button onClick={onReject}>Reject All</Button>
-          <Button onClick={onAccept}>Accept All</Button>
+          <Button onClick={onReject}>Reject all</Button>
+          <Button onClick={onAccept}>Accept all</Button>
           <Button
             className='col-span-2'
             type='primary'
@@ -50,102 +61,57 @@ const CookieSettings = ({ initial, onSave, onClose, onAccept, onReject }: Cookie
               onSave(preferences)
             }}
           >
-            Save Preferences
+            Save choices
           </Button>
         </div>
       }
     >
-      <div style={{ margin: '0 auto', maxWidth: '1000px' }}>
+      <div className='mx-auto max-w-[1000px]'>
+        {optedOut && (
+          <Alert
+            className='mb-4!'
+            type='success'
+            showIcon
+            title='Opt-Out Request Honored'
+            description='Your browser sends a Global Privacy Control signal, so analytics and marketing stay off. To change that, turn the signal off in your browser.'
+          />
+        )}
         <Paragraph>
-          Cookies are small data files that are placed on your computer or mobile device when you
-          visit a website. Cookies are widely used by website owners to make their websites work, or
-          to work more efficiently, as well as to provide reporting information.
-        </Paragraph>
-        <Paragraph>
-          <Link href='/cookies'>Read our full Cookie Policy</Link>
+          Optional cookies stay off unless you turn them on. You can change this whenever you like.
+          Our <Link href='/cookies'>Cookie Policy</Link> has the details.
         </Paragraph>
 
-        <Divider />
-
-        {/* Cookie categories */}
-        <div>
-          {Object.entries(categories).map(([key, category]) => {
-            if (!isPreference(key)) {
-              return null
-            }
-            return (
-              <div key={key} style={{ marginBottom: '24px' }}>
-                <div style={{ alignItems: 'center', display: 'flex', marginBottom: '8px' }}>
-                  <Checkbox
-                    checked={preferences[key]}
-                    aria-label={category.title}
-                    onChange={(event) => {
-                      setPreferences({ ...preferences, [key]: event.target.checked })
-                    }}
-                    // Necessary cookies can't be disabled
-                    disabled={key === 'necessary'}
-                  />
-                  <Title level={5} style={{ margin: 0, marginInlineStart: '8px' }}>
-                    {category.title} Cookies
-                  </Title>
-                </div>
-                <Paragraph style={{ marginInlineStart: '24px' }}>{category.description}</Paragraph>
-
-                {/* Cookie details collapsible panel */}
-                <Collapse
-                  style={{ marginBottom: '16px', marginInlineStart: '24px' }}
-                  items={[
-                    {
-                      children: (
-                        <Table
-                          rowKey='name'
-                          dataSource={category.cookies}
-                          scroll={{ x: 'max-content' }}
-                          columns={[
-                            {
-                              dataIndex: 'name',
-                              key: 'name',
-                              render: (text, record) => (
-                                <span>
-                                  {text}{' '}
-                                  {'pattern' in record && record.pattern === true && (
-                                    <Tag color='blue'>Pattern</Tag>
-                                  )}
-                                </span>
-                              ),
-                              title: 'Name',
-                            },
-                            {
-                              dataIndex: 'domain',
-                              key: 'domain',
-                              render: (text: string) =>
-                                text === 'current' ? 'This website' : text,
-                              title: 'Domain',
-                            },
-                            {
-                              dataIndex: 'description',
-                              key: 'description',
-                              title: 'Description',
-                            },
-                            {
-                              dataIndex: 'expiry',
-                              key: 'expiry',
-                              title: 'Expiry',
-                            },
-                          ]}
-                          pagination={false}
-                          size='small'
-                        />
-                      ),
-                      key: `${key}-cookies`,
-                      label: `View ${category.cookies.length} cookie${category.cookies.length === 1 ? '' : 's'}`,
-                    },
-                  ]}
+        {categoryOrder.map((key) => {
+          const category = cookieCategories[key]
+          return (
+            <div key={key} className='mb-6'>
+              <div className='mb-2 flex items-center'>
+                <Checkbox
+                  checked={preferences[key]}
+                  aria-label={category.title}
+                  onChange={(event) => {
+                    setPreferences({ ...preferences, [key]: event.target.checked })
+                  }}
+                  disabled={isLocked(key, optedOut)}
                 />
+                <Title level={5} style={{ margin: 0, marginInlineStart: '8px' }}>
+                  {category.title}
+                </Title>
               </div>
-            )
-          })}
-        </div>
+              <Paragraph style={{ marginInlineStart: '24px' }}>{category.description}</Paragraph>
+              <Collapse
+                style={{ marginInlineStart: '24px' }}
+                items={[
+                  {
+                    children: <CookieTable cookies={category.cookies} />,
+                    key: `${key}-cookies`,
+                    label: `View ${category.cookies.length} items`,
+                  },
+                ]}
+              />
+            </div>
+          )
+        })}
       </div>
     </Drawer>
   )

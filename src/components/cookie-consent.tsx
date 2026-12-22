@@ -3,47 +3,28 @@ import { Cookie } from 'lucide-react'
 import Link from 'next/link'
 import { lazy, Suspense, useEffect, useState } from 'react'
 
-import { COOKIE_EVENTS, useCookiePreferences } from '@/lib/cookie-manager'
+import { SHOW_SETTINGS_EVENT, useCookiePreferences } from '@/lib/cookie-manager'
 import type { CookiePreferences } from '@/lib/cookie-manager'
 
 // The banner needs only the three actions. Load the policy tables when the drawer opens.
 const CookieSettings = lazy(async () => await import('./cookie-settings'))
 
-// Define window with our custom properties
-declare global {
-  interface Window {
-    _ga_enabled?: boolean
-    _hubspot_enabled?: boolean
-    gtag?: (command: string, ...args: unknown[]) => void
-    HubSpotConsentConfig?: {
-      setTrackingCookiesAllowed: (allowed: boolean) => void
-    }
-  }
-}
-
 const CookieConsent = () => {
-  const [forceShow, setForceShow] = useState(false)
   const [showSettings, setShowSettings] = useState(false)
-  const { preferences, updatePreferences, loaded, hasConsented } = useCookiePreferences()
-  const visible = forceShow || (loaded && !hasConsented)
+  const { preferences, updatePreferences, loaded, hasConsented, optedOut } = useCookiePreferences()
+  // A browser that already sends an opt-out signal has answered the question.
+  const visible = loaded && !hasConsented && !optedOut
 
   // Listen for global events
   useEffect(() => {
-    const handleShowBanner = () => {
-      setForceShow(true)
-      setShowSettings(false)
-    }
-
     const handleShowSettings = () => {
       setShowSettings(true)
     }
 
-    window.addEventListener(COOKIE_EVENTS.SHOW_BANNER, handleShowBanner)
-    window.addEventListener(COOKIE_EVENTS.SHOW_SETTINGS, handleShowSettings)
+    window.addEventListener(SHOW_SETTINGS_EVENT, handleShowSettings)
 
     return () => {
-      window.removeEventListener(COOKIE_EVENTS.SHOW_BANNER, handleShowBanner)
-      window.removeEventListener(COOKIE_EVENTS.SHOW_SETTINGS, handleShowSettings)
+      window.removeEventListener(SHOW_SETTINGS_EVENT, handleShowSettings)
     }
   }, [])
 
@@ -55,13 +36,11 @@ const CookieConsent = () => {
       preferences: true,
     }
     updatePreferences(allAccepted)
-    setForceShow(false)
     setShowSettings(false)
   }
 
   const handleSavePreferences = (draft: CookiePreferences) => {
     updatePreferences(draft)
-    setForceShow(false)
     setShowSettings(false)
   }
 
@@ -74,7 +53,6 @@ const CookieConsent = () => {
       preferences: false,
     }
     updatePreferences(allRejected)
-    setForceShow(false)
     setShowSettings(false)
   }
 
@@ -94,8 +72,9 @@ const CookieConsent = () => {
             <div className='min-w-0'>
               <p className='text-sm font-medium text-gray-100'>Cookie preferences</p>
               <p className='mt-1 text-sm leading-snug text-gray-300'>
-                We use necessary cookies to run the site, and optional analytics and marketing
-                cookies if you allow them. See our{' '}
+                With your OK, we also use cookies for support chat, analytics and marketing. They
+                stay off unless you allow them, and you can change your mind under Your Privacy
+                Choices. See our{' '}
                 <Link
                   href='/cookies'
                   prefetch={false}
@@ -108,11 +87,11 @@ const CookieConsent = () => {
             </div>
           </div>
           <div className='mt-3 flex flex-wrap gap-2'>
-            <Button size='small' type='primary' onClick={handleAcceptAll}>
+            <Button size='small' onClick={handleAcceptAll}>
               Accept all
             </Button>
             <Button size='small' onClick={handleRejectAll}>
-              Reject non-essential
+              Reject all
             </Button>
             <Button size='small' type='text' onClick={handleManagePreferences}>
               Customize
@@ -125,6 +104,7 @@ const CookieConsent = () => {
         <Suspense fallback={<output>Loading cookie preferences…</output>}>
           <CookieSettings
             initial={preferences}
+            optedOut={optedOut}
             onAccept={handleAcceptAll}
             onReject={handleRejectAll}
             onSave={handleSavePreferences}

@@ -7,7 +7,7 @@ import Head from 'next/head'
 import Link from 'next/link'
 import type React from 'react'
 import type { ReactElement, ReactNode } from 'react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import useSWR from 'swr'
 
 import DashboardShell from '@/components/Dashboard/dashboard-shell'
@@ -21,6 +21,7 @@ import {
 import { fetcher } from '@/lib/fetcher'
 import { SETTINGS_SWR_OPTIONS } from '@/lib/hooks/use-update-setting'
 import { requireDashboardAccess } from '@/lib/server/dashboard-access'
+import { openSupportChat } from '@/lib/support-chat'
 import { Card } from '@/ui/card'
 
 // Define form values interface
@@ -442,33 +443,6 @@ const TroubleshootingTopics = () => {
   )
 }
 
-const useChatBlocked = () => {
-  const [blocked, setBlocked] = useState(false)
-  useEffect(() => {
-    const ready = window.hsConversationsOnReady ?? []
-    window.hsConversationsOnReady = ready
-    let deadline: number
-    const handleReady = () => {
-      window.clearTimeout(deadline)
-      setBlocked(false)
-    }
-    if (!window.HubSpotConversations) {
-      deadline = window.setTimeout(() => {
-        setBlocked(!window.HubSpotConversations)
-      }, 2500)
-      ready.push(handleReady)
-    }
-    return () => {
-      window.clearTimeout(deadline)
-      const index = ready.indexOf(handleReady)
-      if (index !== -1) {
-        ready.splice(index, 1)
-      }
-    }
-  }, [])
-  return blocked
-}
-
 const TroubleshootPage = () => {
   const session = useSession()
   const { message } = App.useApp()
@@ -480,18 +454,13 @@ const TroubleshootPage = () => {
   const isLive = data?.stream_online === true
   const [form] = Form.useForm<FormValues>()
   const [submitting, setSubmitting] = useState(false)
-  const hubspotBlocked = useChatBlocked()
+  const [chatOpening, setChatOpening] = useState(false)
+  const [chatBlocked, setChatBlocked] = useState(false)
 
-  // Function to open HubSpot chat widget
-  const openChatWidget = () => {
-    if (window.HubSpotConversations) {
-      // The widget loads lazily (loadImmediately: false), so load+open covers the
-      // Not-yet-loaded case; open() handles the already-loaded case.
-      window.HubSpotConversations.widget.load({ widgetOpen: true })
-      window.HubSpotConversations.widget.open()
-    } else {
-      message.error('Live chat is blocked by your browser or an extension.')
-    }
+  const openChat = async () => {
+    setChatOpening(true)
+    setChatBlocked(!(await openSupportChat()))
+    setChatOpening(false)
   }
 
   // Function to handle form submission to HubSpot
@@ -569,7 +538,7 @@ const TroubleshootPage = () => {
         <TroubleshootingTopics />
 
         <Card className='flex flex-col gap-4' title='Still stuck? Send us a message'>
-          {hubspotBlocked && (
+          {chatBlocked && (
             <Alert
               banner
               title="Live chat couldn't load. Your browser or an extension may be blocking it."
@@ -609,7 +578,14 @@ const TroubleshootPage = () => {
                 <Button type='primary' htmlType='submit' loading={submitting}>
                   Send message
                 </Button>
-                <Button icon={<MessageOutlined />} onClick={openChatWidget} type='default'>
+                <Button
+                  icon={<MessageOutlined />}
+                  loading={chatOpening}
+                  onClick={() => {
+                    void openChat()
+                  }}
+                  type='default'
+                >
                   Open live chat
                 </Button>
               </div>

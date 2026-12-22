@@ -29,7 +29,7 @@ import { HydratedContent } from '@/components/hydrated-content'
 import { useSentrySession } from '@/components/sentry-session'
 import { SubscriptionProvider } from '@/contexts/subscription-context'
 import { SubscriptionProviderMain } from '@/hooks/subscription-provider'
-import { useCookiePreferences } from '@/lib/cookie-manager'
+import { googleConsent, useCookiePreferences } from '@/lib/cookie-manager'
 import themeConfig, { tagConfig } from '@/lib/theme/theme-config'
 
 export type NextPageWithLayout<P = object, IP = P> = NextPage<P, IP> & {
@@ -42,29 +42,22 @@ type AppPropsWithLayout = AppProps<{ session?: Session | null }> & {
 
 // Consent changes update scripts without re-rendering the route and every UI provider.
 const ConsentScripts = () => {
-  const { preferences: cookieConsent, hasConsented } = useCookiePreferences()
+  const { preferences } = useCookiePreferences()
+  if (!preferences.analytics) {
+    return null
+  }
   return (
     <>
-      {/* Only load Google Analytics if explicit consent has been given */}
-      {hasConsented && cookieConsent.analytics && (
-        <GoogleAnalytics gaId={process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID ?? ''} />
-      )}
-
-      {/* Google Tag Manager with consent mode - only load if consent has been given */}
-      {hasConsented && (
-        <Script id='gtm-consent-mode' strategy='afterInteractive'>
-          {`
-            window.dataLayer = window.dataLayer || [];
-            function gtag(){dataLayer.push(arguments);}
-            gtag('consent', 'default', {
-              'analytics_storage': '${cookieConsent.analytics ? 'granted' : 'denied'}',
-              'ad_storage': '${cookieConsent.marketing ? 'granted' : 'denied'}',
-              'functionality_storage': '${cookieConsent.necessary ? 'granted' : 'denied'}',
-              'personalization_storage': '${cookieConsent.preferences ? 'granted' : 'denied'}'
-            });
-          `}
-        </Script>
-      )}
+      {/* Google reads the consent state when its tag starts, so this has to run first. Later
+          changes go through cookie-manager. */}
+      <Script id='google-consent-mode' strategy='afterInteractive'>
+        {`
+          window.dataLayer = window.dataLayer || [];
+          function gtag(){dataLayer.push(arguments);}
+          gtag('consent', 'default', ${JSON.stringify(googleConsent(preferences))});
+        `}
+      </Script>
+      <GoogleAnalytics gaId={process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID ?? ''} />
     </>
   )
 }

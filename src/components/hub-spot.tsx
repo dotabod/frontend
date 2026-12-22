@@ -1,43 +1,83 @@
 import { useSession } from 'next-auth/react'
 import { useRouter } from 'next/router'
-import Script from 'next/script'
 import { useEffect, useEffectEvent, useRef } from 'react'
 import { z } from 'zod'
+
+import { useCookiePreferences } from '@/lib/cookie-manager'
+import { loadChatScript, startTracking, stopTracking } from '@/lib/hubspot-scripts'
+import { useChatRequested } from '@/lib/support-chat'
 
 const visitorIdentity = z.object({ email: z.string(), token: z.string().min(1) })
 
 const prepareWidget = () => {
-  window._hsq ??= []
   window.hsConversationsOnReady ??= []
   window.hsConversationsSettings = { ...window.hsConversationsSettings, loadImmediately: false }
   return window.hsConversationsOnReady
 }
 
-const HubSpot = () => {
-  const { data, status } = useSession()
-  const { pathname } = useRouter()
-  // /overlay is a dashboard page. Only /overlay/[userId] and its children run in OBS.
-  const enabled =
-    status !== 'loading' &&
-    !pathname.startsWith('/overlay/[userId]') &&
-    // oxlint-disable-next-line react-doctor/no-hydration-branch-on-browser-global -- The session is still loading while React hydrates, so both renders are empty.
-    typeof window !== 'undefined' &&
-    window.location.protocol === 'https:'
-  const email = status === 'authenticated' ? (data.user.email ?? '') : ''
-  // null means the widget hasn't loaded yet. An empty email means it loaded anonymously.
-  const loadedEmail = useRef<string | null>(null)
+// HubSpot's visitor tracking is separate from chat and needs marketing consent.
+const useHubSpotTracking = (enabled: boolean, email: string, name: string) => {
+  const { loaded, preferences } = useCookiePreferences()
+  const allowed = enabled && preferences.marketing
+  const withdrawn = loaded && !preferences.marketing
 
-  // A display-name change doesn't invalidate an in-flight token for this email.
+  // A display-name change alone isn't worth another page view.
   const identify = useEffectEvent(() => {
     // The installed tracker handles one command at a time. identify is transmitted
     // on the next page view.
-    for (const command of [['identify', { email, name: data?.user.name }], ['trackPageView']]) {
-      window._hsq.push(command)
+    for (const command of [['identify', { email, name }], ['trackPageView']]) {
+      window._hsq?.push(command)
     }
   })
 
   useEffect(() => {
-    const ready = enabled && loadedEmail.current !== email ? prepareWidget() : null
+    if (withdrawn) {
+      stopTracking()
+    }
+  }, [withdrawn])
+
+  useEffect(() => {
+    if (!allowed) {
+      return
+    }
+    // The tracker brings the chat script along. Keep it from opening by itself.
+    prepareWidget()
+    startTracking()
+    if (email !== '') {
+      identify()
+    }
+  }, [allowed, email])
+}
+
+// oxlint-disable-next-line sonarjs/function-name -- This is a component, but it only loads scripts and renders nothing.
+const HubSpot = () => {
+  const { data, status } = useSession()
+  const { pathname } = useRouter()
+  const { loaded, preferences } = useCookiePreferences()
+  const requested = useChatRequested()
+  // /overlay is a dashboard page. Only /overlay/[userId] and its children run in OBS.
+  const enabled =
+    status !== 'loading' &&
+    !pathname.startsWith('/overlay/[userId]') &&
+    typeof window !== 'undefined' &&
+    window.location.protocol === 'https:'
+  const chatEnabled = enabled && (preferences.preferences || requested)
+  const chatWithdrawn = loaded && !preferences.preferences && !requested
+  const email = status === 'authenticated' ? (data.user.email ?? '') : ''
+  // null means the widget hasn't loaded yet. An empty email means it loaded anonymously.
+  const loadedEmail = useRef<string | null>(null)
+
+  useHubSpotTracking(enabled, email, data?.user.name ?? '')
+
+  useEffect(() => {
+    if (chatWithdrawn && loadedEmail.current !== null) {
+      window.HubSpotConversations?.widget.remove()
+      loadedEmail.current = null
+    }
+  }, [chatWithdrawn])
+
+  useEffect(() => {
+    const ready = chatEnabled && loadedEmail.current !== email ? prepareWidget() : null
     const controller = new AbortController()
 
     const requestVisitorToken = async () => {
@@ -70,12 +110,12 @@ const HubSpot = () => {
       if (!ready || controller.signal.aborted) {
         return
       }
+      loadChatScript()
       const token = email === '' ? null : await requestVisitorToken()
       if (controller.signal.aborted) {
         return
       }
       if (token !== null) {
-        identify()
         window.hsConversationsSettings = {
           identificationEmail: email,
           identificationToken: token,
@@ -111,19 +151,9 @@ const HubSpot = () => {
         }
       }
     }
-  }, [enabled, email])
+  }, [chatEnabled, email])
 
-  if (!enabled) {
-    return null
-  }
-
-  return (
-    <Script
-      id='hs-script'
-      strategy='afterInteractive'
-      src='https://js-na1.hs-scripts.com/39771134.js'
-    />
-  )
+  return null
 }
 
 export default HubSpot
