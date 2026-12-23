@@ -2,17 +2,21 @@ import { createServer } from 'node:http'
 import { setTimeout as delay } from 'node:timers/promises'
 import { gunzipSync } from 'node:zlib'
 
+import { encode } from 'next-auth/jwt'
 import { z } from 'zod'
 
 // Usage: node scripts/check-worker-sentry.mjs <worker origin> <port>
 // Stands in for Sentry on localhost. The Worker must run with SENTRY_DSN pointing at this port.
 // Server tracing doubled production CPU once, so ordinary requests must send nothing, while a
-// server error still has to arrive.
+// server error still has to arrive, without the identity of whoever used the isolate before.
+// Start it on a fresh Worker with NEXTAUTH_SECRET set, so the first request is a signed-in one.
 const [origin = 'http://127.0.0.1:8787', port = '9321'] = process.argv.slice(2)
 const itemHeader = z.object({ type: z.string() })
+const probeUser = 'sentry-isolation-probe'
 
 /** @type {string[]} */
 const received = []
+let identityLeaked = false
 
 /** @param {string} line - One line of a Sentry envelope. */
 const itemType = (line) => {
@@ -37,6 +41,7 @@ const readEnvelope = async (request) => {
     const type = itemType(lines[index])
     if (type !== null) {
       received.push(type)
+      identityLeaked ||= type === 'event' && (lines[index + 1] ?? '').includes(probeUser)
     }
   }
 }
@@ -48,14 +53,36 @@ const server = createServer((request, response) => {
 })
 server.listen(Number(port), '127.0.0.1')
 
-/** @param {string} path - Worker path to request. */
-const get = async (path) => {
-  const response = await fetch(`${origin}${path}`)
+/**
+ * @param {string} path - Worker path to request.
+ * @param {Record<string, string>} [headers] - Request headers.
+ */
+const get = async (path, headers) => {
+  const response = await fetch(`${origin}${path}`, { headers })
   await response.arrayBuffer()
   return response.status
 }
 
 try {
+  const session = await encode({
+    secret: process.env.NEXTAUTH_SECRET ?? '',
+    token: {
+      email: `${probeUser}@example.test`,
+      id: probeUser,
+      image: '',
+      isImpersonating: false,
+      locale: 'en',
+      name: probeUser,
+      role: 'user',
+      scope: '',
+      twitchId: '1',
+    },
+  })
+  const signedIn = { cookie: `next-auth.session-token=${session}` }
+  // This route attaches the user to its Sentry scope before it runs.
+  if ((await get('/api/check-requires-refresh', signedIn)) !== 200) {
+    throw new Error('The signed-in probe was not accepted. Is NEXTAUTH_SECRET the same?')
+  }
   await Promise.all(Array.from({ length: 12 }, async () => await get('/api/auth/session')))
   // Span batches leave about five seconds after the first span.
   await delay(7000)
@@ -67,6 +94,9 @@ try {
   await delay(3000)
   if (status !== 500 || !received.includes('event')) {
     throw new Error(`A server error (${status}) did not reach Sentry`)
+  }
+  if (identityLeaked) {
+    throw new Error("One request's user was attached to another request's error")
   }
   if (received.some((type) => type === 'span' || type === 'transaction')) {
     throw new Error('Server tracing is on')

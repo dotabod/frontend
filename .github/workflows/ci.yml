@@ -146,6 +146,7 @@ jobs:
             --var NEXTAUTH_URL:http://127.0.0.1:8787 \
             --var NOWPAYMENTS_IPN_SECRET:"${NOWPAYMENTS_IPN_SECRET}" \
             --var OPENNODE_API_KEY:dummy-opennode-key \
+            --var NEXT_PUBLIC_SENTRY_DSN:http://public@127.0.0.1:9321/1 \
             --var SENTRY_DSN:http://public@127.0.0.1:9321/1 \
             --var STRIPE_SECRET_KEY:sk_test_dummy \
             --var TWITCH_CLIENT_ID:dummy-client-id \
@@ -185,7 +186,8 @@ jobs:
             fi
           done
 
-          if ! node scripts/check-worker-sentry.mjs http://127.0.0.1:8787 9321; then
+          if ! NEXTAUTH_SECRET=github-actions-build-secret \
+            node scripts/check-worker-sentry.mjs http://127.0.0.1:8787 9321; then
             cat "${log_file}"
             exit 1
           fi

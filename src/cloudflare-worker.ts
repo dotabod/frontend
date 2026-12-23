@@ -1,4 +1,5 @@
 import { PrismaPg } from '@prisma/adapter-pg'
+import { withIsolationScope } from '@sentry/nextjs'
 import vinextWorker from 'vinext/server/fetch-handler'
 import type { ExecutionContextLike } from 'vinext/shims/request-context'
 import { runWithExecutionContext } from 'vinext/shims/request-context'
@@ -25,6 +26,18 @@ interface ScheduledControllerLike {
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- SAFETY: vinext/server/fetch-handler is the generated Worker entry and exposes the standard fetch handler at runtime.
 const worker = vinextWorker as VinextWorker
 
+// Requests share a Worker isolate. Without a scope of its own, one request's user would be
+// attached to the errors of everyone who comes after.
+const renderIsolated = async (
+  request: Request,
+  env: DotabodCloudflareEnv,
+  execution: ExecutionContextLike,
+) => {
+  // vinext starts Sentry during the first request. Isolation needs it running before that.
+  await import('../sentry.server.config')
+  return await withIsolationScope(async () => await worker.fetch(request, env, execution))
+}
+
 const database = createRequestDatabase((connectionString) =>
   createCloudflarePrismaClient(new PrismaPg({ connectionString })),
 )
@@ -48,7 +61,7 @@ export default {
         async (execution) =>
           await runWithExecutionContext(
             execution,
-            async () => await worker.fetch(request, env, execution),
+            async () => await renderIsolated(request, env, execution),
           ),
       )
     const version = process.env.DOTABOD_PAGE_CACHE_VERSION
