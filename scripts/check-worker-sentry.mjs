@@ -11,6 +11,7 @@ import { z } from 'zod'
 // Stands in for Sentry on localhost. The Worker must run with SENTRY_DSN pointing at this port.
 // Server tracing doubled production CPU once, so ordinary requests must send nothing, while a
 // server error still has to arrive, without the identity of whoever used the isolate before.
+// Lines the server logged earlier in the request must stay out of the event too.
 // Start it on a fresh Worker with NEXTAUTH_SECRET set, so the first request is a signed-in one.
 const [origin = 'http://127.0.0.1:8787', port = '9321', mode = 'requests'] = process.argv.slice(2)
 const itemHeader = z.object({ type: z.string() })
@@ -19,6 +20,7 @@ const probeUser = 'sentry-isolation-probe'
 /** @type {string[]} */
 const received = []
 let identityLeaked = false
+let logsAttached = false
 
 /** @param {string} line - One line of a Sentry envelope. */
 const itemType = (line) => {
@@ -43,7 +45,9 @@ const readEnvelope = async (request) => {
     const type = itemType(lines[index])
     if (type !== null) {
       received.push(type)
-      identityLeaked ||= type === 'event' && (lines[index + 1] ?? '').includes(probeUser)
+      const payload = lines[index + 1] ?? ''
+      identityLeaked ||= type === 'event' && payload.includes(probeUser)
+      logsAttached ||= type === 'event' && payload.includes('"category":"console"')
     }
   }
 }
@@ -65,12 +69,19 @@ const get = async (path, headers) => {
   return response.status
 }
 
+const assertNoLogs = () => {
+  if (logsAttached) {
+    throw new Error('Server log lines, which can hold user IDs, were attached to an error')
+  }
+}
+
 const checkCron = async () => {
   await get('/cdn-cgi/handler/scheduled?cron=*/15+*+*+*+*')
   await delay(3000)
   if (!received.includes('event')) {
     throw new Error('A failed cron run did not reach Sentry')
   }
+  assertNoLogs()
   console.log('A failed cron run reaches Sentry')
 }
 
@@ -101,7 +112,8 @@ const checkRequests = async () => {
     throw new Error(`Ordinary requests sent Sentry ${[...new Set(received)].join(', ')} items`)
   }
 
-  const status = await get('/api/settings?id=%00')
+  // This route logs the failure before it reports it.
+  const status = await get('/api/subscription/by-username?username=%00')
   await delay(3000)
   if (status !== 500 || !received.includes('event')) {
     throw new Error(`A server error (${status}) did not reach Sentry`)
@@ -109,6 +121,7 @@ const checkRequests = async () => {
   if (identityLeaked) {
     throw new Error("One request's user was attached to another request's error")
   }
+  assertNoLogs()
   if (received.some((type) => type === 'span' || type === 'transaction')) {
     throw new Error('Server tracing is on')
   }

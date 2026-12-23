@@ -77,7 +77,7 @@ export const applyGiftCredit = async function applyGiftCredit(
 
   const user = await store.findUser(userId)
   if (user === null) {
-    throw new Error(`User ${userId} not found`)
+    throw new Error('Gift credit recipient not found')
   }
 
   const customerId = input.stripeCustomerId ?? (await store.findCustomerId(userId))

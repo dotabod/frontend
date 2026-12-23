@@ -1,5 +1,5 @@
 import type { Prisma } from '@prisma/client'
-import type Stripe from 'stripe'
+import { Stripe } from 'stripe'
 
 import { reportError } from '@/lib/report-error'
 import { stripe } from '@/lib/stripe-server'
@@ -47,7 +47,12 @@ export class CustomerService {
           try {
             await stripe.customers.retrieve(customerId)
           } catch (error) {
-            reportError('Invalid customer ID found', error)
+            // A deleted customer is replaced below. Anything else is a real Stripe failure.
+            if (error instanceof Stripe.errors.StripeError && error.code === 'resource_missing') {
+              console.warn('Stored Stripe customer no longer exists')
+            } else {
+              reportError('Stripe customer lookup failed', error)
+            }
             customerId = null
           }
         }
@@ -85,12 +90,12 @@ export class CustomerService {
 
         return customerId
       },
-      `ensureCustomer(${user.id})`,
+      'ensureCustomer',
       user.id,
     )
 
     if (result === null) {
-      throw new Error(`Failed to ensure customer for user ${user.id}`)
+      throw new Error('Failed to ensure a Stripe customer')
     }
 
     return result

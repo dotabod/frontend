@@ -76,7 +76,7 @@ export const releaseRecycledTwitchLogin = async function releaseRecycledTwitchLo
     }),
   )
   captureMessage('Released a recycled Twitch login', {
-    extra: { releasedUserIds: stale.map((holder) => holder.id), twitchId: user.id },
+    extra: { released: stale.length, twitchId: user.id },
     fingerprint: ['released-recycled-twitch-login'],
     level: 'info',
   })

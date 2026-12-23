@@ -154,7 +154,7 @@ const reconcileOnSignIn = async (user: TwitchUser & { id: string }, accessToken:
     })
   } catch (error) {
     console.error('Error reconciling twitch profile:', error)
-    captureException(error, { extra: { userId: user.id } })
+    captureException(error)
   }
 }
 
