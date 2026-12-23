@@ -2,9 +2,8 @@ import type { SteamAccount, SubscriptionTier } from '@prisma/client'
 import { addBreadcrumb, captureException } from '@sentry/nextjs'
 import { App } from 'antd'
 import { useRouter } from 'next/router'
-import { useEffect, useRef, useState } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 import useSWR, { useSWRConfig } from 'swr'
-import type { MutatorOptions } from 'swr'
 import { z } from 'zod'
 
 import { useSubscription } from '@/hooks/use-subscription'
@@ -15,6 +14,7 @@ import type { ChatterSettingKeys } from '@/utils/subscription'
 
 import { fetcher } from '../fetcher'
 import { getValueOrDefault } from '../settings'
+import { confirmedSnapshot, saveSettingChange, subscribeToSaves } from '../settings-saves'
 import { settingsPath, SETTINGS_SWR_OPTIONS } from '../settings-swr'
 
 const describeMutationFailure = function describeMutationFailure(status?: number): string {
@@ -94,40 +94,36 @@ type AccountMutationValue = SettingsSteamAccount & {
 export { SETTINGS_SWR_OPTIONS } from '../settings-swr'
 
 interface PatchOptions {
-  controller: AbortController
   targetPath: string
   change: object | string
-  isNow: string | number
   message: ReturnType<typeof App.useApp>['message']
 }
 
+// Browsers refuse a request that must outlive the page if its body is over 64 KB.
+const MAX_KEEPALIVE_LENGTH = 60_000
+
 const patchSetting = async function patchSetting({
-  controller,
   targetPath,
   change,
-  isNow,
   message,
 }: PatchOptions): Promise<void> {
   let response: Response | undefined
   try {
+    const body = JSON.stringify(change)
+    // Never abort this request. The user already sees the change as made.
     response = await fetch(targetPath, {
-      body: JSON.stringify(change),
+      body,
+      keepalive: body.length < MAX_KEEPALIVE_LENGTH,
       method: 'PATCH',
-      signal: controller.signal,
     })
     if (!response.ok) {
       throw new Error(`Settings PATCH ${response.status}`)
     }
     message.open({
-      content: `Success! Setting is now ${isNow}`,
+      content: `Success! Setting is now ${describeChange({ change })}`,
       type: 'success',
     })
   } catch (error) {
-    if (controller.signal.aborted) {
-      // The request may have reached the server before unmount; keep the
-      // optimistic value so SWR doesn't roll it back on the user.
-      return
-    }
     if (
       response === undefined &&
       error instanceof TypeError &&
@@ -173,79 +169,73 @@ export const useUpdate = <TData extends object, TNewValue extends object | strin
       },
     },
   )
-  const { mutate } = useSWRConfig()
+  const { cache, mutate } = useSWRConfig()
   const { message } = App.useApp()
 
-  const [isSaving, setIsSaving] = useState(false)
-  const pending = useRef<Set<AbortController> | null>(null)
-
-  useEffect(
-    () => () => {
-      for (const controller of pending.current ?? []) {
-        controller.abort()
-      }
-      pending.current?.clear()
-    },
-    [],
+  const [savesInFlight, setSavesInFlight] = useState(0)
+  const confirmed = useSyncExternalStore(
+    (listener) => subscribeToSaves(cache, listener),
+    () => confirmedSnapshot(cache, path),
+    () => null,
   )
 
   // Update loading logic to consider both data and error
   // This ensures loading becomes false when we get an error response
   const loading = data === undefined && !error
 
+  const applyChange = (current: TData | undefined, change: TNewValue): TData =>
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- SAFETY: without a transform, the new value is the whole cached response.
+    dataTransform ? dataTransform(current, change) : (change as TData & TNewValue)
+
   const saveSetting = async (newValue: TNewValue, customPath = '') => {
     const targetPath = customPath || path
-    const cachePath = path ?? targetPath
     if (targetPath === null || targetPath === undefined || targetPath === '') {
       return false
     }
+    const endpoint: string = targetPath
+    const cachePath = path ?? endpoint
 
-    // Two controls can save in the same frame. Transform the visible SWR
-    // snapshot so the second update includes the first, even before rerender.
-    const optimisticData = dataTransform
-      ? (current: TData | undefined, displayed: TData | undefined) =>
-          dataTransform(displayed ?? current ?? data, newValue)
-      : newValue
-    const options: MutatorOptions = {
-      optimisticData,
-      // PATCH acknowledges the visible snapshot, so keep its identity on success.
-      populateCache: false,
+    // The save outlives this component. A control can disappear because of its own change, and
+    // the user can leave straight after making it.
+    setSavesInFlight((count) => count + 1)
+    const saved = await saveSettingChange<TData>({
+      apply: (current) => applyChange(current, newValue),
+      cache,
+      cachePath,
+      current: data,
+      mutate,
       revalidate,
-      rollbackOnError: true,
-    }
-
-    const isNow = describeChange({ change: newValue })
-
-    const controller = new AbortController()
-    const controllers = pending.current ?? new Set<AbortController>()
-    pending.current = controllers
-    controllers.add(controller)
-    setIsSaving(true)
-
-    const request = patchSetting({ change: newValue, controller, isNow, message, targetPath })
-
-    // Wait for SWR's commit or rollback before a form starts its next save.
-    // patchSetting already reports failures to Sentry and shows the status-aware toast.
-    let saved = true
-    try {
-      await mutate(cachePath, request, options)
-    } catch {
-      saved = false
-    }
-    controllers.delete(controller)
-    setIsSaving(controllers.size > 0)
-    return saved && !controller.signal.aborted
+      send: async () => {
+        await patchSetting({ change: newValue, message, targetPath: endpoint })
+      },
+      targetPath: endpoint,
+    })
+    setSavesInFlight((count) => count - 1)
+    return saved
   }
 
   const updateSetting = (newValue: TNewValue, customPath?: string) => {
     void saveSetting(newValue, customPath)
   }
 
-  return { data, error, isSaving, loading, mutate, saveSetting, updateSetting }
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- SAFETY: this path only ever caches TData.
+  const confirmedData = confirmed === null ? data : (confirmed.data as TData | undefined)
+
+  return {
+    /** The last data the server confirmed. `data` also includes changes still being saved. */
+    confirmedData,
+    data,
+    error,
+    isSaving: savesInFlight > 0,
+    loading,
+    mutate,
+    saveSetting,
+    updateSetting,
+  }
 }
 
 export const useUpdateAccount = function useUpdateAccount() {
-  const { data, loading, isSaving, updateSetting } = useUpdate<
+  const { confirmedData, data, loading, isSaving, updateSetting } = useUpdate<
     { accounts?: SettingsSteamAccount[] },
     AccountMutationValue[]
   >({
@@ -281,7 +271,7 @@ export const useUpdateAccount = function useUpdateAccount() {
     path: '/api/settings/accounts',
   })
 
-  return { data, isSaving, loading, update: updateSetting }
+  return { confirmedData, data, isSaving, loading, update: updateSetting }
 }
 
 export const useUpdateLocale = (props?: UpdateProps) => {
@@ -295,6 +285,8 @@ export const useUpdateLocale = (props?: UpdateProps) => {
 }
 
 interface UpdateSettingResult<T = boolean> {
+  /** The last value the server confirmed. `data` also shows a change still being saved. */
+  confirmed: T
   data: T
   original: SettingsData
   error: unknown
@@ -347,6 +339,7 @@ export function useUpdateSetting(key?: SettingKeys | ChatterSettingKeys) {
   const url = settingsPath(router.isReady, router.pathname, router.query.userId)
 
   const {
+    confirmedData,
     data,
     mutate,
     loading,
@@ -358,10 +351,8 @@ export function useUpdateSetting(key?: SettingKeys | ChatterSettingKeys) {
     path: url,
   })
 
-  let value = getValueOrDefault(key, data?.settings)
-  if (key === Settings.mmr) {
-    value = data?.mmr ?? 0
-  }
+  const readValue = (from?: SettingsData) =>
+    key === Settings.mmr ? (from?.mmr ?? 0) : getValueOrDefault(key, from?.settings)
   // Chatter keys (`chatters.x`) are resolved by getValueOrDefault above, which falls back to
   // the real per-chatter default (on/off). Don't re-derive here with `?? false` — that showed
   // default-on chatters as off in dotted-key consumers (e.g. the What's New card).
@@ -389,7 +380,8 @@ export function useUpdateSetting(key?: SettingKeys | ChatterSettingKeys) {
   }
 
   return {
-    data: value,
+    confirmed: readValue(confirmedData),
+    data: readValue(data),
     error,
     isSaving,
     loading,

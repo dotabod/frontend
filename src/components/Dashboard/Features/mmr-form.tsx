@@ -105,9 +105,13 @@ const EmptyAccountsState = () => {
 
 const ManualMmr = ({ hideText }: { hideText: boolean }) => {
   const { data: mmr, loading, updateSetting } = useUpdateSetting<number>(Settings.mmr)
-  const debouncedMmr = useDebouncedCallback((value: number | null) => {
-    updateSetting(Number(value))
-  }, 500)
+  const debouncedMmr = useDebouncedCallback(
+    (value: number | null) => {
+      updateSetting(Number(value))
+    },
+    500,
+    { flushOnExit: true },
+  )
 
   return (
     <div className='mt-6'>

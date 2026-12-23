@@ -4,6 +4,7 @@ import { domAnimation, LazyMotion } from 'framer-motion'
 import { useState } from 'react'
 
 import { Settings } from '@/lib/default-settings'
+import { useSaveOnExit } from '@/lib/hooks/use-save-on-exit'
 import { useUpdateSetting } from '@/lib/hooks/use-update-setting'
 import { Card } from '@/ui/card'
 
@@ -26,12 +27,15 @@ const LastFmOverlay = () => {
     setDraft(e.target.value)
   }
 
-  const handleInputBlur = () => {
+  const saveDraft = () => {
     if (draft !== null && draft !== username) {
       updateSetting(draft)
     }
     setDraft(null)
   }
+
+  // Removing a focused field doesn't blur it.
+  useSaveOnExit(saveDraft)
 
   const hasUsername = Boolean(username?.trim())
 
@@ -108,7 +112,7 @@ const LastFmOverlay = () => {
                 id='lastfm-username'
                 value={inputValue}
                 onChange={handleInputChange}
-                onBlur={handleInputBlur}
+                onBlur={saveDraft}
                 placeholder='Your Last.fm username'
                 className='flex-1'
               />

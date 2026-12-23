@@ -8,6 +8,7 @@ import { createCloudflarePrismaClient } from './lib/db'
 import { createInstallResponse } from './lib/install-script'
 import installScript from './lib/private/install.ps1?raw'
 import { runScheduledJobs } from './lib/scheduled-jobs'
+import { finishWrite } from './lib/server/finish-writes'
 import { servePublicPage } from './lib/server/public-page-cache'
 import { createRequestDatabase } from './lib/server/request-database'
 
@@ -70,6 +71,9 @@ export default {
         async (execution) =>
           await runWithExecutionContext(execution, async () => await respond(execution)),
       )
+    if (request.method !== 'GET' && request.method !== 'HEAD') {
+      return await finishWrite(context, render)
+    }
     const version = process.env.DOTABOD_PAGE_CACHE_VERSION
     if (
       process.env.NODE_ENV !== 'production' ||
