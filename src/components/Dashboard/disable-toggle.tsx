@@ -7,7 +7,6 @@ import useSWR from 'swr'
 import { Settings } from '@/lib/default-settings'
 import { fetcher } from '@/lib/fetcher'
 import { getDisableReasonExplanation } from '@/lib/hooks/use-disable-reasons'
-import { useSettingEnabled } from '@/lib/hooks/use-setting-enabled'
 import { SETTINGS_SWR_OPTIONS, useUpdateSetting } from '@/lib/hooks/use-update-setting'
 
 import { ControlledTierSwitch } from './Features/tier-switch'
@@ -62,7 +61,8 @@ export const DisableToggle = () => {
   })
   const isLive = settingsData?.stream_online
 
-  const isDotabodDisabled = useSettingEnabled(Settings.commandDisable)
+  // Wait for the server. The notice holds the toggle, so closing it early would hide a failure.
+  const { confirmed: isDotabodDisabled } = useUpdateSetting(Settings.commandDisable)
 
   useEffect(() => {
     if (isDotabodDisabled) {

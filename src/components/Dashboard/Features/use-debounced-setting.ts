@@ -8,10 +8,14 @@ export const useDebouncedSetting = <T extends string | number>(
   updateSetting: (value: T) => void,
 ) => {
   const [draft, setDraft] = useState<T>()
-  const save = useDebouncedCallback((value: T) => {
-    updateSetting(value)
-    setDraft(undefined)
-  }, 500)
+  const save = useDebouncedCallback(
+    (value: T) => {
+      updateSetting(value)
+      setDraft(undefined)
+    },
+    500,
+    { flushOnExit: true },
+  )
 
   const edit = (value: T) => {
     setDraft(value)

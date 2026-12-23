@@ -12,7 +12,7 @@ export type SettingsList = Parameters<typeof getValueOrDefault>[1]
 export const SettingsListContext = createContext<SettingsList>(undefined)
 
 // The subscription provider already subscribes to the settings response. Readers
-// need neither an additional SWR subscription nor mutation and abort state.
+// need neither an additional SWR subscription nor mutation state.
 export const useSettingEnabled = (key: KeysOfType<boolean>) =>
   Boolean(getValueOrDefault(key, useContext(SettingsListContext)))
 

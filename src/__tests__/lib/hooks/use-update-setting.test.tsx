@@ -107,9 +107,13 @@ describe('settings updates', () => {
     const optimistic = cache.get(path)?.data
 
     expect(request.mock.calls).toMatchObject([
-      ['/api/settings/showRankImage', { body: JSON.stringify({ value: false }), method: 'PATCH' }],
+      [
+        '/api/settings/showRankImage',
+        { body: JSON.stringify({ value: false }), keepalive: true, method: 'PATCH' },
+      ],
     ])
-    expect(request.mock.calls[0][1]?.signal).toBeInstanceOf(AbortSignal)
+    // Nothing may cancel a save, and leaving the page must not either.
+    expect(request.mock.calls[0][1]?.signal).toBeUndefined()
     expect(optimistic).toStrictEqual({ settings: [{ key: 'showRankImage', value: false }] })
     await finish()
     expect(cache.get(path)?.data).toBe(optimistic)

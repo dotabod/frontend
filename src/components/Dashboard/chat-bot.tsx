@@ -215,7 +215,7 @@ const setupMethod = (query: string | string[] | undefined, canAutomate: boolean)
 }
 
 const ChatBot = () => {
-  const { data: accountData } = useUpdateAccount()
+  const { confirmedData: accountData } = useUpdateAccount()
   const track = useTrack()
   const { hasAccess: hasAutoModeratorAccess } = useFeatureAccess('autoModerator')
   // Pro: fire-and-forget the POST that adds dotabod as a moderator. We don't read its
@@ -250,7 +250,8 @@ const ChatBot = () => {
     )
   }
 
-  const { data: mmr } = useUpdateSetting<number>(Settings.mmr)
+  // Wait for the server. The form below disappears once this step is complete.
+  const { confirmed: mmr } = useUpdateSetting<number>(Settings.mmr)
   const accounts = accountData?.accounts ?? []
   const stepOneComplete =
     accounts.length > 0 ? accounts.some((account) => account.mmr > 0) : mmr > 0

@@ -22,6 +22,12 @@ interface ObsConnectFormValues {
   password: string
 }
 
+const MAX_PASSWORD_LENGTH = 45
+
+// The same rules as the form below. The server checks the port's range.
+const canSave = ({ password, port }: ObsConnectFormValues) =>
+  password.length > 0 && password.length <= MAX_PASSWORD_LENGTH && String(port).length > 0
+
 const DownloadObs = () => (
   <Button
     type='primary'
@@ -223,10 +229,6 @@ const ObsForm = ({ initial, save, overlayUrl, hasAccess }: SetupProps) => {
   const permission = useLocalPermission('obs')
   const track = useTrack()
   const reportAnalytics = useEffectEvent(track)
-  const debouncedFormSubmit = useDebouncedCallback(() => {
-    form.submit()
-  }, 600)
-
   useEffect(() => {
     let close: (() => void) | undefined
     const allowed = hasAccess && permission !== null && permission !== 'denied'
@@ -257,9 +259,19 @@ const ObsForm = ({ initial, save, overlayUrl, hasAccess }: SetupProps) => {
     save(next)
     track('obs/connect', { port: next.port })
   }
+  // Takes the values from the edit, because the form can't be read once it is gone.
+  const saveAfterTyping = useDebouncedCallback(
+    (values: ObsConnectFormValues) => {
+      if (canSave(values)) {
+        handleFormSubmit(values)
+      }
+    },
+    600,
+    { flushOnExit: true },
+  )
   const { connected, error, scenes = [] } = status
   const submit = () => {
-    debouncedFormSubmit.cancel()
+    saveAfterTyping.cancel()
     form.submit()
   }
   return (
@@ -267,6 +279,9 @@ const ObsForm = ({ initial, save, overlayUrl, hasAccess }: SetupProps) => {
       initialValues={credentials}
       form={form}
       onFinish={handleFormSubmit}
+      onValuesChange={(_change, values: ObsConnectFormValues) => {
+        saveAfterTyping(values)
+      }}
       layout='vertical'
       style={{ margin: '0 auto', maxWidth: 600 }}
       className='space-y-2'
@@ -290,7 +305,7 @@ const ObsForm = ({ initial, save, overlayUrl, hasAccess }: SetupProps) => {
                 required: true,
               },
               {
-                max: 45,
+                max: MAX_PASSWORD_LENGTH,
                 message: 'Password is too long',
               },
             ]}
@@ -299,7 +314,6 @@ const ObsForm = ({ initial, save, overlayUrl, hasAccess }: SetupProps) => {
               autoComplete='new-password'
               placeholder='Enter the OBS WebSocket password'
               onPressEnter={submit}
-              onChange={debouncedFormSubmit}
             />
           </Form.Item>
 
@@ -319,7 +333,6 @@ const ObsForm = ({ initial, save, overlayUrl, hasAccess }: SetupProps) => {
               type='number'
               min={1}
               max={65_535}
-              onChange={debouncedFormSubmit}
               onPressEnter={submit}
             />
           </Form.Item>

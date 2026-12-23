@@ -1,6 +1,8 @@
 import { Button, Form, Input, Tag } from 'antd'
 import { useEffect, useId, useReducer, useRef } from 'react'
 
+import { useSaveOnExit } from '@/lib/hooks/use-save-on-exit'
+
 import { initialEditor, predictionReducer, predictionStatus } from './prediction-editor'
 import type { PredictionSettings } from './prediction-editor'
 
@@ -39,6 +41,12 @@ export const PredictionForm = ({ settings, disabled, save }: Props) => {
     }
     void submit()
   }, [pending, save])
+
+  useSaveOnExit(() => {
+    if (queued) {
+      void save(queued)
+    }
+  })
 
   const { canDiscard, canSave, dirty, errors, isDefault } = predictionStatus(state)
   const saveLabel = failed ? 'Retry save' : 'Save'
