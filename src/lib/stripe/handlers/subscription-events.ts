@@ -2,6 +2,7 @@ import { SubscriptionStatus, TransactionType } from '@prisma/client'
 import type { Prisma } from '@prisma/client'
 import type Stripe from 'stripe'
 
+import { reportError } from '@/lib/report-error'
 import { stripe } from '@/lib/stripe-server'
 import { getSubscriptionTier } from '@/utils/subscription'
 
@@ -58,7 +59,7 @@ export const handleSubscriptionEvent = async function handleSubscriptionEvent(
     customer = await stripe.customers.retrieve(customerId)
     debugLog('Retrieved customer', { customerId })
   } catch (error) {
-    console.error(`Failed to retrieve customer ${customerId}:`, error)
+    reportError('Failed to retrieve customer', error, { customerId })
     debugLog('Failed to retrieve customer', { customerId })
     // Cannot proceed without customer
     return false

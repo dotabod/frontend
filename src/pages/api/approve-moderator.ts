@@ -6,6 +6,7 @@ import { withMethods } from '@/lib/api-middlewares/with-methods'
 import { getServerSession } from '@/lib/api/get-server-session'
 import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/db'
+import { reportError } from '@/lib/report-error'
 import { getSubscription } from '@/lib/server/get-subscription'
 import { canAccessFeature } from '@/utils/subscription'
 
@@ -108,7 +109,7 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
       await approveModerators(session?.user?.id, parsedModeratorChannelIds)
       res.status(200).json({ message: 'Managers approved successfully' })
     } catch (error: unknown) {
-      console.error('Failed to approve managers:', error)
+      reportError('Failed to approve managers', error)
       res.status(500).json({ error, message: 'Error approving managers' })
     }
   } else {

@@ -6,6 +6,7 @@ import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/db'
 import { featureFlags } from '@/lib/feature-flags'
 import { createAndStoreCryptoInvoice } from '@/lib/nowpayments-checkout'
+import { reportError } from '@/lib/report-error'
 import { stripe } from '@/lib/stripe-server'
 import { billingMetadata } from '@/lib/stripe/utils/billing-facts'
 import { getRenewalInvoiceId } from '@/lib/stripe/utils/subscription-utils'
@@ -68,7 +69,7 @@ const processRenewalInvoice = async function processRenewalInvoice(
 
     res.status(200).json({ url })
   } catch (error) {
-    console.error('Error processing crypto renewal invoice:', error)
+    reportError('Error processing crypto renewal invoice', error)
     res.status(500).json({ error: 'Failed to process invoice payment' })
   }
 }
@@ -157,7 +158,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     await processRenewalInvoice(invoiceId, session.user.id, res)
   } catch (error) {
-    console.error('Error handling crypto invoice:', error)
+    reportError('Error handling crypto invoice', error)
     res.status(500).json({ error: 'Failed to process request' })
   }
 }

@@ -20,6 +20,7 @@ import {
 } from '@/components/Dashboard/power-shell-troubleshooting'
 import { fetcher } from '@/lib/fetcher'
 import { SETTINGS_SWR_OPTIONS } from '@/lib/hooks/use-update-setting'
+import { reportActionError } from '@/lib/report-error'
 import { requireDashboardAccess } from '@/lib/server/dashboard-access'
 import { openSupportChat } from '@/lib/support-chat'
 import { Card } from '@/ui/card'
@@ -505,7 +506,7 @@ const TroubleshootPage = () => {
       message.success("Message sent. We'll reply within one business day.")
       form.resetFields(['message'])
     } catch (error) {
-      console.error('Error submitting form:', error)
+      reportActionError('Could not send the support message', error)
       message.error("Couldn't send your message. Try again, or use live chat.")
 
       // Check if it might be due to content blockers

@@ -3,6 +3,7 @@ import type { Prisma } from '@prisma/client'
 import type Stripe from 'stripe'
 
 import { runBackgroundTask } from '@/lib/background-task'
+import { reportError } from '@/lib/report-error'
 import { stripe } from '@/lib/stripe-server'
 import { getSubscriptionTier } from '@/utils/subscription'
 
@@ -36,7 +37,7 @@ export const scheduleGiftCreditAutoApply = async function scheduleGiftCreditAuto
       }
     } catch (autoApplyError) {
       // Don't fail the overall process if auto-apply fails
-      console.error(`Failed to auto-apply gift credits for user ${input.userId}:`, autoApplyError)
+      reportError('Failed to auto-apply gift credits', autoApplyError)
     }
   }
   await runBackgroundTask(autoApply())
@@ -52,7 +53,7 @@ const getGiftQuantity = async function getGiftQuantity(
       return data[0].quantity ?? 1
     }
   } catch (error) {
-    console.error('Error retrieving line items:', error)
+    reportError('Error retrieving line items', error)
   }
   return Math.trunc(Number(session.metadata?.giftQuantity ?? '1'))
 }
@@ -107,7 +108,7 @@ export class GiftService {
           })
 
           if (!recipientUser) {
-            console.error(`Recipient user not found: ${recipientUserId}`)
+            reportError('Gift recipient not found', null, { sessionId: session.id })
             return false
           }
 
@@ -273,7 +274,7 @@ export class GiftService {
         metadata,
       })
     } catch (error) {
-      console.error(`Failed to add credit to customer ${customerId}:`, error)
+      reportError('Failed to add gift credit', error, { customerId })
       throw error
     }
   }

@@ -8,6 +8,7 @@ import prisma from '@/lib/db'
 import { sendNowPaymentsStatus } from '@/lib/nowpayments-payment-status'
 import { getOpenNodeChargeStatus } from '@/lib/opennode'
 import { isOpenNodePaymentConfirmed, processConfirmedOpenNodePayment } from '@/lib/opennode-payment'
+import { reportError } from '@/lib/report-error'
 import { stripe } from '@/lib/stripe-server'
 
 const getStatusInfo = function getStatusInfo(status: string) {
@@ -164,7 +165,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         )
         invoice = await stripe.invoices.retrieve(invoiceId)
       } catch (error) {
-        console.error('Confirmed OpenNode payment activation failed:', error)
+        reportError('Confirmed OpenNode payment activation failed', error)
         res.status(500).json({
           error: 'Payment confirmed, but subscription activation failed. Please contact support.',
         })
@@ -174,7 +175,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     res.status(200).json(getPaymentStatus(invoice, invoiceId, openNodeCharge, currentStatus))
   } catch (error) {
-    console.error('Payment status check failed:', error)
+    reportError('Payment status check failed', error)
     res.status(500).json({ error: 'Failed to check payment status' })
   }
 }

@@ -7,6 +7,7 @@ import { useState } from 'react'
 import DashboardShell from '@/components/Dashboard/dashboard-shell'
 import Header from '@/components/Dashboard/header'
 import { useNotifications } from '@/lib/hooks/use-notifications'
+import { reportActionError } from '@/lib/report-error'
 import { requireDashboardAccess } from '@/lib/server/dashboard-access'
 import type { NextPageWithLayout } from '@/pages/_app'
 
@@ -49,7 +50,7 @@ const TestGiftPage: NextPageWithLayout = () => {
         messageApi.error('Failed to create test notification')
       }
     } catch (error) {
-      console.error('Error creating test notification:', error)
+      reportActionError('Could not create the test notification', error)
       messageApi.error('Failed to create test notification')
     }
     setLoading(false)

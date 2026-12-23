@@ -5,6 +5,7 @@ import { z } from 'zod'
 import prisma from '@/lib/db'
 import { buildCheckoutUrl, createOpenNodeCharge } from '@/lib/opennode'
 import { verifyPaylinkToken } from '@/lib/paylink'
+import { reportError } from '@/lib/report-error'
 import { stripe } from '@/lib/stripe-server'
 import { normalizeStripeId } from '@/lib/stripe/utils/billing-facts'
 
@@ -100,7 +101,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     await createCharge(invoice, invoiceId, res)
   } catch (error) {
-    console.error('OpenNode charge creation failed:', error)
+    reportError('OpenNode charge creation failed', error)
     res.status(500).json({ error: 'Payment processing failed' })
   }
 }

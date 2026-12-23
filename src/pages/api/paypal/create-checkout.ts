@@ -5,6 +5,7 @@ import { getServerSession } from '@/lib/api/get-server-session'
 import { authOptions } from '@/lib/auth'
 import { featureFlags } from '@/lib/feature-flags'
 import { createPaypalApproval } from '@/lib/paypal-checkout'
+import { reportError } from '@/lib/report-error'
 
 // Dedicated PayPal checkout endpoint. Intentionally does NOT import stripe-server
 // So PayPal works without Stripe credentials (fully decoupled).
@@ -46,7 +47,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     res.status(200).json({ url })
   } catch (error) {
-    console.error('PayPal checkout creation failed:', error)
+    reportError('PayPal checkout creation failed', error)
     res.status(500).json({ error: 'Failed to create PayPal checkout' })
   }
 }

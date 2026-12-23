@@ -121,7 +121,7 @@ describe(applyGiftCredit, () => {
     fakes.findUser.mockResolvedValue(null)
 
     await expect(applyGiftCredit(recipient, fakes.dependencies)).rejects.toThrow(
-      'User user_1 not found',
+      'Gift credit recipient not found',
     )
     expect(fakes.createSubscription).not.toHaveBeenCalled()
   })

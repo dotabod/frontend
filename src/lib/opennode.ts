@@ -3,6 +3,8 @@ import type { v1 } from 'opennode'
 import type Stripe from 'stripe'
 import { z } from 'zod'
 
+import { reportError } from '@/lib/report-error'
+
 const apiKey = process.env.OPENNODE_API_KEY
 if (apiKey === undefined || apiKey === '') {
   throw new Error('OPENNODE_API_KEY is not set')
@@ -71,7 +73,7 @@ export const createOpenNodeCharge = async function createOpenNodeCharge(
       hosted_checkout_url: buildCheckoutUrl(response.id),
     }
   } catch (error) {
-    console.error('Failed to create OpenNode charge:', error)
+    reportError('Failed to create OpenNode charge', error)
     throw error
   }
 }
@@ -98,7 +100,7 @@ export const verifyOpenNodeWebhook = async function verifyOpenNodeWebhook(
     const signature = Buffer.from(expected)
     return received.length === signature.length && timingSafeEqual(received, signature)
   } catch (error) {
-    console.error('OpenNode signature verification failed:', error)
+    reportError('OpenNode signature verification failed', error)
     return false
   }
 }
@@ -115,7 +117,7 @@ export const getOpenNodeChargeStatus = async function getOpenNodeChargeStatus(
       hosted_checkout_url: buildCheckoutUrl(response.id),
     }
   } catch (error) {
-    console.error('Failed to get OpenNode charge status:', error)
+    reportError('Failed to get OpenNode charge status', error)
     return null
   }
 }

@@ -3,6 +3,7 @@ import { getServerSession } from 'next-auth'
 
 import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/db'
+import { reportError } from '@/lib/report-error'
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== 'GET') {
@@ -84,7 +85,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       hasLifetime,
     })
   } catch (error) {
-    console.error('Error fetching gift subscriptions:', error)
+    reportError('Error fetching gift subscriptions', error)
     res.status(500).json({ error: 'Failed to fetch gift subscriptions' })
   }
 }

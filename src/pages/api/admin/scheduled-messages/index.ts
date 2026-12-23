@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { getServerSession } from '@/lib/api/get-server-session'
 import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/db'
+import { reportError } from '@/lib/report-error'
 import { deliveryStats } from '@/lib/server/delivery-stats'
 
 const scheduledMessageInput = z.object({
@@ -96,7 +97,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
         actualUserId = account.userId
       } catch (error) {
-        console.error('Error finding user by provider account ID:', error)
+        reportError('Error finding user by provider account ID', error)
         res.status(500).json({ error: 'Failed to process user ID' })
         return
       }
@@ -116,7 +117,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       res.status(200).json(createdMessage)
       return
     } catch (error) {
-      console.error('Error creating scheduled message:', error)
+      reportError('Error creating scheduled message', error)
       res.status(500).json({ error: 'Failed to create scheduled message' })
       return
     }

@@ -6,6 +6,7 @@ import { z } from 'zod'
 
 import { BillingNotice } from '@/components/Billing/billing-notice'
 import { useSubscriptionContext } from '@/contexts/subscription-context'
+import { reportActionError } from '@/lib/report-error'
 import type { SubscriptionRow } from '@/utils/subscription'
 
 import type { GiftInfo, GiftSubInfo, StatusInfo } from './types'
@@ -23,7 +24,8 @@ const applyCredits = async () => {
     if (response.ok) {
       return creditResult.parse(await response.json())
     }
-  } catch {
+  } catch (error) {
+    reportActionError('Could not apply gift credit', error)
     // A failed request or malformed response cannot confirm that credit was applied.
   }
   return { message: applyCreditsErrorMessage, success: false }

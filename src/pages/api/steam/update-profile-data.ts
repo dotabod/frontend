@@ -7,6 +7,7 @@ import { getServerSession } from '@/lib/api/get-server-session'
 import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/db'
 import { ranks } from '@/lib/ranks'
+import { reportError } from '@/lib/report-error'
 
 // Preserve the full profile for the client, validating the two fields used by this route.
 const openDotaProfile = z.looseObject({
@@ -23,7 +24,7 @@ const fetchOpenDotaProfile = async function fetchOpenDotaProfile(accountId: numb
     }
     return openDotaProfile.parse(await response.json())
   } catch (error) {
-    console.error('Failed to fetch player profile:', error)
+    reportError('Failed to fetch OpenDota profile', error)
     return null
   }
 }

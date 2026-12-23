@@ -4,6 +4,7 @@ import path from 'node:path'
 import type { NextApiRequest, NextApiResponse } from 'next'
 
 import { withMethods } from '@/lib/api-middlewares/with-methods'
+import { reportError } from '@/lib/report-error'
 
 const handler = async function handler(req: NextApiRequest, res: NextApiResponse) {
   try {
@@ -26,7 +27,7 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
     // Send the file content
     res.status(200).send(updatedScriptContent)
   } catch (error) {
-    console.error('Error serving install.ps1:', error)
+    reportError('Error serving install.ps1', error)
     res.status(500).json({ error: 'Failed to serve installation script' })
   }
 }

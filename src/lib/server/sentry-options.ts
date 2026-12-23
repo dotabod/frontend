@@ -1,11 +1,15 @@
 import { flush } from '@sentry/nextjs'
-import type { ErrorEvent } from '@sentry/nextjs'
+import type { Breadcrumb, ErrorEvent } from '@sentry/nextjs'
 import { getRequestExecutionContext } from 'vinext/shims/request-context'
 
 import { sharedSentryOptions } from '../sentry-options'
 
 export const serverSentryOptions = {
   ...sharedSentryOptions,
+  // Server logs name users by ID, and an ID is also that user's overlay token. Sentry would
+  // attach every earlier line of the request to the error.
+  beforeBreadcrumb: (breadcrumb: Breadcrumb) =>
+    breadcrumb.category === 'console' ? null : breadcrumb,
   // On Workers the SDK only queues an event. Nothing leaves until something flushes, and the
   // request has to stay alive for that.
   beforeSend: (event: ErrorEvent) => {

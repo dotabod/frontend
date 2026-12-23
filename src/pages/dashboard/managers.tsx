@@ -11,6 +11,7 @@ import ModeratedChannels from '@/components/Dashboard/moderated-channels'
 import ErrorBoundary from '@/components/error-boundary'
 import { useSubscription } from '@/hooks/use-subscription'
 import { fetcher } from '@/lib/fetcher'
+import { reportActionError } from '@/lib/report-error'
 import { requireDashboardAccess } from '@/lib/server/dashboard-access'
 import { useTrack } from '@/lib/track'
 import { Card } from '@/ui/card'
@@ -71,7 +72,7 @@ const ModeratorsPage = () => {
         track('approve_moderators_failure', { status: data.status })
       }
     } catch (error) {
-      console.error('Failed to approve moderators:', error)
+      reportActionError('Could not update channel managers', error)
       notification.error({
         title: 'Could not update managers',
       })

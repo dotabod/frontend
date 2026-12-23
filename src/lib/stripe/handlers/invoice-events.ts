@@ -3,6 +3,7 @@ import type { Subscription } from '@prisma/client'
 import type Stripe from 'stripe'
 import { z } from 'zod'
 
+import { reportError } from '@/lib/report-error'
 import { stripe } from '@/lib/stripe-server'
 import { hasCryptoInvoiceBeenCredited } from '@/lib/stripe/utils/crypto-invoice-credit'
 import { getCurrentPeriod } from '@/utils/subscription'
@@ -86,7 +87,7 @@ const resolveUserIdForCryptoInvoice = async function resolveUserIdForCryptoInvoi
       return { source: 'customer_metadata', userId: customer.metadata.userId }
     }
   } catch (error) {
-    console.error(`Failed to resolve userId from customer ${customerId}:`, error)
+    reportError('Failed to find the user for a customer', error, { customerId })
   }
 
   const openNodeCharge = await tx.openNodeCharge.findUnique({
@@ -189,7 +190,7 @@ const creditRenewalInvoice = async function creditRenewalInvoice(
 
   const priceId = subscription.stripePriceId
   if (!isPresentStripeId(priceId)) {
-    console.error(`Missing priceId in subscription: ${subscription.id}`)
+    reportError('Subscription has no price ID', null, { subscriptionId: subscription.id })
     return false
   }
   const metadata = billingMetadata(subscription.metadata)
@@ -261,7 +262,7 @@ const creditRenewalInvoice = async function creditRenewalInvoice(
 
     return true
   } catch (error) {
-    console.error('Failed to create next crypto renewal invoice:', error)
+    reportError('Failed to create next crypto renewal invoice', error)
 
     // Still update the subscription period
     await tx.subscription.update({
@@ -400,7 +401,7 @@ const applyProviderPayment = async function applyProviderPayment(
   const { invoice, tx, customerId, userId } = context
   const priceId = getInvoicePriceId(invoice)
   if (!isPresentStripeId(priceId)) {
-    console.error(`No price ID found in OpenNode invoice ${invoice.id}`)
+    reportError('Paid crypto invoice has no price ID', null, { invoiceId: invoice.id })
     return false
   }
 
@@ -461,12 +462,12 @@ const handleCryptoInvoiceEvent = async function handleCryptoInvoiceEvent(
 ): Promise<boolean> {
   const customerId = normalizeStripeId(invoice.customer)
   if (!isPresentStripeId(customerId)) {
-    console.error(`Missing customer for crypto invoice ${invoice.id}`)
+    reportError('Paid crypto invoice has no customer', null, { invoiceId: invoice.id })
     return false
   }
   const resolvedUser = await resolveUserIdForCryptoInvoice(invoice, tx)
   if (!resolvedUser || resolvedUser.userId === '') {
-    console.error(`Missing userId in crypto invoice metadata: ${invoice.id}`)
+    reportError('Paid crypto invoice has no user', null, { invoiceId: invoice.id })
     return false
   }
 

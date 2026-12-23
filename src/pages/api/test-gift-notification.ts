@@ -6,6 +6,7 @@ import { withMethods } from '@/lib/api-middlewares/with-methods'
 import { getServerSession } from '@/lib/api/get-server-session'
 import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/db'
+import { reportError } from '@/lib/report-error'
 
 const summarizeGifts = function summarizeGifts(
   gifts: { giftDetails: { giftType: string; giftQuantity: number } | null }[],
@@ -177,7 +178,7 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
       totalGiftedMonths,
     })
   } catch (error) {
-    console.error('Error creating test gift notification:', error)
+    reportError('Error creating test gift notification', error)
     res.status(500).json({ error: String(error), message: 'Internal server error' })
   }
 }

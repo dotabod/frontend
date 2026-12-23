@@ -8,6 +8,7 @@ import { withMethods } from '@/lib/api-middlewares/with-methods'
 import { getServerSession } from '@/lib/api/get-server-session'
 import { authOptions } from '@/lib/auth'
 import { CHANGE_EMOTE_IN_SET, GET_EMOTE_SET_FOR_CARD } from '@/lib/gql'
+import { reportError } from '@/lib/report-error'
 import { emotesRequired } from '@/lib/required-emotes'
 import { getSubscription } from '@/lib/server/get-subscription'
 import { canAccessFeature } from '@/utils/subscription'
@@ -72,8 +73,9 @@ const updateActiveSet = async function updateActiveSet(
     )
 
     if (missingEmotes.length > 0) {
-      console.error('Failed to add emotes:', missingEmotes)
-      console.error('Failed emote details:', failedEmotes)
+      reportError('Failed to add 7TV emotes', failedEmotes[0]?.error, {
+        missing: missingEmotes.length,
+      })
       res.status(500).json({
         failedEmotes: failedEmotes.map((f) => ({
           error: String(f.error),
@@ -89,10 +91,18 @@ const updateActiveSet = async function updateActiveSet(
     res.status(200).json({ message: 'Emote set updated successfully' })
   } catch (error) {
     if (error instanceof Error && error.message) {
+      reportError('7TV emote set request failed', error)
       res.status(403).json({ message: error.message })
       return
     }
     throw error
+  }
+}
+
+// Streamers without a 7TV account are expected. Anything else means 7TV itself failed.
+const reportLookupFailure = (cause: unknown) => {
+  if (!(cause instanceof Error && cause.message === '7tv user not found')) {
+    reportError('7TV user lookup failed', cause)
   }
 }
 
@@ -136,7 +146,7 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
 
     // Check if SEVENTV_AUTH environment variable is set
     if ((process.env.SEVENTV_AUTH ?? '') === '') {
-      console.error('SEVENTV_AUTH environment variable is not set')
+      reportError('SEVENTV_AUTH environment variable is not set', null)
       res.status(500).json({ message: 'Server configuration error' })
       return
     }
@@ -144,7 +154,8 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
     let stvResponse: SevenTVUserResponse | null = null
     try {
       stvResponse = await get7TVUser(twitchId)
-    } catch {
+    } catch (error) {
+      reportLookupFailure(error)
       res.status(404).json({ message: '7TV user not found' })
       return
     }
@@ -158,7 +169,7 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
 
     await updateActiveSet(client, stvResponse, res)
   } catch (error) {
-    console.error('Error:', error)
+    reportError('Failed to update the 7TV emote set', error)
     // Provide more detailed error information
     const errorMessage = error instanceof Error ? error.message : 'Unknown error'
     const errorStack = error instanceof Error ? error.stack : undefined

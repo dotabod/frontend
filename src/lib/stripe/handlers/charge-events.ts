@@ -2,6 +2,7 @@ import type { Prisma } from '@prisma/client'
 import { SubscriptionStatus } from '@prisma/client'
 import type Stripe from 'stripe'
 
+import { reportError } from '@/lib/report-error'
 import { stripe } from '@/lib/stripe-server'
 
 import type { RefundDependencies, RefundedCharge } from '../services/refund-service'
@@ -38,7 +39,7 @@ const recordLifetimeCharge = async function recordLifetimeCharge(
 ): Promise<void> {
   const paymentIntentId = normalizeStripeId(charge.payment_intent)
   if (!isPresentStripeId(paymentIntentId)) {
-    console.error(`Skipping lifetime purchase without a payment intent for charge ${charge.id}`)
+    reportError('Lifetime purchase has no payment intent', null, { chargeId: charge.id })
     return
   }
 
@@ -48,7 +49,7 @@ const recordLifetimeCharge = async function recordLifetimeCharge(
   })
   const session = sessions.data.at(0)
   if (!session) {
-    console.error(`Skipping lifetime purchase without a checkout session for charge ${charge.id}`)
+    reportError('Lifetime purchase has no checkout session', null, { chargeId: charge.id })
     return
   }
 
@@ -127,7 +128,7 @@ const isGiftPayment = async function isGiftPayment(paymentIntentId: string): Pro
 
     return sessions.data[0].metadata?.isGift === 'true'
   } catch (error) {
-    console.error(`Error checking if payment intent ${paymentIntentId} is a gift:`, error)
+    reportError('Error checking if a payment is a gift', error, { paymentIntentId })
     return false
   }
 }
@@ -208,7 +209,7 @@ const reverseGiftCredit = async function reverseGiftCredit(
       )
     }
   } catch (error) {
-    console.error('Error processing gift credit refund:', error)
+    reportError('Error processing gift credit refund', error)
     // Rethrow to be caught by withErrorHandling
     throw error
   }
@@ -267,7 +268,7 @@ const reverseEstimatedGiftCredit = async function reverseEstimatedGiftCredit(
       console.log('Could not calculate a valid refund amount, skipping balance transaction')
     }
   } catch (error) {
-    console.error('Error creating estimated balance transaction for refund:', error)
+    reportError('Error creating estimated balance transaction for refund', error)
   }
 }
 
@@ -411,7 +412,7 @@ const getUserIdFromPaymentIntent = async function getUserIdFromPaymentIntent(
 
     return null
   } catch (error) {
-    console.error(`Error retrieving userId from payment intent ${paymentIntentId}:`, error)
+    reportError('Error finding the user for a payment', error, { paymentIntentId })
     return null
   }
 }

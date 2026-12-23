@@ -5,6 +5,7 @@ import { useSession } from 'next-auth/react'
 import { useState } from 'react'
 
 import HomepageShell from '@/components/Homepage/homepage-shell'
+import { reportActionError } from '@/lib/report-error'
 import { openSupportChat } from '@/lib/support-chat'
 import { Card } from '@/ui/card'
 
@@ -64,6 +65,7 @@ const ContactForm = () => {
       message.success("Message sent. We'll reply soon.")
       form.resetFields()
     } catch (error) {
+      reportActionError('Could not send the contact form', error)
       message.error('Could not send your message. Try again later.')
       if (isAxiosError(error) && error.message.includes('Network Error')) {
         message.warning(

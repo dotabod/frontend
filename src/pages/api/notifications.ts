@@ -5,6 +5,7 @@ import { withMethods } from '@/lib/api-middlewares/with-methods'
 import { getServerSession } from '@/lib/api/get-server-session'
 import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/db'
+import { reportError } from '@/lib/report-error'
 
 // Single notifications endpoint for the dashboard. Returns every notification type the
 // user has (gift subscriptions + new-feature heads-ups, …), each mapped to a
@@ -102,7 +103,7 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
         })
         return
       } catch (error) {
-        console.error('Error fetching notifications:', error)
+        reportError('Error fetching notifications', error)
         res.status(500).json({ error: String(error), message: INTERNAL_ERROR })
         return
       }
@@ -147,7 +148,7 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
         res.status(200).json({ message: 'Notification marked as read' })
         return
       } catch (error) {
-        console.error('Error marking notification as read:', error)
+        reportError('Error marking notification as read', error)
         res.status(500).json({ error: String(error), message: INTERNAL_ERROR })
         return
       }
@@ -155,7 +156,7 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
 
     res.status(405).json({ message: 'Method not allowed' })
   } catch (error) {
-    console.error('Unexpected error in notifications API:', error)
+    reportError('Unexpected error in notifications API', error)
     res.status(500).json({ error: String(error), message: INTERNAL_ERROR })
   }
 }

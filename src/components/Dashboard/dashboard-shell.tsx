@@ -26,6 +26,7 @@ import { useFeatureAccess, useSubscription } from '@/hooks/use-subscription'
 import { useBaseUrl } from '@/lib/hooks/use-base-url'
 import useMaybeSignout from '@/lib/hooks/use-maybe-signout'
 import { useNotifications } from '@/lib/hooks/use-notifications'
+import { reportActionError } from '@/lib/report-error'
 
 import { HelpMenu } from './help-menu'
 import { filterNav, findBestMatchingMenuItem, navConfig, navItemToMenuItem } from './navigation'
@@ -49,7 +50,7 @@ const runInBackground = async function runInBackground(url: string): Promise<voi
   try {
     await fetch(url)
   } catch (error: unknown) {
-    console.error(error)
+    reportActionError('Dashboard setup request failed', error)
   }
 }
 
@@ -75,14 +76,17 @@ const DashboardAccount = () => {
         })
 
         if (!response.ok) {
-          console.error('Notification update failed', response.status)
+          reportActionError(
+            'Failed to mark notification as read',
+            new Error(`Notification update returned ${response.status}`),
+          )
           return
         }
 
         // Refresh notifications after marking as read
         void refreshGiftNotifications()
       } catch (error) {
-        console.error('Failed to mark notification as read:', error)
+        reportActionError('Failed to mark notification as read', error)
       }
     }
   }

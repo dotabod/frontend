@@ -3,6 +3,7 @@ import type { Prisma, Subscription } from '@prisma/client'
 import type Stripe from 'stripe'
 import { z } from 'zod'
 
+import { reportError } from '@/lib/report-error'
 import { stripe } from '@/lib/stripe-server'
 
 import { billingMetadata, isPresentStripeId, normalizeStripeId } from './billing-facts'
@@ -71,7 +72,7 @@ export const cancelInvoiceIfPending = async function cancelInvoiceIfPending(
       console.log(`Voided open invoice ${invoiceId} (${context})`)
     }
   } catch (error) {
-    console.error(`Failed to cancel invoice ${invoiceId} (${context}):`, error)
+    reportError('Failed to cancel invoice', error, { context, invoiceId })
   }
 }
 
@@ -112,7 +113,7 @@ export const cancelForLifetimeUpgrade = async function cancelForLifetimeUpgrade(
           prorate: true,
         })
       } catch (error) {
-        console.error(`Failed to cancel Stripe subscription ${stripeSubscriptionId}:`, error)
+        reportError('Failed to cancel Stripe subscription', error, { stripeSubscriptionId })
       }
     }
 
@@ -326,7 +327,7 @@ export const createCryptoSubscription = async function createCryptoSubscription(
     )
     return true
   } catch (error) {
-    console.error('Failed to set up crypto payment renewal:', error)
+    reportError('Failed to set up crypto payment renewal', error)
 
     // Still create the subscription but without renewal info
     await tx.subscription.create({
