@@ -1,4 +1,4 @@
-// Two OAuth callbacks are expected outcomes, not failures, but NextAuth logs both as errors and
+// Some OAuth callbacks are expected outcomes, not failures, but NextAuth logs them as errors and
 // sends the visitor to a generic "couldn't log you in" message:
 //
 // - Twitch redirects with ?error=access_denied when the streamer presses Cancel on the consent
@@ -8,6 +8,9 @@
 //   the visitor's browser: the callback URL opened again from history or a second tab after the
 //   first visit used the cookie up, sign-in left on Twitch for more than the cookie's 15 minutes,
 //   or Twitch returning to a different browser or in-app webview than the one that started it.
+//
+// A third is not a sign-in at all: a scanner, or someone opening the bare callback URL, arrives with
+// nothing from Twitch and no state cookie.
 //
 // This decides, before NextAuth runs, where to send those visitors instead. /login shows a
 // message they can act on, and already sends a signed-in visitor on to the dashboard.
@@ -26,7 +29,7 @@ interface OAuthCallbackRequest {
 
 export interface OAuthCallbackShortCircuit {
   location: string
-  reason: 'access_denied' | 'state_missing'
+  reason: 'access_denied' | 'empty_callback' | 'state_missing'
   hasSession: boolean
 }
 
@@ -60,13 +63,15 @@ export const resolveOAuthCallbackShortCircuit = function resolveOAuthCallbackSho
   if (providerError === 'access_denied') {
     return { hasSession, location: ACCESS_DENIED_REDIRECT, reason: 'access_denied' }
   }
-  // Any other provider error, or a callback without a code, is left to NextAuth to report.
-  if (providerError !== undefined || first(request.query.code) === undefined) {
+  // NextAuth handles every callback from a sign-in that started here, and reports any other
+  // provider error.
+  if (
+    providerError !== undefined ||
+    hasCookie(request.cookies, (name) => STATE_COOKIE_NAMES.has(name))
+  ) {
     return null
   }
 
-  if (hasCookie(request.cookies, (name) => STATE_COOKIE_NAMES.has(name))) {
-    return null
-  }
-  return { hasSession, location: SIGN_IN_EXPIRED_REDIRECT, reason: 'state_missing' }
+  const reason = first(request.query.code) === undefined ? 'empty_callback' : 'state_missing'
+  return { hasSession, location: SIGN_IN_EXPIRED_REDIRECT, reason }
 }
