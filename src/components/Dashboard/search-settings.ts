@@ -49,7 +49,7 @@ const indexNavigation = (isAdmin: boolean, isImpersonating: boolean) => {
           key: item.href,
           label: item.name,
           page: { path: item.href },
-          searchTerms: [item.name.toLowerCase()],
+          searchTerms: [item.name.toLowerCase(), ...(item.searchTerms ?? [])],
         }),
       )
     }
@@ -64,27 +64,35 @@ const userNavigation = indexNavigation(false, false)
 const adminNavigation = indexNavigation(true, false)
 const impersonatingNavigation = indexNavigation(false, true)
 
-const fuzzyBonus = (text: string, query: string) => {
+// Impersonators can't open Setup, so leave out settings that live there.
+const impersonatingPaths = new Set(impersonatingNavigation.map(({ item }) => item.page.path))
+const impersonatingSettings = settings.filter(({ item }) =>
+  impersonatingPaths.has(item.page.path.split('?')[0]),
+)
+
+// Tolerates typos: the characters appear in order with at most one skipped between each.
+const isFuzzyMatch = (text: string, query: string) => {
   if (query.length < 4) {
-    return 0
+    return false
   }
-  // Matches allow one intervening character at most. Jump straight to each
-  // candidate rather than scanning the entire description for each letter.
-  let previous = -1
-  let matched = 0
-  while (matched < query.length) {
-    const next = text.indexOf(query[matched], previous + 1)
-    if (next === -1) {
-      return 0
-    }
-    if (matched === 0 || next - previous <= 2) {
+  let start = text.indexOf(query[0])
+  while (start !== -1) {
+    let previous = start
+    let matched = 1
+    while (matched < query.length) {
+      const next = text.indexOf(query[matched], previous + 1)
+      if (next === -1 || next - previous > 2) {
+        break
+      }
+      previous = next
       matched += 1
-    } else {
-      matched = text[next] === query[0] ? 1 : 0
     }
-    previous = next
+    if (matched === query.length) {
+      return true
+    }
+    start = text.indexOf(query[0], start + 1)
   }
-  return 5
+  return false
 }
 
 const matchScore = (text: string, query: string, exact: number, partial: number) => {
@@ -94,12 +102,11 @@ const matchScore = (text: string, query: string, exact: number, partial: number)
   return text.includes(query) ? partial : 0
 }
 
-const scoreEntry = (entry: IndexedEntry, query: string) => {
-  const bonus = fuzzyBonus(entry.text, query)
-  // Most entries never match. Reject them before walking every individual
-  // search term, while preserving the score of pure fuzzy matches.
+const scoreEntry = (entry: IndexedEntry, query: string, words: string[]) => {
+  // Most entries never match. Reject them before walking every search term.
   if (!entry.text.includes(query)) {
-    return bonus
+    // "overlay translate" still matches when the words aren't adjacent.
+    return words.length > 1 && words.every((word) => entry.text.includes(word)) ? 10 : 0
   }
   let score = matchScore(entry.label, query, 100, 50)
   if (entry.key.includes(query)) {
@@ -111,33 +118,41 @@ const scoreEntry = (entry: IndexedEntry, query: string) => {
   for (const term of entry.item.searchTerms) {
     score += matchScore(term, query, 40, 15)
   }
-  return score + bonus
+  return score
 }
 
-const rankResults = (navigation: IndexedEntry[], query: string) => {
+const rankResults = (entries: IndexedEntry[], query: string) => {
+  const words = query.split(/\s+/u)
+  // Pages can be listed in more than one nav region. Keep the first.
   const seen = new Set<string>()
   const ranked: { item: SearchResult; score: number }[] = []
-  for (const index of [navigation, settings]) {
-    for (const entry of index) {
-      const { item } = entry
-      const score = scoreEntry(entry, query)
-      if (score > 0 && !seen.has(item.key)) {
-        seen.add(item.key)
-        ranked.push({ item, score })
-      }
+  for (const entry of entries) {
+    const { item } = entry
+    const score = scoreEntry(entry, query, words)
+    if (score > 0 && !seen.has(item.key)) {
+      seen.add(item.key)
+      ranked.push({ item, score })
     }
   }
-  return ranked.toSorted((a, b) => b.score - a.score).slice(0, 10)
+  return ranked.toSorted((a, b) => b.score - a.score).map(({ item }) => item)
 }
 
 export const searchSettings = (query: string, isAdmin: boolean, isImpersonating: boolean) => {
   const pages: SearchResult[] = []
   const results: SearchResult[] = []
-  if (query.trim()) {
-    const normalized = query.toLowerCase()
+  const normalized = query.trim().toLowerCase()
+  if (normalized) {
     const navigation = isAdmin ? adminNavigation : userNavigation
-    const ranked = rankResults(isImpersonating ? impersonatingNavigation : navigation, normalized)
-    for (const { item } of ranked) {
+    const entries = isImpersonating
+      ? [...impersonatingNavigation, ...impersonatingSettings]
+      : [...navigation, ...settings]
+    const ranked = rankResults(entries, normalized)
+    // Only guess at typos when nothing matched what was typed.
+    const matches =
+      ranked.length > 0
+        ? ranked
+        : entries.flatMap(({ item, text }) => (isFuzzyMatch(text, normalized) ? [item] : []))
+    for (const item of matches) {
       if (isNavResult(item)) {
         pages.push(item)
       } else {

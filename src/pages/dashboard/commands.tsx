@@ -24,11 +24,15 @@ const rows = Object.entries(CommandDetail).map(([key, command]) => {
   return {
     command,
     hidden: (
-      <div key={key} hidden>
+      <div key={key} id={key} hidden>
         {row}
       </div>
     ),
-    visible: <div key={key}>{row}</div>,
+    visible: (
+      <div key={key} id={key}>
+        {row}
+      </div>
+    ),
   }
 })
 

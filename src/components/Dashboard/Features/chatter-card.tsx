@@ -36,7 +36,7 @@ const ChatterCard = () => {
           <h3>Match announcements</h3>
         </div>
 
-        <div className='flex items-center space-x-4'>
+        <div id='chatter-toggle' className='flex items-center space-x-4'>
           <TierSwitch settingKey={Settings.chatter} label='Post match updates in Twitch chat' />
         </div>
       </Card>
@@ -52,7 +52,7 @@ const ChatterCard = () => {
           <Card key={categoryName} title={categoryName}>
             <div className='divide-y divide-gray-800 [&>div]:py-3'>
               {ids.map((id) => (
-                <div key={id}>
+                <div key={id} id={`chatters.${id}`}>
                   <Tooltip title={chatterInfo[id].tooltip} placement='left'>
                     <div className='flex items-start gap-3 [overflow-wrap:anywhere]'>
                       <ControlledTierSwitch

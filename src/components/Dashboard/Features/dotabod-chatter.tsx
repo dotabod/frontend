@@ -11,10 +11,10 @@ const DotabodChatter = () => (
       <h3>Dotabod</h3>
     </div>
 
-    <div className='mt-5 flex items-center space-x-2'>
+    <div id='tellChatBets' className='mt-5 flex items-center space-x-2'>
       <TierSwitch settingKey={Settings.tellChatBets} label='Announce prediction changes in chat' />
     </div>
-    <div className='mt-5 flex items-center space-x-2'>
+    <div id='tellChatNewMMR' className='mt-5 flex items-center space-x-2'>
       <Tooltip
         placement='bottom'
         title='After a match or a manual MMR update'
