@@ -53,6 +53,20 @@ describe(resolveOAuthCallbackShortCircuit, () => {
     expect(result).toMatchObject({ hasSession: true, reason: 'state_missing' })
   })
 
+  it('sends a callback opened with nothing from Twitch to sign in again', () => {
+    expect(resolveOAuthCallbackShortCircuit(callbackRequest({}))).toStrictEqual({
+      hasSession: false,
+      location: SIGN_IN_EXPIRED_REDIRECT,
+      reason: 'empty_callback',
+    })
+  })
+
+  it('leaves a callback without a code to NextAuth when sign-in had started', () => {
+    expect(
+      resolveOAuthCallbackShortCircuit(callbackRequest({}, { [STATE_COOKIE]: 'signed-state' })),
+    ).toBeNull()
+  })
+
   it('leaves a normal callback to NextAuth', () => {
     expect(
       resolveOAuthCallbackShortCircuit(
@@ -68,7 +82,6 @@ describe(resolveOAuthCallbackShortCircuit, () => {
 
   it('leaves other provider errors and other auth routes to NextAuth', () => {
     expect(resolveOAuthCallbackShortCircuit(callbackRequest({ error: 'server_error' }))).toBeNull()
-    expect(resolveOAuthCallbackShortCircuit(callbackRequest({}))).toBeNull()
     expect(
       resolveOAuthCallbackShortCircuit(callbackRequest({ code: 'abc' }, {}, 'POST')),
     ).toBeNull()

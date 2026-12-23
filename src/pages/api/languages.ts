@@ -41,11 +41,18 @@ const fetchLanguageProgress = async function fetchLanguageProgress(
 }
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+  // Scanners call this without parameters. That is their mistake, so it isn't reported.
+  const query = crowdinQuerySchema.safeParse(req.query)
+  if (!query.success) {
+    res.status(400).json({ error: 'Invalid projectId or languageId' })
+    return
+  }
+
   // Retrieve the Crowdin token from your Next.js environment
   const token = process.env.CROWDIN_TOKEN
 
   try {
-    const { projectId, languageId } = crowdinQuerySchema.parse(req.query)
+    const { projectId, languageId } = query.data
     const languageProgress = await fetchLanguageProgress(projectId, languageId, token)
 
     res.status(200).json({ ...languageProgress })

@@ -12,9 +12,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return
   }
 
-  // A cancelled consent screen, or a repeated callback from someone already signed in, needs no
-  // follow-up. A signed-out visitor without the state cookie stays visible at info level, so a
-  // change that stops the cookie being set would still show up as a jump in these.
+  // A cancelled consent screen, an empty callback, or a repeated callback from someone already
+  // signed in needs no follow-up. A signed-out visitor without the state cookie stays visible at
+  // info level, so a change that stops the cookie being set would still show up as a jump in these.
   if (shortCircuit.reason === 'state_missing' && !shortCircuit.hasSession) {
     captureMessage('OAuth callback without state cookie', {
       fingerprint: ['oauth-callback', 'state-missing'],

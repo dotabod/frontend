@@ -106,18 +106,31 @@ describe('languages API', () => {
     })
   })
 
-  it('handles missing query parameters', async () => {
+  it('reports an unexpected Crowdin response', async () => {
+    fetchProgress.mockResolvedValueOnce(Response.json({ data: [] }))
     const { req, res } = createApiMocks({
       method: 'GET',
-      query: {
-        // Missing projectId and languageId
-      },
+      query: { languageId: 'test-language', projectId: 'test-project' },
     })
 
     await handler(req, res)
 
-    // Verify error handling
     expect(captureException).toHaveBeenCalledOnce()
     expect(res.statusCode).toBe(500)
+  })
+
+  it.each([
+    {},
+    { projectId: 'test-project' },
+    { languageId: '../users', projectId: 'test-project' },
+  ])('rejects a bad request without reporting it or calling Crowdin (%o)', async (query) => {
+    const { req, res } = createApiMocks({ method: 'GET', query })
+
+    await handler(req, res)
+
+    expect(res.statusCode).toBe(400)
+    expect(res._getJSONData()).toStrictEqual({ error: 'Invalid projectId or languageId' })
+    expect(captureException).not.toHaveBeenCalled()
+    expect(fetchProgress).not.toHaveBeenCalled()
   })
 })
