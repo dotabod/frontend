@@ -37,6 +37,7 @@ const categoryLabels: Record<SettingMetadata['category'], string> = {
   mmr: 'MMR',
   obs: 'OBS',
   overlay: 'Overlay',
+  setup: 'Setup',
   stream: 'Stream',
 }
 

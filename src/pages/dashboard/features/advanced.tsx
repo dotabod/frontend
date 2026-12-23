@@ -21,15 +21,21 @@ const FeaturesPage: NextPageWithLayout = () => (
       subtitle='Configure match detection, OBS scene switching, and automatic commands.'
     />
 
-    <ErrorBoundary>
-      <ClippingCard />
-    </ErrorBoundary>
-    <ErrorBoundary>
-      <SceneSwitcher />
-    </ErrorBoundary>
-    <ErrorBoundary>
-      <AutoCommandsCard />
-    </ErrorBoundary>
+    <div id='clipping'>
+      <ErrorBoundary>
+        <ClippingCard />
+      </ErrorBoundary>
+    </div>
+    <div id='scene-switcher'>
+      <ErrorBoundary>
+        <SceneSwitcher />
+      </ErrorBoundary>
+    </div>
+    <div id='auto-commands'>
+      <ErrorBoundary>
+        <AutoCommandsCard />
+      </ErrorBoundary>
+    </div>
   </>
 )
 

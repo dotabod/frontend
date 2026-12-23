@@ -39,6 +39,8 @@ export interface NavItem {
   hideForImpersonator?: boolean
   /** Only visible to `role === 'admin'`. */
   adminOnly?: boolean
+  /** Extra lowercase keywords that find this page in the ⌘K palette. */
+  searchTerms?: string[]
   onClick?: () => void
   /** Only used by the Admin accordion now — the rest of the nav is flat. */
   children?: NavItem[]
@@ -61,6 +63,7 @@ const HELP_CENTER = {
   href: '/dashboard/help',
   icon: QuestionMarkCircleIcon,
   name: 'Help center',
+  searchTerms: ['support', 'faq', 'troubleshooting', 'contact', 'live chat'],
 }
 
 // Single source of truth feeding the sidebar, avatar menu, "?" menu and ⌘K palette.
@@ -71,13 +74,32 @@ export const navConfig: NavConfig = {
       href: '/dashboard/billing',
       icon: DollarSignIcon,
       name: 'Billing',
+      searchTerms: ['subscription', 'plans', 'pro', 'payment', 'cancel', 'invoice', 'upgrade'],
     },
     { href: '/gift', icon: Gift, name: 'Gift Pro' },
-    { hideForImpersonator: true, href: '/dashboard/data', icon: HardDriveIcon, name: 'Your data' },
+    {
+      hideForImpersonator: true,
+      href: '/dashboard/data',
+      icon: HardDriveIcon,
+      name: 'Your data',
+      searchTerms: ['export', 'download', 'delete account', 'privacy'],
+    },
   ],
   bottom: [
-    { href: '/dashboard/diagnostics', icon: Activity, name: 'Diagnostics', new: true },
-    { hideForImpersonator: true, href: '/dashboard/managers', icon: Users, name: 'Team access' },
+    {
+      href: '/dashboard/diagnostics',
+      icon: Activity,
+      name: 'Diagnostics',
+      new: true,
+      searchTerms: ['live checks', 'connection', 'status', 'test', 'vpn'],
+    },
+    {
+      hideForImpersonator: true,
+      href: '/dashboard/managers',
+      icon: Users,
+      name: 'Team access',
+      searchTerms: ['managers', 'moderators', 'mods', 'manage another channel'],
+    },
     // Pinned at the bottom of the rail, visible to everyone (incl. impersonators).
     HELP_CENTER,
     {
@@ -106,9 +128,19 @@ export const navConfig: NavConfig = {
     { href: '/dashboard/features/overlay', icon: MonitorPlay, name: 'Stream overlay' },
     { href: '/dashboard/features/chat', icon: MessagesSquare, name: 'Chat features' },
     { href: '/dashboard/commands', icon: SquareTerminal, name: 'Chat commands' },
-    { href: '/dashboard/notable-players', icon: Star, name: 'Notable players' },
+    {
+      href: '/dashboard/notable-players',
+      icon: Star,
+      name: 'Notable players',
+      searchTerms: ['pros', 'add player', 'np'],
+    },
     { href: '/dashboard/features/advanced', icon: SlidersHorizontal, name: 'Advanced' },
-    { href: '/dashboard/whats-new', icon: Sparkles, name: "What's New" },
+    {
+      href: '/dashboard/whats-new',
+      icon: Sparkles,
+      name: "What's New",
+      searchTerms: ['updates', 'changelog', 'release notes'],
+    },
   ],
 }
 
