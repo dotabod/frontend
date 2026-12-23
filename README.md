@@ -52,13 +52,17 @@ Inspect the six screenshots and `homepage-audit.json` in `artifacts/homepage/`. 
 
 ### Production and development
 
-`frontend` is the production Worker, with production Hyperdrive and `NEXTAUTH_URL=https://dotabod.com`. `frontend-dev` follows the `cloudflare-dev` branch and is a separate deployment for `dev.dotabod.com`, built with `pnpm run build:vinext:dev` and deployed with `pnpm exec wrangler deploy --name frontend-dev`. Cloudflare's Vite plugin selects `env.dev` at **build time**, not at deploy time.
+`frontend` is the production Worker, with production Hyperdrive and `NEXTAUTH_URL=https://dotabod.com`. `frontend-dev` is a separate Worker for development, built with `pnpm run build:vinext:dev` and deployed with `pnpm exec wrangler deploy --name frontend-dev`. Cloudflare's Vite plugin selects `env.dev` at **build time**, not at deploy time.
+
+The public dev site has been off since December 2026: `dev.dotabod.com` is detached, the Worker's `workers.dev` and preview URLs are disabled, and its Workers Builds trigger watches the placeholder branch `dev-deploys-disabled`. Before bringing it back, put it behind Cloudflare Access. Then attach the custom domain to `frontend-dev` again and point the build trigger at `cloudflare-dev`.
 
 Development uses Doppler's `preview` configuration, preview Hyperdrive, test payments, and `NEXTAUTH_URL=https://dev.dotabod.com`. Sync its runtime secrets with `pnpm run cloudflare:dev-secrets:sync`. Production users/settings are not copied into the development database. Some third-party integration credentials remain shared; separate deployments do not imply every external service is sandboxed.
 
 The production auth URL must be set in both Workers runtime secrets and Workers Builds variables. Do not change the public `dotabod.com`/`www` DNS until cutover is approved and verified. Keep the existing Twitch callbacks for production and dev.
 
 ### Branch previews
+
+Previews of the `frontend` Worker sit behind Cloudflare Access, through the `frontend Worker previews` application. Opening one takes a one-time PIN sign-in with an allowed email. Automated callers, including payment provider callbacks, stop at the login page.
 
 Set the Workers Builds **Preview deploy command** to `pnpm run cloudflare:preview:deploy` after this script is available on the deployed branch. Keep the build command as `pnpm run build:vinext`.
 

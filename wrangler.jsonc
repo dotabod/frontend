@@ -52,6 +52,9 @@
   "env": {
     "dev": {
       "name": "frontend-dev",
+      // The public dev site is switched off. See "Production and development" in README.md.
+      "workers_dev": false,
+      "preview_urls": false,
       "triggers": {
         "crons": [],
       },
