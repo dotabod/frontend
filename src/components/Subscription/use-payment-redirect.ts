@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 
+import { reportActionError } from '@/lib/report-error'
+
 type RequestLink = (signal: AbortSignal) => Promise<{ url: string } | { error: string }>
 
 // Bind the redirect to the form or invoice that requested it. A late response
@@ -36,7 +38,8 @@ export const usePaymentRedirect = (onError: (message: string) => void) => {
       } else if (!controller.signal.aborted) {
         window.location.assign(result.url)
       }
-    } catch {
+    } catch (error) {
+      reportActionError('Could not open the payment page', error)
       fail('Could not open the payment page. Check your connection and try again.')
     }
   }

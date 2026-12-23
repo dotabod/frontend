@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { reportActionError } from '@/lib/report-error'
 import { getSafeStripeCheckoutUrl } from '@/lib/stripe/checkout-redirect'
 import type { GiftCheckoutRequest } from '@/lib/stripe/gift-checkout-request'
 
@@ -34,7 +35,8 @@ export const createGiftCheckoutSession = async function createGiftCheckoutSessio
     return url === undefined
       ? { error: 'Received an invalid checkout URL. Please try again.' }
       : { url }
-  } catch {
+  } catch (error) {
+    reportActionError('Failed to start gift checkout', error)
     return { error: checkoutError }
   }
 }

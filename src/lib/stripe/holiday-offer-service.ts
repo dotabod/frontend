@@ -1,6 +1,7 @@
 import type Stripe from 'stripe'
 
 import prisma from '@/lib/db'
+import { reportError } from '@/lib/report-error'
 import { stripe } from '@/lib/stripe-server'
 import { isInGracePeriod } from '@/utils/subscription'
 
@@ -75,6 +76,12 @@ const isFirstPurchase = async (
   return !(await billing.hasPaymentHistory(customer.id))
 }
 
+// The offer is optional, so a failed check hides it. The failure still needs to be seen.
+const withoutOffer = (cause: unknown): null => {
+  reportError('Holiday offer check failed', cause)
+  return null
+}
+
 const canShowOffer = async (viewer: Viewer, billing: HolidayBilling) => {
   const { id } = viewer
   const email = viewer.email ?? ''
@@ -119,7 +126,7 @@ export const createHolidayPreview = (billing: HolidayBilling) => {
     if (cached?.key === key && Date.now() < cached.until) {
       return cached.offer
     }
-    const offer = await verifyHolidayOffer(campaign, billing).catch(() => null)
+    const offer = await verifyHolidayOffer(campaign, billing).catch(withoutOffer)
     const until = Math.min(Date.now() + 60_000, Date.parse(offer?.endsAt ?? campaign.offer.endsAt))
     cached = { key, offer, until }
     return offer
@@ -169,7 +176,7 @@ export const createCardCheckout = async (
   billing: HolidayBilling,
   createSession: CreateSession,
 ): Promise<string | null> => {
-  const promotionCode = await checkoutPromotion(input, billing).catch(() => null)
+  const promotionCode = await checkoutPromotion(input, billing).catch(withoutOffer)
   if (promotionCode === null) {
     if (input.expectHolidayOffer === true) {
       return null
@@ -191,7 +198,7 @@ export const createCardCheckout = async (
     const applied = session.discounts?.[0]?.promotion_code
     const appliedId = applied instanceof Object ? applied.id : applied
     return appliedId === promotionCode ? session.url : null
-  } catch {
-    return null
+  } catch (error) {
+    return withoutOffer(error)
   }
 }

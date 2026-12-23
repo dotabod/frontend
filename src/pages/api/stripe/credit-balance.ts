@@ -4,6 +4,7 @@ import type Stripe from 'stripe'
 import { getServerSession } from '@/lib/api/get-server-session'
 import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/db'
+import { reportError } from '@/lib/report-error'
 import { getSubscription } from '@/lib/server/get-subscription'
 import { stripe } from '@/lib/stripe-server'
 
@@ -81,7 +82,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       typedCustomer = customer
       balance = typedCustomer.balance || 0
     } catch (stripeError) {
-      console.error('Stripe customer retrieval error:', stripeError)
+      reportError('Stripe customer retrieval error', stripeError)
       // If the customer doesn't exist or there's a mode mismatch, return zero balance
       res.status(200).json({
         balance: 0,
@@ -103,7 +104,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
     res.status(200).json(response)
   } catch (error) {
-    console.error('Error fetching credit balance:', error)
+    reportError('Error fetching credit balance', error)
     res.status(500).json({ error: 'Failed to fetch credit balance' })
   }
 }

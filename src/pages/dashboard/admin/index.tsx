@@ -26,6 +26,7 @@ import DashboardShell from '@/components/Dashboard/dashboard-shell'
 import Header from '@/components/Dashboard/header'
 import UserSelector from '@/components/Dashboard/user-selector'
 import { fetcher } from '@/lib/fetcher'
+import { reportActionError } from '@/lib/report-error'
 import { requireDashboardAccess } from '@/lib/server/dashboard-access'
 import { Card } from '@/ui/card'
 
@@ -87,7 +88,8 @@ const AdminPage = () => {
         form.resetFields()
       }
       void fetchMessages()
-    } catch {
+    } catch (error) {
+      reportActionError('Could not save the scheduled message', error)
       message.error(editing ? 'Failed to update message' : 'Failed to schedule message')
     }
     setSubmitting(false)
@@ -106,7 +108,7 @@ const AdminPage = () => {
           })
           void fetchMessages()
         } catch (error) {
-          console.error('Error deleting scheduled message:', error)
+          reportActionError('Could not delete the scheduled message', error)
         }
       },
       title: 'Are you sure you want to delete this scheduled message?',

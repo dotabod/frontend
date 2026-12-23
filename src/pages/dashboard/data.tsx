@@ -8,6 +8,7 @@ import { z } from 'zod'
 
 import DashboardShell from '@/components/Dashboard/dashboard-shell'
 import Header from '@/components/Dashboard/header'
+import { reportActionError } from '@/lib/report-error'
 import { requireDashboardAccess } from '@/lib/server/dashboard-access'
 import { useTrack } from '@/lib/track'
 import { Card } from '@/ui/card'
@@ -66,7 +67,7 @@ const DataPage = () => {
       message.success('Your data export has been downloaded.')
     } catch (error) {
       message.error("We couldn't export your data. Try again in a moment.")
-      console.error(error)
+      reportActionError('Could not export account data', error)
     }
     setLoading(null)
   }
@@ -114,7 +115,7 @@ const DataPage = () => {
           }
         } catch (error) {
           message.error("We couldn't delete your account. Try again or contact support.")
-          console.error(error)
+          reportActionError('Could not delete the account', error)
         }
         setLoading(null)
       },

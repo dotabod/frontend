@@ -9,6 +9,7 @@ import {
 } from '@/lib/nowpayments'
 import { processConfirmedNowPaymentsPayment } from '@/lib/nowpayments-payment'
 import { recordNowPaymentsProgress } from '@/lib/nowpayments-progress'
+import { reportError } from '@/lib/report-error'
 
 export const runtime = 'nodejs'
 
@@ -55,7 +56,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       where: { stripeInvoiceId },
     })
     if (!invoice) {
-      console.warn(`NOWPayments webhook for unknown invoice ${stripeInvoiceId}`)
+      reportError('NOWPayments payment has no local invoice', null, { stripeInvoiceId })
       res.status(200).json({ message: 'OK' })
       return
     }
@@ -72,7 +73,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         await processConfirmedNowPaymentsPayment(invoice, payment)
         console.log('✅ Processed NOWPayments payment', invoice.nowPaymentsId)
       } catch (error) {
-        console.error('❌ Failed to process NOWPayments payment:', error)
+        reportError('Failed to process NOWPayments payment', error)
         res.status(500).json({ error: 'Failed to process NOWPayments payment' })
         return
       }
@@ -82,7 +83,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     res.status(200).json({ message: 'OK' })
   } catch (error) {
-    console.error('NOWPayments webhook processing failed:', error)
+    reportError('NOWPayments webhook processing failed', error)
     res.status(500).json({ error: 'Webhook processing failed' })
   }
 }

@@ -26,16 +26,23 @@ interface ScheduledControllerLike {
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- SAFETY: vinext/server/fetch-handler is the generated Worker entry and exposes the standard fetch handler at runtime.
 const worker = vinextWorker as VinextWorker
 
-// Requests share a Worker isolate. Without a scope of its own, one request's user would be
-// attached to the errors of everyone who comes after.
-const renderIsolated = async (
-  request: Request,
-  env: DotabodCloudflareEnv,
-  execution: ExecutionContextLike,
-) => {
-  // vinext starts Sentry during the first request. Isolation needs it running before that.
+// Requests and cron runs share a Worker isolate. Without a scope of its own, one request's user
+// would be attached to the errors of everyone who comes after. vinext only starts Sentry during
+// a request, which is too late for isolation and never happens before a cron run.
+const withSentry = async <T>(run: () => Promise<T>): Promise<T> => {
   await import('../sentry.server.config')
-  return await withIsolationScope(async () => await worker.fetch(request, env, execution))
+  return await withIsolationScope(run)
+}
+
+const runJobs = async () => {
+  const [{ reconcileNowPaymentsInvoices }, { expireLapsedSubscriptions }] = await Promise.all([
+    import('./lib/nowpayments-reconcile'),
+    import('./lib/expire-lapsed-subscriptions'),
+  ])
+  // Payments reconcile first, so a crypto payment that just confirmed is credited before
+  // The expiry pass looks at its subscription.
+  await reconcileNowPaymentsInvoices()
+  await expireLapsedSubscriptions()
 }
 
 const database = createRequestDatabase((connectionString) =>
@@ -54,15 +61,14 @@ export default {
       return createInstallResponse(request, installScript)
     }
 
+    const respond = async (execution: ExecutionContextLike) =>
+      await withSentry(async () => await worker.fetch(request, env, execution))
     const render = async () =>
       await database.run(
         env.HYPERDRIVE,
         context,
         async (execution) =>
-          await runWithExecutionContext(
-            execution,
-            async () => await renderIsolated(request, env, execution),
-          ),
+          await runWithExecutionContext(execution, async () => await respond(execution)),
       )
     const version = process.env.DOTABOD_PAGE_CACHE_VERSION
     if (
@@ -89,18 +95,10 @@ export default {
     env: DotabodCloudflareEnv,
     context: ExecutionContextLike,
   ): Promise<void> {
-    await database.run(env.HYPERDRIVE, context, async (execution) => {
-      await runWithExecutionContext(execution, async () => {
-        await runScheduledJobs(async () => {
-          const [{ reconcileNowPaymentsInvoices }, { expireLapsedSubscriptions }] =
-            await Promise.all([
-              import('./lib/nowpayments-reconcile'),
-              import('./lib/expire-lapsed-subscriptions'),
-            ])
-          // Payments reconcile first, so a crypto payment that just confirmed is credited before
-          // The expiry pass looks at its subscription.
-          await reconcileNowPaymentsInvoices()
-          await expireLapsedSubscriptions()
+    await withSentry(async () => {
+      await database.run(env.HYPERDRIVE, context, async (execution) => {
+        await runWithExecutionContext(execution, async () => {
+          await runScheduledJobs(runJobs)
         })
       })
     })

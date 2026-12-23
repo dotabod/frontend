@@ -28,6 +28,7 @@ import HomepageShell from '@/components/Homepage/homepage-shell'
 import TwitchChat from '@/components/twitch-chat'
 import { chatVerifyScopes } from '@/lib/auth-scopes'
 import { getRankTitle } from '@/lib/ranks'
+import { reportActionError } from '@/lib/report-error'
 import { SETTINGS_SWR_OPTIONS } from '@/lib/settings-swr'
 import { useTrack } from '@/lib/track'
 import type { NextPageWithLayout } from '@/pages/_app'
@@ -431,7 +432,7 @@ const SteamAccounts = ({ name }: { name: string }) => {
       if (!active.current) {
         return
       }
-      console.error('Error updating Steam account:', error)
+      reportActionError('Could not update the Steam account', error)
       notification.error({
         title: unlink
           ? 'Could not unlink the Steam account. Try again.'

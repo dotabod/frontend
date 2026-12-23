@@ -9,6 +9,7 @@ import { useEffect } from 'react'
 import { Container } from '@/components/container'
 import HomepageShell from '@/components/Homepage/homepage-shell'
 import TwitchChat from '@/components/twitch-chat'
+import { reportError } from '@/lib/report-error'
 import { stripe } from '@/lib/stripe-server'
 import type { NextPageWithLayout } from '@/pages/_app'
 import { Card } from '@/ui/card'
@@ -271,7 +272,8 @@ export const getServerSideProps: GetServerSideProps<GiftSuccessProps> = async ({
         senderName: session.metadata.giftSenderName || 'Anonymous',
       },
     }
-  } catch {
+  } catch (error) {
+    reportError('Could not load the gift confirmation', error)
     return { props: fallback }
   }
 }

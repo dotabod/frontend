@@ -6,6 +6,7 @@ import { z } from 'zod'
 
 import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/db'
+import { reportError } from '@/lib/report-error'
 import { stripe } from '@/lib/stripe-server'
 import { getGiftDuration, getGiftTextValidationError } from '@/lib/stripe/gift-checkout'
 import { giftCheckoutSchema } from '@/lib/stripe/gift-checkout-request'
@@ -201,7 +202,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     res.status(200).json({ url })
   } catch (error) {
-    console.error('Gift checkout creation failed:', error)
+    reportError('Gift checkout creation failed', error)
     const errorMessage = error instanceof Error ? error.message : 'Unknown error'
     res.status(500).json({
       details: errorMessage,

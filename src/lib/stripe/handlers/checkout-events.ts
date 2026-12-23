@@ -2,6 +2,7 @@ import type { Prisma } from '@prisma/client'
 import { SubscriptionStatus } from '@prisma/client'
 import type Stripe from 'stripe'
 
+import { reportError } from '@/lib/report-error'
 import { stripe } from '@/lib/stripe-server'
 import { getCurrentPeriod } from '@/utils/subscription'
 import type { PricePeriod } from '@/utils/subscription'
@@ -62,7 +63,7 @@ const cancelPreviousPlan = async function cancelPreviousPlan(
       await cancelInvoiceIfPending(pendingId, 'previous subscription during lifetime upgrade')
     }
   } catch (error) {
-    console.error('Failed to cancel previous subscription:', error)
+    reportError('Failed to cancel previous subscription', error)
   }
 }
 
@@ -112,7 +113,7 @@ const cancelMatchingRegularPlans = async function cancelMatchingRegularPlans(
         where: { id: subscription.id },
       })
     } catch (error) {
-      console.error(`Error canceling regular subscription ${stripeSubscriptionId}:`, error)
+      reportError('Error canceling regular subscription', error, { stripeSubscriptionId })
     }
   })
 }
@@ -224,7 +225,7 @@ const completePaymentCheckout = async function completePaymentCheckout(
   }
 
   if (!isPresentStripeId(priceId)) {
-    console.error(`Skipping subscription creation - no price ID found for session ${session.id}`)
+    reportError('Paid checkout has no price ID', null, { sessionId: session.id })
     return true
   }
   const checkout = { customerId, priceId, session, tx, userId }

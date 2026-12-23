@@ -2,6 +2,7 @@ import type { NextApiRequest, NextApiResponse } from 'next'
 
 import { getServerSession } from '@/lib/api/get-server-session'
 import { authOptions } from '@/lib/auth'
+import { reportError } from '@/lib/report-error'
 import {
   applyGiftCredit,
   createGiftCreditDependencies,
@@ -71,7 +72,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     )
     respond(res, result)
   } catch (error) {
-    console.error('Error applying gift credit:', error)
+    reportError('Error applying gift credit', error)
     res.status(500).json({
       details: error instanceof Error ? error.message : 'Unknown error',
       error: 'Failed to apply gift credits',

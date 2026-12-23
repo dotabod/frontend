@@ -2,6 +2,7 @@ import type { NextApiRequest, NextApiResponse } from 'next'
 
 import { getServerSession } from '@/lib/api/get-server-session'
 import { authOptions } from '@/lib/auth'
+import { reportError } from '@/lib/report-error'
 import type { HolidayOfferResponse } from '@/lib/stripe/holiday-offer'
 import { createHolidayPreview, holidayBilling } from '@/lib/stripe/holiday-offer-service'
 
@@ -18,9 +19,14 @@ export default async function handler(
     return
   }
 
-  const offer = await preview(async () => {
-    const session = await getServerSession(req, res, authOptions)
-    return session?.user ?? null
-  }).catch(() => null)
+  let offer: HolidayOfferResponse['offer'] = null
+  try {
+    offer = await preview(async () => {
+      const session = await getServerSession(req, res, authOptions)
+      return session?.user ?? null
+    })
+  } catch (error) {
+    reportError('Holiday offer preview failed', error)
+  }
   res.status(200).json({ offer })
 }

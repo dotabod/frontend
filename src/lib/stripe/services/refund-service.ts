@@ -2,6 +2,8 @@ import type { Prisma } from '@prisma/client'
 import { SubscriptionStatus, TransactionType } from '@prisma/client'
 import { z } from 'zod'
 
+import { reportError } from '@/lib/report-error'
+
 export interface RefundedCharge {
   amountRefunded: number
   customerId: string | null
@@ -197,10 +199,11 @@ export const applyChargeRefund = async function applyChargeRefund(
 
   const refunded = await findRefundedSubscription(charge, subscriptions, lookups)
   if (refunded === null) {
-    const paymentIntent = charge.paymentIntentId ?? 'none'
-    console.error(
-      `Refund attribution failed for charge ${charge.id} (payment intent ${paymentIntent}); none of user ${userId}'s ${subscriptions.length} subscriptions was changed`,
-    )
+    reportError("Refund matched none of the customer's subscriptions", null, {
+      chargeId: charge.id,
+      paymentIntentId: charge.paymentIntentId,
+      subscriptions: subscriptions.length,
+    })
     return
   }
 

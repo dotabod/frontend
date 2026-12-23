@@ -1,7 +1,7 @@
 import { Prisma } from '@prisma/client'
 import type { NextApiRequest, NextApiResponse } from 'next'
 import type { Session } from 'next-auth'
-import type Stripe from 'stripe'
+import { Stripe } from 'stripe'
 import { z } from 'zod'
 
 import { getServerSession } from '@/lib/api/get-server-session'
@@ -9,6 +9,7 @@ import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/db'
 import { featureFlags } from '@/lib/feature-flags'
 import { createAndStoreCryptoInvoice } from '@/lib/nowpayments-checkout'
+import { reportError } from '@/lib/report-error'
 import { getSubscription } from '@/lib/server/get-subscription'
 import { stripe } from '@/lib/stripe-server'
 import { getCheckoutPricePeriod } from '@/lib/stripe/checkout-prices'
@@ -71,8 +72,12 @@ const ensureCustomer = async function ensureCustomer(
   if (customerId) {
     try {
       await stripe.customers.retrieve(customerId)
-    } catch {
-      console.error('Invalid customer ID found')
+    } catch (error) {
+      if (error instanceof Stripe.errors.StripeError && error.code === 'resource_missing') {
+        console.warn('Stored Stripe customer no longer exists')
+      } else {
+        reportError('Stripe customer lookup failed', error)
+      }
       customerId = ''
     }
   }
@@ -169,8 +174,8 @@ const cancelPendingCryptoInvoice = async (customerId: string, userId: string) =>
         await stripe.invoices.markUncollectible(renewalInvoiceId)
       }
     }
-  } catch {
-    console.error('Error canceling pending invoices')
+  } catch (error) {
+    reportError('Error canceling pending invoices', error)
   }
 }
 
@@ -249,8 +254,8 @@ const isEligibleForTrial = async (account: CheckoutAccount, isRecurring: boolean
   }
   try {
     return !(await holidayBilling.hasStripeSubscription(account.customerId))
-  } catch {
-    console.error('Unable to verify prior Stripe subscriptions for trial eligibility')
+  } catch (error) {
+    reportError('Unable to check trial eligibility', error)
     return false
   }
 }
@@ -389,8 +394,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return
     }
     res.status(200).json({ url: checkoutUrl })
-  } catch {
-    console.error('Checkout creation failed')
+  } catch (error) {
+    reportError('Checkout creation failed', error)
     res.status(500).json({ error: 'Failed to create checkout session' })
   }
 }

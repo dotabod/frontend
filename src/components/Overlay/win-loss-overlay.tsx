@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { Settings } from '@/lib/default-settings'
 import { useUpdateSetting } from '@/lib/hooks/use-update-setting'
 import { useWinLoss } from '@/lib/hooks/use-win-loss'
+import { reportActionError } from '@/lib/report-error'
 import { getChallengeEndDate } from '@/lib/win-loss-challenge'
 import { Card } from '@/ui/card'
 
@@ -99,7 +100,8 @@ const WinLossOverlay = ({ openSocket }: Pick<Parameters<typeof useWinLoss>[0], '
       } else {
         setAdjustmentError("Couldn't update the record. Try again.")
       }
-    } catch {
+    } catch (error) {
+      reportActionError('Could not update the win/loss record', error)
       setAdjustmentError("Couldn't update the record. Try again.")
     }
     setAdjustmentSaving(false)

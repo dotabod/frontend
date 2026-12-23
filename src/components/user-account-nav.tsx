@@ -14,6 +14,7 @@ import useSWR from 'swr'
 import { filterNav, navConfig, navItemToMenuItem } from '@/components/Dashboard/navigation'
 import { fetcher } from '@/lib/fetcher'
 import { useNotifications } from '@/lib/hooks/use-notifications'
+import { reportActionError } from '@/lib/report-error'
 import { SETTINGS_SWR_OPTIONS } from '@/lib/settings-swr'
 
 type NotificationItem = NonNullable<
@@ -231,7 +232,7 @@ const NotificationBell = () => {
       })
       await result.mutate()
     } catch (error) {
-      console.error('Failed to dismiss notification:', error)
+      reportActionError('Failed to dismiss notification', error)
     }
   }
 

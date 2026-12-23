@@ -9,6 +9,7 @@ import {
   markPaypalSubscriptionInactive,
   syncPaypalSubscription,
 } from '@/lib/paypal-subscriptions'
+import { reportError } from '@/lib/report-error'
 import { billingMetadata } from '@/lib/stripe/utils/billing-facts'
 
 export const config = {
@@ -112,7 +113,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     res.status(200).json({ message: 'OK' })
   } catch (error) {
-    console.error('PayPal webhook processing failed:', error)
+    reportError('PayPal webhook processing failed', error)
     res.status(500).json({ error: 'Webhook processing failed' })
   }
 }

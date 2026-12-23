@@ -3,6 +3,7 @@ import { getServerSession } from 'next-auth'
 
 import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/db'
+import { reportError } from '@/lib/report-error'
 import { getSubscription } from '@/lib/server/get-subscription'
 import { stripe } from '@/lib/stripe-server'
 
@@ -63,7 +64,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     res.status(200).json({ url: portalSession.url })
   } catch (error) {
-    console.error('Error creating portal session:', error)
+    reportError('Error creating portal session', error)
     res.status(500).json({
       code: 'PORTAL_SESSION_FAILED',
       error: 'Failed to create Stripe portal session',

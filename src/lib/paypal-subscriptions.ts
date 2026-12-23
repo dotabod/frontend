@@ -5,6 +5,7 @@ import { z } from 'zod'
 import prisma from '@/lib/db'
 import { getSubscription } from '@/lib/paypal'
 import type { PayPalCaptureResult } from '@/lib/paypal'
+import { reportError } from '@/lib/report-error'
 import { billingMetadata } from '@/lib/stripe/utils/billing-facts'
 
 const nonemptyString = z.string().min(1)
@@ -44,7 +45,7 @@ export const syncPaypalSubscription = async function syncPaypalSubscription(
     where: { paypalSubscriptionId },
   })
   if (!record) {
-    console.warn(`No PayPalSubscription row for ${paypalSubscriptionId}`)
+    reportError('PayPal subscription has no local record', null, { paypalSubscriptionId })
     return false
   }
 

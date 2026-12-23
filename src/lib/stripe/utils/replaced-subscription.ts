@@ -1,5 +1,7 @@
 import type Stripe from 'stripe'
 
+import { reportError } from '@/lib/report-error'
+
 export interface SubscriptionCanceler {
   cancel: (
     subscriptionId: string,
@@ -30,6 +32,6 @@ export const cancelReplacedSubscription = async function cancelReplacedSubscript
     await subscriptions.cancel(previousSubscriptionId, { invoice_now: false, prorate: true })
     console.log(`Canceled replaced Stripe subscription ${previousSubscriptionId}`)
   } catch (error) {
-    console.error(`Failed to cancel replaced subscription ${previousSubscriptionId}:`, error)
+    reportError('Failed to cancel replaced subscription', error, { previousSubscriptionId })
   }
 }

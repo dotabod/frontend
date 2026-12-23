@@ -1,6 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from 'next'
 
 import prisma from '@/lib/db'
+import { reportError } from '@/lib/report-error'
 import { getSubscription } from '@/lib/server/get-subscription'
 import { isInGracePeriod, SUBSCRIPTION_TIERS } from '@/utils/subscription'
 
@@ -69,7 +70,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       tier: subscription.tier,
     })
   } catch (error) {
-    console.error('Error in subscription by username route:', error)
+    reportError('Error in subscription by username route', error)
     res.status(500).json({ error: 'Internal Server Error' })
   }
 }

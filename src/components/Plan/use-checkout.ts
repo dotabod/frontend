@@ -6,6 +6,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react'
 
 import { useSubscriptionContext } from '@/contexts/subscription-context'
 import { isFeatureEnabled } from '@/lib/feature-flags'
+import { reportActionError } from '@/lib/report-error'
 import { HolidayOfferUnavailableError } from '@/lib/stripe'
 import { SUBSCRIPTION_TIERS } from '@/utils/subscription'
 import type { PricePeriod } from '@/utils/subscription'
@@ -119,6 +120,7 @@ export const useCheckout = function useCheckout(tier: SubscriptionTier) {
         setState({ message: error.message, status: 'error' })
         return
       }
+      reportActionError(`Could not start checkout: ${action}`, error)
       if (!signedIn) {
         message = 'We couldn’t open Twitch sign-in. Please try again.'
       } else if (action === 'pay-invoice') {

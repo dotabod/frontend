@@ -1,6 +1,7 @@
 import type { Prisma } from '@prisma/client'
 import type Stripe from 'stripe'
 
+import { reportError } from '@/lib/report-error'
 import { stripe } from '@/lib/stripe-server'
 
 import { isPresentStripeId } from '../utils/billing-facts'
@@ -46,7 +47,7 @@ export class CustomerService {
           try {
             await stripe.customers.retrieve(customerId)
           } catch (error) {
-            console.error('Invalid customer ID found:', error)
+            reportError('Invalid customer ID found', error)
             customerId = null
           }
         }

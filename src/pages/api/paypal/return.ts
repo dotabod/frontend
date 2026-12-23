@@ -3,6 +3,7 @@ import type { NextApiRequest, NextApiResponse } from 'next'
 import prisma from '@/lib/db'
 import { captureOrder } from '@/lib/paypal'
 import { completeLifetimeOrder, syncPaypalSubscription } from '@/lib/paypal-subscriptions'
+import { reportError } from '@/lib/report-error'
 
 export const runtime = 'nodejs'
 
@@ -45,7 +46,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     return res.redirect(302, `${billingUrl}?paid=false`)
   } catch (error) {
-    console.error('PayPal return handling failed:', error)
+    reportError('PayPal return handling failed', error)
     return res.redirect(302, `${billingUrl}?paid=false`)
   }
 }

@@ -123,6 +123,40 @@ jobs:
           VERCEL_ENV: production
       - name: Validate Cloudflare Worker bundle
         run: pnpm exec wrangler deploy --dry-run
+      - name: Check that a failed cron run reaches Sentry
+        shell: bash
+        env:
+          # Nothing listens on port 1, so the scheduled jobs fail as soon as they query.
+          CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: postgresql://postgres:postgres@127.0.0.1:1/none
+        run: |
+          set -euo pipefail
+
+          log_file="${RUNNER_TEMP}/wrangler-cron.log"
+          pnpm exec wrangler dev \
+            --test-scheduled \
+            --port 8788 \
+            --var DATABASE_URL:postgresql://postgres:postgres@127.0.0.1:1/none \
+            --var NEXTAUTH_URL:http://127.0.0.1:8788 \
+            --var NOWPAYMENTS_API_KEY:dummy-nowpayments-key \
+            --var OPENNODE_API_KEY:dummy-opennode-key \
+            --var SENTRY_DSN:http://public@127.0.0.1:9321/1 \
+            --var STRIPE_SECRET_KEY:sk_test_dummy \
+            --var VERCEL_ENV:production \
+            >"${log_file}" 2>&1 &
+          worker_pid=$!
+          trap 'kill "${worker_pid}" 2>/dev/null || true' EXIT
+
+          # Wait on the log. A request would start Sentry and hide the problem this looks for.
+          for attempt in $(seq 60); do
+            grep -q 'Ready on' "${log_file}" && break
+            sleep 1
+          done
+
+          if ! grep -q 'Ready on' "${log_file}" ||
+            ! node scripts/check-worker-sentry.mjs http://127.0.0.1:8788 9321 cron; then
+            cat "${log_file}"
+            exit 1
+          fi
       - name: Smoke test Cloudflare Worker runtime
         shell: bash
         env:

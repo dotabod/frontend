@@ -3,6 +3,7 @@ import { SubscriptionStatus } from '@prisma/client'
 import type { NextApiRequest, NextApiResponse } from 'next'
 import type Stripe from 'stripe'
 
+import { reportError } from '@/lib/report-error'
 import { stripe } from '@/lib/stripe-server'
 import { handleChargeRefunded, handleChargeSucceeded } from '@/lib/stripe/handlers/charge-events'
 import { handleCheckoutCompleted } from '@/lib/stripe/handlers/checkout-events'
@@ -104,6 +105,7 @@ const verifyWebhook = async function verifyWebhook(
     debugLog('Exiting verifyWebhook successfully')
     return { event }
   } catch (error: unknown) {
+    // Anyone can post here, so a bad signature is logged without alerting.
     console.error('Webhook verification failed:', error)
     debugLog('Webhook verification failed', { error })
     debugLog('Exiting verifyWebhook with error')
@@ -153,7 +155,7 @@ const cancelCryptoSubscriptions = async function cancelCryptoSubscriptions(
         await stripe.invoices.voidInvoice(renewalInvoiceId)
         debugLog(`Successfully voided invoice ${renewalInvoiceId}`)
       } catch (invoiceError: unknown) {
-        console.error(`Failed to void invoice ${renewalInvoiceId}:`, invoiceError)
+        reportError('Failed to void invoice', invoiceError, { renewalInvoiceId })
         debugLog(`Failed to void invoice ${renewalInvoiceId}`, { error: invoiceError })
       }
     }
@@ -358,10 +360,10 @@ export const createWebhookHandler = function createWebhookHandler(
       debugLog(`Successfully processed event ${event.id} (${event.type}). Responding 200 OK.`)
       res.status(200).json({ processed: true, received: true })
     } catch (processingError) {
-      console.error(
-        `Webhook processing failed for event ${event.id} (${event.type}):`,
-        processingError,
-      )
+      reportError('Stripe webhook processing failed', processingError, {
+        eventId: event.id,
+        eventType: event.type,
+      })
       debugLog(`Responding 500 after processing failed for event ${event.id} (${event.type})`)
       res.status(500).json({ error: 'Webhook processing failed', received: true })
     }

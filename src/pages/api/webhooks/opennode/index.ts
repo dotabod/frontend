@@ -4,12 +4,13 @@ import { z } from 'zod'
 import prisma from '@/lib/db'
 import { verifyOpenNodeWebhook } from '@/lib/opennode'
 import { isOpenNodePaymentConfirmed, processConfirmedOpenNodePayment } from '@/lib/opennode-payment'
+import { reportError } from '@/lib/report-error'
 import { billingMetadata } from '@/lib/stripe/utils/billing-facts'
 
 export const runtime = 'nodejs'
 
 export const logOpenNodePaymentFailure = (chargeId: string, error: Error) => {
-  console.error('❌ Failed to process OpenNode payment', { chargeId, error })
+  reportError('Failed to process OpenNode payment', error, { chargeId })
 }
 
 type ExistingOpenNodeCharge = Pick<
@@ -132,7 +133,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     res.status(200).json({ message: 'OK' })
   } catch (error) {
-    console.error('OpenNode webhook processing failed:', error)
+    reportError('OpenNode webhook processing failed', error)
     res.status(500).json({ error: 'Webhook processing failed' })
   }
 }

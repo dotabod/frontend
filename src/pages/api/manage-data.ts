@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/db'
 import { deleteAccount } from '@/lib/delete-account'
+import { reportError } from '@/lib/report-error'
 
 const requestSchema = z.object({
   action: z.enum(['export', 'delete']),
@@ -113,7 +114,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const { supportHistoryDeleted } = await deleteAccount(session.user.id)
     res.status(200).json({ message: 'Account deleted successfully', supportHistoryDeleted })
   } catch (error) {
-    console.error('Error managing data:', error)
+    reportError('Error managing data', error)
     res.status(500).json({ error: 'Failed to process request' })
   }
 }

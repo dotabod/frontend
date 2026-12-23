@@ -28,6 +28,7 @@ import ErrorBoundary from '@/components/error-boundary'
 import { CountryFlag } from '@/components/Overlay/country-flag'
 import { fetcher } from '@/lib/fetcher'
 import type { NotablePlayer } from '@/lib/notable-players-db'
+import { reportActionError } from '@/lib/report-error'
 import { requireDashboardAccess } from '@/lib/server/dashboard-access'
 import type { NextPageWithLayout } from '@/pages/_app'
 import { Card } from '@/ui/card'
@@ -152,7 +153,8 @@ const NotablePlayersPage: NextPageWithLayout = () => {
       } else {
         messageApi.error('Failed to save notable player')
       }
-    } catch {
+    } catch (error) {
+      reportActionError('Could not save the notable player', error)
       messageApi.error('Failed to save notable player')
     }
     setSaving(false)
@@ -168,7 +170,8 @@ const NotablePlayersPage: NextPageWithLayout = () => {
       } else {
         messageApi.error('Failed to delete notable player')
       }
-    } catch {
+    } catch (error) {
+      reportActionError('Could not delete the notable player', error)
       messageApi.error('Failed to delete notable player')
     }
     setSaving(false)

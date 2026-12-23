@@ -193,9 +193,9 @@ describe(applyChargeRefund, () => {
     await refund(charge(), fakes)
 
     expect(fakes.updateSubscription).not.toHaveBeenCalled()
-    expect(vi.mocked(console.error)).toHaveBeenCalledExactlyOnceWith(
-      expect.stringContaining('Refund attribution failed for charge ch_1'),
-    )
+    expect(vi.mocked(console.error).mock.calls).toMatchObject([
+      ["Refund matched none of the customer's subscriptions:", null, { chargeId: 'ch_1' }],
+    ])
   })
 
   it('changes nothing when the refunded invoice belongs to a subscription we do not have', async () => {

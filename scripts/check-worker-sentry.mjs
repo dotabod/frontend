@@ -5,12 +5,14 @@ import { gunzipSync } from 'node:zlib'
 import { encode } from 'next-auth/jwt'
 import { z } from 'zod'
 
-// Usage: node scripts/check-worker-sentry.mjs <worker origin> <port>
+// Usage: node scripts/check-worker-sentry.mjs <worker origin> <port> [cron]
+// With `cron`, the Worker must be fresh and its database unreachable, so its first event is a
+// scheduled run that fails.
 // Stands in for Sentry on localhost. The Worker must run with SENTRY_DSN pointing at this port.
 // Server tracing doubled production CPU once, so ordinary requests must send nothing, while a
 // server error still has to arrive, without the identity of whoever used the isolate before.
 // Start it on a fresh Worker with NEXTAUTH_SECRET set, so the first request is a signed-in one.
-const [origin = 'http://127.0.0.1:8787', port = '9321'] = process.argv.slice(2)
+const [origin = 'http://127.0.0.1:8787', port = '9321', mode = 'requests'] = process.argv.slice(2)
 const itemHeader = z.object({ type: z.string() })
 const probeUser = 'sentry-isolation-probe'
 
@@ -63,7 +65,16 @@ const get = async (path, headers) => {
   return response.status
 }
 
-try {
+const checkCron = async () => {
+  await get('/cdn-cgi/handler/scheduled?cron=*/15+*+*+*+*')
+  await delay(3000)
+  if (!received.includes('event')) {
+    throw new Error('A failed cron run did not reach Sentry')
+  }
+  console.log('A failed cron run reaches Sentry')
+}
+
+const checkRequests = async () => {
   const session = await encode({
     secret: process.env.NEXTAUTH_SECRET ?? '',
     token: {
@@ -102,6 +113,10 @@ try {
     throw new Error('Server tracing is on')
   }
   console.log('Worker reports errors to Sentry and sends no traces')
+}
+
+try {
+  await (mode === 'cron' ? checkCron() : checkRequests())
 } finally {
   server.close()
 }

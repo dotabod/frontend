@@ -12,6 +12,7 @@ import DashboardShell from '@/components/Dashboard/dashboard-shell'
 import Header from '@/components/Dashboard/header'
 import { SubscriptionAlerts } from '@/components/Subscription/subscription-alerts'
 import { useSubscriptionContext } from '@/contexts/subscription-context'
+import { reportActionError } from '@/lib/report-error'
 import { requireDashboardAccess } from '@/lib/server/dashboard-access'
 import { getSubscriptionStatusInfo } from '@/utils/subscription'
 
@@ -83,7 +84,7 @@ const BillingPage = () => {
 
       window.location.href = payload.url
     } catch (error) {
-      console.error('Error accessing customer portal:', error)
+      reportActionError('Could not open the billing portal', error)
       message.error(PORTAL_FALLBACK_ERROR)
     }
   }
