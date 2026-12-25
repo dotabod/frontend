@@ -1,19 +1,14 @@
-import { signOut, useSession } from 'next-auth/react'
+import { useSession } from 'next-auth/react'
 import { useEffect, useRef } from 'react'
 import useSWR from 'swr'
 import { z } from 'zod'
 
 import { fetcher } from '@/lib/fetcher'
-import { sessionSynced } from '@/lib/session-sync'
+import { signOutAfterSync } from '@/lib/session-sync'
 import { SETTINGS_SWR_OPTIONS } from '@/lib/settings-swr'
 
 const refreshPath = '/api/check-requires-refresh'
 const checkRefresh = async () => z.boolean().parse(await fetcher(refreshPath))
-
-const signOutForSetup = async () => {
-  await sessionSynced()
-  await signOut({ callbackUrl: '/login?setup-scopes', redirect: true })
-}
 
 const useMaybeSignout = (skip = false) => {
   const { data: session, status } = useSession()
@@ -35,7 +30,7 @@ const useMaybeSignout = (skip = false) => {
   const signingOut = useRef<string | null>(null)
   useEffect(() => {
     if (signOutId !== null && signingOut.current !== signOutId) {
-      void signOutForSetup()
+      void signOutAfterSync({ callbackUrl: '/login?setup-scopes' })
     }
     signingOut.current = signOutId
   }, [signOutId])

@@ -1,5 +1,7 @@
-import { getSession } from 'next-auth/react'
+import { getSession, signOut } from 'next-auth/react'
 import { useEffect, useRef } from 'react'
+
+const SYNC_WAIT_MS = 3000
 
 let pending: Promise<unknown> = Promise.resolve()
 
@@ -11,9 +13,21 @@ export const syncSession = () => {
   pending = getSession()
 }
 
-/** Session responses renew the cookie, so one that lands after a sign-out would undo it. */
+/**
+ * Session responses renew the cookie, so one that lands after a sign-out or a channel switch would
+ * undo it. Wait for this before either. A stalled request must not trap the user, so the wait ends.
+ */
 export const sessionSynced = async () => {
-  await pending
+  const limit = Promise.withResolvers<undefined>()
+  const timer = setTimeout(limit.resolve, SYNC_WAIT_MS, undefined)
+  await Promise.race([pending, limit.promise])
+  clearTimeout(timer)
+}
+
+/** Use this for every sign-out from the dashboard. */
+export const signOutAfterSync = async (options?: { callbackUrl?: string }) => {
+  await sessionSynced()
+  await signOut(options)
 }
 
 /** Call this above the page, so its effect runs before the page can sign the user out. */

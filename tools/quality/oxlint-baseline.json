@@ -114,6 +114,7 @@
           "src/__tests__/lib/sentry-client-filters.test.ts",
           "src/__tests__/lib/sentry-replay.test.ts",
           "src/__tests__/lib/server/dashboard-access.test.ts",
+          "src/__tests__/lib/session-sync.test.ts",
           "src/__tests__/lib/setting-validation.test.ts",
           "src/__tests__/lib/stripe-server.test.ts",
           "src/__tests__/lib/stripe/checkout-redirect.test.ts",

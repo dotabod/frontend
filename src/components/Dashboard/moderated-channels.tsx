@@ -1,10 +1,11 @@
 import { Button, Select, Spin, Tooltip } from 'antd'
 import { StopCircleIcon } from 'lucide-react'
-import { signIn, signOut, useSession } from 'next-auth/react'
+import { signIn, useSession } from 'next-auth/react'
 import { useState } from 'react'
 import useSWR from 'swr'
 
 import { fetcher } from '@/lib/fetcher'
+import { sessionSynced, signOutAfterSync } from '@/lib/session-sync'
 import { useTrack } from '@/lib/track'
 
 import { channelLabel, useChannelSearch } from './channel-search'
@@ -14,6 +15,11 @@ interface Channel {
   providerAccountId: string
   name: string
   image: string | null
+}
+
+const switchChannel = async (channelToImpersonate: string) => {
+  await sessionSynced()
+  await signIn('impersonate', { callbackUrl: '/dashboard/features', channelToImpersonate })
 }
 
 const ModeratedChannels = () => {
@@ -35,10 +41,7 @@ const ModeratedChannels = () => {
     }
     setSwitching(true)
     track('changed_moderated_channel')
-    void signIn('impersonate', {
-      callbackUrl: '/dashboard/features',
-      channelToImpersonate: value,
-    })
+    void switchChannel(value)
   }
 
   const options = new Map<string, ChannelOption>()
@@ -83,7 +86,7 @@ const ModeratedChannels = () => {
         <Button
           onClick={() => {
             setIsSigningOut(true)
-            void signOut()
+            void signOutAfterSync()
           }}
           loading={isSigningOut}
           style={{ marginTop: '10px' }}

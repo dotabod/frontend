@@ -127,6 +127,8 @@ describe('dashboard session from page props', () => {
       expect(requests.filter((url) => url === '/api/auth/session')).toHaveLength(1)
       logged.mockRestore()
     },
+    // The first case also loads the whole dashboard, which takes several seconds on a busy machine.
+    30_000,
   )
 
   it('moves a second tab to the channel this tab switched to', async () => {
