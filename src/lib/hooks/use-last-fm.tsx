@@ -2,6 +2,7 @@ import useSWR from 'swr'
 import { z } from 'zod'
 
 import { Settings } from '@/lib/default-settings'
+import { isFeatureEnabled } from '@/lib/feature-flags'
 import { useSettingEnabled, useSettingValue } from '@/lib/hooks/use-setting-enabled'
 
 const LASTFM_API_KEY = process.env.NEXT_PUBLIC_LASTFM_API_KEY
@@ -76,7 +77,8 @@ const fetchNowPlaying = async (url: string) => {
 }
 
 export const useLastFm = () => {
-  const enabled = useSettingEnabled(Settings.lastFmOverlay)
+  const settingEnabled = useSettingEnabled(Settings.lastFmOverlay)
+  const enabled = isFeatureEnabled('enableLastFmOverlay') && settingEnabled
   const username = useSettingValue(Settings.lastFmUsername)
   const refreshRate = useSettingValue(Settings.lastFmRefreshRate)
   const url =
