@@ -9,6 +9,8 @@ import { analyticsEnabled, subscribeToConsent } from '@/lib/cookie-manager'
 import { dropExtensionNoise } from '@/lib/sentry-client-filters'
 import { sharedSentryOptions } from '@/lib/sentry-options'
 import { createReplayGate } from '@/lib/sentry-replay'
+import { traceSampleRate } from '@/lib/sentry-trace-rate'
+import { redactEvent, redactSpan } from '@/lib/sentry-url-privacy'
 import { guardDomAgainstTranslation } from '@/lib/translate-dom-guard'
 
 export { captureRouterTransitionStart as onRouterTransitionStart } from '@sentry/nextjs'
@@ -21,7 +23,11 @@ const SENTRY_DSN = process.env.SENTRY_DSN ?? process.env.NEXT_PUBLIC_SENTRY_DSN
 if (SENTRY_DSN !== undefined && SENTRY_DSN !== '') {
   init({
     ...sharedSentryOptions,
-    beforeSend: dropExtensionNoise,
+    beforeSend: (event, hint) => {
+      const kept = dropExtensionNoise(event, hint)
+      return kept === null ? null : redactEvent(kept)
+    },
+    beforeSendSpan: redactSpan,
     debug: false,
     dsn: SENTRY_DSN,
     // Auto-installer polls http://localhost:<port>/status until the local
@@ -35,7 +41,9 @@ if (SENTRY_DSN !== undefined && SENTRY_DSN !== '') {
     // Replay itself is added below, once the visitor allows analytics.
     replaysOnErrorSampleRate: 1,
     replaysSessionSampleRate: 0,
-    tracesSampleRate: 0.5,
+    tracesSampleRate: traceSampleRate(
+      typeof window === 'undefined' ? '' : window.location.pathname,
+    ),
   })
 
   if (typeof window !== 'undefined') {
