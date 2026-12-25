@@ -2,12 +2,12 @@ import { Popover } from 'antd'
 import { SparklesIcon } from 'lucide-react'
 import Image from 'next/image'
 import React from 'react'
-import { Container } from 'src/components/container'
-import CommandDetail from 'src/components/Dashboard/command-detail'
-import TwitchChat from 'src/components/twitch-chat'
 
+import { Container } from '@/components/container'
+import CommandDetail from '@/components/Dashboard/command-detail'
 import { BentoCard, BentoGrid } from '@/components/magicui/bento-grid'
 import type { BentoGridItemProps } from '@/components/magicui/bento-grid'
+import TwitchChat from '@/components/twitch-chat'
 import { Settings } from '@/lib/default-settings'
 
 import { Card } from '../card'
@@ -31,7 +31,7 @@ const features = [
       <div className='flex flex-col items-center justify-center'>
         {CommandDetail[Settings.commandWL].response({}, false)}
         <Image
-          src='/images/dashboard/wl-overlay.png'
+          src='/images/dashboard/wl-overlay.webp'
           width={534}
           height={349}
           alt=''
@@ -45,7 +45,7 @@ const features = [
           alt='Win/loss overlay'
           width={534}
           height={349}
-          src='/images/dashboard/wl-overlay.png'
+          src='/images/dashboard/wl-overlay.webp'
         />
       </FeaturePreview>
     ),
@@ -59,11 +59,11 @@ const features = [
         {CommandDetail[Settings.commandMmr].response()}
         <div className='mt-3 flex flex-wrap justify-center gap-3'>
           <Card className='self-center rounded-md!'>
-            <Image src='/images/ranks/61.png' width={82} height={82} alt='Ancient 1' />
+            <Image src='/images/ranks/61.webp' width={82} height={82} alt='Ancient 1' />
             <span className='-mt-3 text-lg tabular-nums'>3,860 MMR</span>
           </Card>
           <Card className='self-center rounded-md!'>
-            <Image src='/images/ranks/92.png' width={82} height={82} alt='Immortal' />
+            <Image src='/images/ranks/92.webp' width={82} height={82} alt='Immortal' />
             <span className='-mt-1 text-lg'>#1</span>
             <span className='text-base tabular-nums'>13,150 MMR</span>
           </Card>
@@ -72,7 +72,12 @@ const features = [
     ),
     cta: (
       <FeaturePreview>
-        <Image alt='MMR tracker' width={534} height={301} src='/images/dashboard/mmr-tracker.png' />
+        <Image
+          alt='MMR tracker'
+          width={534}
+          height={301}
+          src='/images/dashboard/mmr-tracker.webp'
+        />
       </FeaturePreview>
     ),
     description: 'Show off your current rank, or leaderboard standing on stream.',
@@ -126,10 +131,15 @@ const features = [
             alt='aegis timer'
             width={372}
             height={133}
-            src='/images/dashboard/just-aegis-timer.png'
+            src='/images/dashboard/just-aegis-timer.webp'
           />
           <span>Aegis timer</span>
-          <Image alt='rosh timer' width={336} height={281} src='/images/dashboard/rosh-timer.png' />
+          <Image
+            alt='rosh timer'
+            width={336}
+            height={281}
+            src='/images/dashboard/rosh-timer.webp'
+          />
           <span>Roshan timer</span>
         </div>
       </FeaturePreview>

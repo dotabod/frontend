@@ -93,6 +93,8 @@ For the searching state it also paints out the client's baked-in "Finding Match"
 
 For the picks, strategy and minimap blockers, run `node scripts/encode-blocker-art.mjs <file.png>` after replacing a PNG to rewrite the WebP the overlay serves. Keep the PNGs: existing OBS sources may link to them.
 
+The homepage, `/streamers` and dashboard previews serve WebP copies of the rank medals and screenshots, because production does not resize images. Run `node scripts/encode-page-images.mjs` after changing one of those PNGs.
+
 ## Contributing 🤝
 
 For bug reports, include the steps to reproduce, the expected result, and what happened instead. Remove account details and stream keys from screenshots and logs. For code changes, describe how you tested the affected dashboard or overlay.

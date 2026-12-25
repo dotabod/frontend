@@ -50,7 +50,7 @@ const MmrOverlay = () => {
             alt='mmr tracker'
             width={534}
             height={82}
-            src='/images/dashboard/mmr-tracker.png'
+            src='/images/dashboard/mmr-tracker.webp'
           />
         </div>
       </div>
