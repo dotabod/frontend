@@ -99,4 +99,16 @@ describe(processConfirmedOpenNodePayment, () => {
     expect(mocks.pay).not.toHaveBeenCalled()
     expect(mocks.handleInvoiceEvent).toHaveBeenCalledWith(paidInvoice, mocks.tx)
   })
+
+  it('allows slow Stripe calls 30 seconds before rolling back the credit', async () => {
+    const mocks = setup()
+    mocks.retrieve.mockResolvedValue(paidInvoice)
+
+    await processConfirmedOpenNodePayment(baseCharge, 'paid')
+
+    expect(mocks.transaction).toHaveBeenCalledExactlyOnceWith(
+      expect.any(Function),
+      expect.objectContaining({ timeout: 30_000 }),
+    )
+  })
 })

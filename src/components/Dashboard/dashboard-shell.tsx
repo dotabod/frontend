@@ -20,10 +20,12 @@ import { SubscriptionBadge } from '@/components/Dashboard/subscription-badge'
 import HubSpot from '@/components/hub-spot'
 import { DarkLogo } from '@/components/logo'
 import { PrivacyChoices } from '@/components/privacy-choices'
+import { SitePalette } from '@/components/site-palette'
 import { useGiftNotification } from '@/components/Subscription/gift-notification'
 import { UserAccountNav } from '@/components/user-account-nav'
 import { useFeatureAccess, useSubscription } from '@/hooks/use-subscription'
 import { useBaseUrl } from '@/lib/hooks/use-base-url'
+import { useHydrated } from '@/lib/hooks/use-hydrated'
 import useMaybeSignout from '@/lib/hooks/use-maybe-signout'
 import { useNotifications } from '@/lib/hooks/use-notifications'
 import { reportActionError } from '@/lib/report-error'
@@ -301,6 +303,7 @@ const DashboardHead = ({ seo }: { seo?: SEOProps }) => {
 }
 
 const DashboardShell = ({ children, seo }: { children: React.ReactElement; seo?: SEOProps }) => {
+  const hydrated = useHydrated()
   const { status, data } = useSession()
   const router = useRouter()
   // `broken` (set by the Sider breakpoint) is our single "is mobile" signal.
@@ -324,7 +327,8 @@ const DashboardShell = ({ children, seo }: { children: React.ReactElement; seo?:
     { revalidateOnFocus: false, revalidateOnReconnect: false, shouldRetryOnError: false },
   )
 
-  if (status !== 'authenticated') {
+  // The server has the session too, but some pages read `window` while rendering.
+  if (!hydrated || status !== 'authenticated') {
     return null
   }
 
@@ -340,6 +344,7 @@ const DashboardShell = ({ children, seo }: { children: React.ReactElement; seo?:
   return (
     <>
       <DashboardHead seo={seo} />
+      <SitePalette />
       <HubSpot />
       <div data-testid='dashboard-viewport' className='h-dvh overflow-hidden bg-gray-950'>
         <Layout className='h-full min-h-0 bg-gray-950'>

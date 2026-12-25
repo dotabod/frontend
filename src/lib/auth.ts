@@ -101,6 +101,10 @@ const hasStreamerAccess = (account: Awaited<ReturnType<typeof getSignInProvider>
   account?.requires_refresh === false &&
   (account.scope?.split(' ').length ?? 0) > chatterScopes.size
 
+// Managed sessions use the regular user role.
+const sessionRole = <T extends TwitchRole | undefined>(role: T, isImpersonating: boolean) =>
+  isImpersonating && role === 'admin' ? 'user' : role
+
 const signInAccess = function signInAccess(
   account: Account | null,
   provider: Awaited<ReturnType<typeof getSignInProvider>>,
@@ -109,11 +113,12 @@ const signInAccess = function signInAccess(
   const granted = (account?.scope ?? '').split(' ')
   const chatter = matchesScopes(granted, chatterScopes)
   const keepStreamerAccess = chatter && hasStreamerAccess(stored)
+  const isImpersonating = account?.provider === 'impersonate'
 
   let role: TwitchRole = 'user'
   const assignedRole = twitchRole.safeParse(provider.admin?.role).data
   if (assignedRole !== undefined) {
-    role = assignedRole
+    role = sessionRole(assignedRole, isImpersonating)
   } else if (matchesScopes(granted, botScopes)) {
     role = 'bot'
   } else if (chatter && !keepStreamerAccess) {
@@ -130,7 +135,6 @@ const signInAccess = function signInAccess(
     scope = stored?.scope ?? defaultScopes
   }
 
-  const isImpersonating = account?.provider === 'impersonate'
   return { isImpersonating, role, scope, shouldRefresh: !keepStreamerAccess && !isImpersonating }
 }
 
@@ -166,15 +170,33 @@ const readSessionToken = async (
     process.env.NEXTAUTH_URL?.startsWith('https://') ?? Boolean(process.env.VERCEL)
   const cookieName = secureCookie ? '__Secure-next-auth.session-token' : 'next-auth.session-token'
   try {
-    return await decode({
+    const token = await decode({
       secret: sessionSecret,
       token: extractCookieValue(header, cookieName),
     })
+    // Channel switching starts from the user's own session.
+    return token?.isImpersonating === true ? null : token
   } catch (error) {
     console.error(error)
     captureException(error, { extra: { channelToImpersonate } })
     return null
   }
+}
+
+// The jwt() ban gate only sees the channel being managed, so check the manager here.
+const requireUnbannedManager = async (token: JWT | null) => {
+  const managerId = token?.id
+  if (managerId === undefined || managerId === '') {
+    throw new Error('ACCESS_DENIED')
+  }
+  const manager = await prisma.user.findUnique({
+    select: { bannedAt: true },
+    where: { id: managerId },
+  })
+  if (manager?.bannedAt) {
+    throw new Error('ACCOUNT_BANNED')
+  }
+  return managerId
 }
 
 // Closed sets bound the fingerprint cardinality on captured events. The
@@ -221,7 +243,7 @@ export const authOptions: NextAuthOptions = {
     async jwt({ token, account, user, profile }) {
       // Save a db lookup
       if (token.id) {
-        return token
+        return { ...token, role: sessionRole(token.role, token.isImpersonating) }
       }
 
       if (user === undefined || user === null) {
@@ -283,6 +305,7 @@ export const authOptions: NextAuthOptions = {
         image: newUser.image ?? '',
         isImpersonating,
         locale: provider.locale,
+        ...(isImpersonating && { managerId: user.managerId }),
         name: newUser.displayName || newUser.name,
         role,
         scope,
@@ -299,6 +322,7 @@ export const authOptions: NextAuthOptions = {
                 image: token.picture ?? token.image ?? '',
                 isImpersonating: token.isImpersonating,
                 locale: '',
+                managerId: token.managerId,
                 name: '',
                 scope: '',
                 twitchId: '',
@@ -430,6 +454,8 @@ export const authOptions: NextAuthOptions = {
           throw new Error('ACCESS_DENIED')
         }
 
+        const managerId = await requireUnbannedManager(token)
+
         const tokens = await getTwitchTokens(currentLoggedInUserId)
         if ('error' in tokens) {
           throw new Error('MODERATOR_ACCESS_DENIED')
@@ -526,7 +552,7 @@ export const authOptions: NextAuthOptions = {
           throw new Error('ACCESS_DENIED')
         }
 
-        return { ...data?.user, currentLoggedInUserId }
+        return { ...data?.user, managerId }
       },
       credentials: {
         channelToImpersonate: {

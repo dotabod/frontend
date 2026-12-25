@@ -1,11 +1,6 @@
-import { useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 
-const subscribe = () => () => {
-  // Hydration snapshots do not need an external event subscription.
-}
-const getClientSnapshot = () => true
-const getServerSnapshot = () => false
+import { useHydrated } from '@/lib/hooks/use-hydrated'
 
 export const HydratedContent = ({
   children,
@@ -14,7 +9,7 @@ export const HydratedContent = ({
   children: ReactNode
   clientOnly?: boolean
 }) => {
-  const mounted = useSyncExternalStore(subscribe, getClientSnapshot, getServerSnapshot)
+  const mounted = useHydrated()
   if (clientOnly && !mounted) {
     return null
   }

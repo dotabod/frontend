@@ -4,6 +4,7 @@ import prisma from '@/lib/db'
 import { stripe } from '@/lib/stripe-server'
 import { handleInvoiceEvent } from '@/lib/stripe/handlers/invoice-events'
 import { billingMetadata } from '@/lib/stripe/utils/billing-facts'
+import { withTransaction } from '@/lib/stripe/utils/transaction'
 
 const OPENNODE_CONFIRMED_STATUSES = new Set(['paid', 'confirmed'])
 
@@ -81,7 +82,7 @@ export const processConfirmedOpenNodePayment = async function processConfirmedOp
       )
     }
 
-    const handled = await prisma.$transaction(async (tx) => await handleInvoiceEvent(invoice, tx))
+    const handled = await withTransaction(async (tx) => await handleInvoiceEvent(invoice, tx))
     if (!handled) {
       throw new Error(`Invoice handler returned false for ${charge.stripeInvoiceId}`)
     }
