@@ -9,6 +9,7 @@ import { analyticsEnabled, subscribeToConsent } from '@/lib/cookie-manager'
 import { dropExtensionNoise } from '@/lib/sentry-client-filters'
 import { sharedSentryOptions } from '@/lib/sentry-options'
 import { createReplayGate } from '@/lib/sentry-replay'
+import { traceSampleRate } from '@/lib/sentry-trace-rate'
 import { guardDomAgainstTranslation } from '@/lib/translate-dom-guard'
 
 export { captureRouterTransitionStart as onRouterTransitionStart } from '@sentry/nextjs'
@@ -35,7 +36,9 @@ if (SENTRY_DSN !== undefined && SENTRY_DSN !== '') {
     // Replay itself is added below, once the visitor allows analytics.
     replaysOnErrorSampleRate: 1,
     replaysSessionSampleRate: 0,
-    tracesSampleRate: 0.5,
+    tracesSampleRate: traceSampleRate(
+      typeof window === 'undefined' ? '' : window.location.pathname,
+    ),
   })
 
   if (typeof window !== 'undefined') {
