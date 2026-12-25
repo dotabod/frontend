@@ -235,7 +235,13 @@ for (const viewport of viewports) {
     `(async () => {
       await document.fonts.ready
       await Promise.race([
-        Promise.all([...document.images].map((image) => image.complete ? null : new Promise((resolve) => {
+        // Chromium never fetches a lazy image that is hidden or over 1250px outside the viewport.
+        Promise.all([...document.images].filter((image) => {
+          if (image.loading !== 'lazy') return true
+          const box = image.getBoundingClientRect()
+          return image.getClientRects().length > 0 &&
+            box.top < innerHeight + 1250 && box.left < innerWidth + 1250
+        }).map((image) => image.complete ? null : new Promise((resolve) => {
           image.addEventListener('load', resolve, { once: true })
           image.addEventListener('error', resolve, { once: true })
         }))),
@@ -328,6 +334,8 @@ for (const viewport of viewports) {
     `Boolean(document.querySelector('img[alt="picks dev screenshot"]')) && Boolean(document.querySelector('#pick-screen-hud'))`,
     'picks overlay state',
   )
+  // The previous background stays on screen until the new one has loaded.
+  await evaluate("document.querySelector('img[alt=\"picks dev screenshot\"]').decode()", true)
   await chooseSelect(0, 'Dire')
   const picksState = await evaluate(`({
     controls: [...document.querySelectorAll('.ant-select-content')]

@@ -48,9 +48,7 @@ const LanguageCard = () => {
   const { data: localeOption, loading: loadingLocale, update: updateLocale } = useUpdateLocale()
 
   const languageId = localeOption?.locale ?? 'en-US'
-  const { isLoading, data } = useLanguageTranslations({
-    languageId,
-  })
+  const { isLoading, data } = useLanguageTranslations()
   const progress = indexProgress(data)
   const languageProgress = progress.get(languageId)
 

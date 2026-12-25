@@ -100,16 +100,11 @@ interface CrowdinLanguage {
   }
 }
 
-export const getLanguageProgressUrl = (languageId: string) =>
-  languageId ? `/api/get-language-progress?${new URLSearchParams({ languageId }).toString()}` : null
-
-const useLanguageTranslations = ({ languageId }: { languageId: string }) => {
+const useLanguageTranslations = () => {
   const { data, isLoading } = useSWR<{
     languageProgress: CrowdinLanguage[]
     project: Project
-    total: number | undefined
-    percentage: number
-  }>(getLanguageProgressUrl(languageId), fetcher)
+  }>('/api/get-language-progress', fetcher)
 
   return { data, isLoading }
 }
