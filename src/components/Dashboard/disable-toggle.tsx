@@ -1,6 +1,6 @@
 import type { DisableReason } from '@prisma/client'
 import { App, Button, Tooltip } from 'antd'
-import { signOut, useSession } from 'next-auth/react'
+import { useSession } from 'next-auth/react'
 import { useEffect } from 'react'
 import useSWR from 'swr'
 
@@ -8,6 +8,7 @@ import { Settings } from '@/lib/default-settings'
 import { fetcher } from '@/lib/fetcher'
 import { getDisableReasonExplanation } from '@/lib/hooks/use-disable-reasons'
 import { SETTINGS_SWR_OPTIONS, useUpdateSetting } from '@/lib/hooks/use-update-setting'
+import { signOutAfterSync } from '@/lib/session-sync'
 
 import { ControlledTierSwitch } from './Features/tier-switch'
 
@@ -96,7 +97,7 @@ export const DisableToggle = () => {
               <Button
                 type='primary'
                 onClick={() => {
-                  void signOut({ callbackUrl: '/login?setup-scopes' })
+                  void signOutAfterSync({ callbackUrl: '/login?setup-scopes' })
                 }}
               >
                 Reconnect Twitch

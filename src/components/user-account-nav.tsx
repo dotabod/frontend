@@ -4,7 +4,7 @@ import { Badge, Button, Dropdown, Empty, Popover, Skeleton, Space, Tabs } from '
 import type { MenuProps } from 'antd'
 import { clsx } from 'clsx'
 import type { Session } from 'next-auth'
-import { signOut, useSession } from 'next-auth/react'
+import { useSession } from 'next-auth/react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
@@ -15,6 +15,7 @@ import { filterNav, navConfig, navItemToMenuItem } from '@/components/Dashboard/
 import { fetcher } from '@/lib/fetcher'
 import { useNotifications } from '@/lib/hooks/use-notifications'
 import { reportActionError } from '@/lib/report-error'
+import { signOutAfterSync } from '@/lib/session-sync'
 import { SETTINGS_SWR_OPTIONS } from '@/lib/settings-swr'
 
 type NotificationItem = NonNullable<
@@ -298,10 +299,7 @@ export const UserButton = ({ user, className }: UserButtonProps) => {
       key: 'logout',
       label: 'Logout',
       onClick: () => {
-        void signOut({
-          callbackUrl: window.location.origin,
-          redirect: true,
-        })
+        void signOutAfterSync({ callbackUrl: window.location.origin })
       },
     },
   ]

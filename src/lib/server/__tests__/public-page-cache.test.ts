@@ -93,6 +93,8 @@ describe(servePublicPage, () => {
 
   it.each([
     '/dashboard',
+    '/dashboard/features',
+    '/_next/data/version/dashboard.json',
     '/overlay/player0',
     '/api/settings',
     '/api/settings?id=secret',

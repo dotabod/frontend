@@ -1,4 +1,5 @@
 import type { GetServerSideProps, GetServerSidePropsContext } from 'next'
+import type { Session } from 'next-auth'
 import { getServerSession } from 'next-auth/next'
 
 import { authOptions } from '@/lib/auth'
@@ -7,6 +8,12 @@ import prisma from '@/lib/db'
 interface DashboardAccessOptions {
   requireAdmin?: boolean
 }
+
+// Page props reject undefined, which the session endpoint's JSON drops (a role is optional).
+const serializableSession = (session: Session) => ({
+  ...session,
+  user: Object.fromEntries(Object.entries(session.user).filter(([, value]) => value !== undefined)),
+})
 
 export const requireDashboardAccess =
   (options: DashboardAccessOptions = {}): GetServerSideProps =>
@@ -60,5 +67,7 @@ export const requireDashboardAccess =
       }
     }
 
-    return { props: {} }
+    // The browser receives this, so it has to be next-auth's own session. The one from
+    // lib/api/get-server-session holds a managed channel's decrypted ID.
+    return { props: { session: serializableSession(session) } }
   }
