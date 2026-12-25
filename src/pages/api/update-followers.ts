@@ -9,7 +9,6 @@ import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/db'
 import { getTwitchTokens } from '@/lib/get-twitch-tokens'
 
-// Helper function to fetch follower count for a user
 const fetchFollowerCount = async function fetchFollowerCount(
   providerAccountId: string,
   accessToken: string,
@@ -33,12 +32,10 @@ const fetchFollowerCount = async function fetchFollowerCount(
     return data.total
   } catch (error) {
     captureException(error)
-    // Handle error gracefully, possibly returning null or a default value
     return null
   }
 }
 
-// Main function to update followers count
 const updateFollows = async function updateFollows(userId: string) {
   const { providerAccountId = '', accessToken = '', error } = await getTwitchTokens(userId)
   if (Boolean(error) || !providerAccountId || !accessToken) {

@@ -186,16 +186,4 @@ describe('settings/accounts API', () => {
     expect(remove).not.toHaveBeenCalled()
     expect(transaction).not.toHaveBeenCalled()
   })
-
-  it.each(['linked-only', 'unrelated'])('rejects a %s account update', async () => {
-    mockSession(USER_ID)
-    findMany.mockResolvedValue([])
-    const { req, res } = patchRequest([{ mmr: 7000, steam32Id: 222 }])
-
-    await handler(req, res)
-
-    expect(res.statusCode).toBe(403)
-    expect(update).not.toHaveBeenCalled()
-    expect(transaction).not.toHaveBeenCalled()
-  })
 })

@@ -38,7 +38,6 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
   const steamIds = req.query.ids
 
   try {
-    // Fetch the XML data for the user's Steam profile
     const response = await fetch(
       `http://api.steampowered.com/ISteamUser/GetPlayerSummaries/v0002/?key=${
         process.env.STEAM_WEB_API
@@ -52,8 +51,6 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
     }
 
     const json = playerSummaries.parse(await response.json())
-    // Return an array of avatars for each steam id from the input
-
     res.status(200).json({
       data:
         json?.response?.players.map((player) => ({
@@ -66,7 +63,6 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
     captureException(error)
     console.error(error)
 
-    // Return the error message
     res.status(500).end()
   }
 }

@@ -225,14 +225,12 @@ export const createCryptoSubscription = async function createCryptoSubscription(
 
   console.log(`Creating crypto subscription for price ${priceId} with period ${pricePeriod}`)
 
-  // Check if this is a lifetime payment
   if (pricePeriod === 'lifetime') {
     console.log(`Detected lifetime crypto payment for price ${priceId}`)
     await createLifetimePurchase(userId, customerId, priceId, tx)
     return true
   }
 
-  // Calculate the period end date based on the price period
   const intentId = normalizeStripeId(session.payment_intent)
   const paymentIntentId = isPresentStripeId(intentId) ? intentId : undefined
   const isAnnual = pricePeriod === 'annual'
@@ -247,7 +245,6 @@ export const createCryptoSubscription = async function createCryptoSubscription(
     periodEnd.setMonth(periodEnd.getMonth() + 1)
   }
 
-  // Log special message if this is an upgrade
   if (startFromDate) {
     console.log(
       `Upgrade detected: Creating new ${pricePeriod} subscription starting from ${startFromDate.toISOString()}, ending on ${periodEnd.toISOString()}`,

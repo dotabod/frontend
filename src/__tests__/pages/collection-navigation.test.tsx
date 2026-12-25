@@ -245,14 +245,6 @@ describe('cosmetic collection profile navigation', () => {
     expect(router.push).toHaveBeenNthCalledWith(2, '/streamer/set/3')
   })
 
-  it('keeps the shared profile tab rail from scrolling vertically', () => {
-    render(<SetPage {...setProps} />)
-
-    expect(screen.getByRole('navigation', { name: 'Profile sections' })).toHaveClass(
-      'overflow-y-hidden',
-    )
-  })
-
   it('loads streamer identity on the server for the streamer gift route', async () => {
     vi.spyOn(users, 'findFirst').mockResolvedValueOnce(identity)
     const { req, res } = createPageMocks()

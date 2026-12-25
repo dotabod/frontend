@@ -16,7 +16,6 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
   }
 
   if (req.method === 'GET') {
-    // Caught error
     const locale = await prisma.user.findFirst({
       select: {
         locale: true,

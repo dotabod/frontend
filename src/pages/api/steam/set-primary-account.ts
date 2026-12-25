@@ -29,7 +29,6 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
       return
     }
 
-    // Verify that this account is linked to the user
     const steamAccount = await prisma.steamAccount.findFirst({
       where: {
         OR: [{ userId: session.user.id }, { connectedUserIds: { has: session.user.id } }],
@@ -42,7 +41,6 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
       return
     }
 
-    // Update the user record to set this account as primary
     await prisma.user.update({
       data: {
         steam32Id: parsedSteam32Id,

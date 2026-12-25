@@ -52,10 +52,8 @@ export default defineConfig({
       provider: 'v8',
       reporter: ['text', 'json', 'html'],
     },
-    // Load environment variables from .env files
     env: loadEnv('', process.cwd(), ''),
     globals: true,
-    // Automatically restore mocks between tests
     mockReset: true,
     projects: [
       {
@@ -91,7 +89,6 @@ export default defineConfig({
     // Vitest starts about one process per core by default. On a 24-core PC that took 4.7 GB for one
     // run, and several agents test at once. Eight take 2 GB. VITEST_MAX_WORKERS overrides this.
     maxWorkers: Math.min(8, availableParallelism()),
-    // Automatically restore stubbed environment variables between tests
     unstubEnvs: true,
   },
 })
