@@ -13,6 +13,15 @@ export const syncSession = () => {
   pending = getSession()
 }
 
+/** Makes sign-outs wait for the provider's own first request too, until the returned call. */
+export const holdSessionActions = () => {
+  const request = Promise.withResolvers<undefined>()
+  pending = request.promise
+  return () => {
+    request.resolve(undefined)
+  }
+}
+
 /**
  * Session responses renew the cookie, so one that lands after a sign-out or a channel switch would
  * undo it. Wait for this before either. A stalled request must not trap the user, so the wait ends.
