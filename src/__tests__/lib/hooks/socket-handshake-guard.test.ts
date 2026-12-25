@@ -103,6 +103,27 @@ describe(createHandshakeGuard, () => {
     expect(socket.connect).toHaveBeenCalledTimes(3)
   })
 
+  it('backs off after a rejection even though the transport already closed', () => {
+    const socket = createFakeSocket()
+    const guard = createHandshakeGuard(socket, fullDelay)
+
+    guard.opened()
+    guard.closed()
+    guard.rejected()
+    expect(guard.isBackingOff()).toBeTruthy()
+
+    vi.advanceTimersByTime(RETRY_BASE_MS - 1)
+    expect(socket.connect).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(1)
+    expect(socket.connect).toHaveBeenCalledOnce()
+
+    guard.rejected()
+    vi.advanceTimersByTime(RETRY_BASE_MS * 2 - 1)
+    expect(socket.connect).toHaveBeenCalledOnce()
+    vi.advanceTimersByTime(1)
+    expect(socket.connect).toHaveBeenCalledTimes(2)
+  })
+
   it('does not time out a transport that closed before the server answered', () => {
     const socket = createFakeSocket()
     const guard = createHandshakeGuard(socket, fullDelay)

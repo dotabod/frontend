@@ -16,7 +16,7 @@ import type { ColumnsType } from 'antd/es/table'
 import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { useSession } from 'next-auth/react'
 import Head from 'next/head'
-import { Suspense, useState } from 'react'
+import { useState } from 'react'
 import type { ReactElement } from 'react'
 import useSWR from 'swr'
 import { z } from 'zod'
@@ -199,13 +199,7 @@ const NotablePlayersPage: NextPageWithLayout = () => {
       dataIndex: 'country_code',
       key: 'country_code',
       render: (code: string | null) =>
-        code !== null && code !== '' ? (
-          <Suspense fallback='-'>
-            <CountryFlag code={code} fallback='-' />
-          </Suspense>
-        ) : (
-          '-'
-        ),
+        code !== null && code !== '' ? <CountryFlag code={code} fallback='-' /> : '-',
       title: 'Country',
     },
     {

@@ -1,4 +1,4 @@
-import type { MessageDelivery, Prisma, ScheduledMessage } from '@prisma/client'
+import type { Prisma, ScheduledMessage } from '@prisma/client'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import prisma from '@/lib/db'
@@ -10,9 +10,8 @@ const { default: list } = await import('@/pages/api/admin/scheduled-messages')
 const { default: detail } = await import('@/pages/api/admin/scheduled-messages/[id]')
 
 type Message = Pick<ScheduledMessage, 'id' | 'isForAllUsers'>
-type Delivery = Pick<MessageDelivery, 'status'>
 const messages: {
-  findMany: () => Promise<(Message & { deliveries?: Delivery[] })[]>
+  findMany: (args: Prisma.ScheduledMessageFindManyArgs) => Promise<Message[]>
   findUnique: (args: Prisma.ScheduledMessageFindUniqueArgs) => Promise<Message | null>
 } = prisma.scheduledMessage
 const findMany = vi.spyOn(messages, 'findMany')
@@ -40,30 +39,44 @@ describe('scheduled message delivery statistics', () => {
     count.mockResolvedValue(6)
   })
 
-  it('counts included deliveries per message without a query per row', async () => {
-    findMany.mockResolvedValue([
-      {
-        ...broadcast,
-        deliveries: [
-          { status: 'DELIVERED' },
-          { status: 'DELIVERED' },
-          { status: 'DELIVERED' },
-          { status: 'PENDING' },
-          { status: 'CANCELLED' },
-          { status: 'FAILED' },
-        ],
-      },
-      { deliveries: [{ status: 'PENDING' }], id: 'direct', isForAllUsers: false },
+  it('counts deliveries per message with one grouped query and no delivery rows', async () => {
+    const direct = { id: 'direct', isForAllUsers: false }
+    const unsent = { id: 'unsent', isForAllUsers: false }
+    findMany.mockResolvedValue([broadcast, direct, unsent])
+    groupBy.mockResolvedValue([
+      { _count: { status: 1 }, scheduledMessageId: 'direct', status: 'PENDING' },
+      { _count: { status: 3 }, scheduledMessageId: 'broadcast', status: 'DELIVERED' },
+      { _count: { status: 1 }, scheduledMessageId: 'broadcast', status: 'PENDING' },
+      { _count: { status: 1 }, scheduledMessageId: 'broadcast', status: 'CANCELLED' },
+      { _count: { status: 1 }, scheduledMessageId: 'broadcast', status: 'FAILED' },
     ])
     const { req, res } = createApiMocks({ method: 'GET' })
     await list(req, res)
     expect(res.statusCode).toBe(200)
-    expect(res._getJSONData()).toMatchObject([
-      { deliveryStats: expected },
-      { deliveryStats: { delivered: 0, pending: 1, pendingPercent: 100, totalTargetUsers: 1 } },
+    const none = {
+      cancelled: 0,
+      cancelledPercent: 0,
+      delivered: 0,
+      deliveredPercent: 0,
+      pending: 0,
+      pendingPercent: 0,
+      totalTargetUsers: 1,
+    }
+    expect(res._getJSONData()).toStrictEqual([
+      { ...broadcast, deliveryStats: expected },
+      { ...direct, deliveryStats: { ...none, pending: 1, pendingPercent: 100 } },
+      { ...unsent, deliveryStats: none },
     ])
+    expect(findMany.mock.calls[0]?.[0].include).not.toHaveProperty('deliveries')
     expect(count).toHaveBeenCalledOnce()
-    expect(groupBy).not.toHaveBeenCalled()
+    expect(groupBy.mock.calls).toMatchObject([
+      [
+        {
+          by: ['scheduledMessageId', 'status'],
+          where: { scheduledMessageId: { in: ['broadcast', 'direct', 'unsent'] } },
+        },
+      ],
+    ])
   })
 
   it('uses grouped counts for the same percentages on the detail route', async () => {
@@ -86,7 +99,8 @@ describe('scheduled message delivery statistics', () => {
 
   it('returns numeric zero percentages when a broadcast has no recipients', async () => {
     count.mockResolvedValue(0)
-    findMany.mockResolvedValue([{ ...broadcast, deliveries: [] }])
+    findMany.mockResolvedValue([broadcast])
+    groupBy.mockResolvedValue([])
     const { req, res } = createApiMocks({ method: 'GET' })
     await list(req, res)
     expect(res._getJSONData()).toMatchObject([

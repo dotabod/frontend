@@ -24,7 +24,7 @@ export const HeroBlocker = ({
       alt={`${type} blocker`}
       width={res({ w: 1920 })}
       height={res({ h: 1080 })}
-      src={`/images/overlay/${type}/block-${teamName}-${type}.png`}
+      src={`/images/overlay/${type}/block-${teamName}-${type}.webp`}
     />
   )
 }

@@ -36,7 +36,7 @@ const HomepageShell = ({
         <title>{title}</title>
         <link
           rel='preload'
-          href='/fonts/Inter-roman.var.woff2'
+          href='/fonts/Inter-roman-latin.76e69d28.woff2'
           as='font'
           type='font/woff2'
           crossOrigin='anonymous'

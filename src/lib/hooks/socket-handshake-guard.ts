@@ -1,8 +1,6 @@
-// The server rejects an overlay it cannot authenticate without answering the namespace CONNECT.
-// It emits `auth_error` first, but the client has not joined the namespace yet, so socket.io
-// buffers that event and only replays it after the next successful connect. The transport is
-// then dropped by the server's 45s connectTimeout and socket.io redials about a second later.
-// This guard ends a handshake that goes unanswered and spaces out the retries instead.
+// The server refuses an overlay it cannot authenticate with a CONNECT_ERROR. socket.io then destroys
+// the socket and never redials it, so `rejected` schedules the next attempt. A handshake can also go
+// unanswered, which this guard ends after HANDSHAKE_TIMEOUT_MS. Both share one spaced-out backoff.
 
 export const HANDSHAKE_TIMEOUT_MS = 10_000
 export const RETRY_BASE_MS = 30_000
@@ -19,6 +17,7 @@ interface HandshakeGuard {
   dispose: () => void
   isBackingOff: () => boolean
   opened: () => void
+  rejected: () => void
 }
 
 // Each attempt waits between half and all of a ceiling that doubles from RETRY_BASE_MS up to
@@ -82,5 +81,6 @@ export const createHandshakeGuard = function createHandshakeGuard(
       clearHandshakeTimer()
       handshakeTimer = setTimeout(failed, HANDSHAKE_TIMEOUT_MS)
     },
+    rejected: failed,
   }
 }

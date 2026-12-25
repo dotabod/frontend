@@ -13,9 +13,34 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test:
+  quality:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - name: Run quality checks
+        run: pnpm quality
+
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - name: Run tests
+        run: pnpm exec vitest run --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+        env:
+          # Vitest leaves one core idle by default. Nothing else runs on this machine.
+          VITEST_MAX_WORKERS: '4'
+
+  postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     services:
       postgres:
         image: postgres:17
@@ -25,18 +50,10 @@ jobs:
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U postgres -d dotabod_test" --health-interval 10s --health-timeout 5s --health-retries 5
+          --health-cmd "pg_isready -U postgres -d dotabod_test" --health-interval 1s --health-timeout 5s --health-retries 30
     steps:
       - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-        with:
-          version: 11.2.2
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: pnpm
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup
       - name: Prepare test database
         run: pnpm exec prisma db push
         env:
@@ -61,11 +78,17 @@ jobs:
           DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/dotabod_test
           DIRECT_URL: postgresql://postgres:postgres@127.0.0.1:5432/dotabod_test
           RUN_NOWPAYMENTS_POSTGRES_TESTS: 'true'
+
+  formal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
-      - name: Check NOWPayments progress and replay historical failures
+      - name: Check the models and replay historical failures
         run: |
           curl --fail --silent --show-error --location \
             --output "$RUNNER_TEMP/tla2tools.jar" \
@@ -74,23 +97,14 @@ jobs:
             936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88 \
             "$RUNNER_TEMP/tla2tools.jar" | sha256sum --check
           bash formal/nowpayments-progress/check.sh "$RUNNER_TEMP/tla2tools.jar"
-      - name: Run quality checks
-        run: pnpm quality
-      - name: Run tests
-        run: pnpm test
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: '21'
-      - name: Check the overlay handshake and replay the buffered auth error
-        run: |
-          curl --fail --silent --show-error --location \
-            --output "$RUNNER_TEMP/tla2tools.jar" \
-            https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar
-          printf '%s  %s\n' \
-            936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88 \
-            "$RUNNER_TEMP/tla2tools.jar" | sha256sum --check
           bash formal/overlay-handshake/check.sh "$RUNNER_TEMP/tla2tools.jar"
+
+  next-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
       - name: Build production bundle
         run: pnpm build
         env:
@@ -106,6 +120,28 @@ jobs:
           TWITCH_CLIENT_ID: dummy-client-id
           TWITCH_CLIENT_SECRET: dummy-client-secret
           VERCEL: '1'
+
+  worker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: dotabod_test
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d dotabod_test" --health-interval 1s --health-timeout 5s --health-retries 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - name: Prepare test database
+        run: pnpm exec prisma db push
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/dotabod_test
+          DIRECT_URL: postgresql://postgres:postgres@127.0.0.1:5432/dotabod_test
       - name: Build vinext production bundle
         run: pnpm build:vinext
         env:
@@ -258,3 +294,20 @@ jobs:
             cat "${log_file}"
             exit 1
           fi
+
+  # Branch protection and Dependabot automerge require this one check, so jobs can be split
+  # or renamed without touching repository settings. Add every new job to `needs`.
+  test:
+    if: always()
+    needs: [quality, unit, postgres, formal, next-build, worker]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every job to succeed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for result in $RESULTS; do
+            [ "$result" = success ] || exit 1
+          done
