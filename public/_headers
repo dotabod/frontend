@@ -2,6 +2,10 @@
 /_next/static/*
   Cache-Control: public, max-age=31536000, immutable
 
+# The folder name is a hash of the flags. See scripts/generate-flags.mjs.
+/flags/*
+  Cache-Control: public, max-age=31536000, immutable
+
 # These names contain a hash of the file. The older Inter-roman.var.woff2 is not matched.
 /fonts/Inter-roman-*
   Cache-Control: public, max-age=31536000, immutable

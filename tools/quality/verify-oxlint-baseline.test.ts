@@ -66,6 +66,25 @@ describe('Oxlint baseline summaries', () => {
     )
   })
 
+  it('resolves the same configuration from a Windows checkout', () => {
+    const windowsRoot = String.raw`C:\Users\dev\frontend`
+    const windowsConfig = JSON.stringify({
+      jsPlugins: [
+        { specifier: String.raw`C:\Users\dev\frontend\node_modules\ultracite\plugin.mjs` },
+      ],
+    })
+
+    expect(portableConfig(windowsConfig, windowsRoot)).toBe(
+      portableConfig(pluginConfig('/home/runner/frontend'), '/home/runner/frontend'),
+    )
+  })
+
+  it('keeps paths outside the checkout unchanged', () => {
+    const config = pluginConfig('/home/runner/frontend-copy')
+
+    expect(portableConfig(config, '/home/runner/frontend')).toBe(config)
+  })
+
   it('identifies the exact resolved configuration policy field that changes', () => {
     const baseline = {
       oxlintVersion: 'Version: 1.81.0',
