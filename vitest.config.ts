@@ -1,3 +1,4 @@
+import { availableParallelism } from 'node:os'
 import path from 'node:path'
 
 import react from '@vitejs/plugin-react'
@@ -85,6 +86,9 @@ export default defineConfig({
       },
     ],
     testTimeout: 15_000,
+    // Vitest starts about one process per core by default. On a 24-core PC that took 4.7 GB for one
+    // run, and several agents test at once. Eight take 2 GB. VITEST_MAX_WORKERS overrides this.
+    maxWorkers: Math.min(8, availableParallelism()),
     // Automatically restore stubbed environment variables between tests
     unstubEnvs: true,
   },
