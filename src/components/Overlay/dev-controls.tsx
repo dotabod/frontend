@@ -6,6 +6,7 @@ import { useRef, useState } from 'react'
 
 import { Settings } from '@/lib/default-settings'
 import type { blockType } from '@/lib/dev-consts'
+import { isFeatureEnabled } from '@/lib/feature-flags'
 import { useIsDevMode } from '@/lib/hooks/use-is-dev-mode'
 import { useUpdateSetting } from '@/lib/hooks/use-update-setting'
 
@@ -155,20 +156,22 @@ export const DevControls = ({
       </div>
 
       {/* LastFM settings group */}
-      <div className='flex flex-col gap-2'>
-        <div className='mb-1 text-xs font-semibold tracking-wider text-gray-300 uppercase'>
-          LastFM Settings
+      {isFeatureEnabled('enableLastFmOverlay') && (
+        <div className='flex flex-col gap-2'>
+          <div className='mb-1 text-xs font-semibold tracking-wider text-gray-300 uppercase'>
+            LastFM Settings
+          </div>
+          <InputNumber
+            value={Number.isFinite(refreshRate) ? refreshRate : 30}
+            onChange={handleIntervalChange}
+            min={1}
+            max={300}
+            style={{ width: 120 }}
+            suffix='sec'
+            placeholder='LastFM interval'
+          />
         </div>
-        <InputNumber
-          value={Number.isFinite(refreshRate) ? refreshRate : 30}
-          onChange={handleIntervalChange}
-          min={1}
-          max={300}
-          style={{ width: 120 }}
-          suffix='sec'
-          placeholder='LastFM interval'
-        />
-      </div>
+      )}
 
       {/* Dev Image Toggle */}
       <div className='mt-2 flex items-center gap-2'>

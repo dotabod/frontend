@@ -46,7 +46,7 @@ describe(searchSettings, () => {
   })
 
   it.each([
-    ['spotify', 'lastFmOverlay'],
+    ['spotify', 'lastFmUsername'],
     ['refund', 'discardZeroBets'],
     ['opacity', 'minimap-opacity'],
     ['minimum rank', 'rankOnly'],
