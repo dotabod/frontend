@@ -219,7 +219,9 @@ const completePaymentCheckout = async function completePaymentCheckout(
 
   if (
     session.metadata?.isUpgradeToLifetime === 'true' &&
-    isPresentStripeId(session.metadata.previousSubscriptionId)
+    isPresentStripeId(session.metadata.previousSubscriptionId) &&
+    // PayPal plans are canceled at PayPal once the lifetime purchase is recorded.
+    !session.metadata.previousSubscriptionId.startsWith('paypal_')
   ) {
     await cancelPreviousPlan(session.metadata.previousSubscriptionId, tx)
   }

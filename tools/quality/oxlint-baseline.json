@@ -98,6 +98,7 @@
           "src/__tests__/lib/install-script.test.ts",
           "src/__tests__/lib/json-ld.test.ts",
           "src/__tests__/lib/language-options.test.ts",
+          "src/__tests__/lib/lifetime-stops-paypal.test.ts",
           "src/__tests__/lib/manual-setting-update.test.ts",
           "src/__tests__/lib/notable-players-db.test.ts",
           "src/__tests__/lib/nowpayments-checkout.test.ts",
