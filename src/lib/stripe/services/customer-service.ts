@@ -135,9 +135,7 @@ export class CustomerService {
         // Delete subscriptions associated with this customer
         debugLog('Deleting subscriptions for customer', { customerId: customer.id, userId })
         const deleteResult = await this.tx.subscription.deleteMany({
-          where: {
-            OR: [{ userId }, { stripeCustomerId: customer.id }],
-          },
+          where: { stripeCustomerId: customer.id },
         })
         debugLog('Deleted subscriptions', {
           count: deleteResult.count,
