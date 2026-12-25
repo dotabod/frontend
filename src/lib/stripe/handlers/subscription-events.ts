@@ -10,7 +10,7 @@ import { billingMetadata, normalizeStripeId } from '../utils/billing-facts'
 import { debugLog } from '../utils/debug-log'
 import { withErrorHandling } from '../utils/error-handling'
 
-const mapStripeStatus = function mapStripeStatus(status: string): SubscriptionStatus {
+export const mapStripeStatus = function mapStripeStatus(status: string): SubscriptionStatus {
   debugLog('Mapping Stripe status', { status })
   let mappedStatus: SubscriptionStatus
   switch (status) {

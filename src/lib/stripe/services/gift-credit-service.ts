@@ -4,6 +4,7 @@ import type Stripe from 'stripe'
 import prisma from '@/lib/db'
 import { stripe } from '@/lib/stripe-server'
 
+import { mapStripeStatus } from '../handlers/subscription-events'
 import { cancelReplacedSubscription } from '../utils/replaced-subscription'
 import type { SubscriptionCanceler } from '../utils/replaced-subscription'
 
@@ -20,6 +21,7 @@ interface AppliedGiftSubscription {
   creditBalanceUsed: number
   currentPeriodEnd: Date
   priceId: string
+  status: SubscriptionStatus
   stripeCustomerId: string
   stripeSubscriptionId: string
   userId: string
@@ -37,8 +39,9 @@ interface GiftCreditStore {
 interface GiftCreditBilling {
   createSubscription: (
     params: Stripe.SubscriptionCreateParams,
-  ) => Promise<{ currentPeriodEnd: Date | null; id: string }>
+  ) => Promise<{ currentPeriodEnd: Date | null; id: string; status: string }>
   retrieveCustomerBalance: (customerId: string) => Promise<number | null>
+  retrievePriceAmount: (priceId: string) => Promise<number | null>
   subscriptions: SubscriptionCanceler
 }
 
@@ -60,6 +63,20 @@ export type GiftCreditResult =
   | { balance: number; kind: 'no-credit' }
   | { kind: 'already-active' | 'customer-deleted' | 'no-customer' }
 
+// The previous plan is only restarted when the credit pays for it. Anything dearer would charge the
+// member for a gift, so they get the monthly plan instead.
+const choosePrice = async function choosePrice(
+  previousPriceId: string | null,
+  credit: number,
+  { billing, monthlyPriceId }: GiftCreditDependencies,
+): Promise<string | null> {
+  if (previousPriceId === null || previousPriceId === monthlyPriceId) {
+    return monthlyPriceId
+  }
+  const amount = await billing.retrievePriceAmount(previousPriceId)
+  return amount !== null && amount <= credit ? previousPriceId : monthlyPriceId
+}
+
 /**
  * Turns a recipient's Stripe credit balance into a Pro subscription. Stripe applies the balance
  * to the new subscription's first invoice, so a gifted month needs no payment method.
@@ -68,7 +85,7 @@ export const applyGiftCredit = async function applyGiftCredit(
   input: GiftCreditInput,
   dependencies: GiftCreditDependencies,
 ): Promise<GiftCreditResult> {
-  const { billing, monthlyPriceId, store } = dependencies
+  const { billing, store } = dependencies
   const { userId } = input
 
   if (await store.hasActiveSubscription(userId)) {
@@ -93,7 +110,11 @@ export const applyGiftCredit = async function applyGiftCredit(
     return { balance, kind: 'no-credit' }
   }
 
-  const priceId = (await store.findReactivationPriceId(userId)) ?? monthlyPriceId
+  const priceId = await choosePrice(
+    await store.findReactivationPriceId(userId),
+    -balance,
+    dependencies,
+  )
   if (priceId === null || priceId === '') {
     throw new Error('Monthly PRO price ID not configured')
   }
@@ -129,6 +150,7 @@ export const applyGiftCredit = async function applyGiftCredit(
     creditBalanceUsed: balance,
     currentPeriodEnd: created.currentPeriodEnd ?? new Date(Date.now() + THIRTY_DAYS_MS),
     priceId,
+    status: mapStripeStatus(created.status),
     stripeCustomerId: customerId,
     stripeSubscriptionId: created.id,
     userId,
@@ -147,11 +169,16 @@ export const createGiftCreditDependencies =
           return {
             currentPeriodEnd: periodEnd === undefined ? null : new Date(periodEnd * 1000),
             id: subscription.id,
+            status: subscription.status,
           }
         },
         retrieveCustomerBalance: async (customerId) => {
           const customer = await stripe.customers.retrieve(customerId)
           return customer.deleted === true ? null : customer.balance
+        },
+        retrievePriceAmount: async (priceId) => {
+          const price = await stripe.prices.retrieve(priceId)
+          return price.unit_amount
         },
         subscriptions: {
           cancel: async (subscriptionId, params) =>
@@ -231,7 +258,7 @@ export const createGiftCreditDependencies =
                 creditBalanceUsed: subscription.creditBalanceUsed.toString(),
                 source: 'gift-credit-auto-apply',
               },
-              status: SubscriptionStatus.ACTIVE,
+              status: subscription.status,
               stripeCustomerId: subscription.stripeCustomerId,
               stripePriceId: subscription.priceId,
               stripeSubscriptionId: subscription.stripeSubscriptionId,
