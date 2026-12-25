@@ -48,14 +48,17 @@ describe(useStreamOfflineNotification, () => {
     )
     expect(vi.getTimerCount()).toBe(1)
 
-    vi.advanceTimersByTime(30_000)
+    vi.advanceTimersByTime(119_000)
+    expect(refreshSettings).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(1000)
     expect(refreshSettings).toHaveBeenCalledOnce()
   })
 
   it('stops refreshing and destroys the notification when settings say the stream is online', () => {
     const { rerender, notification, refreshSettings } = renderOffline()
+    vi.advanceTimersByTime(119_000)
     rerender({ online: true, refresh: refreshSettings })
-    vi.advanceTimersByTime(60_000)
+    vi.advanceTimersByTime(240_000)
 
     expect(notification.destroy).toHaveBeenCalledWith('stream-offline')
     expect(refreshSettings).not.toHaveBeenCalled()
@@ -64,10 +67,10 @@ describe(useStreamOfflineNotification, () => {
 
   it('uses the latest refresh callback without restarting the interval or reopening the alert', () => {
     const { rerender, notification, refreshSettings, unmount } = renderOffline()
-    vi.advanceTimersByTime(20_000)
+    vi.advanceTimersByTime(80_000)
     const refresh = vi.fn<() => void>()
     rerender({ online: false, refresh })
-    vi.advanceTimersByTime(10_000)
+    vi.advanceTimersByTime(40_000)
 
     expect(notification.open).toHaveBeenCalledOnce()
     expect(refreshSettings).not.toHaveBeenCalled()
