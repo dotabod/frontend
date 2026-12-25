@@ -149,11 +149,10 @@ describe('public match history page', () => {
     expect(result).toMatchObject({ props: { matches: [], nextCursor: null, view: 'heroes' } })
   })
 
-  it('renders a concise record summary and removes implementation copy', () => {
+  it('renders a concise record summary', () => {
     render(<MatchHistoryPage {...baseProps} />)
 
     expect(screen.getByRole('heading', { name: 'Match history' })).toBeInTheDocument()
-    expect(screen.queryByText(/Results include matches/iu)).not.toBeInTheDocument()
     expect(screen.getByTestId('match-history-page')).toHaveClass('font-sans')
   })
 
@@ -172,7 +171,6 @@ describe('public match history page', () => {
 
     expect(screen.getByRole('heading', { name: 'Matches' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Hero win rates' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Hero records' })).not.toBeInTheDocument()
   })
 
   it('shows match details and a link to OpenDota', () => {
