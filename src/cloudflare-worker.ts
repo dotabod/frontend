@@ -46,6 +46,10 @@ const jobs = [
     const { expireLapsedSubscriptions } = await import('./lib/expire-lapsed-subscriptions')
     await expireLapsedSubscriptions()
   },
+  async () => {
+    const { checkPaypalRefunds } = await import('./lib/paypal-refund-check')
+    await checkPaypalRefunds()
+  },
 ]
 
 const database = createRequestDatabase((connectionString) =>

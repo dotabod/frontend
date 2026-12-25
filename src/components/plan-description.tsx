@@ -22,6 +22,14 @@ const PaymentTerms = ({ action, selection, price, credit, trial, offer }: PlanDe
   if (action === 'manage-paypal') {
     return <>Update your payment method or cancel renewal in PayPal’s automatic payments.</>
   }
+  if (action === 'paid-time-left') {
+    return (
+      <>
+        You canceled this PayPal plan. You can subscribe again when your paid time ends, or upgrade
+        to lifetime now.
+      </>
+    )
+  }
   if (action === 'pay-invoice') {
     return <>Review your next invoice in NOWPayments. Pay it manually to renew early.</>
   }

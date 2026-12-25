@@ -6,12 +6,14 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react'
 
 import { useSubscriptionContext } from '@/contexts/subscription-context'
 import { isFeatureEnabled } from '@/lib/feature-flags'
+import { paidTimeLeft } from '@/lib/paid-time-left'
 import { reportActionError } from '@/lib/report-error'
 import { HolidayOfferUnavailableError } from '@/lib/stripe'
 import { SUBSCRIPTION_TIERS } from '@/utils/subscription'
 import type { PricePeriod } from '@/utils/subscription'
 
 import { checkoutAction, checkoutUrl, currentSelection, isNewCardSubscription } from './checkout'
+import type { CheckoutAction } from './checkout'
 import { providers } from './payment-method-note'
 import {
   isMethodEnabled,
@@ -30,6 +32,9 @@ const selectedPeriod = function selectedPeriod(
 ) {
   return current?.period === 'lifetime' ? current.period : (picked ?? current?.period ?? 'monthly')
 }
+
+// Nothing can be bought while one of these applies.
+const closedActions = new Set<CheckoutAction>(['lifetime', 'paid-time-left'])
 
 const changeNotice = function changeNotice(current: Selection, selection: Selection): string {
   if (current.method === 'paypal' || selection.method === 'paypal') {
@@ -80,7 +85,9 @@ export const useCheckout = function useCheckout(tier: SubscriptionTier) {
     period: selectedPeriod(current, pickedPeriod),
   }
 
-  const action = checkoutAction(tier, current, selection)
+  const paidUntil = paidTimeLeft(subscription)
+  const action = checkoutAction(tier, current, selection, paidUntil)
+  const closed = closedActions.has(action)
   const loading = status === 'loading' || isLoading || !router.isReady
   const busy = state.status === 'busy'
   const userId = session?.user.id
@@ -162,7 +169,7 @@ export const useCheckout = function useCheckout(tier: SubscriptionTier) {
         shallow: true,
       })
       .catch(() => false)
-    if (!replaced || action === 'lifetime') {
+    if (!replaced || closed) {
       reset()
       return
     }
@@ -194,6 +201,7 @@ export const useCheckout = function useCheckout(tier: SubscriptionTier) {
   return {
     action,
     busy,
+    closed,
     current,
     error: state.status === 'error' ? state.message : undefined,
     handleMethodChange: (method: PaymentMethod) => {
@@ -205,7 +213,7 @@ export const useCheckout = function useCheckout(tier: SubscriptionTier) {
       reset()
     },
     handleSubmit: () => {
-      if (loading || busy || action === 'lifetime') {
+      if (loading || busy || closed) {
         return
       }
       setState({ status: 'busy' })
@@ -216,6 +224,7 @@ export const useCheckout = function useCheckout(tier: SubscriptionTier) {
     locale: session?.user.locale,
     offer,
     options,
+    paidUntil,
     selection,
     signedIn,
   }

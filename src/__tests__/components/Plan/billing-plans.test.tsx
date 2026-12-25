@@ -24,6 +24,8 @@ interface Options {
   impersonating?: boolean
   query?: NextRouter['query']
   subscription?: {
+    cancelAtPeriodEnd?: boolean
+    currentPeriodEnd?: string
     status: string
     stripeSubscriptionId: string | null
     transactionType: string
@@ -369,5 +371,25 @@ describe(BillingPlans, () => {
     renderPlans({ impersonating: true })
     expect(screen.queryByRole('button')).toBeNull()
     expect(screen.queryByRole('radio')).toBeNull()
+  })
+
+  it('shows the end date instead of a checkout for a canceled PayPal plan', async () => {
+    const { request } = renderPlans({
+      subscription: {
+        cancelAtPeriodEnd: true,
+        currentPeriodEnd: '2099-01-15T12:00:00.000Z',
+        status: 'ACTIVE',
+        stripeSubscriptionId: 'paypal_I-1',
+        tier: 'PRO',
+        transactionType: 'RECURRING',
+      },
+    })
+
+    await expect(
+      screen.findByRole('button', { name: /You have Pro until .*2099/u }),
+    ).resolves.toBeDisabled()
+    select(/lifetime/iu)
+    expect(screen.getByRole('button', { name: 'Upgrade to lifetime' })).toBeEnabled()
+    expect(request).not.toHaveBeenCalled()
   })
 })

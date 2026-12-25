@@ -75,6 +75,8 @@ describe('buying lifetime with an active PayPal plan', () => {
     vi.spyOn(prisma.subscription, 'findMany').mockResolvedValue([paypalPlan])
     vi.spyOn(tx.subscription, 'findFirst').mockResolvedValue(null)
     vi.spyOn(tx.subscription, 'create').mockResolvedValue(paypalPlan)
+    vi.spyOn(tx, '$executeRaw').mockResolvedValue(0)
+    vi.spyOn(tx.payPalOrder, 'findUnique').mockResolvedValue(order)
     vi.spyOn(tx.payPalOrder, 'update').mockResolvedValue(order)
     vi.spyOn(prisma.subscription, 'updateMany').mockResolvedValue({ count: 1 })
     update.mockResolvedValue({ id: 'plan-1' })

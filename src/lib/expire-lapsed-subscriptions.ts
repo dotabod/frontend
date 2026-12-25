@@ -18,13 +18,15 @@ const ACTIVE_STATUSES = [SubscriptionStatus.ACTIVE, SubscriptionStatus.TRIALING]
 type CancellationReason = 'paypal_not_found' | 'period_lapsed'
 
 interface LapsedSubscription {
+  cancelAtPeriodEnd: boolean
   id: string
   metadata: Prisma.JsonValue
   stripeSubscriptionId: string | null
 }
 
 interface ExpireLapsedStore {
-  findLapsed: (endedBefore: Date, limit: number) => Promise<LapsedSubscription[]>
+  // Canceled PayPal plans have no renewal to wait for, so they end without the grace days.
+  findLapsed: (endedBefore: Date, now: Date, limit: number) => Promise<LapsedSubscription[]>
   // Resolves false when the row was renewed or changed since it was read.
   expire: (
     subscription: LapsedSubscription,
@@ -79,17 +81,27 @@ const defaultDependencies: ExpireLapsedDependencies = {
       })
       return count === 1
     },
-    findLapsed: async (endedBefore, limit) =>
+    findLapsed: async (endedBefore, now, limit) =>
       await prisma.subscription.findMany({
         orderBy: { currentPeriodEnd: 'asc' },
-        select: { id: true, metadata: true, stripeSubscriptionId: true },
+        select: { cancelAtPeriodEnd: true, id: true, metadata: true, stripeSubscriptionId: true },
         take: limit,
         where: {
           OR: [
-            { stripeSubscriptionId: { startsWith: 'crypto_' } },
-            { stripeSubscriptionId: { startsWith: PAYPAL_PREFIX } },
+            {
+              currentPeriodEnd: { lt: endedBefore },
+              stripeSubscriptionId: { startsWith: 'crypto_' },
+            },
+            {
+              currentPeriodEnd: { lt: endedBefore },
+              stripeSubscriptionId: { startsWith: PAYPAL_PREFIX },
+            },
+            {
+              cancelAtPeriodEnd: true,
+              currentPeriodEnd: { lt: now },
+              stripeSubscriptionId: { startsWith: PAYPAL_PREFIX },
+            },
           ],
-          currentPeriodEnd: { lt: endedBefore },
           status: { in: ACTIVE_STATUSES },
           transactionType: TransactionType.RECURRING,
         },
@@ -125,7 +137,9 @@ const settleSubscription = async function settleSubscription(
   // PayPal bills on its own schedule, so a stale row usually means a missed webhook.
   // Its API decides; only a row with nothing left to sync from is expired here.
   let reason: CancellationReason = 'period_lapsed'
-  if (id.startsWith(PAYPAL_PREFIX)) {
+  // A canceled plan cannot renew, so it ends on its date even while PayPal cannot be reached.
+  const canceled = subscription.cancelAtPeriodEnd && id.startsWith(PAYPAL_PREFIX)
+  if (id.startsWith(PAYPAL_PREFIX) && !canceled) {
     const outcome = await resyncPaypal(id.slice(PAYPAL_PREFIX.length), dependencies.syncPaypal)
     if (outcome === 'resynced') {
       return 'resynced'
@@ -135,7 +149,8 @@ const settleSubscription = async function settleSubscription(
     }
   }
 
-  return (await dependencies.store.expire(subscription, endedBefore, expiredAt, reason))
+  const deadline = canceled ? expiredAt : endedBefore
+  return (await dependencies.store.expire(subscription, deadline, expiredAt, reason))
     ? 'expired'
     : 'unchanged'
 }
@@ -151,7 +166,7 @@ export const expireLapsedSubscriptions = async function expireLapsedSubscription
 ): Promise<ExpireLapsedSummary> {
   const expiredAt = dependencies.now()
   const endedBefore = new Date(expiredAt.getTime() - GRACE_MS)
-  const lapsed = await dependencies.store.findLapsed(endedBefore, BATCH_SIZE)
+  const lapsed = await dependencies.store.findLapsed(endedBefore, expiredAt, BATCH_SIZE)
 
   const results = await Promise.allSettled(
     lapsed.map(
