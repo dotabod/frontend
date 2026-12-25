@@ -104,9 +104,6 @@ importers:
       lucide-react:
         specifier: ^1.94.0
         version: 1.94.0(@types/react@19.3.4)(react@19.3.1)
-      mantine-flagpack:
-        specifier: ^4.1.1
-        version: 4.1.1(@mantine/core@9.9.1(@mantine/hooks@9.9.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@mantine/hooks@9.9.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(clsx@2.1.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       mongodb:
         specifier: ^7.10.1
         version: 7.10.1
@@ -234,6 +231,9 @@ importers:
       knip:
         specifier: ^6.57.0
         version: 6.57.0(@clack/prompts@1.9.0)
+      mantine-flagpack:
+        specifier: ^4.1.1
+        version: 4.1.1(@mantine/core@9.9.1(@mantine/hooks@9.9.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@mantine/hooks@9.9.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(clsx@2.1.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       node-mocks-http:
         specifier: ^1.18.1
         version: 1.18.1(@types/node@26.6.12)
