@@ -183,6 +183,37 @@ const readSessionToken = async (
   }
 }
 
+// The error page tells the manager to sign in with Twitch again, or to try again later.
+const twitchCheckError = (signInAgain: boolean) =>
+  new Error(signInAgain ? 'TWITCH_SIGN_IN_REQUIRED' : 'MODERATOR_CHECK_FAILED')
+
+// Check to make sure they're still a moderator on twitch
+const requireTwitchModerator = async (
+  tokens: { accessToken: string; providerAccountId: string; scope: string | null },
+  userId: string,
+  channelToImpersonate: number,
+) => {
+  if (tokens.scope?.split(' ').includes('user:read:moderated_channels') !== true) {
+    throw twitchCheckError(true)
+  }
+
+  const response = await getModeratedChannels(tokens.providerAccountId, tokens.accessToken)
+  if ('error' in response) {
+    throw twitchCheckError(response.signInAgain)
+  }
+
+  if (
+    !response.some(
+      (channel) => Math.trunc(Number(channel.providerAccountId)) === channelToImpersonate,
+    )
+  ) {
+    captureException(new Error('You are not a moderator for this channel'), {
+      extra: { channelToImpersonate, userId },
+    })
+    throw new Error('MODERATOR_ACCESS_DENIED')
+  }
+}
+
 // The jwt() ban gate only sees the channel being managed, so check the manager here.
 const requireUnbannedManager = async (token: JWT | null) => {
   const managerId = token?.id
@@ -458,7 +489,7 @@ export const authOptions: NextAuthOptions = {
 
         const tokens = await getTwitchTokens(currentLoggedInUserId)
         if ('error' in tokens) {
-          throw new Error('MODERATOR_ACCESS_DENIED')
+          throw twitchCheckError(tokens.signInAgain === true)
         }
 
         const isAdmin = await prisma.user.findFirst({
@@ -471,23 +502,7 @@ export const authOptions: NextAuthOptions = {
         })
 
         if (!isAdmin) {
-          // Check to make sure they're still a moderator on twitch
-          const response = await getModeratedChannels(tokens.providerAccountId, tokens.accessToken)
-
-          if (
-            Array.isArray(response) &&
-            !response.some(
-              (channel) => Math.trunc(Number(channel.providerAccountId)) === channelToImpersonate,
-            )
-          ) {
-            captureException(new Error('You are not a moderator for this channel'), {
-              extra: {
-                channelToImpersonate,
-                userId: currentLoggedInUserId,
-              },
-            })
-            throw new Error('MODERATOR_ACCESS_DENIED')
-          }
+          await requireTwitchModerator(tokens, currentLoggedInUserId, channelToImpersonate)
         }
 
         const userToImpersonate = await prisma.account.findFirst({

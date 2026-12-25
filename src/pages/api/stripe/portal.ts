@@ -1,6 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from 'next'
-import { getServerSession } from 'next-auth'
 
+import { getServerSessionForAnyStatus } from '@/lib/api/get-server-session'
 import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/db'
 import { reportError } from '@/lib/report-error'
@@ -14,7 +14,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   }
 
   try {
-    const session = await getServerSession(req, res, authOptions)
+    // Subscribers can always reach the portal, so they can cancel whatever their account's status is.
+    const session = await getServerSessionForAnyStatus(req, res, authOptions)
     if (session?.user?.isImpersonating === true) {
       res.status(403).json({ message: 'Unauthorized' })
       return

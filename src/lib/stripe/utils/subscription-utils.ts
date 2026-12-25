@@ -3,6 +3,7 @@ import type { Prisma, Subscription } from '@prisma/client'
 import type Stripe from 'stripe'
 import { z } from 'zod'
 
+import { cancelSubscription } from '@/lib/paypal'
 import { reportError } from '@/lib/report-error'
 import { stripe } from '@/lib/stripe-server'
 
@@ -91,6 +92,8 @@ export const cancelSubscriptionsInOrder = async function cancelSubscriptionsInOr
   await cancelNext(0)
 }
 
+const PAYPAL_PREFIX = 'paypal_'
+
 export const cancelForLifetimeUpgrade = async function cancelForLifetimeUpgrade(
   userId: string,
   tx: Prisma.TransactionClient,
@@ -106,7 +109,21 @@ export const cancelForLifetimeUpgrade = async function cancelForLifetimeUpgrade(
 
   await cancelSubscriptionsInOrder(activeSubscriptions, async (subscription: Subscription) => {
     const { stripeSubscriptionId } = subscription
-    if (isPresentStripeId(stripeSubscriptionId) && !stripeSubscriptionId.startsWith('crypto_')) {
+    if (stripeSubscriptionId?.startsWith(PAYPAL_PREFIX) === true) {
+      try {
+        await cancelSubscription(
+          stripeSubscriptionId.slice(PAYPAL_PREFIX.length),
+          'Replaced by lifetime access',
+        )
+      } catch (error) {
+        // PayPal may still be billing, so the plan has to stay on record.
+        reportError('Failed to cancel PayPal subscription', error, { stripeSubscriptionId })
+        return
+      }
+    } else if (
+      isPresentStripeId(stripeSubscriptionId) &&
+      !stripeSubscriptionId.startsWith('crypto_')
+    ) {
       try {
         await stripe.subscriptions.cancel(stripeSubscriptionId, {
           invoice_now: false,

@@ -1,5 +1,4 @@
-import type { Prisma } from '@prisma/client'
-import { SubscriptionStatus } from '@prisma/client'
+import { Prisma, SubscriptionStatus } from '@prisma/client'
 import type Stripe from 'stripe'
 
 import { reportError } from '@/lib/report-error'
@@ -133,6 +132,23 @@ const isGiftPayment = async function isGiftPayment(paymentIntentId: string): Pro
   }
 }
 
+// Stripe reports the running total of a charge's refunds, so earlier reversals must be subtracted.
+const reversedSoFar = async function reversedSoFar(
+  customerId: string,
+  key: 'checkoutSessionId' | 'originalTransactionId',
+  id: string,
+): Promise<number> {
+  let total = 0
+  for await (const { amount, metadata } of stripe.customers.listBalanceTransactions(customerId, {
+    limit: 100,
+  })) {
+    if (metadata?.isRefund === 'true' && metadata[key] === id) {
+      total += amount
+    }
+  }
+  return total
+}
+
 const reverseGiftCredit = async function reverseGiftCredit(
   charge: Stripe.Charge,
   giftTransaction: Prisma.GiftTransactionGetPayload<{ include: { giftSubscription: true } }>,
@@ -150,6 +166,12 @@ const reverseGiftCredit = async function reverseGiftCredit(
   console.log(
     `Calculated refund amount: ${refundAmount} (${refundProportion * 100}% of ${originalAmount})`,
   )
+
+  const reversed = await reversedSoFar(customerId, 'originalTransactionId', giftTransaction.id)
+  if (refundAmount < reversed) {
+    console.log(`Skipping an older refund notice for gift transaction ${giftTransaction.id}`)
+    return
+  }
 
   try {
     // Record the refund in our gift transaction
@@ -169,22 +191,24 @@ const reverseGiftCredit = async function reverseGiftCredit(
 
     // For customer balance credits, create a positive balance transaction to offset the credit
     // This effectively "cancels out" the original negative credit amount
-    const balanceTransaction = await stripe.customers.createBalanceTransaction(customerId, {
-      // Positive amount to reverse the credit
-      amount: refundAmount,
-      currency: giftTransaction.currency,
-      description: `Refund of gift credit from ${giftTransaction.giftSubscription?.senderName || 'Anonymous'}`,
-      metadata: {
-        isRefund: 'true',
-        originalTransactionId: giftTransaction.id,
-        refundId: charge.refunds?.data?.[0]?.id ?? null,
-        refundedAt: new Date().toISOString(),
-      },
-    })
+    if (refundAmount > reversed) {
+      const balanceTransaction = await stripe.customers.createBalanceTransaction(customerId, {
+        // Positive amount to reverse the credit
+        amount: refundAmount - reversed,
+        currency: giftTransaction.currency,
+        description: `Refund of gift credit from ${giftTransaction.giftSubscription?.senderName || 'Anonymous'}`,
+        metadata: {
+          isRefund: 'true',
+          originalTransactionId: giftTransaction.id,
+          refundId: charge.refunds?.data?.[0]?.id ?? null,
+          refundedAt: new Date().toISOString(),
+        },
+      })
 
-    console.log(
-      `Successfully created balance transaction ${balanceTransaction.id} to reverse gift credit`,
-    )
+      console.log(
+        `Successfully created balance transaction ${balanceTransaction.id} to reverse gift credit`,
+      )
+    }
 
     // If this was a full refund, also mark the gift subscription record as canceled
     if (charge.refunded && giftTransaction.giftSubscriptionId) {
@@ -244,7 +268,8 @@ const reverseEstimatedGiftCredit = async function reverseEstimatedGiftCredit(
 
     const refundAmount = priceMap[giftType] || 0
     const refundProportion = charge.amount_refunded / charge.amount
-    const finalRefundAmount = Math.round(refundAmount * refundProportion)
+    const reversed = await reversedSoFar(customerId, 'checkoutSessionId', session.id)
+    const finalRefundAmount = Math.round(refundAmount * refundProportion) - reversed
 
     console.log(`Calculated estimated refund amount: ${finalRefundAmount}`)
 
@@ -265,7 +290,7 @@ const reverseEstimatedGiftCredit = async function reverseEstimatedGiftCredit(
 
       console.log(`Created estimated balance transaction ${balanceTransaction.id} for refund`)
     } else {
-      console.log('Could not calculate a valid refund amount, skipping balance transaction')
+      console.log('No further gift credit to reverse, skipping balance transaction')
     }
   } catch (error) {
     reportError('Error creating estimated balance transaction for refund', error)
@@ -339,6 +364,9 @@ const handleGiftCreditRefund = async function handleGiftCreditRefund(
   console.log(
     `Processing gift credit refund for recipient ${recipientUserId} with customer ${customerId}`,
   )
+
+  // Two refunds of one gift can arrive together. Each must see what the other took back.
+  await tx.$executeRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${session.id}))`)
 
   // Look for the gift transaction record in our database
   const giftTransaction = await tx.giftTransaction.findFirst({

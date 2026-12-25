@@ -32,6 +32,7 @@ describe('update-followers API', () => {
     getTwitchTokens.mockResolvedValue({
       accessToken: 'mock-access-token',
       providerAccountId: '12345',
+      scope: '',
     })
     update.mockResolvedValue({ followers: 100, id: 'user-123' })
     captureException.mockReturnValue('followers-error')
@@ -103,7 +104,11 @@ describe('update-followers API', () => {
   })
 
   it('handles Twitch token errors gracefully', async () => {
-    getTwitchTokens.mockResolvedValueOnce({ error: true, message: 'Failed to get Twitch tokens' })
+    getTwitchTokens.mockResolvedValueOnce({
+      error: true,
+      message: 'Failed to get Twitch tokens',
+      signInAgain: false,
+    })
     const res = await request()
     expect(res.statusCode).toBe(200)
     expect(res._getData()).toBe('Followers updated successfully')
