@@ -513,6 +513,7 @@
           "src/lib/stripe/checkout-redirect.ts",
           "src/lib/stripe/gift-checkout-request.ts",
           "src/lib/stripe/gift-checkout.ts",
+          "src/lib/stripe/handlers/__tests__/gift-refund.test.ts",
           "src/lib/stripe/handlers/__tests__/invoice-events-crypto-credit.test.ts",
           "src/lib/stripe/handlers/__tests__/invoice-events.test.ts",
           "src/lib/stripe/handlers/charge-events.ts",
