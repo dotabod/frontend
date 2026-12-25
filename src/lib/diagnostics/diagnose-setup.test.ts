@@ -82,4 +82,23 @@ describe(diagnoseSetup, () => {
       }).code,
     ).toBe('gsi_stale')
   })
+
+  it.each([
+    { signal: 'overlayPageLastSeenAt', staleCode: 'obs_page_missing' },
+    { signal: 'overlaySocketLastSeenAt', staleCode: 'obs_socket_missing' },
+    { signal: 'gsiLastSeenAt', staleCode: 'gsi_stale' },
+  ])('keeps $signal fresh at 4:59 and marks it stale at 5:01', ({ signal, staleCode }) => {
+    const codeAt = (timestamp: string) =>
+      diagnoseSetup({
+        browserProbe: 'passed',
+        gsiLastSeenAt: recent,
+        now,
+        overlayPageLastSeenAt: recent,
+        overlaySocketLastSeenAt: recent,
+        [signal]: timestamp,
+      }).code
+
+    expect(codeAt('2026-09-04T11:55:01.000Z')).toBe('healthy')
+    expect(codeAt('2026-09-04T11:54:59.000Z')).toBe(staleCode)
+  })
 })
