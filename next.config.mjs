@@ -153,12 +153,17 @@ const nextConfig = {
 }
 
 nextConfig.headers = async () =>
-  await Promise.resolve(
-    ['/dashboard/:path*', '/overlay/:path*', '/api/:path*'].map((source) => ({
+  await Promise.resolve([
+    ...['/dashboard/:path*', '/overlay/:path*', '/api/:path*'].map((source) => ({
       headers: [{ key: 'X-Robots-Tag', value: 'noindex' }],
       source,
     })),
-  )
+    // Production serves these files without running this config. See public/_headers.
+    {
+      headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
+      source: '/flags/:path*',
+    },
+  ])
 
 export default withSentryConfig(nextConfig, {
   // Annotate React components in breadcrumbs and session replay.
