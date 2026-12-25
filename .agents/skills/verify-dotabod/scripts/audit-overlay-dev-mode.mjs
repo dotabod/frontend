@@ -334,6 +334,8 @@ for (const viewport of viewports) {
     `Boolean(document.querySelector('img[alt="picks dev screenshot"]')) && Boolean(document.querySelector('#pick-screen-hud'))`,
     'picks overlay state',
   )
+  // The previous background stays on screen until the new one has loaded.
+  await evaluate("document.querySelector('img[alt=\"picks dev screenshot\"]').decode()", true)
   await chooseSelect(0, 'Dire')
   const picksState = await evaluate(`({
     controls: [...document.querySelectorAll('.ant-select-content')]
