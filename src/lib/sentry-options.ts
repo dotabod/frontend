@@ -17,7 +17,8 @@ const dataCollection: DataCollection = {
   httpBodies: [],
   httpHeaders: { request: identifying, response: identifying },
   queues: false,
-  urlQueryParams: identifying,
+  // Matches any name containing the term, so a short one like `id` would blank `languageId` too.
+  urlQueryParams: { deny: [...identifying.deny, 'email'] },
   userInfo: false,
 }
 
