@@ -5,19 +5,10 @@
  * and building fetch options with targetAddressSpace annotations.
  */
 
-/**
- * Permission state for local-network-access
- */
 export type LnaPermissionState = 'granted' | 'denied' | 'prompt' | 'unsupported'
 
-/**
- * Address space type for targetAddressSpace option
- */
 type TargetAddressSpace = 'local' | 'loopback'
 
-/**
- * Extended RequestInit with targetAddressSpace support
- */
 interface LocalFetchOptions extends RequestInit {
   targetAddressSpace?: TargetAddressSpace
 }

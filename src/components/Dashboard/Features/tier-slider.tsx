@@ -35,24 +35,29 @@ export const TierSlider = ({
 
   return (
     <div className={`space-y-1 ${className ?? ''}`}>
-      {Boolean(label) && (
-        <div className='flex items-center'>
-          <label htmlFor={sliderId} className='block text-sm'>
-            {label}
-          </label>
-          {!tierAccess.hasAccess && hideTierBadge !== true && (
-            <span className='ms-2'>
-              <TierBadge requiredTier={tierAccess.requiredTier} />
-            </span>
-          )}
-        </div>
-      )}
+      <div className='flex items-center'>
+        {Boolean(label) && (
+          <>
+            <label htmlFor={sliderId} className='block text-sm'>
+              {label}
+            </label>
+            {!tierAccess.hasAccess && hideTierBadge !== true && (
+              <span className='ms-2'>
+                <TierBadge requiredTier={tierAccess.requiredTier} />
+              </span>
+            )}
+          </>
+        )}
+        {/* Replaces the slider's tooltip, which measured the page on every step of a drag. */}
+        <span className='ms-auto text-sm tabular-nums'>{value}</span>
+      </div>
       <div className='py-2'>
         <Slider
           id={sliderId}
           value={value}
           onChange={onChange}
           disabled={isDisabled}
+          tooltip={{ open: false }}
           {...sliderProps}
         />
       </div>

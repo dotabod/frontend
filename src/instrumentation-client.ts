@@ -80,7 +80,6 @@ if (SENTRY_DSN !== undefined && SENTRY_DSN !== '') {
       window.addEventListener('popstate', handleFallbackNavigation)
       window.addEventListener('hashchange', handleFallbackNavigation)
     } else {
-      // Use the Navigation API if available
       window.navigation.addEventListener(
         'navigate',
         (event: Event & { destination: { url: string } }) => {

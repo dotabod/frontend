@@ -32,7 +32,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return
     }
 
-    // Ensure user is authenticated
     if (!session?.user || !session.user.id) {
       res.status(401).json({ error: 'Unauthorized' })
       return

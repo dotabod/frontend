@@ -59,7 +59,6 @@ const GiftSuccessPage: NextPageWithLayout<GiftSuccessProps> = ({
 
   useEffect(() => (reduceMotion === true ? undefined : startConfetti()), [reduceMotion])
 
-  // Create gift message preview for Twitch chat
   const giftChatMessage =
     formattedSenderName === 'Anonymous' ? (
       <span>A gift sub for Dotabod Pro was just gifted anonymously!</span>

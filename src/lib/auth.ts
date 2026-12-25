@@ -183,6 +183,22 @@ const readSessionToken = async (
   }
 }
 
+// The jwt() ban gate only sees the channel being managed, so check the manager here.
+const requireUnbannedManager = async (token: JWT | null) => {
+  const managerId = token?.id
+  if (managerId === undefined || managerId === '') {
+    throw new Error('ACCESS_DENIED')
+  }
+  const manager = await prisma.user.findUnique({
+    select: { bannedAt: true },
+    where: { id: managerId },
+  })
+  if (manager?.bannedAt) {
+    throw new Error('ACCOUNT_BANNED')
+  }
+  return managerId
+}
+
 // Closed sets bound the fingerprint cardinality on captured events. The
 // `/api/auth/_log` endpoint forwards `code` from `req.body`, so an unbounded
 // fingerprint would let any client create unbounded Sentry issues.
@@ -289,6 +305,7 @@ export const authOptions: NextAuthOptions = {
         image: newUser.image ?? '',
         isImpersonating,
         locale: provider.locale,
+        ...(isImpersonating && { managerId: user.managerId }),
         name: newUser.displayName || newUser.name,
         role,
         scope,
@@ -305,6 +322,7 @@ export const authOptions: NextAuthOptions = {
                 image: token.picture ?? token.image ?? '',
                 isImpersonating: token.isImpersonating,
                 locale: '',
+                managerId: token.managerId,
                 name: '',
                 scope: '',
                 twitchId: '',
@@ -436,6 +454,8 @@ export const authOptions: NextAuthOptions = {
           throw new Error('ACCESS_DENIED')
         }
 
+        const managerId = await requireUnbannedManager(token)
+
         const tokens = await getTwitchTokens(currentLoggedInUserId)
         if ('error' in tokens) {
           throw new Error('MODERATOR_ACCESS_DENIED')
@@ -532,7 +552,7 @@ export const authOptions: NextAuthOptions = {
           throw new Error('ACCESS_DENIED')
         }
 
-        return { ...data?.user, currentLoggedInUserId }
+        return { ...data?.user, managerId }
       },
       credentials: {
         channelToImpersonate: {

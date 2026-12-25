@@ -36,7 +36,6 @@ describe('subscription/by-username API', () => {
       },
     })
 
-    // Mock user not found
     findFirst.mockResolvedValueOnce(null)
 
     await handler(req, res)
@@ -63,10 +62,8 @@ describe('subscription/by-username API', () => {
 
     findFirst.mockResolvedValueOnce({ id: 'user-123' })
 
-    // Mock no subscription found
     getSubscription.mockResolvedValueOnce(null)
 
-    // Mock not in grace period
     isInGracePeriod.mockReturnValueOnce(false)
 
     await handler(req, res)
@@ -94,7 +91,6 @@ describe('subscription/by-username API', () => {
 
     findFirst.mockResolvedValueOnce({ id: 'user-456' })
 
-    // Mock active PRO subscription
     getSubscription.mockResolvedValueOnce({
       cancelAtPeriodEnd: false,
       createdAt: new Date(),
@@ -111,7 +107,6 @@ describe('subscription/by-username API', () => {
       transactionType: 'RECURRING',
     })
 
-    // Mock not in grace period
     isInGracePeriod.mockReturnValueOnce(false)
 
     await handler(req, res)
@@ -138,7 +133,6 @@ describe('subscription/by-username API', () => {
 
     findFirst.mockResolvedValueOnce({ id: 'user-789' })
 
-    // Mock lifetime PRO subscription
     getSubscription.mockResolvedValueOnce({
       cancelAtPeriodEnd: false,
       createdAt: new Date(),
@@ -155,7 +149,6 @@ describe('subscription/by-username API', () => {
       transactionType: 'LIFETIME',
     })
 
-    // Mock not in grace period
     isInGracePeriod.mockReturnValueOnce(false)
 
     await handler(req, res)
@@ -181,7 +174,6 @@ describe('subscription/by-username API', () => {
     })
 
     findFirst.mockResolvedValueOnce({ id: 'user-101' })
-    // Mock gift PRO subscription
     getSubscription.mockResolvedValueOnce({
       cancelAtPeriodEnd: false,
       createdAt: new Date(),
@@ -203,7 +195,6 @@ describe('subscription/by-username API', () => {
       transactionType: 'RECURRING',
     })
 
-    // Mock not in grace period
     isInGracePeriod.mockReturnValueOnce(false)
 
     await handler(req, res)
@@ -229,7 +220,6 @@ describe('subscription/by-username API', () => {
     })
 
     findFirst.mockResolvedValueOnce({ id: 'user-202' })
-    // Mock FREE tier subscription
     getSubscription.mockResolvedValueOnce({
       cancelAtPeriodEnd: false,
       createdAt: new Date(),
@@ -246,7 +236,6 @@ describe('subscription/by-username API', () => {
       transactionType: 'RECURRING' as const,
     })
 
-    // Mock in grace period
     isInGracePeriod.mockReturnValueOnce(true)
 
     await handler(req, res)
@@ -271,7 +260,6 @@ describe('subscription/by-username API', () => {
       },
     })
 
-    // Mock error
     findFirst.mockRejectedValueOnce(new Error('Database error'))
 
     await handler(req, res)

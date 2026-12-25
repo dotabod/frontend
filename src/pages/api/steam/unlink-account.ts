@@ -29,7 +29,6 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
       return
     }
 
-    // Get the Steam account
     const steamAccount = await prisma.steamAccount.findUnique({
       where: {
         steam32Id: parsedSteam32Id,
@@ -41,7 +40,6 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
       return
     }
 
-    // Check if this is the primary account for the user
     const user = await prisma.user.findUnique({
       select: {
         steam32Id: true,
@@ -74,7 +72,6 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
 
     // If this is the main user for this account
     if (steamAccount.userId === session.user.id) {
-      // Check if there are other connected users
       if (steamAccount.connectedUserIds.length > 0) {
         // Transfer ownership to the first connected user
         const [newOwnerId] = steamAccount.connectedUserIds

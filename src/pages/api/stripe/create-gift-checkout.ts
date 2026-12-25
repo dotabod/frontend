@@ -139,7 +139,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     // Get the user session if available
     const userSession = await getServerSession(req, res, authOptions)
 
-    // Parse and validate request body
     const validationResult = giftCheckoutSchema.safeParse(req.body)
 
     if (!validationResult.success) {
