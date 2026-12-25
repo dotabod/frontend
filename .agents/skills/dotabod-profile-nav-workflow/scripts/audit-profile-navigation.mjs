@@ -39,7 +39,13 @@ async function navigate(route, readySelector = 'nav[aria-label="Profile sections
     `(async () => {
       await document.fonts.ready
       await Promise.race([
-        Promise.all([...document.images].map((image) => image.complete ? null : new Promise((resolve) => {
+        // Chromium never fetches a lazy image that is hidden or over 1250px outside the viewport.
+        Promise.all([...document.images].filter((image) => {
+          if (image.loading !== 'lazy') return true
+          const box = image.getBoundingClientRect()
+          return image.getClientRects().length > 0 &&
+            box.top < innerHeight + 1250 && box.left < innerWidth + 1250
+        }).map((image) => image.complete ? null : new Promise((resolve) => {
           image.addEventListener('load', resolve, { once: true })
           image.addEventListener('error', resolve, { once: true })
         }))),

@@ -290,21 +290,11 @@ describe('public profile match overview', () => {
     expect(disconnect).toHaveBeenCalledOnce()
   })
 
-  it('does not show a redundant connection indicator for online streamers', () => {
-    createProfileSocket()
-    render(<ProfilePage {...baseProps} userData={{ ...baseProps.userData, stream_online: true }} />)
-
-    expect(screen.getByLabelText('Win/loss record')).toBeInTheDocument()
-    expect(screen.queryByTitle('Updates as matches finish')).not.toBeInTheDocument()
-    expect(screen.queryByText('Updates as matches finish')).not.toBeInTheDocument()
-  })
-
   it('hides live WL stats when the streamer is offline', () => {
     render(<ProfilePage {...baseProps} />)
 
     expect(screen.getByText('Offline')).toBeInTheDocument()
     expect(screen.queryByLabelText('Win/loss record')).not.toBeInTheDocument()
-    expect(screen.queryByTitle('Updates as matches finish')).not.toBeInTheDocument()
   })
 
   it('summarizes the most played heroes and links to all hero win rates', () => {

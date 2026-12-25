@@ -27,6 +27,11 @@ This repository contains the Dotabod website, dashboard, and OBS overlay. It is 
 
 Install dependencies only when package or lockfile inputs changed, or when the installed environment is missing or inconsistent.
 
+## On the Windows PC
+
+- `python` and `python3` are Microsoft Store placeholders that only print an error. Run Python with uv, in UTF-8 mode so names with accents print: `PYTHONUTF8=1 uv run --no-project python script.py`. Add `--with <package>` for a library.
+- `pnpm` is not on the PATH. Use `npx -y pnpm@11.2.2` in its place.
+
 ## Verification environment
 
 Run tests, builds, and browser checks locally with isolated fixtures and local services. Finish `pnpm build:vinext` before running Node tests in the same checkout. It generates the Worker Prisma client, so run `pnpm exec prisma generate` afterward to restore the Node client before Vitest.
