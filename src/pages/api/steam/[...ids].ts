@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { withMethods } from '@/lib/api-middlewares/with-methods'
 import { getServerSession } from '@/lib/api/get-server-session'
 import { authOptions } from '@/lib/auth'
+import { providerReadSignal } from '@/lib/provider-read-signal'
 
 const playerSummaries = z
   .object({
@@ -45,6 +46,7 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
       }&steamids=${
         Array.isArray(steamIds) ? steamIds.map(convertSteam32To64).join(',') : steamIds
       }`,
+      { signal: providerReadSignal() },
     )
 
     if (!response.ok) {

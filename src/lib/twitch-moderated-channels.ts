@@ -21,6 +21,7 @@ type ModeratedChannel = z.infer<typeof moderatedChannelsResponseSchema>['data'][
 const fetchModeratedChannels = async function fetchModeratedChannels(
   userId: string,
   accessToken: string,
+  signal: AbortSignal | undefined,
   after?: string,
 ): Promise<ModeratedChannel[]> {
   const url = new URL(TWITCH_MODERATED_CHANNELS_URL)
@@ -36,6 +37,7 @@ const fetchModeratedChannels = async function fetchModeratedChannels(
       'Client-Id': process.env.TWITCH_CLIENT_ID ?? '',
     },
     method: 'GET',
+    signal,
   })
 
   if (!response.ok) {
@@ -49,19 +51,22 @@ const fetchModeratedChannels = async function fetchModeratedChannels(
     return channels
   }
 
-  return [...channels, ...(await fetchModeratedChannels(userId, accessToken, nextCursor))]
+  return [...channels, ...(await fetchModeratedChannels(userId, accessToken, signal, nextCursor))]
 }
 
+// Signing in to manage a channel skips its moderator check when this fails, so that caller passes no
+// `signal`: a slow Twitch must not become a way past the check.
 export const getModeratedChannels = async function getModeratedChannels(
   userId: string | undefined,
   accessToken: string,
+  signal?: AbortSignal,
 ) {
   try {
     if (userId === undefined || userId.length === 0) {
       throw new Error('User ID is required')
     }
 
-    const moderatedChannels = await fetchModeratedChannels(userId, accessToken)
+    const moderatedChannels = await fetchModeratedChannels(userId, accessToken, signal)
     const broadcasterIds = moderatedChannels.map((channel) => channel.broadcaster_id)
 
     const userModeratedChannels = await prisma.account.findMany({

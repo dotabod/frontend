@@ -2,6 +2,8 @@ import { captureException } from '@sentry/nextjs'
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { z } from 'zod'
 
+import { providerReadSignal } from '@/lib/provider-read-signal'
+
 const CROWDIN_API_BASE_URL = 'https://api.crowdin.com/api/v2'
 const CROWDIN_PATH_SEGMENT_PATTERN = /^[a-z0-9_-]+$/iu
 const crowdinPathSegmentSchema = z.string().regex(CROWDIN_PATH_SEGMENT_PATTERN)
@@ -30,6 +32,7 @@ const fetchLanguageProgress = async function fetchLanguageProgress(
     headers: {
       Authorization: `Bearer ${token}`,
     },
+    signal: providerReadSignal(),
   })
 
   if (!response.ok) {
