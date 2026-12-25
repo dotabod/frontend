@@ -150,41 +150,6 @@ const isClosedUnpaid = function isClosedUnpaid(invoice: Stripe.Invoice): boolean
   return invoice.status === 'uncollectible' || invoice.status === 'void'
 }
 
-const handleUnmatchedInvoice = async function handleUnmatchedInvoice({
-  invoice,
-  tx,
-  customerId,
-  userId,
-}: CryptoInvoice): Promise<boolean> {
-  // A paid invoice that credited nothing must trigger a retry. An abandoned checkout
-  // only needs a status update if an active subscription belongs to this customer.
-  if (!isClosedUnpaid(invoice) && !isOverdue(invoice)) {
-    return invoice.status !== 'paid'
-  }
-  const active = await tx.subscription.findFirst({
-    where: {
-      status: { in: [SubscriptionStatus.ACTIVE, SubscriptionStatus.PAST_DUE] },
-      stripeCustomerId: customerId,
-      userId,
-    },
-  })
-  if (active) {
-    await tx.subscription.update({
-      data: {
-        metadata: {
-          ...billingMetadata(active.metadata),
-          lastInvoiceStatus: invoice.status,
-          lastUnpaidInvoiceId: invoice.id,
-        },
-        status: isClosedUnpaid(invoice) ? SubscriptionStatus.CANCELED : SubscriptionStatus.PAST_DUE,
-        updatedAt: new Date(),
-      },
-      where: { id: active.id },
-    })
-  }
-  return true
-}
-
 const creditRenewalInvoice = async function creditRenewalInvoice(
   { invoice, tx, userId, customerId }: CryptoInvoice,
   subscription: Subscription,
@@ -296,7 +261,9 @@ const applyCryptoInvoice = async function applyCryptoInvoice(
   })
 
   if (!subscription) {
-    return await handleUnmatchedInvoice(context)
+    // An abandoned checkout belongs to no plan, so there is nothing to change. A paid invoice
+    // that credited nothing must trigger a retry.
+    return invoice.status !== 'paid'
   }
   if (invoice.status === 'paid') {
     return await creditRenewalInvoice(context, subscription)

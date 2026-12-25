@@ -212,6 +212,30 @@ describe(handleInvoiceEvent, () => {
     })
   })
 
+  describe('an unpaid invoice that belongs to no plan', () => {
+    it.each([
+      { dueDate: 1_700_000_000, status: 'open' },
+      { status: 'uncollectible' },
+      { status: 'void' },
+    ])('leaves the active plan alone when the invoice is $status', async ({ dueDate, status }) => {
+      const { findFirst, tx, update } = createTransaction(creditedSubscription)
+      // The first lookup asks which plan the invoice renews.
+      findFirst.mockResolvedValueOnce(null)
+      const invoice = buildInvoice({
+        dueDate,
+        metadata: {
+          isCryptoPayment: 'true',
+          paymentProvider: 'nowpayments',
+          userId: 'user_crypto',
+        },
+        status,
+      })
+
+      await expect(handleInvoiceEvent(invoice, tx)).resolves.toBeTruthy()
+      expect(update).not.toHaveBeenCalled()
+    })
+  })
+
   describe('unpaid crypto renewals', () => {
     const pending = {
       ...creditedSubscription,
