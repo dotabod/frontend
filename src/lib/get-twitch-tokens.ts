@@ -2,6 +2,7 @@ import { captureException } from '@sentry/nextjs'
 import { z } from 'zod'
 
 import prisma from '@/lib/db'
+import { providerReadSignal } from '@/lib/provider-read-signal'
 
 const TWITCH_VALIDATE_URL = 'https://id.twitch.tv/oauth2/validate'
 const TWITCH_TOKEN_URL = 'https://id.twitch.tv/oauth2/token'
@@ -28,6 +29,7 @@ const validateToken = async function validateToken(accessToken: string) {
       Authorization: `OAuth ${accessToken}`,
     },
     method: 'GET',
+    signal: providerReadSignal(),
   })
 }
 
