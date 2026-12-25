@@ -1,6 +1,7 @@
 import type { Prisma, User } from '@prisma/client'
 import type { GetServerSidePropsContext } from 'next'
 import { encode } from 'next-auth/jwt'
+import type { JWT } from 'next-auth/jwt'
 import { createMocks } from 'node-mocks-http'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -9,7 +10,7 @@ import prisma from '@/lib/db'
 
 const secret = 'dashboard-access-fixture'
 
-const dashboardRequest = async (id?: string) => {
+const dashboardRequest = async (id?: string, claims?: Partial<JWT>) => {
   // Auth providers validate configuration on import, after the test env is set.
   const { requireDashboardAccess } = await import('@/lib/server/dashboard-access')
   const { req, res } = createMocks<
@@ -20,7 +21,7 @@ const dashboardRequest = async (id?: string) => {
     const { data } = createMockSession()
     req.cookies['__Secure-next-auth.session-token'] = await encode({
       secret,
-      token: { ...data.user, id, role: 'user' },
+      token: { ...data.user, id, role: 'user', ...claims },
     })
   }
   return await requireDashboardAccess()({ query: {}, req, res, resolvedUrl: '/dashboard' })
@@ -59,6 +60,54 @@ describe('requireDashboardAccess', () => {
     expect(findUnique).toHaveBeenCalledExactlyOnceWith({
       select: { bannedAt: true },
       where: { id: 'user-ok' },
+    })
+  })
+
+  describe('while managing a channel', () => {
+    const managing = { isImpersonating: true, managerId: 'manager' }
+    it.each(['manager', 'channel'])('blocks when the %s is banned', async (bannedId) => {
+      findUnique.mockImplementation(
+        async ({ where }) =>
+          await Promise.resolve({ bannedAt: where.id === bannedId ? new Date() : null }),
+      )
+
+      await expect(dashboardRequest('channel', managing)).resolves.toStrictEqual({
+        redirect: { destination: '/error?error=ACCOUNT_BANNED', permanent: false },
+      })
+    })
+
+    it('lets an ordinary manager through without exposing either ID', async () => {
+      findUnique.mockResolvedValue({ bannedAt: null })
+
+      await expect(dashboardRequest('channel', managing)).resolves.toStrictEqual({ props: {} })
+      expect(findUnique.mock.calls.map(([{ where }]) => where.id)).toStrictEqual([
+        'channel',
+        'manager',
+      ])
+    })
+
+    it('asks for a new sign-in when the session does not name its manager', async () => {
+      await expect(dashboardRequest('channel', { isImpersonating: true })).resolves.toStrictEqual({
+        redirect: { destination: '/api/auth/signout?callbackUrl=%2Flogin', permanent: false },
+      })
+      expect(findUnique).not.toHaveBeenCalled()
+    })
+
+    it('asks for a new sign-in when the channel ID cannot be decrypted', async () => {
+      const { authOptions } = await import('@/lib/auth')
+      const { data } = createMockSession()
+      const session = vi.spyOn(authOptions.callbacks ?? {}, 'session').mockResolvedValue({
+        ...data,
+        user: { ...data.user, id: 'not-a-token', isImpersonating: true },
+      })
+      try {
+        await expect(dashboardRequest('channel', managing)).resolves.toStrictEqual({
+          redirect: { destination: '/api/auth/signout?callbackUrl=%2Flogin', permanent: false },
+        })
+        expect(findUnique).not.toHaveBeenCalled()
+      } finally {
+        session.mockRestore()
+      }
     })
   })
 
