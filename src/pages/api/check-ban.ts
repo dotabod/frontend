@@ -3,7 +3,7 @@ import type { NextApiRequest, NextApiResponse } from 'next'
 import { z } from 'zod'
 
 import { withMethods } from '@/lib/api-middlewares/with-methods'
-import { getServerSession } from '@/lib/api/get-server-session'
+import { getServerSessionForAnyStatus } from '@/lib/api/get-server-session'
 import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/db'
 import { getTwitchTokens } from '@/lib/get-twitch-tokens'
@@ -47,7 +47,7 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
     return
   }
 
-  const session = await getServerSession(req, res, authOptions)
+  const session = await getServerSessionForAnyStatus(req, res, authOptions)
 
   if (!session?.user || !session.user.id) {
     res.status(403).json({ message: 'Forbidden' })

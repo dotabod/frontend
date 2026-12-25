@@ -5,7 +5,9 @@ import type { JWT } from 'next-auth/jwt'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createMockSession } from '@/__tests__/utils/mock-factories'
+import { chatVerifyScopes, defaultScopes } from '@/lib/auth-scopes'
 import prisma from '@/lib/db'
+import type { getModeratedChannels } from '@/lib/twitch-moderated-channels'
 
 const secret = 'managed-session-fixture'
 const channel = { displayName: 'Channel', id: 'channel-owner', name: 'channel' }
@@ -47,9 +49,13 @@ const loadAuth = async () => {
   return authOptions
 }
 
-const signIn = async (provider: 'impersonate' | 'twitch', role: string | null) => {
+const signIn = async (
+  provider: 'impersonate' | 'twitch',
+  role: string | null,
+  { granted, stored = '' }: { granted?: string; stored?: string } = {},
+) => {
   findUser.mockResolvedValue({
-    Account: { providerAccountId: '123', requires_refresh: false, scope: '' },
+    Account: { providerAccountId: '123', requires_refresh: false, scope: stored },
     admin: role === null ? null : { role },
     bannedAt: null,
     displayName: channel.displayName,
@@ -59,6 +65,7 @@ const signIn = async (provider: 'impersonate' | 'twitch', role: string | null) =
   const account: Account = {
     providerAccountId: '123',
     provider,
+    scope: granted,
     type: provider === 'twitch' ? 'oauth' : 'credentials',
   }
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- SAFETY: NextAuth passes a token without our claims on first sign-in.
@@ -80,6 +87,34 @@ const authorizeFrom = async (token: JWT) => {
     { channelToImpersonate: '456' },
     { body: {}, headers: { cookie }, method: 'POST', query: {} },
   )
+}
+
+const setUpManager = async (
+  moderated: Awaited<ReturnType<typeof getModeratedChannels>>,
+  admin: { id: string } | null = null,
+) => {
+  const [tokens, twitch] = await Promise.all([
+    import('@/lib/get-twitch-tokens'),
+    import('@/lib/twitch-moderated-channels'),
+  ])
+  vi.spyOn(tokens, 'getTwitchTokens').mockResolvedValue({
+    accessToken: 'token',
+    providerAccountId: '789',
+    scope: defaultScopes,
+  })
+  findUser.mockResolvedValue(admin)
+  vi.spyOn(users, 'findUnique').mockResolvedValue({ bannedAt: null })
+  vi.spyOn(accounts, 'findFirst').mockResolvedValue({ userId: channel.id })
+  vi.spyOn(accounts, 'findUnique').mockResolvedValue(channelAccount)
+  return {
+    approval: vi.spyOn(approvals, 'findFirst').mockResolvedValue({ moderatorChannelId: 789 }),
+    lookup: vi.spyOn(twitch, 'getModeratedChannels').mockResolvedValue(moderated),
+  }
+}
+const failedLookup = {
+  error: 'Bad Gateway',
+  message: 'Failed to get moderated channels',
+  signInAgain: false,
 }
 
 describe('managing another channel', () => {
@@ -107,6 +142,35 @@ describe('managing another channel', () => {
       isImpersonating: false,
       role: 'admin',
     })
+  })
+
+  it('asks for the moderated channels permission on a normal sign-in', async () => {
+    const { providers } = await loadAuth()
+    const twitch = providers.find(({ id }) => id === 'twitch')
+    expect(twitch?.options).toHaveProperty(
+      'authorization.params.scope',
+      expect.stringContaining('user:read:moderated_channels'),
+    )
+  })
+
+  it.each([
+    { before: 'an older sign-in', stored: 'openid user:read:email chat:read chat:edit' },
+    { before: 'a chat-only sign-in', stored: chatVerifyScopes },
+  ])('saves the new permissions over $before', async ({ stored }) => {
+    await signIn('twitch', null, { granted: defaultScopes, stored })
+
+    expect(updateAccount).toHaveBeenCalledOnce()
+    expect(updateAccount.mock.lastCall?.[0].data).toMatchObject({
+      requires_refresh: false,
+      scope: defaultScopes,
+    })
+  })
+
+  it('keeps the saved permissions through a chat-only sign-in', async () => {
+    await expect(
+      signIn('twitch', null, { granted: chatVerifyScopes, stored: defaultScopes }),
+    ).resolves.toMatchObject({ role: 'user', scope: defaultScopes })
+    expect(updateAccount).not.toHaveBeenCalled()
   })
 
   it.each([
@@ -142,6 +206,7 @@ describe('managing another channel', () => {
     vi.spyOn(tokens, 'getTwitchTokens').mockResolvedValue({
       accessToken: 'token',
       providerAccountId: '789',
+      scope: defaultScopes,
     })
     vi.spyOn(moderated, 'getModeratedChannels').mockResolvedValue([
       { image: null, name: 'channel', providerAccountId: '456' },
@@ -155,6 +220,32 @@ describe('managing another channel', () => {
     await expect(authorizeFrom(claims({ id: 'manager' }))).resolves.toMatchObject({
       ...channel,
       managerId: 'manager',
+    })
+  })
+
+  describe('when the manager must still moderate the channel on Twitch', () => {
+    it('refuses an approved moderator when the lookup fails', async () => {
+      const { approval } = await setUpManager(failedLookup)
+      await expect(authorizeFrom(claims({ id: 'manager' }))).rejects.toThrow(
+        'MODERATOR_CHECK_FAILED',
+      )
+      expect(approval).not.toHaveBeenCalled()
+    })
+
+    it('refuses a moderator that Twitch no longer lists', async () => {
+      await setUpManager([])
+      await expect(authorizeFrom(claims({ id: 'manager' }))).rejects.toThrow(
+        'MODERATOR_ACCESS_DENIED',
+      )
+    })
+
+    it('never needs the lookup for an admin', async () => {
+      const { lookup } = await setUpManager(failedLookup, { id: 'manager' })
+      await expect(authorizeFrom(claims({ id: 'manager' }))).resolves.toMatchObject({
+        ...channel,
+        managerId: 'manager',
+      })
+      expect(lookup).not.toHaveBeenCalled()
     })
   })
 })

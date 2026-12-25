@@ -8,6 +8,7 @@ import { Card } from '@/ui/card'
 import { isPaypalSubscription, isSubscriptionActive } from '@/utils/subscription'
 
 import { BillingNotice } from './billing-notice'
+import { PAYPAL_AUTOPAY_URL } from './paypal-autopay'
 
 const chipClasses = {
   error: 'border-red-800 bg-red-950/40 text-red-200',
@@ -15,8 +16,6 @@ const chipClasses = {
   success: 'border-emerald-800 bg-emerald-950/40 text-emerald-200',
   warning: 'border-amber-800 bg-amber-950/40 text-amber-200',
 }
-
-const PAYPAL_AUTOPAY_URL = 'https://www.paypal.com/myaccount/autopay/'
 
 interface BillingOverviewProps {
   isLoading: boolean

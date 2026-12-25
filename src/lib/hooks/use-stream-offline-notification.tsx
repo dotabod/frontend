@@ -1,7 +1,9 @@
 import type { App } from 'antd'
 import { useEffect, useEffectEvent } from 'react'
 
-const OFFLINE_SETTINGS_REFRESH_MS = 30_000
+// Fallback for a missed `refresh-settings` push. A longer interval leaves the offline notice on a
+// live broadcast for longer; a shorter one makes every offline overlay request settings more often.
+const OFFLINE_SETTINGS_REFRESH_MS = 120_000
 
 const StreamOfflineMessage = () => (
   <div>
