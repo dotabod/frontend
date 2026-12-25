@@ -71,9 +71,13 @@ describe('update-followers API', () => {
     expect(res.statusCode).toBe(200)
     expect(res._getData()).toBe('Followers updated successfully')
     expect(getTwitchTokens).toHaveBeenCalledWith('user-123')
+    const signal: unknown = expect.any(AbortSignal)
     expect(fetchFollowers).toHaveBeenCalledWith(
       'https://api.twitch.tv/helix/channels/followers?broadcaster_id=12345',
-      { headers: { Authorization: 'Bearer mock-access-token', 'Client-Id': 'mock-client-id' } },
+      {
+        headers: { Authorization: 'Bearer mock-access-token', 'Client-Id': 'mock-client-id' },
+        signal,
+      },
     )
     const timestamp: unknown = expect.any(Date)
     expect(update.mock.calls).toStrictEqual([

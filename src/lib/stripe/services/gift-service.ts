@@ -92,10 +92,8 @@ export class GiftService {
 
           const giftQuantity = await getGiftQuantity(session)
 
-          // Get the payment amount from the checkout session
           const paymentAmount = session.amount_total ?? 0
 
-          // Find the recipient user
           const recipientUser = await this.tx.user.findUnique({
             select: {
               email: true,
@@ -112,13 +110,10 @@ export class GiftService {
             return false
           }
 
-          // Ensure the recipient has a Stripe customer ID
           const recipientCustomerId = await this.customerService.ensureCustomer(recipientUser)
 
-          // Calculate credit amount based on the gift parameters
           const creditAmount = GiftService.calculateCreditAmount(giftType, giftQuantity)
 
-          // Add the credit to the customer's balance
           await GiftService.addCustomerBalanceCredit(recipientCustomerId, creditAmount, {
             checkoutSessionId: session.id,
             giftMessage,
@@ -179,7 +174,6 @@ export class GiftService {
             },
           })
 
-          // Create a notification for the recipient
           await this.tx.notification.create({
             data: {
               giftSubscriptionId: giftTransaction.giftSubscriptionId,
@@ -189,8 +183,6 @@ export class GiftService {
             },
           })
 
-          // Check if we should automatically apply the credits
-          // We do this by checking if the user has an active subscription
           const existingSubscription = await this.tx.subscription.findFirst({
             where: {
               isGift: false,

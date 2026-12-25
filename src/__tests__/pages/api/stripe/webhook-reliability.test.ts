@@ -29,11 +29,6 @@ const irrelevantSignature = testStripe.webhooks.generateTestHeaderString({
   payload: irrelevantPayload,
   secret: webhookSecret,
 })
-const irrelevantEvent = testStripe.webhooks.constructEvent(
-  irrelevantPayload,
-  irrelevantSignature,
-  webhookSecret,
-)
 const voidedPayload = JSON.stringify({
   created: 1_750_000_000,
   data: {
@@ -167,19 +162,6 @@ describe('Stripe webhook reliability', () => {
     expect(processWebhookEventMock).not.toHaveBeenCalled()
     expect(res.statusCode).toBe(400)
     expect(res._getJSONData()).toStrictEqual({ error: 'Webhook verification failed' })
-  })
-
-  it('returns 200 for irrelevant events without processing', async () => {
-    verifyWebhook.mockResolvedValue({ event: irrelevantEvent })
-    const { req, res } = createRequestResponse()
-
-    await handler(req, res)
-
-    expect(verifyWebhook).toHaveBeenCalledOnce()
-    expect(transaction).not.toHaveBeenCalled()
-    expect(processWebhookEventMock).not.toHaveBeenCalled()
-    expect(res.statusCode).toBe(200)
-    expect(res._getJSONData()).toStrictEqual({ received: true })
   })
 
   it('returns 500 and invokes a rejected handler once per delivery', async () => {

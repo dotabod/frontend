@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { withMethods } from '@/lib/api-middlewares/with-methods'
 import { getServerSession } from '@/lib/api/get-server-session'
 import { authOptions } from '@/lib/auth'
+import { providerReadSignal } from '@/lib/provider-read-signal'
 
 const playerSummaries = z
   .object({
@@ -38,13 +39,13 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
   const steamIds = req.query.ids
 
   try {
-    // Fetch the XML data for the user's Steam profile
     const response = await fetch(
       `http://api.steampowered.com/ISteamUser/GetPlayerSummaries/v0002/?key=${
         process.env.STEAM_WEB_API
       }&steamids=${
         Array.isArray(steamIds) ? steamIds.map(convertSteam32To64).join(',') : steamIds
       }`,
+      { signal: providerReadSignal() },
     )
 
     if (!response.ok) {
@@ -52,8 +53,6 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
     }
 
     const json = playerSummaries.parse(await response.json())
-    // Return an array of avatars for each steam id from the input
-
     res.status(200).json({
       data:
         json?.response?.players.map((player) => ({
@@ -66,7 +65,6 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
     captureException(error)
     console.error(error)
 
-    // Return the error message
     res.status(500).end()
   }
 }

@@ -48,7 +48,6 @@ const ModeratorsPage = () => {
     draft ?? approvedMods?.map((mod) => String(mod.moderatorChannelId)) ?? []
 
   const handleApprove = async () => {
-    // Set loading state
     setLoading(true)
     track('approve_moderators_start')
 

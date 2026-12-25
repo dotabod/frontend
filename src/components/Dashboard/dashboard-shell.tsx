@@ -20,6 +20,7 @@ import { SubscriptionBadge } from '@/components/Dashboard/subscription-badge'
 import HubSpot from '@/components/hub-spot'
 import { DarkLogo } from '@/components/logo'
 import { PrivacyChoices } from '@/components/privacy-choices'
+import { SitePalette } from '@/components/site-palette'
 import { useGiftNotification } from '@/components/Subscription/gift-notification'
 import { UserAccountNav } from '@/components/user-account-nav'
 import { useFeatureAccess, useSubscription } from '@/hooks/use-subscription'
@@ -343,6 +344,7 @@ const DashboardShell = ({ children, seo }: { children: React.ReactElement; seo?:
   return (
     <>
       <DashboardHead seo={seo} />
+      <SitePalette />
       <HubSpot />
       <div data-testid='dashboard-viewport' className='h-dvh overflow-hidden bg-gray-950'>
         <Layout className='h-full min-h-0 bg-gray-950'>

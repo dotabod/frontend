@@ -26,6 +26,7 @@ import 'focus-visible'
 
 import ErrorBoundary from '@/components/error-boundary'
 import { HydratedContent } from '@/components/hydrated-content'
+import { PageSession } from '@/components/page-session'
 import { useSentrySession } from '@/components/sentry-session'
 import { SubscriptionProvider } from '@/contexts/subscription-context'
 import { SubscriptionProviderMain } from '@/hooks/subscription-provider'
@@ -123,7 +124,7 @@ const App = ({ Component, pageProps: { session, ...pageProps } }: AppPropsWithLa
 
   return (
     <SessionProvider session={session} refetchOnWindowFocus={false} refetchWhenOffline={false}>
-      {appContent}
+      <PageSession session={session}>{appContent}</PageSession>
     </SessionProvider>
   )
 }

@@ -329,7 +329,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   }
 
   try {
-    // Authenticate user
     const session = await getServerSession(req, res, authOptions)
     if (!session?.user) {
       res.status(401).json({ error: 'Unauthorized' })
@@ -340,7 +339,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return
     }
 
-    // Parse and validate request body
     const request = checkoutRequest.safeParse(await req.body)
     if (!request.success) {
       res.status(400).json({ error: 'Price ID is required' })

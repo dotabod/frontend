@@ -7,6 +7,7 @@ import { getServerSession } from '@/lib/api/get-server-session'
 import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/db'
 import { getTwitchTokens } from '@/lib/get-twitch-tokens'
+import { providerReadSignal } from '@/lib/provider-read-signal'
 import { getModeratedChannels } from '@/lib/twitch-moderated-channels'
 import { GENERIC_FEATURE_TIERS, isInGracePeriod } from '@/utils/subscription'
 
@@ -69,7 +70,11 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
     return
   }
 
-  const response = await getModeratedChannels(tokens.providerAccountId, tokens.accessToken)
+  const response = await getModeratedChannels(
+    tokens.providerAccountId,
+    tokens.accessToken,
+    providerReadSignal(),
+  )
 
   // Handle the case where response might not be an array
   if (!Array.isArray(response)) {

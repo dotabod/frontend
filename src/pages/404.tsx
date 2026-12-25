@@ -18,7 +18,6 @@ const mainNavLinks: NavLinkItem[] = [
   ['Contact Us', '/contact'],
 ]
 
-// Additional helpful links
 const additionalLinks: NavLinkItem[] = [
   ['Home', '/'],
   ['Privacy Policy', '/privacy-policy'],
@@ -79,7 +78,6 @@ const NotFound: NextPageWithLayout = () => (
           The page you&apos;re looking for doesn&apos;t exist or has been moved.
         </p>
 
-        {/* Main navigation links */}
         <div className='mt-8'>
           <h2 className='mb-3 text-sm font-semibold text-gray-300'>Main navigation:</h2>
           <div className='flex flex-wrap gap-1'>
@@ -89,7 +87,6 @@ const NotFound: NextPageWithLayout = () => (
           </div>
         </div>
 
-        {/* Additional helpful links */}
         <div className='mt-8'>
           <h2 className='mb-3 text-sm font-semibold text-gray-300'>Additional links:</h2>
           <div className='grid grid-cols-2 gap-x-4 gap-y-1'>

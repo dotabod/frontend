@@ -29,9 +29,11 @@ describe(getNowPaymentsPayment, () => {
 
     const payment = await getNowPaymentsPayment('9999')
 
+    const signal: unknown = expect.any(AbortSignal)
     expect(fetchSpy).toHaveBeenCalledExactlyOnceWith('https://api.nowpayments.io/v1/payment/9999', {
       headers: { 'Content-Type': 'application/json', 'x-api-key': 'test-api-key' },
       method: 'GET',
+      signal,
     })
     expect(payment).toMatchObject({
       order_id: 'in_1',
@@ -43,6 +45,15 @@ describe(getNowPaymentsPayment, () => {
   it('rejects a body that is not a payment', async () => {
     vi.stubEnv('NOWPAYMENTS_API_KEY', 'test-api-key')
     respondWith({ message: 'something else' })
+
+    await expect(getNowPaymentsPayment('9999')).rejects.toThrow(
+      'NOWPayments returned an unexpected body for payment 9999',
+    )
+  })
+
+  it('rejects a body that is not JSON', async () => {
+    vi.stubEnv('NOWPAYMENTS_API_KEY', 'test-api-key')
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('<html>'))
 
     await expect(getNowPaymentsPayment('9999')).rejects.toThrow(
       'NOWPayments returned an unexpected body for payment 9999',

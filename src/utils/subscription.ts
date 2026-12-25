@@ -20,7 +20,6 @@ export interface BillingSummaryInfo {
   creditMessage?: string
 }
 
-// Add type safety for chatters
 type ChatterKeys = keyof typeof defaultSettings.chatters
 export type ChatterSettingKeys = `chatters.${ChatterKeys}`
 
@@ -179,7 +178,6 @@ export const FEATURE_TIERS: Record<SettingKeys | ChatterSettingKeys, Subscriptio
 
 export type FeatureTier = keyof typeof FEATURE_TIERS
 
-// Add new mapping for generic features
 export const GENERIC_FEATURE_TIERS = {
   auto7TV: SUBSCRIPTION_TIERS.PRO,
   autoInstaller: SUBSCRIPTION_TIERS.FREE,
@@ -265,7 +263,6 @@ interface SubscriptionPriceId {
   lifetime: string
 }
 
-// Add gift subscription price IDs
 export const GIFT_PRICE_IDS: SubscriptionPriceId[] = [
   {
     annual: '',
@@ -806,7 +803,6 @@ export const getBillingSummaryInfo = function getBillingSummaryInfo({
   })
 }
 
-// Add new helper for determining tier
 export const getSubscriptionTier = function getSubscriptionTier(
   priceId: string | null | undefined,
   status: SubscriptionStatus | null,
@@ -829,7 +825,6 @@ export const getSubscriptionTier = function getSubscriptionTier(
   return SUBSCRIPTION_TIERS.FREE
 }
 
-// Update the hasPaidSubscription check
 export const hasPaidPlan = function hasPaidPlan(
   subscription: Partial<SubscriptionRow> | null,
 ): boolean {

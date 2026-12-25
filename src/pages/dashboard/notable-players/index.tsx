@@ -35,7 +35,6 @@ import { Card } from '@/ui/card'
 
 const { Text } = Typography
 
-// Form schema for creating/updating a notable player
 const notablePlayerSchema = z.object({
   account_id: z.coerce.number().int().positive({ error: 'Account ID must be a positive number' }),
   country_code: z

@@ -10,6 +10,7 @@
  */
 export interface FeatureFlags {
   enableCryptoPayments: boolean
+  enableLastFmOverlay: boolean
   enablePaypalPayments: boolean
 }
 
@@ -18,6 +19,10 @@ export interface FeatureFlags {
  */
 const DEFAULT_FEATURE_FLAGS: FeatureFlags = {
   enableCryptoPayments: true,
+  // Last.fm rejects the site's API key (403, "Pro Required"), so the now-playing overlay can't load
+  // a song. Set this to true once the key works again. Saved settings are kept, and the !song
+  // command still uses the username.
+  enableLastFmOverlay: false,
   enablePaypalPayments: true,
 }
 

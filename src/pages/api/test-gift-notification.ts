@@ -81,7 +81,6 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
     // Get gift quantity from request body or use default
     const giftQuantity = Math.trunc(Number(body.giftQuantity ?? '1'))
 
-    // Validate gift quantity
     if (Number.isNaN(giftQuantity) || giftQuantity < 1) {
       res.status(400).json({ message: 'Gift quantity must be a positive number' })
       return
@@ -120,7 +119,6 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
 
     const currentPeriodEnd = getGiftEndDate(giftType, finalGiftQuantity)
 
-    // Create a test subscription with isGift flag
     const subscription = await prisma.subscription.create({
       data: {
         cancelAtPeriodEnd: false,
@@ -133,7 +131,6 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
       },
     })
 
-    // Create a gift subscription record
     const giftSubscription = await prisma.giftSubscription.create({
       data: {
         giftMessage,
@@ -144,7 +141,6 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
       },
     })
 
-    // Create a notification for the gift
     const notification = await prisma.notification.create({
       data: {
         giftSubscriptionId: giftSubscription.id,

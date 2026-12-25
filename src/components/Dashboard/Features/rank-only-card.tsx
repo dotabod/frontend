@@ -7,7 +7,6 @@ import { Card } from '@/ui/card'
 
 import { ControlledTierSwitch } from './tier-switch'
 
-// Rank mapping used to determine minimumRankTier from selected rank
 const rankToTier = {
   Ancient: 60,
   Archon: 40,
@@ -43,7 +42,6 @@ export const RankOnlyCard = () => {
   const minimumRank = info.minimumRank || 'Herald'
 
   const handleFormSubmit = (values: FormValues) => {
-    // Automatically determine the minimumRankTier based on the selected rank
     const rank = values.minimumRank ?? 'Herald'
     const minimumRankTier = rankToTier[rank] || rankToTier.Herald
 
