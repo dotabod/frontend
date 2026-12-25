@@ -74,7 +74,6 @@ const nextConfig = {
   },
   outputFileTracingIncludes: {
     '*': ['node_modules/.prisma/**/*', 'node_modules/@prisma/client/**/*', '.prisma/client/**/*'],
-    '/api/latest-post': ['./src/pages/blog/**/*.md'],
   },
   productionBrowserSourceMaps: true,
   reactStrictMode: true,

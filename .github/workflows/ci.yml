@@ -240,7 +240,6 @@ jobs:
           fi
 
           for smoke_path in \
-            /api/latest-post \
             /blog \
             /blog/crypto-payments-nowpayments; do
             if ! curl --fail --silent --show-error \
