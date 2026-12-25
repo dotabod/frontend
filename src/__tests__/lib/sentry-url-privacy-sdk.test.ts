@@ -38,10 +38,12 @@ describe('what the browser SDK sends', () => {
     vi.stubGlobal('fetch', send)
     vi.stubEnv('SENTRY_DSN', 'https://key@sentry.example.com/1')
     vi.spyOn(Math, 'random').mockReturnValue(0)
-    window.history.replaceState(null, '', `/overlay/${ID}`)
     addNextData()
 
+    // Overlays are not traced, so start on a page that is and move to the overlay URL.
+    window.history.replaceState(null, '', '/dashboard')
     await import('@/instrumentation-client')
+    window.history.replaceState(null, '', `/overlay/${ID}`)
     const { captureException, flush, getActiveSpan } = await import('@sentry/nextjs')
     const pageLoad = getActiveSpan()
     await fetch(`/api/settings?id=${ID}`)
@@ -53,7 +55,9 @@ describe('what the browser SDK sends', () => {
     const readSent = async () => {
       await flush(2000)
       const bodies = send.mock.calls
-        .filter(([url]) => new URL(url, window.location.href).origin === 'https://sentry.example.com')
+        .filter(
+          ([url]) => new URL(url, window.location.href).origin === 'https://sentry.example.com',
+        )
         .map(async ([, options]) => await new Response(options?.body).text())
       const sent = await Promise.all(bodies)
       return sent.join('\n')
