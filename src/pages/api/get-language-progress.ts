@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { withMethods } from '@/lib/api-middlewares/with-methods'
 import { getServerSession } from '@/lib/api/get-server-session'
 import { authOptions } from '@/lib/auth'
+import { providerReadSignal } from '@/lib/provider-read-signal'
 
 const CROWDIN_API_BASE_URL = 'https://api.crowdin.com/api/v2'
 const token = process.env.CROWDIN_TOKEN
@@ -17,6 +18,7 @@ const fetchLanguageProgress = async function fetchLanguageProgress() {
     headers: {
       Authorization: `Bearer ${token}`,
     },
+    signal: providerReadSignal(),
   })
 
   if (!response.ok) {
@@ -32,6 +34,7 @@ const fetchProject = async function fetchProject() {
     headers: {
       Authorization: `Bearer ${token}`,
     },
+    signal: providerReadSignal(),
   })
 
   if (!response.ok) {
@@ -56,10 +59,10 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
   }
 
   try {
-    res.setHeader('Cache-Control', 'private, max-age=60, stale-while-revalidate=120')
-
     const [languageProgress, project] = await Promise.all([fetchLanguageProgress(), fetchProject()])
 
+    // Set only here, so a failure is never cached.
+    res.setHeader('Cache-Control', 'private, max-age=60, stale-while-revalidate=120')
     res.status(200).json({
       languageProgress,
       project,

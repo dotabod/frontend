@@ -3,6 +3,8 @@ import crypto from 'node:crypto'
 import type { Prisma } from '@prisma/client'
 import { z } from 'zod'
 
+import { providerReadSignal } from '@/lib/provider-read-signal'
+
 const NOWPAYMENTS_BASE_URL = 'https://api.nowpayments.io/v1'
 
 const getApiKey = function getApiKey(): string {
@@ -92,6 +94,9 @@ const request = async function request(
       'x-api-key': getApiKey(),
     },
     method,
+  }
+  if (method === 'GET') {
+    options.signal = providerReadSignal()
   }
   if (body !== undefined) {
     options.body = JSON.stringify(body)
@@ -195,7 +200,15 @@ export const getNowPaymentsPayment = async function getNowPaymentsPayment(
   paymentId: string,
 ): Promise<NowPaymentsPaymentStatus> {
   const response = await request('GET', `/payment/${encodeURIComponent(paymentId)}`)
-  const payment: unknown = await response.json().catch(() => null)
+  let payment: unknown
+  try {
+    payment = await response.json()
+  } catch (error) {
+    // Only a body that isn't JSON is unexpected. Report a timeout or lost connection as itself.
+    if (!(error instanceof SyntaxError)) {
+      throw error
+    }
+  }
   if (!isNowPaymentsPaymentStatus(payment)) {
     throw new Error(`NOWPayments returned an unexpected body for payment ${paymentId}`)
   }

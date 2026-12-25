@@ -22,6 +22,7 @@ const channelAccount = { user: channel, userId: channel.id }
 
 const users: {
   findFirst: (args: Prisma.UserFindFirstArgs) => Promise<ChannelOwner | { id: string } | null>
+  findUnique: (args: Prisma.UserFindUniqueArgs) => Promise<{ bannedAt: Date | null } | null>
 } = prisma.user
 const findUser = vi.spyOn(users, 'findFirst')
 const accounts: {
@@ -146,10 +147,14 @@ describe('managing another channel', () => {
       { image: null, name: 'channel', providerAccountId: '456' },
     ])
     findUser.mockResolvedValue(admin)
+    vi.spyOn(users, 'findUnique').mockResolvedValue({ bannedAt: null })
     vi.spyOn(accounts, 'findFirst').mockResolvedValue({ userId: channel.id })
     vi.spyOn(accounts, 'findUnique').mockResolvedValue(channelAccount)
     vi.spyOn(approvals, 'findFirst').mockResolvedValue({ moderatorChannelId: 789 })
 
-    await expect(authorizeFrom(claims({ id: 'manager' }))).resolves.toMatchObject(channel)
+    await expect(authorizeFrom(claims({ id: 'manager' }))).resolves.toMatchObject({
+      ...channel,
+      managerId: 'manager',
+    })
   })
 })

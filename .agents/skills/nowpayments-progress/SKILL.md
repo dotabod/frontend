@@ -17,4 +17,4 @@ Use the CI job on a feature branch. To reproduce on a development machine, downl
 
 The overwrite replay reads a waiting invoice, commits activation, then applies the stale progress update without the guard introduced in `3facf0b6`. The duplicate replay lets both deliveries read waiting before either commits. Without the duplicate guard, each emits a warning.
 
-The covered code and model were last compared at `b0a333ab`. On changes to a covered path, compare the real reads, writes, and alert emission with the actions above. Run CI and update the sync revision once the model matches.
+The covered code and model were last compared at `cc91ee1f`. On changes to a covered path, compare the real reads, writes, and alert emission with the actions above. Run CI and update the sync revision once the model matches.

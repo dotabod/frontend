@@ -8,6 +8,7 @@ import { getServerSession } from '@/lib/api/get-server-session'
 import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/db'
 import { getTwitchTokens } from '@/lib/get-twitch-tokens'
+import { providerReadSignal } from '@/lib/provider-read-signal'
 
 const fetchFollowerCount = async function fetchFollowerCount(
   providerAccountId: string,
@@ -22,7 +23,7 @@ const fetchFollowerCount = async function fetchFollowerCount(
   }
 
   try {
-    const response = await fetch(url, { headers })
+    const response = await fetch(url, { headers, signal: providerReadSignal() })
     if (!response.ok) {
       throw new Error(
         `Failed to fetch followers for providerAccountId ${providerAccountId}: ${response.statusText}`,

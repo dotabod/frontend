@@ -12,6 +12,7 @@ const domTests = [
   'src/__tests__/lib/chunk-reload.test.ts',
   'src/__tests__/lib/sentry-trace-rate.test.ts',
   'src/__tests__/lib/sentry-url-privacy-sdk.test.ts',
+  'src/__tests__/lib/session-sync.test.ts',
   'src/__tests__/lib/translate-dom-guard.test.ts',
   'src/__tests__/pages/sitemap.test.ts',
   'src/components/Dashboard/__tests__/installer-poll.test.ts',

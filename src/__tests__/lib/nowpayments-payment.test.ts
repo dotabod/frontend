@@ -200,4 +200,16 @@ describe(processConfirmedNowPaymentsPayment, () => {
       where: { nowPaymentsId: 'np_inv_1' },
     })
   })
+
+  it('allows slow Stripe calls 30 seconds before rolling back the credit', async () => {
+    const mocks = setup()
+    mocks.retrieve.mockResolvedValue(paidInvoice)
+
+    await processConfirmedNowPaymentsPayment(baseInvoice, basePayment)
+
+    expect(mocks.transaction).toHaveBeenCalledExactlyOnceWith(
+      expect.any(Function),
+      expect.objectContaining({ timeout: 30_000 }),
+    )
+  })
 })

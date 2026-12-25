@@ -7,6 +7,7 @@ import { withMethods } from '@/lib/api-middlewares/with-methods'
 import { getServerSession } from '@/lib/api/get-server-session'
 import { authOptions } from '@/lib/auth'
 import { getTwitchTokens } from '@/lib/get-twitch-tokens'
+import { providerReadSignal } from '@/lib/provider-read-signal'
 import { getSubscription } from '@/lib/server/get-subscription'
 import { canAccessFeature } from '@/utils/subscription'
 
@@ -30,6 +31,7 @@ type Moderator = NonNullable<z.infer<typeof moderatorPage>['data']>[number]
 const fetchModerators = async function fetchModerators(
   userId: string,
   accessToken: string,
+  signal: AbortSignal,
   after?: string,
 ): Promise<Moderator[]> {
   const url = new URL(TWITCH_MODERATED_CHANNELS_URL)
@@ -45,6 +47,7 @@ const fetchModerators = async function fetchModerators(
       'Client-Id': process.env.TWITCH_CLIENT_ID ?? '',
     },
     method: 'GET',
+    signal,
   })
 
   if (!response.ok) {
@@ -57,7 +60,7 @@ const fetchModerators = async function fetchModerators(
   if (cursor === undefined || cursor === '') {
     return moderators
   }
-  return [...moderators, ...(await fetchModerators(userId, accessToken, cursor))]
+  return [...moderators, ...(await fetchModerators(userId, accessToken, signal, cursor))]
 }
 
 export const getModerators = async function getModerators(
@@ -69,7 +72,8 @@ export const getModerators = async function getModerators(
   }
 
   try {
-    return await fetchModerators(userId, accessToken)
+    // One limit for all pages, since they load one after another.
+    return await fetchModerators(userId, accessToken, providerReadSignal())
   } catch (error: unknown) {
     const err = error instanceof Error ? error : new Error(String(error))
     captureException(err)
