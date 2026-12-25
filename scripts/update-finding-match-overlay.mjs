@@ -29,7 +29,8 @@ const USAGE = `Usage: node scripts/update-finding-match-overlay.mjs [options]
   Captures the Dota 2 client running on this machine and refreshes the queue
   blocker art. Whichever queue state the menu is in decides which file is
   written: the client sitting on the main menu updates finding-match-old.png,
-  and the client searching for a match updates finding-match.png.
+  and the client searching for a match updates finding-match.png. The WebP copy
+  the overlay serves is written next to it.
 
 Options:
   -i, --input <png>      Process this screenshot instead of capturing the client.

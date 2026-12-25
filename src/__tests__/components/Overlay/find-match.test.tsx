@@ -16,7 +16,7 @@ describe(FindMatch, () => {
     expect(screen.getByTestId('finding-match-label')).toHaveTextContent('Поиск игры')
     expect(screen.getByAltText('Finding Match')).toHaveAttribute(
       'src',
-      '/images/overlay/finding-match.png',
+      '/images/overlay/finding-match.webp',
     )
   })
 })

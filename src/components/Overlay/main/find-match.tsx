@@ -61,7 +61,7 @@ export const FindMatch = ({ locale }: { locale?: string | null }) => {
           id='find-match-queue-blocker-bg'
           width={res({ w: 840 })}
           height={res({ h: 355 })}
-          src={`/images/overlay/finding-match${isFindingMatchEnabled ? '' : '-old'}.png`}
+          src={`/images/overlay/finding-match${isFindingMatchEnabled ? '' : '-old'}.webp`}
           alt='Finding Match'
           className='rounded-lg'
         />
