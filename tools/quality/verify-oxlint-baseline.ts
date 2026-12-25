@@ -7,7 +7,8 @@ import { z } from 'zod'
 
 const repositoryRoot = path.resolve(import.meta.dirname, '../..')
 const baselinePath = path.join(import.meta.dirname, 'oxlint-baseline.json')
-const oxlintExecutable = path.join(repositoryRoot, 'node_modules/.bin/oxlint')
+// Run through Node: Windows cannot start the node_modules/.bin/oxlint shell script.
+const oxlintEntry = path.join(repositoryRoot, 'node_modules/oxlint/bin/oxlint')
 const toolTsconfigPath = 'tools/quality/tsconfig.json'
 const verifierPath = 'tools/quality/verify-oxlint-baseline.ts'
 const verifierTestPath = 'tools/quality/verify-oxlint-baseline.test.ts'
@@ -172,8 +173,21 @@ export const canonicalJson = (value: string): string =>
   JSON.stringify(canonicalizeJsonValue(jsonValueSchema.parse(JSON.parse(value))))
 
 // Ultracite names its own plugin by absolute path, which differs on every machine.
-export const portableConfig = (config: string, root: string): string =>
-  config.replaceAll(`${JSON.stringify(root).slice(1, -1)}/`, '')
+export const portableConfig = (config: string, root: string): string => {
+  const prefix = JSON.stringify(root).slice(1, -1)
+  // JSON writes one Windows separator as two backslashes.
+  const separator = root.includes('\\') ? '\\\\' : '/'
+  return config
+    .split(`${prefix}${separator}`)
+    .map((part, index) => {
+      if (index === 0 || separator === '/') {
+        return part
+      }
+      const end = part.indexOf('"')
+      return `${part.slice(0, end).replaceAll(separator, '/')}${part.slice(end)}`
+    })
+    .join('')
+}
 
 const normalizedFile = (filename: string): string => {
   const absoluteFile = path.resolve(repositoryRoot, filename)
@@ -510,7 +524,7 @@ export const compareDiagnostics = (
 }
 
 const runCommand = (args: string[]) => {
-  const result = spawnSync(oxlintExecutable, args, {
+  const result = spawnSync(process.execPath, [oxlintEntry, ...args], {
     cwd: repositoryRoot,
     encoding: 'utf-8',
     maxBuffer: 128 * 1024 * 1024,
@@ -524,15 +538,15 @@ const runCommand = (args: string[]) => {
   return result
 }
 
-const jsonArguments = (target: Target, paths: string[] = target.paths): string[] => [
+const jsonArguments = (target: Target): string[] => [
   ...target.flags,
   '--format',
   'json',
-  ...paths,
+  ...target.paths,
 ]
 
-const runTarget = (target: Target, paths?: string[]): OxlintDiagnostic[] => {
-  const result = runCommand(jsonArguments(target, paths))
+const runTarget = (target: Target): OxlintDiagnostic[] => {
+  const result = runCommand(jsonArguments(target))
   try {
     return reportSchema.parse(JSON.parse(result.stdout)).diagnostics
   } catch (error) {
@@ -679,9 +693,12 @@ const writeBaseline = (baseline: Baseline): void => {
   writeFileSync(baselinePath, `${JSON.stringify(baseline, null, 2)}\n`)
 }
 
-const assertToolingIsClean = (): void => {
-  const [appTarget] = targets
-  const diagnostics = runTarget(appTarget, [verifierPath, verifierTestPath])
+// The app target already lints both files, so its report is reused instead of linting them again.
+const assertToolingIsClean = (reports: LintReport[]): void => {
+  const toolingFiles = new Set([verifierPath, verifierTestPath])
+  const diagnostics = reports
+    .flatMap((report) => report.diagnostics)
+    .filter(({ filename }) => filename !== undefined && toolingFiles.has(normalizedFile(filename)))
   if (diagnostics.length > 0) {
     throw new Error(
       `The baseline verifier and its tests must have zero Oxlint diagnostics before ratcheting the repository: ${JSON.stringify(diagnostics)}`,
@@ -709,6 +726,7 @@ const collectDiagnostics = (): Record<string, BaselineEntry> => {
   for (const target of targets) {
     reports.push({ diagnostics: runTarget(target), target: target.name })
   }
+  assertToolingIsClean(reports)
   return aggregateDiagnostics(reports)
 }
 
@@ -813,7 +831,6 @@ const verifyBaseline = (
 
 const main = (): void => {
   const { bootstrap, prune } = parseArguments()
-  assertToolingIsClean()
   const diagnostics = collectDiagnostics()
   const policy = currentPolicy()
   if (bootstrap) {
