@@ -15,6 +15,29 @@ const scheduledMessageInput = z.object({
   userId: z.string().nullish(),
 })
 
+// Count in the database. A broadcast has a delivery row for every user, so
+// loading the rows just to count them grows with the user base.
+const countDeliveries = async function countDeliveries(messageIds: string[]) {
+  const groups = await prisma.messageDelivery.groupBy({
+    _count: {
+      status: true,
+    },
+    by: ['scheduledMessageId', 'status'],
+    where: {
+      scheduledMessageId: { in: messageIds },
+    },
+  })
+
+  const countsByMessage = new Map<string, Partial<Record<MessageStatus, number>>>()
+  for (const { _count, scheduledMessageId, status } of groups) {
+    countsByMessage.set(scheduledMessageId, {
+      ...countsByMessage.get(scheduledMessageId),
+      [status]: _count.status,
+    })
+  }
+  return countsByMessage
+}
+
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   const session = await getServerSession(req, res, authOptions)
   if (session?.user?.role?.includes('admin') !== true) {
@@ -25,7 +48,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (req.method === 'GET') {
     const scheduledMessages = await prisma.scheduledMessage.findMany({
       include: {
-        deliveries: true,
         user: {
           select: {
             email: true,
@@ -40,22 +62,19 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       take: 100,
     })
 
-    // Get total user count for percentage calculations
-    const totalUsers = await prisma.user.count()
+    const [countsByMessage, totalUsers] = await Promise.all([
+      countDeliveries(scheduledMessages.map(({ id }) => id)),
+      // Get total user count for percentage calculations
+      prisma.user.count(),
+    ])
 
-    // Deliveries are already loaded via `include` above; count in-memory instead
-    // of issuing one groupBy per message (N+1 against connection_limit).
-    const messagesWithStats = scheduledMessages.map((message) => {
-      const counts: Partial<Record<MessageStatus, number>> = {}
-      for (const { status } of message.deliveries) {
-        counts[status] = (counts[status] ?? 0) + 1
-      }
-
-      return {
-        ...message,
-        deliveryStats: deliveryStats(counts, message.isForAllUsers ? totalUsers : 1),
-      }
-    })
+    const messagesWithStats = scheduledMessages.map((message) => ({
+      ...message,
+      deliveryStats: deliveryStats(
+        countsByMessage.get(message.id) ?? {},
+        message.isForAllUsers ? totalUsers : 1,
+      ),
+    }))
 
     res.status(200).json(messagesWithStats)
     return

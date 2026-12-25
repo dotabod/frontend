@@ -1,12 +1,23 @@
-import { createElement, lazy } from 'react'
+import flags from '@/generated/flags.json'
 
-// The flag pack includes every country's SVG. Load it only for a visible flag.
-export const CountryFlag = lazy(async () => {
-  const flags = await import('mantine-flagpack')
-  const byCode = new Map(Object.entries(flags))
-  const renderFlag = ({ code, fallback }: { code: string; fallback?: string }) => {
-    const Flag = byCode.get(`${code.toUpperCase()}Flag`)
-    return Flag === undefined ? (fallback ?? null) : createElement(Flag, { radius: 2, w: 30 })
+const codes = new Set(flags.codes)
+
+export const CountryFlag = ({ code, fallback }: { code: string; fallback?: string }) => {
+  const country = code.toUpperCase()
+  if (!codes.has(country)) {
+    return fallback
   }
-  return { default: renderFlag }
-})
+
+  // A background stays blank if the file fails to load. An <img> would put a broken image
+  // icon on the stream. The bottom 1.5px of the file is blank, see scripts/generate-flags.mjs.
+  return (
+    <div
+      style={{
+        background: `url(${flags.path}/${country}.svg) 0 0 / 100% 100% no-repeat`,
+        height: '1.5rem',
+        marginBottom: '-0.09375rem',
+        width: '1.875rem',
+      }}
+    />
+  )
+}

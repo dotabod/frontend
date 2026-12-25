@@ -1,5 +1,3 @@
-import { Suspense } from 'react'
-
 import { PlayerTopbar } from '@/components/Overlay/player-topbar'
 import { Settings } from '@/lib/default-settings'
 import type { blockType } from '@/lib/dev-consts'
@@ -40,9 +38,7 @@ export const NotablePlayers = ({
             {showFlags && (
               <div style={{ height: 22.5 }}>
                 {player.country_code !== undefined && player.country_code.length > 0 && (
-                  <Suspense fallback={null}>
-                    <CountryFlag code={player.country_code} />
-                  </Suspense>
+                  <CountryFlag code={player.country_code} />
                 )}
               </div>
             )}
