@@ -696,9 +696,11 @@ const writeBaseline = (baseline: Baseline): void => {
 // The app target already lints both files, so its report is reused instead of linting them again.
 const assertToolingIsClean = (reports: LintReport[]): void => {
   const toolingFiles = new Set([verifierPath, verifierTestPath])
-  const diagnostics = reports
-    .flatMap((report) => report.diagnostics)
-    .filter(({ filename }) => filename !== undefined && toolingFiles.has(normalizedFile(filename)))
+  const diagnostics = reports.flatMap((report) =>
+    report.diagnostics.filter(
+      ({ filename }) => filename !== undefined && toolingFiles.has(normalizedFile(filename)),
+    ),
+  )
   if (diagnostics.length > 0) {
     throw new Error(
       `The baseline verifier and its tests must have zero Oxlint diagnostics before ratcheting the repository: ${JSON.stringify(diagnostics)}`,
