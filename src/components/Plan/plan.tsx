@@ -6,6 +6,7 @@ import Link from 'next/link'
 import type { ReactElement } from 'react'
 
 import { useSubscriptionContext } from '@/contexts/subscription-context'
+import { formatDate } from '@/utils/format-date'
 import { gracePeriodPrettyDate, SUBSCRIPTION_TIERS } from '@/utils/subscription'
 import type { PricePeriod } from '@/utils/subscription'
 
@@ -31,7 +32,16 @@ interface PlanProps {
 
 type Checkout = ReturnType<typeof useCheckout>
 
-const buttonLabel = function buttonLabel({ action, selection, signedIn, busy }: Checkout) {
+const buttonLabel = function buttonLabel({
+  action,
+  selection,
+  signedIn,
+  busy,
+  paidUntil,
+}: Checkout) {
+  if (action === 'paid-time-left' && paidUntil !== null) {
+    return `You have Pro until ${formatDate(paidUntil)}`
+  }
   if (action === 'lifetime') {
     return 'You have lifetime access'
   }
@@ -62,7 +72,7 @@ const focusCheckoutError = (element: HTMLDivElement | null) => {
 }
 
 const CheckoutButton = ({ checkout }: { checkout: Checkout }) => {
-  const { action, busy, error, loading, selection, signedIn, handleSubmit } = checkout
+  const { action, busy, closed, error, loading, selection, signedIn, handleSubmit } = checkout
   const pro = action !== 'dashboard'
   return (
     <>
@@ -86,7 +96,7 @@ const CheckoutButton = ({ checkout }: { checkout: Checkout }) => {
       <button
         type='button'
         onClick={handleSubmit}
-        disabled={loading || busy || action === 'lifetime'}
+        disabled={loading || busy || closed}
         aria-busy={busy}
         className={clsx(
           'mt-4! flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-3 py-2 text-base font-semibold! text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-200 disabled:cursor-default disabled:opacity-75',
@@ -97,9 +107,7 @@ const CheckoutButton = ({ checkout }: { checkout: Checkout }) => {
       >
         {busy && <LoaderCircle size={18} className='motion-safe:animate-spin' aria-hidden />}
         {buttonLabel(checkout)}
-        {!busy && action !== 'lifetime' && (
-          <ArrowRight size={18} className='shrink-0' aria-hidden />
-        )}
+        {!busy && !closed && <ArrowRight size={18} className='shrink-0' aria-hidden />}
       </button>
       {!signedIn && pro && (
         <p className='mt-2! mb-0! text-center text-xs leading-5 text-gray-400'>

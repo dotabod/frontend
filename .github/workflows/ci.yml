@@ -72,6 +72,12 @@ jobs:
           DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/dotabod_test
           DIRECT_URL: postgresql://postgres:postgres@127.0.0.1:5432/dotabod_test
           RUN_STRIPE_WEBHOOK_POSTGRES_TESTS: 'true'
+      - name: Prove PayPal events that arrive together are safe in PostgreSQL
+        run: pnpm exec vitest run src/__tests__/pages/api/webhooks/paypal.postgres.test.ts
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/dotabod_test
+          DIRECT_URL: postgresql://postgres:postgres@127.0.0.1:5432/dotabod_test
+          RUN_PAYPAL_POSTGRES_TESTS: 'true'
       - name: Prove NOWPayments progress writes in PostgreSQL
         run: pnpm exec vitest run src/__tests__/pages/api/webhooks/nowpayments.postgres.test.ts
         env:

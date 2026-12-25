@@ -32,7 +32,12 @@ const buildReq = (body?: { paymentMethod?: string; priceId?: string }) =>
 
 const plans: {
   findFirst: () => Promise<Pick<Subscription, 'stripeCustomerId'> | null>
-  findMany: () => Promise<Pick<Subscription, 'status' | 'stripeSubscriptionId'>[]>
+  findMany: () => Promise<
+    (Pick<Subscription, 'status' | 'stripeSubscriptionId'> & {
+      cancelAtPeriodEnd?: boolean
+      currentPeriodEnd?: Date | null
+    })[]
+  >
 } = prisma.subscription
 const {
   customers,
@@ -380,8 +385,27 @@ describe('POST /api/stripe/create-checkout', () => {
 
       expect(res._getStatusCode()).toBe(200)
       expect(createInvoice).toHaveBeenCalledOnce()
-      expect(findPlans).not.toHaveBeenCalled()
     })
+
+    it.each(['card', 'crypto'])(
+      'asks a member with paid PayPal time left to wait before a new %s plan',
+      async (paymentMethod) => {
+        findPlans.mockResolvedValue([
+          {
+            cancelAtPeriodEnd: true,
+            currentPeriodEnd: new Date('2099-01-01T00:00:00.000Z'),
+            status: 'ACTIVE',
+            stripeSubscriptionId: 'paypal_I-1',
+          },
+        ])
+        const { req, res } = buildReq({ paymentMethod, priceId: 'price_mo' })
+        await handler(req, res)
+
+        expect(res._getStatusCode()).toBe(409)
+        expect(createSession).not.toHaveBeenCalled()
+        expect(newInvoice).not.toHaveBeenCalled()
+      },
+    )
   })
 
   describe('auth guards', () => {
