@@ -15,6 +15,7 @@ const createSocketState = () => {
   const handlers = new Map<string, SocketHandler>()
   const ioHandlers = new Map<string, Set<SocketHandler>>()
   const socket = {
+    active: true,
     connect: vi.fn<() => void>(),
     connected: false,
     disconnect: vi.fn<() => void>(),
@@ -101,9 +102,37 @@ const openTransport = () => {
   })
 }
 
+// The server's refusal destroys the socket, which closes the transport before `connect_error`.
+const rejectConnection = () => {
+  openTransport()
+  act(() => {
+    socketState.socket.active = false
+    for (const handler of socketState.ioHandlers.get('close') ?? []) {
+      handler()
+    }
+    socketState.handlers.get('connect_error')?.(new Error('Invalid token'))
+  })
+}
+
+const renderSocketWithFullBackoff = () => {
+  vi.useFakeTimers()
+  vi.spyOn(Math, 'random').mockReturnValue(1)
+  const socketProps = createSocketProps()
+  renderHook(() => {
+    useSocket(socketProps)
+  })
+  // Keeps the redials off the exact ticks of the 15s stale check.
+  act(() => {
+    vi.advanceTimersByTime(1000)
+  })
+  socketState.socket.connect.mockClear()
+  socketState.socket.disconnect.mockClear()
+}
+
 describe(useSocket, () => {
   afterEach(() => {
     cleanup()
+    socketState.socket.active = true
     socketState.handlers.clear()
     socketState.ioHandlers.clear()
     vi.useRealTimers()
@@ -611,6 +640,80 @@ describe(useSocket, () => {
     })
     expect(socketState.socket.connect).not.toHaveBeenCalled()
 
+    act(() => {
+      vi.advanceTimersByTime(1)
+    })
+    expect(socketState.socket.connect).toHaveBeenCalledOnce()
+  })
+
+  it('backs off when the server rejects the login and keeps the stale check quiet', () => {
+    renderSocketWithFullBackoff()
+
+    rejectConnection()
+    act(() => {
+      vi.advanceTimersByTime(29_999)
+    })
+    expect(socketState.socket.connect).not.toHaveBeenCalled()
+    act(() => {
+      vi.advanceTimersByTime(1)
+    })
+    expect(socketState.socket.connect).toHaveBeenCalledOnce()
+
+    rejectConnection()
+    act(() => {
+      vi.advanceTimersByTime(60_000)
+    })
+    expect(socketState.socket.connect).toHaveBeenCalledTimes(2)
+
+    // The connection counts as stale after 45s, well inside this 120s backoff.
+    rejectConnection()
+    act(() => {
+      vi.advanceTimersByTime(119_999)
+    })
+    expect(socketState.socket.connect).toHaveBeenCalledTimes(2)
+    act(() => {
+      vi.advanceTimersByTime(1)
+    })
+    expect(socketState.socket.connect).toHaveBeenCalledTimes(3)
+  })
+
+  it('leaves transport errors to the socket.io retry', () => {
+    renderSocketWithFullBackoff()
+
+    act(() => {
+      socketState.handlers.get('connect_error')?.(new Error('xhr poll error'))
+      vi.advanceTimersByTime(30_000)
+    })
+    expect(socketState.socket.disconnect).not.toHaveBeenCalled()
+    expect(socketState.socket.connect).not.toHaveBeenCalled()
+
+    // No backoff is running, so the stale check still redials.
+    act(() => {
+      vi.advanceTimersByTime(30_000)
+    })
+    expect(socketState.socket.connect).toHaveBeenCalledOnce()
+  })
+
+  it('starts the backoff over after a successful connect', () => {
+    renderSocketWithFullBackoff()
+
+    rejectConnection()
+    act(() => {
+      vi.advanceTimersByTime(30_000)
+    })
+    rejectConnection()
+    act(() => {
+      vi.advanceTimersByTime(60_000)
+      socketState.socket.active = true
+      socketState.handlers.get('connect')?.()
+    })
+    socketState.socket.connect.mockClear()
+
+    rejectConnection()
+    act(() => {
+      vi.advanceTimersByTime(29_999)
+    })
+    expect(socketState.socket.connect).not.toHaveBeenCalled()
     act(() => {
       vi.advanceTimersByTime(1)
     })
