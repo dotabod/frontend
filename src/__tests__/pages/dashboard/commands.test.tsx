@@ -28,7 +28,8 @@ describe('Dashboard command search', () => {
         </SubscriptionContext.Provider>
       </RouterContext.Provider>,
     )
-  })
+    // The first import loads the whole page, which can pass the default 10 seconds on a busy machine.
+  }, 30_000)
 
   it('reports filtered and empty results and resets the complete list', () => {
     const count = screen.getByRole('status')
