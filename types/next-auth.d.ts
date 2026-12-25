@@ -15,11 +15,17 @@ interface SessionClaims {
 declare module 'next-auth/jwt' {
   interface JWT extends SessionClaims {
     id: string
+    // Who is managing the channel in `id`. Never add this to the session.
+    managerId?: string
     name: string
   }
 }
 
 declare module 'next-auth' {
+  interface User {
+    managerId?: string
+  }
+
   interface Session {
     user: User & SessionClaims & { name: string }
   }
