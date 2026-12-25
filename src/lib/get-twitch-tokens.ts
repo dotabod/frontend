@@ -48,6 +48,7 @@ const refreshToken = async function refreshToken(token: string) {
   })
 }
 
+// On failure, `signInAgain` says whether a new Twitch sign-in would fix it. If not, trying later might.
 export const getTwitchTokens = async function getTwitchTokens(userId: string) {
   try {
     const user = await prisma.user.findFirst({
@@ -57,6 +58,7 @@ export const getTwitchTokens = async function getTwitchTokens(userId: string) {
             access_token: true,
             providerAccountId: true,
             refresh_token: true,
+            scope: true,
           },
         },
       },
@@ -75,6 +77,7 @@ export const getTwitchTokens = async function getTwitchTokens(userId: string) {
       return {
         error: true,
         message: 'No provider account ID found',
+        signInAgain: true,
       }
     }
 
@@ -83,6 +86,7 @@ export const getTwitchTokens = async function getTwitchTokens(userId: string) {
       return {
         accessToken: user.Account.access_token,
         providerAccountId: user.Account.providerAccountId,
+        scope: user.Account.scope,
       }
     }
     if (validateResponse.status === 401) {
@@ -104,24 +108,29 @@ export const getTwitchTokens = async function getTwitchTokens(userId: string) {
         return {
           accessToken: newTokens.access_token,
           providerAccountId: user.Account.providerAccountId,
+          scope: user.Account.scope,
         }
       }
       const error: unknown = await refreshResponse.json()
       return {
         error,
         message: 'Failed to refresh token',
+        // Twitch no longer accepts the stored refresh token.
+        signInAgain: [400, 401].includes(refreshResponse.status),
       }
     }
     const error: unknown = await validateResponse.json()
     return {
       error,
       message: 'Failed to validate token',
+      signInAgain: false,
     }
   } catch (error) {
     captureException(error)
     return {
       error: error instanceof Error ? error.message : String(error),
       message: 'Failed to get info',
+      signInAgain: false,
     }
   }
 }

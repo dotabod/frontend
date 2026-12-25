@@ -242,6 +242,7 @@ describe('account status', () => {
       vi.spyOn(tokens, 'getTwitchTokens').mockResolvedValue({
         accessToken: 'token',
         providerAccountId: '1',
+        scope: null,
       })
       const settings: { findFirst: () => Promise<Setting | null> } = prisma.setting
       vi.spyOn(settings, 'findFirst').mockResolvedValue(null)

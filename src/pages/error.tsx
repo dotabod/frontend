@@ -24,6 +24,14 @@ const messages = new Map([
   ['ACCESS_DENIED', 'You do not have permission to view this page.'],
   ['MODERATOR_ACCESS_DENIED', 'Only approved moderators for this streamer can access this page.'],
   [
+    'MODERATOR_CHECK_FAILED',
+    "We couldn't check with Twitch that you moderate this channel. Please try again in a few minutes.",
+  ],
+  [
+    'TWITCH_SIGN_IN_REQUIRED',
+    "Dotabod's Twitch connection for your account is out of date. Log out, sign in with Twitch again, then switch channels.",
+  ],
+  [
     'NOT_APPROVED',
     'Your account has not been approved to manage this stream. Contact the streamer to get approved.',
   ],
