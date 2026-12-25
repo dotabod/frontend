@@ -24,7 +24,9 @@ interface SetupDiagnosis {
   severity: SetupSeverity
 }
 
-const FRESH_MS = 2 * 60 * 1000
+// The backend throttles last-seen writes, so a healthy signal can be minutes old.
+// Keep this above its write interval plus one missed 60-second overlay heartbeat.
+const FRESH_MS = 5 * 60 * 1000
 const DIAGNOSTIC_PAYLOAD_BYTES = 64 * 1024
 
 export const isCompleteDiagnosticPayload = function isCompleteDiagnosticPayload(
