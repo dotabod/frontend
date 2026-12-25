@@ -13,7 +13,8 @@ const createFakes = () => {
   const cancel = vi.fn<Billing['subscriptions']['cancel']>().mockResolvedValue({ id: 'sub_old' })
   const createSubscription = vi
     .fn<Billing['createSubscription']>()
-    .mockResolvedValue({ currentPeriodEnd: periodEnd, id: 'sub_new' })
+    .mockResolvedValue({ currentPeriodEnd: periodEnd, id: 'sub_new', status: 'active' })
+  const retrievePriceAmount = vi.fn<Billing['retrievePriceAmount']>().mockResolvedValue(600)
   const retrieveCustomerBalance = vi
     .fn<Billing['retrieveCustomerBalance']>()
     .mockResolvedValue(-600)
@@ -27,7 +28,12 @@ const createFakes = () => {
   const recordSubscription = vi.fn<Store['recordSubscription']>().mockResolvedValue()
 
   const dependencies: Dependencies = {
-    billing: { createSubscription, retrieveCustomerBalance, subscriptions: { cancel } },
+    billing: {
+      createSubscription,
+      retrieveCustomerBalance,
+      retrievePriceAmount,
+      subscriptions: { cancel },
+    },
     monthlyPriceId: 'price_monthly',
     store: {
       findCustomerId,
@@ -50,6 +56,7 @@ const createFakes = () => {
     hasActiveSubscription,
     recordSubscription,
     retrieveCustomerBalance,
+    retrievePriceAmount,
   }
 }
 
@@ -71,6 +78,7 @@ describe(applyGiftCredit, () => {
       creditBalanceUsed: -600,
       currentPeriodEnd: periodEnd,
       priceId: 'price_monthly',
+      status: 'ACTIVE',
       stripeCustomerId: 'cus_recipient',
       stripeSubscriptionId: 'sub_new',
       userId: 'user_1',
@@ -93,6 +101,35 @@ describe(applyGiftCredit, () => {
     const result = await applyGiftCredit(recipient, fakes.dependencies)
 
     expect(result).toStrictEqual({ creditApplied: 6, kind: 'applied', priceId: 'price_previous' })
+  })
+
+  it.each([5700, null])(
+    'starts the monthly plan when the credit cannot pay the previous price of %s',
+    async (amount) => {
+      const fakes = createFakes()
+      fakes.findReactivationPriceId.mockResolvedValue('price_previous')
+      fakes.retrievePriceAmount.mockResolvedValue(amount)
+
+      await expect(applyGiftCredit(recipient, fakes.dependencies)).resolves.toMatchObject({
+        priceId: 'price_monthly',
+      })
+      expect(fakes.createSubscription.mock.calls[0]?.[0].items).toStrictEqual([
+        { price: 'price_monthly' },
+      ])
+    },
+  )
+
+  it('records the status Stripe returns', async () => {
+    const fakes = createFakes()
+    fakes.createSubscription.mockResolvedValue({
+      currentPeriodEnd: periodEnd,
+      id: 'sub_new',
+      status: 'incomplete',
+    })
+
+    await applyGiftCredit(recipient, fakes.dependencies)
+
+    expect(fakes.recordSubscription.mock.calls[0]?.[0]).toMatchObject({ status: 'PAST_DUE' })
   })
 
   it('cancels the past due subscription the new one replaces', async () => {
