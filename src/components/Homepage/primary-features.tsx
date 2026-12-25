@@ -77,7 +77,7 @@ export const PrimaryFeatures = () => (
             <div className='flex h-48 items-start justify-center overflow-hidden rounded-2xl border border-white/10 bg-linear-to-br from-[#173137] to-gray-900 pt-5'>
               <Image
                 className='-rotate-6 rounded-lg'
-                src='/images/overlay/minimap/741-Complex-Large-AntiStreamSnipeMap.png'
+                src='/images/overlay/minimap/741-Complex-Large-AntiStreamSnipeMap.webp'
                 width={215}
                 height={215}
                 alt='Minimap cover showing terrain and camps'

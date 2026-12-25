@@ -3,7 +3,7 @@ import Link from 'next/link'
 import type { FC } from 'react'
 
 import { Badge } from '@/components/badge'
-import { getRankDetail } from '@/lib/ranks'
+import { getRankDetail, smallMedal } from '@/lib/ranks'
 import type { StreamerTier } from '@/lib/ranks'
 import { formatCount } from '@/utils/format-number'
 
@@ -86,7 +86,7 @@ export const StreamerCard: FC<{ streamer: StreamerSummary }> = ({ streamer }) =>
         <div className='flex min-h-8 min-w-0 items-center gap-2'>
           {rank !== null && (
             <Badge
-              image={rank.myRank?.image ?? '0.png'}
+              image={smallMedal(rank.myRank?.image ?? '0.png')}
               alt='Rank medal'
               width={32}
               height={32}
