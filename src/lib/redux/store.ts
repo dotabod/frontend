@@ -79,12 +79,10 @@ const appSlice = createSlice({
   },
 })
 
-// Create the store
 const store = configureStore({
   reducer: appSlice.reducer,
 })
 
-// Export actions separately for easy access
 export const {
   setMinimapStatus,
 

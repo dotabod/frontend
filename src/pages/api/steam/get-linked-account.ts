@@ -15,7 +15,6 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
       return
     }
 
-    // Find the user's primary linked Steam account
     const user = await prisma.user.findUnique({
       select: {
         steam32Id: true,
@@ -45,7 +44,6 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
       return
     }
 
-    // Format the accounts data
     const linkedAccounts = steamAccounts.map((account) => ({
       isPrimary: account.steam32Id === primarySteam32Id,
       name: account.name,

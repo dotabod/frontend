@@ -80,14 +80,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return
   }
 
-  // Check if crypto payments feature is enabled
   if (!featureFlags.enableCryptoPayments) {
     res.status(403).json({ error: 'Crypto payments are currently disabled' })
     return
   }
 
   try {
-    // Get the user session
     const session = await getServerSession(req, res, authOptions)
 
     // Prevent impersonation for security
@@ -101,7 +99,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return
     }
 
-    // Get the user's subscription
     const subscription = await prisma.subscription.findFirst({
       orderBy: {
         createdAt: 'desc',
@@ -148,7 +145,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return
     }
 
-    // Get the renewal invoice ID from metadata
     const invoiceId = getRenewalInvoiceId(metadata)
 
     if (invoiceId === undefined) {

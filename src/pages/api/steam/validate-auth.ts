@@ -54,7 +54,6 @@ const verifyOpenId = async function verifyOpenId(params: z.infer<typeof openIdPa
     }
   }
 
-  // Send verification request to Steam
   const verifyResponse = await fetch(STEAM_OPENID_URL, {
     body: verifyParams.toString(),
     headers: {
@@ -91,7 +90,6 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
       }
 
       const verifyText = await verifyOpenId(params)
-      // Check if verification is successful
       if (!verifyText.includes('is_valid:true')) {
         console.error('OpenID verification failed:', verifyText)
         res.status(400).json({ message: 'OpenID verification failed' })
@@ -101,7 +99,6 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
       // Convert Steam64 to Steam32 ID
       const steam32Id = (BigInt(steamId64) - 76_561_197_960_265_728n).toString()
 
-      // Fetch Steam profile data
       const profileResponse = await fetch(
         `http://api.steampowered.com/ISteamUser/GetPlayerSummaries/v0002/?key=${
           process.env.STEAM_WEB_API

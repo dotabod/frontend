@@ -167,7 +167,6 @@ const GiftOrder = ({ form, recipientUsername }: GiftOrderProps) => {
         requiredMark={false}
         initialValues={{ recipientUsername: recipientUsername ?? '' }}
       >
-        {/* Duration */}
         <div className='mb-6'>
           <span className='block text-sm font-medium text-gray-200'>Gift duration</span>
           <div className='mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4'>

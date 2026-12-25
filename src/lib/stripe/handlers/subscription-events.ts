@@ -88,13 +88,11 @@ export const handleSubscriptionEvent = async function handleSubscriptionEvent(
         subscriptionId: subscription.id,
         userId,
       })
-      // Get the price ID from the subscription
       const priceId = subscription.items.data[0]?.price.id ?? null
       debugLog('Extracted priceId', { priceId, subscriptionId: subscription.id })
       const mappedStatus = mapStripeStatus(subscription.status)
       debugLog('Mapped Stripe status', { mappedStatus, stripeStatus: subscription.status })
 
-      // Find or create the subscription record
       debugLog('Finding existing subscription record', { stripeSubscriptionId: subscription.id })
       const existingSubscription = await tx.subscription.findFirst({
         where: {
@@ -107,7 +105,6 @@ export const handleSubscriptionEvent = async function handleSubscriptionEvent(
           id: existingSubscription.id,
           stripeSubscriptionId: subscription.id,
         })
-        // Update the existing subscription
         await tx.subscription.update({
           data: {
             cancelAtPeriodEnd: subscription.cancel_at_period_end,
@@ -134,7 +131,6 @@ export const handleSubscriptionEvent = async function handleSubscriptionEvent(
           stripeSubscriptionId: subscription.id,
           userId,
         })
-        // Create a new subscription record
         const newSubscription = await tx.subscription.create({
           data: {
             cancelAtPeriodEnd: subscription.cancel_at_period_end,
@@ -184,7 +180,6 @@ export const handleSubscriptionDeleted = async function handleSubscriptionDelete
     debugLog('Inside withErrorHandling for handleSubscriptionDeleted', {
       subscriptionId: subscription.id,
     })
-    // Find the subscription record
     debugLog('Finding existing subscription record for deletion', {
       stripeSubscriptionId: subscription.id,
     })
@@ -199,7 +194,6 @@ export const handleSubscriptionDeleted = async function handleSubscriptionDelete
         id: existingSubscription.id,
         stripeSubscriptionId: subscription.id,
       })
-      // Update the subscription status to canceled
       await tx.subscription.update({
         data: {
           cancelAtPeriodEnd: true,
