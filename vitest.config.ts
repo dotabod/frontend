@@ -7,6 +7,8 @@ import { defineConfig } from 'vitest/config'
 
 // Plain .ts tests that still touch the DOM. Everything else in .ts runs without one.
 const domTests = [
+  'src/__tests__/instrumentation-client.test.ts',
+  'src/__tests__/lib/chunk-reload-listener.test.ts',
   'src/__tests__/lib/chunk-reload.test.ts',
   'src/__tests__/lib/sentry-trace-rate.test.ts',
   'src/__tests__/lib/sentry-url-privacy-sdk.test.ts',
