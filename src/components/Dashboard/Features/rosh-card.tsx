@@ -46,7 +46,7 @@ const RoshCard = () => {
             alt='aegis timer'
             width={372}
             height={141}
-            src='/images/dashboard/just-aegis-timer.png'
+            src='/images/dashboard/just-aegis-timer.webp'
             className={clsx('inline rounded-sm transition-opacity', !hasAegis && 'opacity-40')}
           />
           <span>Aegis timer</span>
@@ -56,7 +56,7 @@ const RoshCard = () => {
             alt='rosh timer'
             width={336}
             height={249}
-            src='/images/dashboard/rosh-timer.png'
+            src='/images/dashboard/rosh-timer.webp'
             className={clsx('inline rounded-sm transition-opacity', !hasRosh && 'opacity-40')}
           />
           <span>Roshan timer</span>

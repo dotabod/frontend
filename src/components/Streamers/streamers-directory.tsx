@@ -5,7 +5,7 @@ import type { ReactElement, ReactNode } from 'react'
 
 import { StreamerCard } from '@/components/Streamers/streamer-card'
 import type { StreamerSummary } from '@/components/Streamers/streamer-card'
-import { tierDisplayOrder, tierEmblem, tierLabel, tierRangeLabel } from '@/lib/ranks'
+import { smallMedal, tierDisplayOrder, tierEmblem, tierLabel, tierRangeLabel } from '@/lib/ranks'
 import type { StreamerTier } from '@/lib/ranks'
 
 type SortKey = 'mmr_desc' | 'mmr_asc' | 'followers_desc'
@@ -83,7 +83,7 @@ const TierGroupSection = ({
     >
       <div className='mb-5 flex items-center gap-3 border-b border-white/10 pb-3'>
         <Image
-          src={`/images/ranks/${tierEmblem[group.tier]}`}
+          src={`/images/ranks/${smallMedal(tierEmblem[group.tier])}`}
           alt=''
           width={36}
           height={36}
@@ -214,7 +214,7 @@ const RankRail = ({ groups, children }: { groups: Group[]; children: ReactNode }
                 }`}
               >
                 <Image
-                  src={`/images/ranks/${tierEmblem[tier]}`}
+                  src={`/images/ranks/${smallMedal(tierEmblem[tier])}`}
                   alt=''
                   width={18}
                   height={18}

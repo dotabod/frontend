@@ -125,6 +125,10 @@ export const getRankImage = function getRankImage(rank: RankType) {
   }
 }
 
+// The 108px WebP copy of a medal, for pages that draw it at up to 36px.
+// Written by scripts/encode-page-images.mjs.
+export const smallMedal = (image: string) => `small/${image.replace('.png', '.webp')}`
+
 // Rank tiers in ascending order. Each tier's position (1-based) is the medal digit used
 // in the `ranks` images (1 = Herald ... 7 = Divine). Immortal sits above the highest
 // non-leaderboard rank.
