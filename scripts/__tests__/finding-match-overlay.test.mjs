@@ -251,6 +251,9 @@ describe('finding match overlay generation', () => {
 
     expect(result.state).toBe('finding')
     expect(path.basename(result.output)).toBe('finding-match.png')
+    await expect(
+      sharp(path.join(directory, 'finding-match.webp')).metadata(),
+    ).resolves.toMatchObject({ format: 'webp', height: 355, width: 840 })
     await expect(sharp(result.output).metadata()).resolves.toMatchObject({
       height: 355,
       width: 840,
