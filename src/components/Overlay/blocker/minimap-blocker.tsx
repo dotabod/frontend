@@ -28,7 +28,7 @@ const OriginalMinimapBlocker = () => {
       height={res({ h: isXL ? 280 : 244 })}
       src={`/images/overlay/minimap/741-${isSimple ? 'Simple' : 'Complex'}-${
         isXL ? 'X' : ''
-      }Large-AntiStreamSnipeMap.png`}
+      }Large-AntiStreamSnipeMap.webp`}
       style={{
         opacity: opacityLevel ?? 0.7,
       }}

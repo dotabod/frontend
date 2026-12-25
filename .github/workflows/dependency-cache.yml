@@ -1,0 +1,23 @@
+name: Dependency cache
+
+# A pull request can read caches saved on master, but not those saved by other pull requests.
+# Without this run every new pull request downloads all packages again.
+on:
+  push:
+    branches: [master]
+    paths:
+      - 'pnpm-lock.yaml'
+      - '.github/actions/setup/**'
+      - '.github/workflows/dependency-cache.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  save:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
