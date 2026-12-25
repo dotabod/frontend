@@ -1,12 +1,12 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 
-import type { Setting, User } from '@prisma/client'
+import type { Setting, Subscription, User } from '@prisma/client'
 import type { NextApiHandler } from 'next'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createApiMocks } from './api-fixtures'
-import { accountLookup, sessionCookies } from './session-fixture'
+import { accountLookup, sessionCookies, subscriptionLookup } from './session-fixture'
 
 const { getServerSession } = await import('@/lib/api/get-server-session')
 const { authOptions } = await import('@/lib/auth')
@@ -56,7 +56,6 @@ const coveredRoutes = {
   'stripe/credit-balance.ts': 'GET',
   'stripe/crypto-invoice.ts': 'POST',
   'stripe/holiday-offer.ts': 'GET',
-  'stripe/portal.ts': 'POST',
   'test-gift-notification.ts': 'GET',
   'update-emote-set.ts': 'GET',
   'update-followers.ts': 'GET',
@@ -65,7 +64,12 @@ const coveredRoutes = {
 } as const
 
 // Routes that read the session without the rule.
-const openRoutes = ['check-ban.ts', 'manage-data.ts', 'stripe/create-gift-checkout.ts']
+const openRoutes = [
+  'check-ban.ts',
+  'manage-data.ts',
+  'stripe/create-gift-checkout.ts',
+  'stripe/portal.ts',
+]
 
 const managing = { isImpersonating: true, managerId: 'manager' }
 const deactivate = (id: string) => {
@@ -205,6 +209,32 @@ describe('account status', () => {
       await handler(req, res)
       expect(res.statusCode).toBe(200)
       expect(deleteAccount).toHaveBeenCalledTimes(action === 'delete' ? 1 : 0)
+    })
+
+    it('still opens the billing portal, but not while managing a channel', async () => {
+      const subscriptions: {
+        findFirst: () => Promise<Pick<Subscription, 'stripeCustomerId'> | null>
+      } = prisma.subscription
+      vi.spyOn(subscriptionLookup, 'getSubscription').mockResolvedValue(null)
+      vi.spyOn(subscriptions, 'findFirst').mockResolvedValue({ stripeCustomerId: 'cus_test' })
+      const sessions: { create: () => Promise<{ url: string }> } = stripe.billingPortal.sessions
+      const url = 'https://billing.stripe.com/session/test'
+      const create = vi.spyOn(sessions, 'create').mockResolvedValue({ url })
+      const handler = await loadRoute('stripe/portal.ts')
+      const open = async (cookies: Awaited<ReturnType<typeof sessionCookies>>) => {
+        const { req, res } = createApiMocks({ cookies, method: 'POST' })
+        await handler(req, res)
+        return res
+      }
+
+      deactivate('user')
+      const own = await open(await sessionCookies('user'))
+      expect(own.statusCode).toBe(200)
+      expect(own._getJSONData()).toStrictEqual({ url })
+
+      const managed = await open(await sessionCookies('user', 'user', managing))
+      expect(managed.statusCode).toBe(403)
+      expect(create).toHaveBeenCalledOnce()
     })
 
     it('still answers check-ban', async () => {
