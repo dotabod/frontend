@@ -16,6 +16,10 @@ const moderatedChannelsResponseSchema = z.object({
   pagination: z.object({ cursor: z.string().optional() }).optional(),
 })
 
+class RefusedByTwitchError extends Error {
+  override name = 'RefusedByTwitchError'
+}
+
 type ModeratedChannel = z.infer<typeof moderatedChannelsResponseSchema>['data'][number]
 
 const fetchModeratedChannels = async function fetchModeratedChannels(
@@ -41,7 +45,10 @@ const fetchModeratedChannels = async function fetchModeratedChannels(
   })
 
   if (!response.ok) {
-    throw new Error(`Failed to fetch moderated channels: ${response.statusText}`)
+    const message = `Failed to fetch moderated channels: ${response.statusText}`
+    throw [401, 403].includes(response.status)
+      ? new RefusedByTwitchError(message)
+      : new Error(message)
   }
 
   const page = moderatedChannelsResponseSchema.parse(await response.json())
@@ -54,8 +61,9 @@ const fetchModeratedChannels = async function fetchModeratedChannels(
   return [...channels, ...(await fetchModeratedChannels(userId, accessToken, signal, nextCursor))]
 }
 
-// Signing in to manage a channel skips its moderator check when this fails, so that caller passes no
-// `signal`: a slow Twitch must not become a way past the check.
+// Returns an error object when Twitch can't be read. `signInAgain` means Twitch refused the token, so
+// only a new sign-in helps. Signing in to manage a channel passes no `signal`, which gives a slow
+// Twitch time to answer.
 export const getModeratedChannels = async function getModeratedChannels(
   userId: string | undefined,
   accessToken: string,
@@ -95,6 +103,10 @@ export const getModeratedChannels = async function getModeratedChannels(
     const err = error instanceof Error ? error : new Error(String(error))
     captureException(err)
     console.error('Failed to get moderated channels:', err)
-    return { error: err.message, message: 'Failed to get moderated channels' }
+    return {
+      error: err.message,
+      message: 'Failed to get moderated channels',
+      signInAgain: err instanceof RefusedByTwitchError,
+    }
   }
 }
