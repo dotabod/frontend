@@ -2,9 +2,9 @@
 // The config you add here will be used whenever a users loads a page in their browser.
 // https://docs.sentry.io/platforms/javascript/guides/nextjs/
 
-import { addIntegration, init, replayIntegration } from '@sentry/nextjs'
+import { addIntegration, init } from '@sentry/nextjs'
 
-import { reloadOnChunkError } from '@/lib/chunk-reload'
+import { importOptional, reloadOnChunkError } from '@/lib/chunk-reload'
 import { analyticsEnabled, subscribeToConsent } from '@/lib/cookie-manager'
 import { dropExtensionNoise } from '@/lib/sentry-client-filters'
 import { sharedSentryOptions } from '@/lib/sentry-options'
@@ -32,17 +32,22 @@ if (SENTRY_DSN !== undefined && SENTRY_DSN !== '') {
       /Failed to fetch \(localhost:/iu,
       /NetworkError when attempting to fetch resource\.? \(localhost:/iu,
     ],
-    // Replay itself is added below, once the visitor allows analytics.
+    // Replay itself is loaded and added below, once the visitor allows analytics.
     replaysOnErrorSampleRate: 1,
     replaysSessionSampleRate: 0,
     tracesSampleRate: 0.5,
   })
 
   if (typeof window !== 'undefined') {
-    const setReplay = createReplayGate(() => {
-      const replay = replayIntegration({ blockAllMedia: true, maskAllText: true })
-      addIntegration(replay)
-      return replay
+    const setReplay = createReplayGate(async () => {
+      const { replayIntegration } = await importOptional(
+        async () => await import('@/lib/sentry-replay-integration'),
+      )
+      return () => {
+        const replay = replayIntegration({ blockAllMedia: true, maskAllText: true })
+        addIntegration(replay)
+        return replay
+      }
     })
 
     let { pathname } = window.location
