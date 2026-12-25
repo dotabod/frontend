@@ -92,6 +92,29 @@ export const reloadForMissingAppShell = function reloadForMissingAppShell(): voi
   startReload()
 }
 
+const optionalFailures = new Set<unknown>()
+
+// Imports something the page works without, so a failure must not reload the page. The caller
+// still has to handle the rejection.
+export const importOptional = async function importOptional<T>(load: () => Promise<T>): Promise<T> {
+  try {
+    return await load()
+  } catch (error) {
+    optionalFailures.add(error)
+    throw error
+  }
+}
+
+// The preload helper dispatches its event just before the import rejects, so wait for
+// importOptional to see the same error before deciding.
+const reloadUnlessOptional = function reloadUnlessOptional(event: Event): void {
+  setTimeout(() => {
+    if (!('payload' in event && optionalFailures.delete(event.payload))) {
+      startReload()
+    }
+  }, 0)
+}
+
 // Vite's preload helper dispatches vite:preloadError when a page chunk or one of its
 // dependencies fails to load. An import that bypasses the helper only shows up as an unhandled
 // rejection, so that is watched too. Neither handler stops the error, so Sentry keeps recording
@@ -100,7 +123,7 @@ export const reloadOnChunkError = function reloadOnChunkError(): void {
   if (!('window' in globalThis)) {
     return
   }
-  window.addEventListener('vite:preloadError', startReload)
+  window.addEventListener('vite:preloadError', reloadUnlessOptional)
   window.addEventListener('unhandledrejection', (event) => {
     if (isChunkLoadError(event.reason)) {
       startReload()
