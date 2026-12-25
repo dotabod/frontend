@@ -598,7 +598,6 @@
           "src/pages/api/steam/unlink-account.ts",
           "src/pages/api/steam/update-profile-data.ts",
           "src/pages/api/steam/validate-auth.ts",
-          "src/pages/api/steam/verify.ts",
           "src/pages/api/stripe/apply-gift-credit.ts",
           "src/pages/api/stripe/create-checkout.ts",
           "src/pages/api/stripe/create-gift-checkout.ts",
