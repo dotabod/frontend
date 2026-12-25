@@ -144,7 +144,6 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
       },
     })
 
-    // Check if SEVENTV_AUTH environment variable is set
     if ((process.env.SEVENTV_AUTH ?? '') === '') {
       reportError('SEVENTV_AUTH environment variable is not set', null)
       res.status(500).json({ message: 'Server configuration error' })
@@ -170,7 +169,6 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
     await updateActiveSet(client, stvResponse, res)
   } catch (error) {
     reportError('Failed to update the 7TV emote set', error)
-    // Provide more detailed error information
     const errorMessage = error instanceof Error ? error.message : 'Unknown error'
     const errorStack = error instanceof Error ? error.stack : undefined
     res.status(500).json({

@@ -5,6 +5,7 @@ import Banner from '@/components/banner'
 import CookieConsent from '@/components/cookie-consent'
 import { Footer } from '@/components/Homepage/footer'
 import { Header } from '@/components/Homepage/header'
+import { SitePalette } from '@/components/site-palette'
 import useMaybeSignout from '@/lib/hooks/use-maybe-signout'
 
 import HubSpot from '../hub-spot'
@@ -59,6 +60,7 @@ const HomepageShell = ({
         `}</style>
       </Head>
 
+      <SitePalette />
       <Banner />
       <Header />
       <HubSpot />

@@ -35,7 +35,7 @@ const InstallerCommand = ({ onCopy }: { onCopy: () => void }) => {
               <span style={{ color: '#F8F8F2' }}> </span>
               <span style={{ color: '#E9F284' }}>&quot;</span>
               <span style={{ color: '#F1FA8C' }}>
-                {/* oxlint-disable-next-line react-doctor/no-unguarded-browser-global-in-render-or-hook-init -- The dashboard renders this step after the session loads in the browser. */}
+                {/* oxlint-disable-next-line react-doctor/no-unguarded-browser-global-in-render-or-hook-init -- The dashboard shell renders its pages only after hydration. */}
                 irm https://{window.location.host}/install | iex
               </span>
               <span style={{ color: '#E9F284' }}>&quot;</span>

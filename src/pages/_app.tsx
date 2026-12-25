@@ -26,10 +26,12 @@ import 'focus-visible'
 
 import ErrorBoundary from '@/components/error-boundary'
 import { HydratedContent } from '@/components/hydrated-content'
+import { PageSession } from '@/components/page-session'
 import { useSentrySession } from '@/components/sentry-session'
 import { SubscriptionProvider } from '@/contexts/subscription-context'
 import { SubscriptionProviderMain } from '@/hooks/subscription-provider'
 import { googleConsent, useCookiePreferences } from '@/lib/cookie-manager'
+import { useSessionSync } from '@/lib/session-sync'
 import themeConfig, { tagConfig } from '@/lib/theme/theme-config'
 
 export type NextPageWithLayout<P = object, IP = P> = NextPage<P, IP> & {
@@ -62,8 +64,9 @@ const ConsentScripts = () => {
   )
 }
 
-const SessionScripts = () => {
+const SessionScripts = ({ sessionFromProps }: { sessionFromProps: boolean }) => {
   useSentrySession()
+  useSessionSync(sessionFromProps)
   return <ConsentScripts />
 }
 
@@ -82,7 +85,11 @@ const App = ({ Component, pageProps: { session, ...pageProps } }: AppPropsWithLa
       <Head>
         <meta name='viewport' content='width=device-width, initial-scale=1, viewport-fit=cover' />
       </Head>
-      {isPublicOverlayRoute ? <ConsentScripts /> : <SessionScripts />}
+      {isPublicOverlayRoute ? (
+        <ConsentScripts />
+      ) : (
+        <SessionScripts sessionFromProps={Boolean(session)} />
+      )}
 
       <MantineProvider>
         <AntProvider className='min-w-0'>
@@ -117,7 +124,7 @@ const App = ({ Component, pageProps: { session, ...pageProps } }: AppPropsWithLa
 
   return (
     <SessionProvider session={session} refetchOnWindowFocus={false} refetchWhenOffline={false}>
-      {appContent}
+      <PageSession session={session}>{appContent}</PageSession>
     </SessionProvider>
   )
 }

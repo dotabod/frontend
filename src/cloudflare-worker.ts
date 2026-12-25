@@ -35,16 +35,18 @@ const withSentry = async <T>(run: () => Promise<T>): Promise<T> => {
   return await withIsolationScope(run)
 }
 
-const runJobs = async () => {
-  const [{ reconcileNowPaymentsInvoices }, { expireLapsedSubscriptions }] = await Promise.all([
-    import('./lib/nowpayments-reconcile'),
-    import('./lib/expire-lapsed-subscriptions'),
-  ])
-  // Payments reconcile first, so a crypto payment that just confirmed is credited before
-  // The expiry pass looks at its subscription.
-  await reconcileNowPaymentsInvoices()
-  await expireLapsedSubscriptions()
-}
+// Payments reconcile first, so a crypto payment that just confirmed is credited before
+// The expiry pass looks at its subscription.
+const jobs = [
+  async () => {
+    const { reconcileNowPaymentsInvoices } = await import('./lib/nowpayments-reconcile')
+    await reconcileNowPaymentsInvoices()
+  },
+  async () => {
+    const { expireLapsedSubscriptions } = await import('./lib/expire-lapsed-subscriptions')
+    await expireLapsedSubscriptions()
+  },
+]
 
 const database = createRequestDatabase((connectionString) =>
   createCloudflarePrismaClient(new PrismaPg({ connectionString })),
@@ -92,8 +94,8 @@ export default {
     )
   },
 
-  // Runs on the cron trigger in wrangler.jsonc. The job is imported here, not at the top of the
-  // File, so the database client is only created once the bindings and process.env are in place.
+  // Runs on the cron trigger in wrangler.jsonc. Each job is imported when it runs, not at the top
+  // Of the file, so the database client is only created once the bindings and process.env are in place.
   async scheduled(
     _controller: ScheduledControllerLike,
     env: DotabodCloudflareEnv,
@@ -102,7 +104,7 @@ export default {
     await withSentry(async () => {
       await database.run(env.HYPERDRIVE, context, async (execution) => {
         await runWithExecutionContext(execution, async () => {
-          await runScheduledJobs(runJobs)
+          await runScheduledJobs(jobs)
         })
       })
     })

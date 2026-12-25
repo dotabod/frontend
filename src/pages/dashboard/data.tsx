@@ -1,6 +1,6 @@
 import { ExclamationCircleOutlined } from '@ant-design/icons'
 import { App, Button, Space, Typography } from 'antd'
-import { signOut, useSession } from 'next-auth/react'
+import { useSession } from 'next-auth/react'
 import Head from 'next/head'
 import type { ReactElement } from 'react'
 import { useState } from 'react'
@@ -10,6 +10,7 @@ import DashboardShell from '@/components/Dashboard/dashboard-shell'
 import Header from '@/components/Dashboard/header'
 import { reportActionError } from '@/lib/report-error'
 import { requireDashboardAccess } from '@/lib/server/dashboard-access'
+import { signOutAfterSync } from '@/lib/session-sync'
 import { useTrack } from '@/lib/track'
 import { Card } from '@/ui/card'
 
@@ -46,7 +47,7 @@ const downloadData = async () => {
 }
 
 const leave = () => {
-  void signOut({ callbackUrl: '/', redirect: true })
+  void signOutAfterSync({ callbackUrl: '/' })
 }
 
 const DataPage = () => {

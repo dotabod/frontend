@@ -45,12 +45,14 @@ describe('languages API', () => {
     await handler(req, res)
 
     // Verify fetch was called with correct parameters
+    const signal: unknown = expect.any(AbortSignal)
     expect(fetchProgress).toHaveBeenCalledWith(
       'https://api.crowdin.com/api/v2/projects/test-project/languages/test-language/progress?limit=1&offset=0',
       {
         headers: {
           Authorization: 'Bearer mock-token',
         },
+        signal,
       },
     )
 

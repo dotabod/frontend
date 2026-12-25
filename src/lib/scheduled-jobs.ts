@@ -16,16 +16,24 @@ const sentryReporter: ErrorReporter = {
   flush,
 }
 
+/** Runs the jobs in order. One that throws is reported and fails the run, but the rest still run. */
 export const runScheduledJobs = async function runScheduledJobs(
-  jobs: () => Promise<void>,
+  jobs: (() => Promise<void>)[],
   reporter: ErrorReporter = sentryReporter,
 ): Promise<void> {
-  try {
-    await jobs()
-  } catch (error) {
-    reporter.capture(error instanceof Error ? error : new Error(String(error)))
-    throw error
-  } finally {
-    await reporter.flush(FLUSH_TIMEOUT_MS)
+  const failures: Error[] = []
+  for (const job of jobs) {
+    try {
+      // oxlint-disable-next-line no-await-in-loop, react-doctor/async-await-in-loop -- Later jobs rely on earlier ones having finished.
+      await job()
+    } catch (error) {
+      const failure = error instanceof Error ? error : new Error(String(error))
+      failures.push(failure)
+      reporter.capture(failure)
+    }
+  }
+  await reporter.flush(FLUSH_TIMEOUT_MS)
+  if (failures[0] !== undefined) {
+    throw failures[0]
   }
 }

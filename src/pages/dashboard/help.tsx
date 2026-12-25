@@ -25,7 +25,6 @@ import { requireDashboardAccess } from '@/lib/server/dashboard-access'
 import { openSupportChat } from '@/lib/support-chat'
 import { Card } from '@/ui/card'
 
-// Define form values interface
 interface FormValues {
   message: string
 }
@@ -464,7 +463,6 @@ const TroubleshootPage = () => {
     setChatOpening(false)
   }
 
-  // Function to handle form submission to HubSpot
   const handleSubmit = async (values: FormValues) => {
     if (!values.message) {
       message.error('Add a message before sending.')
@@ -502,7 +500,6 @@ const TroubleshootPage = () => {
       // Submit to HubSpot
       await axios.post(hubspotEndpoint, submission)
 
-      // Show success message
       message.success("Message sent. We'll reply within one business day.")
       form.resetFields(['message'])
     } catch (error) {
