@@ -573,7 +573,6 @@
           "src/pages/api/install/[token].ts",
           "src/pages/api/is-dotabod-live.ts",
           "src/pages/api/languages.ts",
-          "src/pages/api/latest-post.ts",
           "src/pages/api/make-dotabod-mod.ts",
           "src/pages/api/manage-data.ts",
           "src/pages/api/notable-players/[id].ts",
