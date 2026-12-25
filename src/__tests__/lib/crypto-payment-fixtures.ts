@@ -26,7 +26,9 @@ export const mockInvoicePayment = () => {
 
   // Use a distinct client to check the handler receives the transaction client.
   const tx = createNodePrismaClient()
-  vi.spyOn(prisma, '$transaction').mockImplementation(async (run) => await run(tx))
+  const transaction = vi
+    .spyOn(prisma, '$transaction')
+    .mockImplementation(async (run) => await run(tx))
   const handleInvoiceEvent = vi.spyOn(invoiceEvents, 'handleInvoiceEvent').mockResolvedValue(true)
   const findFirst = vi.spyOn(subscriptions, 'findFirst').mockResolvedValue({ id: 'sub_1' })
   const retrieve = vi
@@ -34,5 +36,5 @@ export const mockInvoicePayment = () => {
     .mockRejectedValue(new Error('Unexpected invoice lookup'))
   const pay = vi.spyOn(invoices, 'pay').mockRejectedValue(new Error('Unexpected invoice payment'))
 
-  return { findFirst, handleInvoiceEvent, pay, retrieve, tx }
+  return { findFirst, handleInvoiceEvent, pay, retrieve, transaction, tx }
 }
