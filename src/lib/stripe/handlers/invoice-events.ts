@@ -132,6 +132,11 @@ const nextPeriodEnd = function nextPeriodEnd(start: Date, period: string): Date 
   return end
 }
 
+// A late payment starts today. An early one keeps the remaining paid time.
+const nextPeriodStart = function nextPeriodStart(previousEnd: Date | null): Date {
+  return new Date(Math.max(previousEnd?.getTime() ?? 0, Date.now()))
+}
+
 const isOverdue = function isOverdue(invoice: Stripe.Invoice): boolean {
   return (
     invoice.status === 'open' &&
@@ -196,12 +201,7 @@ const creditRenewalInvoice = async function creditRenewalInvoice(
   const metadata = billingMetadata(subscription.metadata)
   const pricePeriod = z.string().min(1).safeParse(metadata.priceType).data ?? 'monthly'
 
-  // A late renewal starts today. An early renewal preserves the remaining paid time.
-  const previousEnd = new Date(subscription.currentPeriodEnd ?? Date.now())
-  const newPeriodEnd = nextPeriodEnd(
-    new Date(Math.max(previousEnd.getTime(), Date.now())),
-    pricePeriod,
-  )
+  const newPeriodEnd = nextPeriodEnd(nextPeriodStart(subscription.currentPeriodEnd), pricePeriod)
   const renewalDate = new Date(newPeriodEnd)
   renewalDate.setDate(renewalDate.getDate() - 7)
 
@@ -365,7 +365,7 @@ const handleCryptoRenewal = async function handleCryptoRenewal(
   tx: Prisma.TransactionClient,
   pricePeriod: string,
 ): Promise<boolean> {
-  const newPeriodEnd = nextPeriodEnd(subscription.currentPeriodEnd ?? new Date(), pricePeriod)
+  const newPeriodEnd = nextPeriodEnd(nextPeriodStart(subscription.currentPeriodEnd), pricePeriod)
 
   // Update subscription with new period end
   await tx.subscription.update({
@@ -452,7 +452,7 @@ const applyProviderPayment = async function applyProviderPayment(
     priceId,
     customerId,
     tx,
-    existing.currentPeriodEnd ?? new Date(),
+    nextPeriodStart(existing.currentPeriodEnd),
   )
 }
 
