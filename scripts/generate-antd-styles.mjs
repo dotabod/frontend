@@ -1,3 +1,4 @@
+import './set-production-env.mjs'
 import { mkdir, writeFile } from 'node:fs/promises'
 
 import { createCache, extractStyle, StyleProvider } from '@ant-design/cssinjs'

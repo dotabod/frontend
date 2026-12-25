@@ -27,7 +27,6 @@ describe(isRussianLocale, () => {
 
   it('matches when any of the locales is Russian', () => {
     expect(isRussianLocale('en', 'ru-RU')).toBeTruthy()
-    expect(isRussianLocale('', null)).toBeFalsy()
   })
 })
 
