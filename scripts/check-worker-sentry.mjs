@@ -12,6 +12,7 @@ import { z } from 'zod'
 // Server tracing doubled production CPU once, so ordinary requests must send nothing, while a
 // server error still has to arrive, without the identity of whoever used the isolate before.
 // Lines the server logged earlier in the request must stay out of the event too.
+// It also checks that signed-in dashboard responses are never stored.
 // Start it on a fresh Worker with NEXTAUTH_SECRET set, so the first request is a signed-in one.
 const [origin = 'http://127.0.0.1:8787', port = '9321', mode = 'requests'] = process.argv.slice(2)
 const itemHeader = z.object({ type: z.string() })
@@ -69,6 +70,32 @@ const get = async (path, headers) => {
   return response.status
 }
 
+/**
+ * @param {string} path - Path whose response holds the viewer's session.
+ * @param {Record<string, string>} signedIn - Headers with a session cookie.
+ */
+const getPrivate = async (path, signedIn) => {
+  const response = await fetch(`${origin}${path}`, { headers: signedIn, redirect: 'manual' })
+  const body = await response.text()
+  if (response.status !== 200 || !body.includes(probeUser)) {
+    throw new Error(`${path} (${response.status}) does not hold the session`)
+  }
+  if (!(response.headers.get('cache-control') ?? '').includes('no-store')) {
+    throw new Error(`${path} holds a session but may be stored`)
+  }
+  return body
+}
+
+/** @param {Record<string, string>} signedIn - Headers with a session cookie. */
+const checkDashboardIsPrivate = async (signedIn) => {
+  const html = await getPrivate('/dashboard', signedIn)
+  const buildId = /"buildId":"(?<id>[^"]+)"/u.exec(html)?.groups?.id
+  if (buildId === undefined) {
+    throw new Error('The dashboard page has no build ID')
+  }
+  await getPrivate(`/_next/data/${buildId}/dashboard.json`, signedIn)
+}
+
 const assertNoLogs = () => {
   if (logsAttached) {
     throw new Error('Server log lines, which can hold user IDs, were attached to an error')
@@ -105,6 +132,7 @@ const checkRequests = async () => {
   if ((await get('/api/check-requires-refresh', signedIn)) !== 200) {
     throw new Error('The signed-in probe was not accepted. Is NEXTAUTH_SECRET the same?')
   }
+  await checkDashboardIsPrivate(signedIn)
   await Promise.all(Array.from({ length: 12 }, async () => await get('/api/auth/session')))
   // Span batches leave about five seconds after the first span.
   await delay(7000)

@@ -1,6 +1,9 @@
 import type { Prisma, User } from '@prisma/client'
-import type { GetServerSidePropsContext } from 'next'
-import { encode } from 'next-auth/jwt'
+import type { GetServerSidePropsContext, GetServerSidePropsResult } from 'next'
+import type { Session } from 'next-auth'
+import { decode, encode } from 'next-auth/jwt'
+import type { JWT } from 'next-auth/jwt'
+import { isSerializableProps } from 'next/dist/lib/is-serializable-props'
 import { createMocks } from 'node-mocks-http'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -9,7 +12,11 @@ import prisma from '@/lib/db'
 
 const secret = 'dashboard-access-fixture'
 
-const dashboardRequest = async (id?: string) => {
+const dashboardRequest = async (
+  id?: string,
+  claims?: Partial<JWT>,
+  options?: { requireAdmin?: boolean },
+) => {
   // Auth providers validate configuration on import, after the test env is set.
   const { requireDashboardAccess } = await import('@/lib/server/dashboard-access')
   const { req, res } = createMocks<
@@ -20,10 +27,18 @@ const dashboardRequest = async (id?: string) => {
     const { data } = createMockSession()
     req.cookies['__Secure-next-auth.session-token'] = await encode({
       secret,
-      token: { ...data.user, id, role: 'user' },
+      token: { ...data.user, id, ...(claims ?? { role: 'user' }) },
     })
   }
-  return await requireDashboardAccess()({ query: {}, req, res, resolvedUrl: '/dashboard' })
+  return await requireDashboardAccess(options)({ query: {}, req, res, resolvedUrl: '/dashboard' })
+}
+
+const sessionFrom = async (result: GetServerSidePropsResult<{ session?: Session }>) => {
+  const props = 'props' in result ? await result.props : {}
+  if (!props.session) {
+    throw new Error('Expected a session in the page props')
+  }
+  return props.session
 }
 
 describe('requireDashboardAccess', () => {
@@ -50,16 +65,52 @@ describe('requireDashboardAccess', () => {
     })
   })
 
-  it('passes through when bannedAt is null', async () => {
+  it('returns the session when bannedAt is null', async () => {
     findUnique.mockResolvedValue({ bannedAt: null })
 
     const result = await dashboardRequest('user-ok')
 
-    expect(result).toStrictEqual({ props: {} })
+    const { data } = createMockSession()
+    const session = await sessionFrom(result)
+    expect(session.user).toStrictEqual({ ...data.user, id: 'user-ok', role: 'user' })
+    expect(Date.parse(session.expires)).toBeGreaterThan(Date.now())
     expect(findUnique).toHaveBeenCalledExactlyOnceWith({
       select: { bannedAt: true },
       where: { id: 'user-ok' },
     })
+  })
+
+  it('returns only a redirect to chatters', async () => {
+    const result = await dashboardRequest('user-chatter', { role: 'chatter' })
+
+    expect(result).toStrictEqual({
+      redirect: { destination: '/verify?error=chatter', permanent: false },
+    })
+  })
+
+  it('returns only a redirect to non-admins on admin pages', async () => {
+    const result = await dashboardRequest('user-plain', { role: 'user' }, { requireAdmin: true })
+
+    expect(result).toStrictEqual({ redirect: { destination: '/404', permanent: false } })
+  })
+
+  it('returns a managed channel with its encrypted ID and never the raw one', async () => {
+    const result = await dashboardRequest('managed-channel-id', { isImpersonating: true })
+
+    expect(JSON.stringify(result)).not.toContain('managed-channel-id')
+    const { user } = await sessionFrom(result)
+    expect(user).toHaveProperty('isImpersonating', true)
+    await expect(decode({ secret, token: user.id })).resolves.toMatchObject({
+      id: 'managed-channel-id',
+    })
+  })
+
+  it('returns serializable props for a token with no role', async () => {
+    const result = await dashboardRequest('user-ok', {})
+
+    const session = await sessionFrom(result)
+    expect(session.user).not.toHaveProperty('role')
+    expect(() => isSerializableProps('/dashboard', 'getServerSideProps', { session })).not.toThrow()
   })
 
   it('redirects to /login when there is no session (skips ban check entirely)', async () => {
