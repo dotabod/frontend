@@ -215,6 +215,7 @@ interface OverlayEvents {
 type SocketListener = Parameters<Socket['on']>[1]
 
 interface OverlayTransport {
+  active: boolean
   connected: boolean
   connect: () => void
   disconnect: () => void
@@ -450,6 +451,11 @@ export const useSocket = ({
     listeners.add('connect_error', (connectionError) => {
       console.error('Connection error event fired:', connectionError)
       setConnected(false)
+      // socket.io keeps retrying network failures itself. It gives up only when the server refuses
+      // the connection, which leaves the socket inactive.
+      if (!socket.active) {
+        handshakeGuard.rejected()
+      }
     })
     listeners.add('disconnect', (reason) => {
       console.log('Socket disconnected event fired:', reason)

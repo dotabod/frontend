@@ -82,3 +82,32 @@ describe('CustomerService.ensureCustomer', () => {
     expect(capture).toHaveBeenCalledTimes(reports)
   })
 })
+
+describe('CustomerService.handleCustomerDeleted', () => {
+  it("deletes only the deleted customer's plans", async () => {
+    const tx = createNodePrismaClient()
+    const deleteMany = vi.spyOn(tx.subscription, 'deleteMany').mockResolvedValue({ count: 1 })
+    vi.spyOn(tx.subscription, 'findMany').mockResolvedValue([])
+    const { webhooks } = new Stripe('sk_test_dummy')
+    const secret = 'whsec_test'
+    const payload = JSON.stringify({
+      data: { object: { id: 'cus_deleted', metadata: { userId: 'user-1' }, object: 'customer' } },
+      id: 'evt_deleted',
+      object: 'event',
+      type: 'customer.deleted',
+    })
+    const header = webhooks.generateTestHeaderString({ payload, secret })
+    const event = webhooks.constructEvent(payload, header, secret)
+    if (event.type !== 'customer.deleted') {
+      throw new Error('fixture must be a customer.deleted event')
+    }
+
+    await expect(
+      new CustomerService(tx).handleCustomerDeleted(event.data.object),
+    ).resolves.toBeTruthy()
+
+    expect(deleteMany).toHaveBeenCalledExactlyOnceWith({
+      where: { stripeCustomerId: 'cus_deleted' },
+    })
+  })
+})

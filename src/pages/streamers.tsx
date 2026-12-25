@@ -33,7 +33,6 @@ interface StreamerRow {
   followers: number | null
   steam32Id: number | null
   SteamAccount: StreamAccount[]
-  matches: { updated_at: Date | null }[]
 }
 
 // Compact relative time ("just now", "3h ago", "2d ago") computed on the server against a
@@ -83,15 +82,18 @@ const pickRank = (user: StreamerRow) => {
   }
 }
 
-const toSummary = (user: StreamerRow, isLive: boolean, now: number): StreamerSummary => {
+const toSummary = (
+  user: StreamerRow,
+  isLive: boolean,
+  lastMatchLabel: string | null,
+): StreamerSummary => {
   const { mmr, standing } = pickRank(user)
-  const lastMatch = user.matches[0]?.updated_at
   return {
     displayName: user.displayName,
     followers: user.followers,
     image: user.image,
     isLive,
-    lastMatchLabel: isLive || !lastMatch ? null : formatRelativeAgo(lastMatch, now),
+    lastMatchLabel,
     mmr,
     name: user.name,
     standing,
@@ -187,23 +189,68 @@ StreamersPage.getLayout = function getLayout(page: ReactElement) {
 
 export default StreamersPage
 
+const accountSelect = {
+  leaderboard_rank: true,
+  mmr: true,
+  steam32Id: true,
+} satisfies Prisma.SteamAccountSelect
+
 const streamerSelect = {
-  SteamAccount: {
-    select: { leaderboard_rank: true, mmr: true, steam32Id: true },
-  },
   displayName: true,
   followers: true,
   image: true,
-  // Most recent tracked match, used to show "last played" on offline cards.
-  matches: {
-    orderBy: { updated_at: 'desc' },
-    select: { updated_at: true },
-    take: 1,
-  },
   mmr: true,
   name: true,
   steam32Id: true,
 } satisfies Prisma.UserSelect
+
+const loadRoster = async (now: number): Promise<StreamerSummary[]> => {
+  // Anyone opted-in who has played recently, so the page is never empty for visitors
+  // or crawlers even when nobody is live.
+  const recentCutoff = new Date(now - 30 * 24 * 60 * 60 * 1000)
+  const users = await prisma.user.findMany({
+    orderBy: { followers: 'desc' },
+    select: { ...streamerSelect, id: true },
+    take: 300,
+    where: {
+      bannedAt: null,
+      hideFromLeaderboard: false,
+      matches: { some: { updated_at: { gte: recentCutoff } } },
+      // Keep the offline roster disjoint from the live section.
+      stream_online: false,
+    },
+  })
+
+  if (users.length === 0) {
+    return []
+  }
+
+  // Selecting the newest match through the relation makes Prisma load every match of every
+  // user, so let Postgres group them. Reading the accounts alongside saves a round trip.
+  const userId = { in: users.map((user) => user.id) }
+  const [accounts, lastMatches] = await Promise.all([
+    prisma.steamAccount.findMany({
+      select: { ...accountSelect, userId: true },
+      where: { userId },
+    }),
+    prisma.matches.groupBy({
+      _max: { updated_at: true },
+      by: ['userId'],
+      where: { updated_at: { gte: recentCutoff }, userId },
+    }),
+  ])
+  const accountsByUser = Map.groupBy(accounts, (account) => account.userId)
+  const lastMatchByUser = new Map(lastMatches.map((row) => [row.userId, row._max.updated_at]))
+
+  return users.map((user) => {
+    const lastMatch = lastMatchByUser.get(user.id)
+    return toSummary(
+      { ...user, SteamAccount: accountsByUser.get(user.id) ?? [] },
+      false,
+      lastMatch ? formatRelativeAgo(lastMatch, now) : null,
+    )
+  })
+}
 
 export const getServerSideProps: GetServerSideProps<StreamersPageProps> = async ({ res }) => {
   // Cache at the edge so crawlers and bursts of visitors hit a warm response instead of the DB.
@@ -213,13 +260,10 @@ export const getServerSideProps: GetServerSideProps<StreamersPageProps> = async 
   // Live: online AND a tracked match updated within the recency window, so we only badge
   // streamers actually playing right now (mirrors the homepage featured-users query).
   const liveMatchCutoff = new Date(now - 15 * 60 * 1000)
-  // Roster: anyone opted-in who has played recently, so the page is never empty for visitors
-  // or crawlers even when nobody is live.
-  const recentCutoff = new Date(now - 30 * 24 * 60 * 60 * 1000)
 
-  const [liveUsers, rosterUsers] = await Promise.all([
+  const [liveUsers, roster] = await Promise.all([
     prisma.user.findMany({
-      select: streamerSelect,
+      select: { ...streamerSelect, SteamAccount: { select: accountSelect } },
       where: {
         bannedAt: null,
         hideFromLeaderboard: false,
@@ -227,24 +271,13 @@ export const getServerSideProps: GetServerSideProps<StreamersPageProps> = async 
         stream_online: true,
       },
     }),
-    prisma.user.findMany({
-      orderBy: { followers: 'desc' },
-      select: streamerSelect,
-      take: 300,
-      where: {
-        bannedAt: null,
-        hideFromLeaderboard: false,
-        matches: { some: { updated_at: { gte: recentCutoff } } },
-        // Keep the offline roster disjoint from the live section.
-        stream_online: false,
-      },
-    }),
+    loadRoster(now),
   ])
 
   return {
     props: {
-      live: liveUsers.map((user) => toSummary(user, true, now)),
-      roster: rosterUsers.map((user) => toSummary(user, false, now)),
+      live: liveUsers.map((user) => toSummary(user, true, null)),
+      roster,
     },
   }
 }

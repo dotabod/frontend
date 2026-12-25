@@ -14,7 +14,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return
     }
 
-    // Find the user by username
     const user = await prisma.user.findFirst({
       select: {
         id: true,
@@ -29,10 +28,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return
     }
 
-    // Get the subscription for the user
     const subscription = await getSubscription(user.id)
 
-    // Check if we're in the grace period
     const inGracePeriod = isInGracePeriod()
 
     // Determine if the user has an actual paid subscription or lifetime plan
@@ -60,7 +57,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return
     }
 
-    // Return subscription information
     res.status(200).json({
       inGracePeriod,
       isGracePeriodPro,

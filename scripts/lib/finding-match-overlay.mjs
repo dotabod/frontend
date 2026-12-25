@@ -3,6 +3,8 @@ import path from 'node:path'
 
 import sharp from 'sharp'
 
+import { writeBlockerWebp } from './blocker-webp.mjs'
+
 export const FINDING_MATCH_CROP = {
   height: 355,
   left: 1080,
@@ -326,6 +328,7 @@ export const processCapturedScreenshot = async ({
     state === 'finding' ? 'finding-match.png' : 'finding-match-old.png',
   )
   await generateFindingMatchOverlay({ input, output, state })
+  await writeBlockerWebp(output)
 
   const manifestPath = path.join(outputDirectory, 'finding-match-source.json')
   let manifest

@@ -350,7 +350,6 @@ const runDiscoveryMode = async function runDiscoveryMode(): Promise<void> {
 const findConfirmedCharge = async function findConfirmedCharge(
   where: Prisma.OpenNodeChargeWhereUniqueInput,
 ) {
-  // Step 1: Find the OpenNode charge
   console.log('Step 1: Finding OpenNode charge...')
   const charge = await prisma.openNodeCharge.findUnique({ where })
 
@@ -374,7 +373,6 @@ const findConfirmedCharge = async function findConfirmedCharge(
   console.log(`   Last Webhook At: ${charge.lastWebhookAt?.toString() ?? 'NULL'}`)
   console.log()
 
-  // Step 2: Validate charge status
   console.log('Step 2: Validating charge status...')
   if (charge.status !== 'paid' && charge.status !== 'confirmed') {
     console.error(`❌ Charge status is '${charge.status}', expected 'paid' or 'confirmed'`)
@@ -387,7 +385,6 @@ const findConfirmedCharge = async function findConfirmedCharge(
 }
 
 const checkExistingSubscription = async function checkExistingSubscription(charge: OpenNodeCharge) {
-  // Step 3: Check for existing lifetime subscription
   console.log('Step 3: Checking for existing subscription...')
   const existingSubscription = await prisma.subscription.findFirst({
     where: {
@@ -430,7 +427,6 @@ const checkExistingSubscription = async function checkExistingSubscription(charg
 }
 
 const getValidatedInvoice = async function getValidatedInvoice(charge: OpenNodeCharge) {
-  // Step 4: Retrieve Stripe invoice
   console.log('Step 4: Retrieving Stripe invoice...')
   const invoice = await stripe.invoices.retrieve(charge.stripeInvoiceId)
 
@@ -445,7 +441,6 @@ const getValidatedInvoice = async function getValidatedInvoice(charge: OpenNodeC
   console.log(`     - isCryptoPayment: ${invoice.metadata?.isCryptoPayment ?? 'N/A'}`)
   console.log()
 
-  // Step 5: Validate invoice metadata
   console.log('Step 5: Validating invoice metadata...')
   if (!isPresentStripeId(invoice.metadata?.userId)) {
     console.error('❌ Invoice is missing userId in metadata')
@@ -585,7 +580,6 @@ const runSingleChargeMode = async function runSingleChargeMode(
   console.log('✅ Updated OpenNode charge record with lastWebhookAt')
   console.log()
 
-  // Final summary
   console.log('='.repeat(80))
   console.log('RECOVERY COMPLETE')
   console.log('='.repeat(80))

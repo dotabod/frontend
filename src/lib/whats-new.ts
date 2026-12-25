@@ -1,4 +1,5 @@
 import type { CommandKeys, SettingKeys } from '@/lib/default-settings'
+import { isFeatureEnabled } from '@/lib/feature-flags'
 import type { ChatterSettingKeys } from '@/utils/subscription'
 
 type WhatsNewCategory =
@@ -410,9 +411,11 @@ export const whatsNew: WhatsNewEntry[] = [
 ]
 
 // Newest-first ordering, reused by the dashboard page, public page, and home teaser.
-export const whatsNewSorted = whatsNew.toSorted((a, b) =>
-  b.releaseDate.localeCompare(a.releaseDate),
-)
+export const whatsNewSorted = whatsNew
+  .filter(
+    ({ settingKey }) => isFeatureEnabled('enableLastFmOverlay') || settingKey !== 'lastFmOverlay',
+  )
+  .toSorted((a, b) => b.releaseDate.localeCompare(a.releaseDate))
 
 export interface WhatsNewDateGroup {
   releaseDate: string

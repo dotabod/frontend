@@ -71,3 +71,7 @@ artifacts/
 
 # Built from the static theme before bundling
 /src/generated/antd.css
+
+# Built from mantine-flagpack, one file per flag
+/public/flags/
+/src/generated/flags.json

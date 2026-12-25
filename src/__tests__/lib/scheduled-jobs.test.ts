@@ -15,9 +15,14 @@ describe(runScheduledJobs, () => {
     const jobs = Promise.withResolvers<boolean>()
     const { capture, flush, reporter } = createReporter()
 
-    const run = runScheduledJobs(async () => {
-      await jobs.promise
-    }, reporter)
+    const run = runScheduledJobs(
+      [
+        async () => {
+          await jobs.promise
+        },
+      ],
+      reporter,
+    )
     await Promise.resolve()
     expect(flush).not.toHaveBeenCalled()
 
@@ -33,11 +38,24 @@ describe(runScheduledJobs, () => {
     const { capture, flush, reporter } = createReporter()
 
     await expect(
-      runScheduledJobs(vi.fn<() => Promise<void>>().mockRejectedValue(failure), reporter),
+      runScheduledJobs([vi.fn<() => Promise<void>>().mockRejectedValue(failure)], reporter),
     ).rejects.toBe(failure)
 
     expect(capture).toHaveBeenCalledWith(failure)
     expect(flush).toHaveBeenCalledWith(2000)
     expect(capture.mock.invocationCallOrder[0]).toBeLessThan(flush.mock.invocationCallOrder[0] ?? 0)
+  })
+
+  it('runs the later jobs after one throws', async () => {
+    const failure = new Error('reconcile failed')
+    const { capture, reporter } = createReporter()
+    const expire = vi.fn<() => Promise<void>>().mockResolvedValue()
+
+    await expect(
+      runScheduledJobs([vi.fn<() => Promise<void>>().mockRejectedValue(failure), expire], reporter),
+    ).rejects.toBe(failure)
+
+    expect(expire).toHaveBeenCalledOnce()
+    expect(capture).toHaveBeenCalledExactlyOnceWith(failure)
   })
 })

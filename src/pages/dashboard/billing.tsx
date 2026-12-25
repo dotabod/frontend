@@ -1,9 +1,6 @@
-import { App } from 'antd'
 import { useSession } from 'next-auth/react'
 import Head from 'next/head'
 import type { ReactElement } from 'react'
-import { useState } from 'react'
-import { z } from 'zod'
 
 import { BillingOverview } from '@/components/Billing/billing-overview'
 import { BillingPlans } from '@/components/Billing/billing-plans'
@@ -12,11 +9,9 @@ import DashboardShell from '@/components/Dashboard/dashboard-shell'
 import Header from '@/components/Dashboard/header'
 import { SubscriptionAlerts } from '@/components/Subscription/subscription-alerts'
 import { useSubscriptionContext } from '@/contexts/subscription-context'
-import { reportActionError } from '@/lib/report-error'
+import { useBillingPortal } from '@/lib/hooks/use-billing-portal'
 import { requireDashboardAccess } from '@/lib/server/dashboard-access'
 import { getSubscriptionStatusInfo } from '@/utils/subscription'
-
-const PORTAL_FALLBACK_ERROR = "We couldn't open Stripe billing. Try again in a moment."
 
 // Empty gift info to pass to SubscriptionAlerts (to maintain compatibility)
 const emptyGiftInfo = {
@@ -26,25 +21,8 @@ const emptyGiftInfo = {
   hasLifetime: false,
 }
 
-const portalResult = z.object({
-  code: z.string().optional(),
-  error: z.string().optional(),
-  guidance: z.string().optional(),
-  url: z.string().optional(),
-})
-
-const readPortal = async (response: Response) => {
-  try {
-    const result: unknown = await response.json()
-    return portalResult.safeParse(result).data
-  } catch {
-    return null
-  }
-}
-
 const BillingPage = () => {
-  const { message } = App.useApp()
-  const [isLoading, setIsLoading] = useState(false)
+  const { handlePortalAccess, isLoading } = useBillingPortal()
   const { data: session } = useSession()
   const { subscription } = useSubscriptionContext()
 
@@ -55,46 +33,6 @@ const BillingPage = () => {
     subscription?.transactionType,
     subscription?.stripeSubscriptionId,
   )
-
-  const openPortal = async () => {
-    try {
-      const response = await fetch('/api/stripe/portal', {
-        method: 'POST',
-      })
-
-      const payload = await readPortal(response)
-
-      if (!response.ok) {
-        if (payload?.code === 'NO_STRIPE_CUSTOMER') {
-          message.info(
-            payload?.guidance ??
-              "We don't have a Stripe billing profile on file for your account. Contact support if you're still being charged.",
-          )
-          return
-        }
-
-        message.error(payload?.guidance ?? payload?.error ?? PORTAL_FALLBACK_ERROR)
-        return
-      }
-
-      if (payload?.url === undefined || payload.url === '') {
-        message.error("Stripe didn't return a billing URL. Try again in a moment.")
-        return
-      }
-
-      window.location.href = payload.url
-    } catch (error) {
-      reportActionError('Could not open the billing portal', error)
-      message.error(PORTAL_FALLBACK_ERROR)
-    }
-  }
-
-  const handlePortalAccess = async () => {
-    setIsLoading(true)
-    await openPortal().finally(() => {
-      setIsLoading(false)
-    })
-  }
 
   if (session?.user?.isImpersonating === true) {
     return null

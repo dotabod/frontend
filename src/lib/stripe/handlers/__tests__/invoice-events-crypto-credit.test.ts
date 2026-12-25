@@ -6,6 +6,12 @@ import { createNodePrismaClient } from '@/lib/db'
 import { stripe } from '@/lib/stripe-server'
 import { handleInvoiceEvent } from '@/lib/stripe/handlers/invoice-events'
 
+// Price IDs are read once, when the module loads.
+vi.hoisted(() => {
+  vi.stubEnv('NEXT_PUBLIC_STRIPE_PRO_ANNUAL_PRICE_ID', 'price_annual')
+  vi.stubEnv('NEXT_PUBLIC_STRIPE_PRO_MONTHLY_PRICE_ID', 'price_monthly')
+})
+
 const testStripe = new Stripe('sk_test_dummy')
 const webhookSecret = 'whsec_test'
 
@@ -121,6 +127,37 @@ const createTransaction = (existingCredit: Subscription | null) => {
   return { create, findFirst, tx, update }
 }
 
+const providerInvoice = buildInvoice({
+  metadata: {
+    isCryptoPayment: 'true',
+    paymentProvider: 'nowpayments',
+    stripePriceId: 'price_monthly',
+    userId: 'user_crypto',
+  },
+  status: 'paid',
+})
+
+const buyThroughProvider = (existing: Partial<Subscription>) => {
+  vi.stubEnv('STRIPE_SECRET_KEY', 'sk_test_dummy')
+  vi.spyOn(stripe.invoices, 'create').mockResolvedValue({
+    ...renewal,
+    id: 'in_next',
+    lastResponse,
+  })
+  vi.spyOn(stripe.prices, 'retrieve').mockResolvedValue(monthlyPrice())
+  vi.spyOn(stripe.invoiceItems, 'create').mockResolvedValue(nextInvoiceItem())
+  const { create, findFirst, tx, update } = createTransaction(null)
+  findFirst.mockResolvedValueOnce(null).mockResolvedValueOnce({
+    ...creditedSubscription,
+    metadata: { isCryptoPayment: 'true' },
+    stripeSubscriptionId: 'crypto_opennode_in_original',
+    ...existing,
+  })
+  // A plan change creates a row. Buying the same plan again updates the existing one.
+  const saved = () => (create.mock.calls[0] ?? update.mock.calls[0])?.[0].data
+  return { saved, tx }
+}
+
 describe(handleInvoiceEvent, () => {
   describe('a crypto invoice that was already credited', () => {
     it('is not credited a second time when Stripe repeats the payment', async () => {
@@ -171,6 +208,30 @@ describe(handleInvoiceEvent, () => {
       const handled = await handleInvoiceEvent(overdueCheckout, tx)
 
       expect(handled).toBeTruthy()
+      expect(update).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('an unpaid invoice that belongs to no plan', () => {
+    it.each([
+      { dueDate: 1_700_000_000, status: 'open' },
+      { status: 'uncollectible' },
+      { status: 'void' },
+    ])('leaves the active plan alone when the invoice is $status', async ({ dueDate, status }) => {
+      const { findFirst, tx, update } = createTransaction(creditedSubscription)
+      // The first lookup asks which plan the invoice renews.
+      findFirst.mockResolvedValueOnce(null)
+      const invoice = buildInvoice({
+        dueDate,
+        metadata: {
+          isCryptoPayment: 'true',
+          paymentProvider: 'nowpayments',
+          userId: 'user_crypto',
+        },
+        status,
+      })
+
+      await expect(handleInvoiceEvent(invoice, tx)).resolves.toBeTruthy()
       expect(update).not.toHaveBeenCalled()
     })
   })
@@ -241,6 +302,39 @@ describe(handleInvoiceEvent, () => {
       expect(update.mock.calls[0]?.[0].data).toMatchObject({
         currentPeriodEnd: new Date('2026-12-11T17:00:00.000Z'),
         metadata: { isCryptoPayment: 'true', lastRenewalInvoiceId: 'in_crypto' },
+        status: 'ACTIVE',
+      })
+    })
+
+    it.each([
+      { change: 'the same plan', price: 'price_monthly', status: 'PAST_DUE' },
+      { change: 'a different plan', price: 'price_annual', status: 'PAST_DUE' },
+      { change: 'the same plan two days late', price: 'price_monthly', status: 'ACTIVE' },
+    ] as const)(
+      'starts a new period today when a lapsed customer buys $change',
+      async ({ price, status }) => {
+        vi.useFakeTimers({ now: new Date('2026-11-18T12:00:00.000Z'), toFake: ['Date'] })
+        const { saved, tx } = buyThroughProvider({
+          currentPeriodEnd: new Date('2026-11-16T00:00:00.000Z'),
+          status,
+          stripePriceId: price,
+        })
+
+        await expect(handleInvoiceEvent(providerInvoice, tx)).resolves.toBeTruthy()
+        expect(saved()).toMatchObject({
+          currentPeriodEnd: new Date('2026-12-18T12:00:00.000Z'),
+          status: 'ACTIVE',
+        })
+      },
+    )
+
+    it('keeps the remaining paid time when the plan changes early', async () => {
+      vi.useFakeTimers({ now: new Date('2026-11-01T12:00:00.000Z'), toFake: ['Date'] })
+      const { saved, tx } = buyThroughProvider({ stripePriceId: 'price_annual' })
+
+      await expect(handleInvoiceEvent(providerInvoice, tx)).resolves.toBeTruthy()
+      expect(saved()).toMatchObject({
+        currentPeriodEnd: new Date('2026-12-11T17:00:00.000Z'),
         status: 'ACTIVE',
       })
     })

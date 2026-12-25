@@ -1,6 +1,7 @@
 import { Star } from 'lucide-react'
 import Image from 'next/image'
 
+import { isFeatureEnabled } from '@/lib/feature-flags'
 import { SUBSCRIPTION_TIERS } from '@/utils/subscription'
 
 export const plans = [
@@ -57,7 +58,9 @@ export const plans = [
       'Stream delay customization',
       'Auto OBS scene switcher',
       'Auto Roshan and Aegis overlay timers and commands',
-      'Spotify / YouTube integration (overlay and !song command)',
+      isFeatureEnabled('enableLastFmOverlay')
+        ? 'Spotify / YouTube integration (overlay and !song command)'
+        : 'Spotify / YouTube integration (!song command)',
       'Advanced game events (Midas, Rosh events, Neutral items)',
       'Manager access',
       <span key='beta-features' className='flex items-center gap-1'>

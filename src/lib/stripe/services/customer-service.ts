@@ -8,9 +8,6 @@ import { isPresentStripeId } from '../utils/billing-facts'
 import { debugLog } from '../utils/debug-log'
 import { withErrorHandling } from '../utils/error-handling'
 
-/**
- * Service for managing customer-related operations
- */
 export class CustomerService {
   private readonly tx: Prisma.TransactionClient
 
@@ -18,11 +15,6 @@ export class CustomerService {
     this.tx = tx
   }
 
-  /**
-   * Ensures a customer exists for a user, either by finding an existing one or creating a new one
-   * @param user - The user object
-   * @returns The Stripe customer ID
-   */
   async ensureCustomer(user: {
     id: string
     email?: string | null
@@ -125,11 +117,6 @@ export class CustomerService {
     })
   }
 
-  /**
-   * Handles a customer deletion event from Stripe
-   * @param customer - The Stripe customer object
-   * @returns True if the operation was successful, false otherwise
-   */
   async handleCustomerDeleted(customer: Stripe.Customer): Promise<boolean> {
     debugLog('Entering CustomerService.handleCustomerDeleted', { customerId: customer.id })
     const userId = customer.metadata?.userId
@@ -148,9 +135,7 @@ export class CustomerService {
         // Delete subscriptions associated with this customer
         debugLog('Deleting subscriptions for customer', { customerId: customer.id, userId })
         const deleteResult = await this.tx.subscription.deleteMany({
-          where: {
-            OR: [{ userId }, { stripeCustomerId: customer.id }],
-          },
+          where: { stripeCustomerId: customer.id },
         })
         debugLog('Deleted subscriptions', {
           count: deleteResult.count,

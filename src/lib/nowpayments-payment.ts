@@ -8,6 +8,7 @@ import { stripe } from '@/lib/stripe-server'
 import { handleInvoiceEvent } from '@/lib/stripe/handlers/invoice-events'
 import { billingMetadata } from '@/lib/stripe/utils/billing-facts'
 import { hasCryptoInvoiceBeenCredited } from '@/lib/stripe/utils/crypto-invoice-credit'
+import { withTransaction } from '@/lib/stripe/utils/transaction'
 
 export interface NowPaymentsProcessResult {
   processed: boolean
@@ -72,9 +73,7 @@ export const processConfirmedNowPaymentsPayment = async function processConfirme
       )
     }
 
-    const handled = await prisma.$transaction(
-      async (tx) => await handleInvoiceEvent(stripeInvoice, tx),
-    )
+    const handled = await withTransaction(async (tx) => await handleInvoiceEvent(stripeInvoice, tx))
     if (!handled) {
       throw new Error(`Invoice handler returned false for ${invoice.stripeInvoiceId}`)
     }

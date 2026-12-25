@@ -1,6 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { Profiler } from 'react'
-import { SWRConfig } from 'swr'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Banner from '@/components/banner'
@@ -9,7 +8,6 @@ const dismissedKey = 'dotabod-banner-dismissed-slug'
 const releaseId = 'whats-new:server-headroom'
 const freshPost = {
   date: '2026-09-27T08:00:00Z',
-  description: 'NOWPayments support',
   slug: 'crypto-payments-launch',
   title: 'Pay with crypto',
 }
@@ -21,17 +19,7 @@ const blocked = (): never => {
 const banner = (
   post: typeof freshPost | null = null,
   path: '/dashboard/whats-new' | '/whats-new' = '/whats-new',
-) => (
-  <SWRConfig
-    value={{
-      fallback: { '/api/latest-post': { post } },
-      provider: () => new Map(),
-      revalidateOnMount: false,
-    }}
-  >
-    <Banner whatsNewPath={path} />
-  </SWRConfig>
-)
+) => <Banner latestPost={post} whatsNewPath={path} />
 
 describe(Banner, () => {
   beforeEach(() => {

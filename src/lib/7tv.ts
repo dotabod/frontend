@@ -1,6 +1,7 @@
 import { GraphQLClient, request } from 'graphql-request'
 
 import { GET_USER_BY_TWITCH_ID } from '@/lib/gql'
+import { providerReadSignal } from '@/lib/provider-read-signal'
 
 const SEVENTV_GQL_URL = 'https://7tv.io/v3/gql'
 
@@ -59,11 +60,12 @@ export interface UserByTwitchIdResponse {
 export const get7TVUser = async function get7TVUser(
   twitchId: string,
 ): Promise<SevenTVUserResponse> {
-  const { userByConnection: user } = await request<UserByTwitchIdResponse>(
-    SEVENTV_GQL_URL,
-    GET_USER_BY_TWITCH_ID,
-    { id: twitchId },
-  )
+  const { userByConnection: user } = await request<UserByTwitchIdResponse>({
+    document: GET_USER_BY_TWITCH_ID,
+    signal: providerReadSignal(),
+    url: SEVENTV_GQL_URL,
+    variables: { id: twitchId },
+  })
   // 7TV answers an unknown Twitch ID with a placeholder user that has no connections.
   const twitch = user?.connections.find(
     (connection) => connection.platform === 'TWITCH' && connection.id === twitchId,

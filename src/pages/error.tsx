@@ -1,9 +1,18 @@
+import { Button } from 'antd'
+import type { GetServerSideProps } from 'next'
+import { getServerSession } from 'next-auth/next'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
 import type { ReactElement } from 'react'
 import { useEffect } from 'react'
 
+import { PAYPAL_AUTOPAY_URL } from '@/components/Billing/paypal-autopay'
 import HomepageShell from '@/components/Homepage/homepage-shell'
+import { authOptions } from '@/lib/auth'
+import { useAccountData } from '@/lib/hooks/use-account-data'
+import { useBillingPortal } from '@/lib/hooks/use-billing-portal'
+import { reportError } from '@/lib/report-error'
+import { accountStatus } from '@/lib/server/account-status'
 import { useTrack } from '@/lib/track'
 import type { NextPageWithLayout } from '@/pages/_app'
 
@@ -20,7 +29,58 @@ const messages = new Map([
   ],
 ])
 
-const AuthErrorPage: NextPageWithLayout = () => {
+// The dashboard is closed to a suspended account, so its billing and data actions are here.
+const SuspendedAccountActions = () => {
+  const { handlePortalAccess, isLoading } = useBillingPortal()
+  const { handleDeleteAccount, handleExportData, loading } = useAccountData()
+
+  return (
+    <section className='mt-10' aria-labelledby='account-actions'>
+      <h2 id='account-actions' className='text-lg font-semibold'>
+        Your billing and data
+      </h2>
+      <p className='mt-2 text-sm leading-6'>
+        You can still manage or cancel your subscription, download your data, or delete your
+        account.
+      </p>
+      <p className='mt-2 text-sm leading-6'>
+        If you pay with PayPal, cancel from your{' '}
+        <a href={PAYPAL_AUTOPAY_URL} target='_blank' rel='noopener noreferrer'>
+          PayPal automatic payments
+        </a>
+        .
+      </p>
+      <div className='mt-4 flex flex-wrap gap-3'>
+        <Button
+          type='primary'
+          loading={isLoading}
+          onClick={() => {
+            void handlePortalAccess()
+          }}
+        >
+          Manage billing
+        </Button>
+        <Button
+          loading={loading === 'export'}
+          onClick={() => {
+            void handleExportData()
+          }}
+        >
+          Download my data
+        </Button>
+        <Button danger loading={loading === 'delete'} onClick={handleDeleteAccount}>
+          Delete my account
+        </Button>
+      </div>
+    </section>
+  )
+}
+
+interface ErrorPageProps {
+  showAccountActions?: boolean
+}
+
+const AuthErrorPage: NextPageWithLayout<ErrorPageProps> = ({ showAccountActions = false }) => {
   const { query } = useRouter()
   const code = Array.isArray(query.error) ? query.error[0] : query.error
   const errorMessage =
@@ -44,6 +104,7 @@ const AuthErrorPage: NextPageWithLayout = () => {
         <div className='max-w-lg'>
           <h1 className='mt-4 text-3xl font-bold tracking-tight sm:text-5xl'>Error</h1>
           <p className='mt-6 text-base leading-7'>{errorMessage}</p>
+          {showAccountActions && <SuspendedAccountActions />}
           <div className='mt-10'>
             <Link href='/' className='text-sm leading-7 font-semibold'>
               <span aria-hidden='true'>&larr;</span> Back to home
@@ -67,6 +128,28 @@ AuthErrorPage.getLayout = function getLayout(page: ReactElement) {
       {page}
     </HomepageShell>
   )
+}
+
+// The URL alone proves nothing. The actions appear only for a live session whose own account is
+// suspended, and never while managing a channel.
+export const getServerSideProps: GetServerSideProps<ErrorPageProps> = async ({
+  query,
+  req,
+  res,
+}) => {
+  if (query.error !== 'ACCOUNT_BANNED') {
+    return { props: {} }
+  }
+  try {
+    const session = await getServerSession(req, res, authOptions)
+    if (!session || session.user.id === '' || session.user.isImpersonating) {
+      return { props: {} }
+    }
+    return { props: { showAccountActions: (await accountStatus(session.user)) === 'banned' } }
+  } catch (error) {
+    reportError('Could not check the account for the error page', error)
+    return { props: {} }
+  }
 }
 
 export default AuthErrorPage

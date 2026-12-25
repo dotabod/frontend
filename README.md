@@ -85,11 +85,15 @@ Both are refreshed from the Dota 2 client installed on your own machine. This is
 pnpm overlay:finding-match
 ```
 
-The command screenshots the client, scales the frame to 1080p, crops the fixed 840x355 region the overlay covers, and works out which of the two states the menu is in — so **whichever state the client is in decides which file it writes**. Sit on the main menu to refresh the idle art; press Find Match, run the command, then cancel the queue to refresh the searching art. It never touches matchmaking itself.
+The command screenshots the client, scales the frame to 1080p, crops the fixed 840x355 region the overlay covers, and works out which of the two states the menu is in — so **whichever state the client is in decides which file it writes**. Sit on the main menu to refresh the idle art; press Find Match, run the command, then cancel the queue to refresh the searching art. It never touches matchmaking itself. The overlay serves a WebP copy of each file, which the command writes next to the PNG.
 
 For the searching state it also paints out the client's baked-in "Finding Match" caption, because the overlay draws that label itself in each streamer's own language. Capture with your client set to English: the mask that erases the caption covers the English string's footprint, and a longer translation can run past it.
 
 `node scripts/update-finding-match-overlay.mjs --help` covers the rest — feeding in a screenshot you already have, keeping the full frame to debug a bad crop, and forcing a particular state.
+
+For the picks, strategy and minimap blockers, run `node scripts/encode-blocker-art.mjs <file.png>` after replacing a PNG to rewrite the WebP the overlay serves. Keep the PNGs: existing OBS sources may link to them.
+
+The homepage, `/streamers` and dashboard previews serve WebP copies of the rank medals and screenshots, because production does not resize images. Run `node scripts/encode-page-images.mjs` after changing one of those PNGs.
 
 ## Contributing 🤝
 
