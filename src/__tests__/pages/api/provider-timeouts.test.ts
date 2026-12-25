@@ -21,6 +21,7 @@ import {
   subscriptions,
 } from './session-fixture'
 
+const sessions = await import('@/lib/api/get-server-session')
 const { default: checkBan } = await import('@/pages/api/check-ban')
 const { default: languageProgress } = await import('@/pages/api/get-language-progress')
 const { default: moderatedChannels } = await import('@/pages/api/get-moderated-channels')
@@ -172,6 +173,7 @@ describe('reads from a provider that misbehaves', () => {
     timeout.mockImplementation((ms) => realTimeout(ms / SPEEDUP))
     captureException.mockReturnValue('event')
     getServerSession.mockResolvedValue(apiSession())
+    vi.spyOn(sessions, 'getServerSessionForAnyStatus').mockResolvedValue(apiSession())
     vi.spyOn(subscriptionLookup, 'getSubscription').mockResolvedValue(activeSubscription())
     vi.spyOn(subscriptions, 'canAccessFeature').mockReturnValue({
       hasAccess: true,

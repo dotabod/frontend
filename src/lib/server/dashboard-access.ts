@@ -1,10 +1,9 @@
 import type { GetServerSideProps, GetServerSidePropsContext } from 'next'
 import type { Session } from 'next-auth'
-import { decode } from 'next-auth/jwt'
 import { getServerSession } from 'next-auth/next'
 
 import { authOptions } from '@/lib/auth'
-import prisma from '@/lib/db'
+import { accountStatus } from '@/lib/server/account-status'
 
 interface DashboardAccessOptions {
   requireAdmin?: boolean
@@ -15,21 +14,6 @@ const serializableSession = (session: Session) => ({
   ...session,
   user: Object.fromEntries(Object.entries(session.user).filter(([, value]) => value !== undefined)),
 })
-
-// While managing a channel, session.user.id is an encrypted token naming the channel and its manager.
-// Returns null when either is unknown, including sessions issued before the manager was recorded.
-const accountIds = async (user: Session['user']) => {
-  if (!user.isImpersonating) {
-    return [user.id]
-  }
-  try {
-    const managed = await decode({ secret: process.env.NEXTAUTH_SECRET ?? '', token: user.id })
-    const ids = [managed?.id ?? '', managed?.managerId ?? '']
-    return ids.includes('') ? null : ids
-  } catch {
-    return null
-  }
-}
 
 export const requireDashboardAccess =
   (options: DashboardAccessOptions = {}): GetServerSideProps =>
@@ -52,8 +36,8 @@ export const requireDashboardAccess =
     // load (two while managing a channel, where a ban on either account counts)
     // — acceptable: dashboards are not high-RPS for any single user.
     if (session.user?.id) {
-      const ids = await accountIds(session.user)
-      if (ids === null) {
+      const status = await accountStatus(session.user)
+      if (status === 'sign-in-again') {
         // Not /login, which sends anyone with a live session straight back here.
         return {
           redirect: {
@@ -63,12 +47,7 @@ export const requireDashboardAccess =
         }
       }
 
-      const accounts = await Promise.all(
-        ids.map(
-          async (id) => await prisma.user.findUnique({ select: { bannedAt: true }, where: { id } }),
-        ),
-      )
-      if (accounts.some((account) => account?.bannedAt)) {
+      if (status === 'banned') {
         return {
           redirect: {
             destination: '/error?error=ACCOUNT_BANNED',

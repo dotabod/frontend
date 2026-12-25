@@ -3,7 +3,7 @@ import type { PayPalOrder } from '@prisma/client'
 import { z } from 'zod'
 
 import prisma from '@/lib/db'
-import { getSubscription } from '@/lib/paypal'
+import { cancelSubscription, getSubscription } from '@/lib/paypal'
 import type { PayPalCaptureResult } from '@/lib/paypal'
 import { reportError } from '@/lib/report-error'
 import { billingMetadata } from '@/lib/stripe/utils/billing-facts'
@@ -122,6 +122,47 @@ export const markPaypalSubscriptionInactive = async function markPaypalSubscript
   })
 }
 
+// Lifetime access replaces a recurring plan, so PayPal must stop charging for it.
+const stopRecurringPlans = async function stopRecurringPlans(userId: string): Promise<void> {
+  const plans = await prisma.subscription.findMany({
+    select: { id: true, stripeSubscriptionId: true },
+    where: {
+      NOT: { status: SubscriptionStatus.CANCELED },
+      stripeSubscriptionId: { startsWith: 'paypal_' },
+      transactionType: TransactionType.RECURRING,
+      // An old return link can be opened again after lifetime access has ended.
+      user: {
+        subscription: {
+          some: {
+            status: SubscriptionStatus.ACTIVE,
+            transactionType: TransactionType.LIFETIME,
+          },
+        },
+      },
+      userId,
+    },
+  })
+  await Promise.all(
+    plans.map(async ({ id, stripeSubscriptionId }) => {
+      const paypalSubscriptionId = (stripeSubscriptionId ?? '').slice('paypal_'.length)
+      try {
+        await cancelSubscription(paypalSubscriptionId, 'Replaced by lifetime access')
+        await prisma.subscription.updateMany({
+          data: {
+            cancelAtPeriodEnd: true,
+            status: SubscriptionStatus.CANCELED,
+            updatedAt: new Date(),
+          },
+          where: { id },
+        })
+      } catch (error) {
+        // PayPal may still be billing, so the plan has to stay on record.
+        reportError('Failed to cancel PayPal subscription', error, { paypalSubscriptionId })
+      }
+    }),
+  )
+}
+
 export const completeLifetimeOrder = async function completeLifetimeOrder(
   order: PayPalOrder,
   capture: PayPalCaptureResult,
@@ -172,4 +213,5 @@ export const completeLifetimeOrder = async function completeLifetimeOrder(
       where: { paypalOrderId: order.paypalOrderId },
     })
   })
+  await stopRecurringPlans(order.userId)
 }
