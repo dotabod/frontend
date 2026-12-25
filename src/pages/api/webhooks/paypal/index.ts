@@ -4,7 +4,9 @@ import { z } from 'zod'
 
 import prisma from '@/lib/db'
 import { captureOrder, verifyWebhookSignature } from '@/lib/paypal'
+import { handlePaypalRefundEvent } from '@/lib/paypal-refunds'
 import {
+  cancelPaypalRenewal,
   completeLifetimeOrder,
   markPaypalSubscriptionInactive,
   syncPaypalSubscription,
@@ -86,7 +88,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         }
         break
       }
-      case 'BILLING.SUBSCRIPTION.CANCELLED':
+      case 'BILLING.SUBSCRIPTION.CANCELLED': {
+        if (resourceId) {
+          await cancelPaypalRenewal(resourceId)
+        }
+        break
+      }
       case 'BILLING.SUBSCRIPTION.EXPIRED': {
         if (resourceId) {
           await markPaypalSubscriptionInactive(resourceId, SubscriptionStatus.CANCELED)
@@ -107,6 +114,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         break
       }
       default: {
+        await handlePaypalRefundEvent(event.event_type, rawBody)
         break
       }
     }

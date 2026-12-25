@@ -4,6 +4,7 @@ import { ExternalLinkIcon, GiftIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 
 import { useBillingSummary } from '@/components/Subscription/use-billing-summary'
+import { paidTimeLeft } from '@/lib/paid-time-left'
 import { Card } from '@/ui/card'
 import { isPaypalSubscription, isSubscriptionActive } from '@/utils/subscription'
 
@@ -34,7 +35,13 @@ export const BillingOverview = ({ isLoading, onOpenPortal }: BillingOverviewProp
   }
 
   let billingAction: ReactNode = null
-  if (isPaypalSubscription(subscription) && isSubscriptionActive(subscription)) {
+  if (paidTimeLeft(subscription) !== null) {
+    billingAction = (
+      <p className='max-w-xs text-xs leading-5 text-gray-400 sm:text-end'>
+        Automatic payments are off. You can subscribe again when your access ends.
+      </p>
+    )
+  } else if (isPaypalSubscription(subscription) && isSubscriptionActive(subscription)) {
     billingAction = (
       <div className='sm:text-end'>
         <Button

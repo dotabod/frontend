@@ -82,6 +82,7 @@ export type CheckoutAction =
   | 'lifetime'
   | 'manage-card'
   | 'manage-paypal'
+  | 'paid-time-left'
   | 'pay-invoice'
   | 'subscribe'
   | 'change'
@@ -90,6 +91,7 @@ export const checkoutAction = function checkoutAction(
   tier: SubscriptionTier,
   current: Selection | null,
   selection: Selection,
+  paidUntil: Date | null = null,
 ): CheckoutAction {
   if (tier === SubscriptionTier.FREE) {
     return 'dashboard'
@@ -99,6 +101,9 @@ export const checkoutAction = function checkoutAction(
   }
   if (current.period === 'lifetime') {
     return 'lifetime'
+  }
+  if (paidUntil !== null && selection.period !== 'lifetime') {
+    return 'paid-time-left'
   }
   if (selection.method !== current.method || selection.period === 'lifetime') {
     return 'change'
@@ -138,7 +143,7 @@ export const checkoutUrl = async function checkoutUrl(
   userId: string,
   expectHolidayOffer?: true,
 ): Promise<string> {
-  if (action === 'dashboard' || action === 'lifetime') {
+  if (action === 'dashboard' || action === 'lifetime' || action === 'paid-time-left') {
     return '/dashboard'
   }
   if (action === 'manage-paypal') {

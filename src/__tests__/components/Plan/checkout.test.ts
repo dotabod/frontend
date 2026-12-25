@@ -72,6 +72,15 @@ describe(checkoutAction, () => {
     expect(checkoutAction('PRO', card, { ...card, period: 'annual' })).toBe('manage-card')
   })
 
+  it('offers only lifetime while a canceled PayPal plan has paid time left', async () => {
+    const paidUntil = new Date('2027-01-01T00:00:00Z')
+    for (const selection of [card, paypal, crypto]) {
+      expect(checkoutAction('PRO', paypal, selection, paidUntil)).toBe('paid-time-left')
+    }
+    expect(checkoutAction('PRO', paypal, lifetime, paidUntil)).toBe('change')
+    await expect(checkoutUrl('paid-time-left', paypal, 'member')).resolves.toBe('/dashboard')
+  })
+
   it('limits trial offers to new recurring card purchases', () => {
     expect(isNewCardSubscription(checkoutAction('PRO', null, card), card)).toBeTruthy()
     expect(isNewCardSubscription('subscribe', { ...card, period: 'annual' })).toBeTruthy()

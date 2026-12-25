@@ -9,6 +9,7 @@ import { authOptions } from '@/lib/auth'
 import prisma from '@/lib/db'
 import { featureFlags } from '@/lib/feature-flags'
 import { createAndStoreCryptoInvoice } from '@/lib/nowpayments-checkout'
+import { paidTimeLeft } from '@/lib/paid-time-left'
 import { reportError } from '@/lib/report-error'
 import { getSubscription } from '@/lib/server/get-subscription'
 import { stripe } from '@/lib/stripe-server'
@@ -47,6 +48,20 @@ const wouldDoubleBill = async function wouldDoubleBill(params: {
     where: { stripeSubscriptionId: { not: null }, userId: params.userId },
   })
   return storedSubscriptions.some(isLiveStripeSubscription)
+}
+
+// Lifetime needs no waiting: it has no renewal and makes the remaining days irrelevant.
+const hasPaidTimeLeft = async function hasPaidTimeLeft(userId: string): Promise<boolean> {
+  const plans = await prisma.subscription.findMany({
+    select: {
+      cancelAtPeriodEnd: true,
+      currentPeriodEnd: true,
+      status: true,
+      stripeSubscriptionId: true,
+    },
+    where: { stripeSubscriptionId: { startsWith: 'paypal_' }, userId },
+  })
+  return plans.some((plan) => paidTimeLeft(plan) !== null)
 }
 
 const createStripeCustomer = async function createStripeCustomer(user: Session['user']) {
@@ -375,6 +390,15 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         code: LIVE_SUBSCRIPTION_CODE,
         error: 'You already have a Dotabod subscription',
         guidance: 'Update your payment method in billing instead of starting a second plan.',
+      })
+      return
+    }
+
+    if (isRecurring && (await hasPaidTimeLeft(session.user.id))) {
+      res.status(409).json({
+        code: LIVE_SUBSCRIPTION_CODE,
+        error: 'Your canceled PayPal plan still has paid time left',
+        guidance: 'You can subscribe again when it ends.',
       })
       return
     }

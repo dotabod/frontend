@@ -9,7 +9,8 @@ type Lapsed = Awaited<ReturnType<Dependencies['store']['findLapsed']>>[number]
 const now = new Date('2026-11-18T12:00:00.000Z')
 const threeDaysBeforeNow = new Date('2026-11-15T12:00:00.000Z')
 
-const lapsed = (stripeSubscriptionId: string): Lapsed => ({
+const lapsed = (stripeSubscriptionId: string, cancelAtPeriodEnd = false): Lapsed => ({
+  cancelAtPeriodEnd,
   id: `row_${stripeSubscriptionId}`,
   metadata: { priceType: 'monthly' },
   stripeSubscriptionId,
@@ -35,7 +36,7 @@ describe(expireLapsedSubscriptions, () => {
 
     await expireLapsedSubscriptions(dependencies)
 
-    expect(findLapsed).toHaveBeenCalledWith(threeDaysBeforeNow, 50)
+    expect(findLapsed).toHaveBeenCalledWith(threeDaysBeforeNow, now, 50)
   })
 
   it('expires a lapsed crypto subscription', async () => {
@@ -47,6 +48,16 @@ describe(expireLapsedSubscriptions, () => {
     expect(expire).toHaveBeenCalledWith(row, threeDaysBeforeNow, now, 'period_lapsed')
     expect(syncPaypal).not.toHaveBeenCalled()
     expect(summary).toMatchObject({ checked: 1, expired: 1, failed: 0 })
+  })
+
+  it('ends a canceled PayPal plan without the grace days', async () => {
+    const row = lapsed('paypal_I-ENDED', true)
+    const { dependencies, expire, syncPaypal } = createFakes([row])
+    syncPaypal.mockRejectedValue(new Error('PayPal is down'))
+
+    await expireLapsedSubscriptions(dependencies)
+
+    expect(expire).toHaveBeenCalledWith(row, now, now, 'period_lapsed')
   })
 
   it('lets PayPal decide when it still knows the subscription', async () => {

@@ -241,7 +241,12 @@ export const captureOrder = async function captureOrder(
 }
 
 const subscriptionResponse = z.object({
-  billing_info: z.object({ next_billing_time: z.string().optional() }).optional(),
+  billing_info: z
+    .object({
+      last_payment: z.object({ time: z.string() }).optional(),
+      next_billing_time: z.string().optional(),
+    })
+    .optional(),
   custom_id: z.string().optional(),
   id: z.string().min(1),
   plan_id: z.string().optional(),
@@ -282,6 +287,7 @@ export interface PayPalSubscriptionDetails {
   status: string
   planId: string | null
   payerId: string | null
+  lastPaymentTime: string | null
   nextBillingTime: string | null
   customId: string | null
 }
@@ -297,10 +303,141 @@ export const getSubscription = async function getSubscription(
   return {
     customId: sub.custom_id ?? null,
     id: sub.id,
+    lastPaymentTime: sub.billing_info?.last_payment?.time ?? null,
     nextBillingTime: sub.billing_info?.next_billing_time ?? null,
     payerId: sub.subscriber?.payer_id ?? null,
     planId: sub.plan_id ?? null,
     status: sub.status,
+  }
+}
+
+export interface PayPalMoney {
+  currency: string
+  value: number
+}
+
+export interface PayPalSale {
+  amount: PayPalMoney
+  paidAt: string
+  state: string
+  subscriptionId: string | null
+}
+
+const saleResponse = z.object({
+  amount: z.object({ currency: z.string(), total: z.string() }),
+  billing_agreement_id: z.string().optional(),
+  create_time: z.string(),
+  state: z.string(),
+})
+
+// Refund and dispute events name the payment, not its subscription. Only this older endpoint
+// links the two.
+export const getSale = async function getSale(saleId: string): Promise<PayPalSale> {
+  const sale = await authedRequest(
+    saleResponse,
+    'GET',
+    `/v1/payments/sale/${encodeURIComponent(saleId)}`,
+  )
+  return {
+    amount: { currency: sale.amount.currency, value: Number(sale.amount.total) },
+    paidAt: sale.create_time,
+    state: sale.state.toLowerCase(),
+    subscriptionId: sale.billing_agreement_id ?? null,
+  }
+}
+
+export interface PayPalPayment {
+  outcome: 'failed' | 'paid' | 'refunded'
+  paidAt: Date
+}
+
+const transactionsResponse = z.object({
+  links: z.array(z.object({ href: z.string(), rel: z.string() })).optional(),
+  total_pages: z.number().optional(),
+  transactions: z
+    .array(
+      z.object({
+        amount_with_breakdown: z.object({ gross_amount: z.object({ value: z.string() }) }),
+        status: z.string(),
+        time: z.string(),
+      }),
+    )
+    .optional(),
+})
+
+const PAYMENT_OUTCOMES = new Map<string, PayPalPayment['outcome']>([
+  ['DECLINED', 'failed'],
+  ['FAILED', 'failed'],
+  ['REFUNDED', 'refunded'],
+])
+// PayPal documents no limit on the range, so ask only for the current period and some margin.
+const PAYMENT_RANGE_DAYS = { annual: 400, monthly: 62 }
+const MAX_PAGES = 10
+
+type TransactionsPage = z.infer<typeof transactionsResponse>
+
+const nextPagePath = function nextPagePath(page: TransactionsPage, pagesRead: number) {
+  const next = page.links?.find(({ rel }) => rel === 'next')?.href
+  if (next === undefined && pagesRead >= (page.total_pages ?? 1)) {
+    return null
+  }
+  if (next === undefined || pagesRead >= MAX_PAGES) {
+    // Deciding from part of the list could end or keep access wrongly.
+    throw new Error('PayPal did not return the full payment list')
+  }
+  const { pathname, search } = new URL(next)
+  return `${pathname}${search}`
+}
+
+/** Lists a subscription's payments, newest first. */
+export const listPayments = async function listPayments(
+  subscriptionId: string,
+  priceType: string,
+): Promise<PayPalPayment[]> {
+  const days = PAYMENT_RANGE_DAYS[priceType === 'annual' ? 'annual' : 'monthly']
+  const range = new URLSearchParams({
+    end_time: new Date().toISOString(),
+    start_time: new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString(),
+  })
+  const transactions: NonNullable<TransactionsPage['transactions']> = []
+  let path: string | null =
+    `/v1/billing/subscriptions/${encodeURIComponent(subscriptionId)}/transactions?${range.toString()}`
+  let pagesRead = 0
+  while (path !== null) {
+    // oxlint-disable-next-line no-await-in-loop -- Each page names the next one.
+    const page: TransactionsPage = await authedRequest(transactionsResponse, 'GET', path)
+    transactions.push(...(page.transactions ?? []))
+    pagesRead += 1
+    path = nextPagePath(page, pagesRead)
+  }
+  const payments = transactions.flatMap(
+    ({ amount_with_breakdown: { gross_amount: gross }, status, time }): PayPalPayment[] =>
+      // Money sent back can be listed as its own negative entry.
+      Number(gross.value) > 0
+        ? [{ outcome: PAYMENT_OUTCOMES.get(status) ?? 'paid', paidAt: new Date(time) }]
+        : [],
+  )
+  return payments.toSorted((a, b) => b.paidAt.getTime() - a.paidAt.getTime())
+}
+
+const paymentCaptureResponse = z.object({
+  status: z.string(),
+  supplementary_data: z
+    .object({ related_ids: z.object({ order_id: z.string().optional() }).optional() })
+    .optional(),
+})
+
+export const getCapture = async function getCapture(
+  captureId: string,
+): Promise<{ orderId: string | null; status: string }> {
+  const capture = await authedRequest(
+    paymentCaptureResponse,
+    'GET',
+    `/v2/payments/captures/${encodeURIComponent(captureId)}`,
+  )
+  return {
+    orderId: capture.supplementary_data?.related_ids?.order_id ?? null,
+    status: capture.status,
   }
 }
 
