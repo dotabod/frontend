@@ -53,7 +53,7 @@ describe('what the browser SDK sends', () => {
     const readSent = async () => {
       await flush(2000)
       const bodies = send.mock.calls
-        .filter(([url]) => url.startsWith('https://sentry.example.com'))
+        .filter(([url]) => new URL(url, window.location.href).origin === 'https://sentry.example.com')
         .map(async ([, options]) => await new Response(options?.body).text())
       const sent = await Promise.all(bodies)
       return sent.join('\n')
