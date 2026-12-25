@@ -4,6 +4,7 @@ import { domAnimation, LazyMotion } from 'framer-motion'
 import { useState } from 'react'
 
 import { Settings } from '@/lib/default-settings'
+import { isFeatureEnabled } from '@/lib/feature-flags'
 import { useSaveOnExit } from '@/lib/hooks/use-save-on-exit'
 import { useUpdateSetting } from '@/lib/hooks/use-update-setting'
 import { Card } from '@/ui/card'
@@ -44,11 +45,13 @@ const LastFmOverlay = () => {
       <div className={clsx('py-4 transition-all')}>
         <div className='flex flex-col items-start space-y-3 md:space-y-4'>
           <div className='flex flex-col items-start space-y-2'>
-            <TierSwitch
-              hideTierBadge
-              settingKey={Settings.lastFmOverlay}
-              label='Show currently playing song'
-            />
+            {isFeatureEnabled('enableLastFmOverlay') && (
+              <TierSwitch
+                hideTierBadge
+                settingKey={Settings.lastFmOverlay}
+                label='Show currently playing song'
+              />
+            )}
             <TierSwitch
               hideTierBadge
               settingKey={Settings.commandLastFm}
@@ -121,11 +124,13 @@ const LastFmOverlay = () => {
         </div>
       </div>
 
-      <div className='my-6 flex justify-center'>
-        <LazyMotion features={domAnimation}>
-          <LastFmCard track={sampleTrack} />
-        </LazyMotion>
-      </div>
+      {isFeatureEnabled('enableLastFmOverlay') && (
+        <div className='my-6 flex justify-center'>
+          <LazyMotion features={domAnimation}>
+            <LastFmCard track={sampleTrack} />
+          </LazyMotion>
+        </div>
+      )}
     </Card>
   )
 }

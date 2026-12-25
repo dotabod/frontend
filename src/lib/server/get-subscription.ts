@@ -23,7 +23,6 @@ export const getSubscription = async function getSubscription(
 ) {
   const db = tx ?? prisma
 
-  // Find all active subscriptions for the user
   const subscriptions = await db.subscription.findMany({
     orderBy: [
       // Prioritize active status first
@@ -78,7 +77,6 @@ export const getSubscription = async function getSubscription(
     },
   })
 
-  // Prioritize active or trialing subscriptions
   const activeSubscription = subscriptions.find(
     (sub) => isSubscriptionActive(sub) && Boolean(sub.stripeSubscriptionId),
   )

@@ -15,7 +15,6 @@ const openDotaProfile = z.looseObject({
   rank_tier: z.number().nullish(),
 })
 
-// Fetch player profile from OpenDota API
 const fetchOpenDotaProfile = async function fetchOpenDotaProfile(accountId: number) {
   try {
     const response = await fetch(`https://api.opendota.com/api/players/${accountId}`)
@@ -98,7 +97,6 @@ export const rankTierToMmr = function rankTierToMmr(rankTier: string | number) {
 }
 
 const handler = async function handler(req: NextApiRequest, res: NextApiResponse) {
-  // Extract steam32Id from request body
   const body = z.object({ steam32Id: z.union([z.string(), z.number()]) }).safeParse(req.body)
   if (!body.success || body.data.steam32Id === 0 || body.data.steam32Id === '') {
     res.status(400).json({ message: 'Missing steam32Id parameter' })
@@ -106,7 +104,6 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
   }
 
   try {
-    // Get the user session
     const session = await getServerSession(req, res, authOptions)
 
     if (!session?.user || !session.user.id) {
@@ -114,7 +111,6 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
       return
     }
 
-    // Check if the steam32Id is associated with the user
     const steamAccount = await prisma.steamAccount.findFirst({
       where: {
         OR: [{ userId: session.user.id }, { connectedUserIds: { has: session.user.id } }],
@@ -127,7 +123,6 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
       return
     }
 
-    // Fetch profile data from OpenDota API
     const accountId = Math.trunc(Number(body.data.steam32Id))
     const profile = await fetchOpenDotaProfile(accountId)
 
@@ -139,7 +134,6 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
     // Estimate MMR from rank tier if available
     const estimatedMMR = rankTierToMmr(profile.rank_tier ?? 0)
 
-    // Update the steam account with the new MMR and leaderboard rank
     const updatedAccount = await prisma.steamAccount.update({
       data: {
         leaderboard_rank: profile.leaderboard_rank ?? null,

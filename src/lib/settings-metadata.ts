@@ -1,5 +1,6 @@
 import CommandDetail from '@/components/Dashboard/command-detail'
 import type { CommandKeys, defaultSettings, SettingKeys } from '@/lib/default-settings'
+import { isFeatureEnabled } from '@/lib/feature-flags'
 
 type SettingCategory =
   | 'obs'
@@ -654,7 +655,9 @@ const commandEntries = Object.entries(CommandDetail).map(([key, command]): Setti
 })
 
 export const settingsMetadata: SettingMetadata[] = [
-  ...Object.entries(settings).map(([key, entry]) => ({ ...entry, key })),
+  ...Object.entries(settings).flatMap(([key, entry]) =>
+    key === 'lastFmOverlay' && !isFeatureEnabled('enableLastFmOverlay') ? [] : [{ ...entry, key }],
+  ),
   ...otherFeatures,
   ...Object.entries(chatters).map(([key, entry]): SettingMetadata => ({
     ...entry,

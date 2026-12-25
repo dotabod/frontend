@@ -438,12 +438,10 @@ function Start-DotabodInstaller {
     $libraryFolders = Get-Content "$steam\steamapps\libraryfolders.vdf" -Raw
     $content = Get-Content "$steam\steamapps\libraryfolders.vdf"
 
-    # Match the pattern in the VDF content
     $pattern = '(?s)"(\d+)"\s*{\s*"path"\s*"([^"]+)"(?:.*?"apps"\s*{\s*(.*?)\s*})?'
     $matchesList = [regex]::Matches($libraryFolders, $pattern)
     Write-Log "Number of game folders found: $($matchesList.Count)" "DEBUG"
 
-    # Initialize the variable to store the path containing app ID 570
     $appPath = $null
 
     foreach ($match in $matchesList) {
@@ -460,7 +458,6 @@ function Start-DotabodInstaller {
 
     Write-Log "Detected Dota 2 installation path: $appPath" "DEBUG"
 
-    # Assign Paths
     $steamapps = if (-not [string]::IsNullOrWhiteSpace($appPath)) {
       Write-Log "Assigned Dota 2 library folder: $appPath" "DEBUG"
       Join-Path $appPath 'steamapps'
@@ -474,7 +471,6 @@ function Start-DotabodInstaller {
     Write-Log "Assigned Dota 2 game path: $dota2" "DEBUG"
     Write-Log "Assigned gamestate_integration path: $gsi" "DEBUG"
 
-    # Create the gamestate_integration folder if it doesn't exist
     if (-not (Test-Path -Path $gsi)) {
       New-Item -Path $gsi -ItemType Directory
       Write-Log "Created the gamestate_integration folder in the Dota 2 directory." "DEBUG"
@@ -505,19 +501,16 @@ function Start-DotabodInstaller {
       }
     }
 
-    # Continue with the logic to save the new file
     $response = Invoke-WebRequest -Uri $fileUrl -Method Get -UseBasicParsing
     if ($null -eq $response) {
       Write-Log "Failed to get a response from $fileUrl" "ERROR"
       return $false
     }
 
-    # Save the downloaded file into the gamestate_integration folder
     $outputPath = Join-Path $gsi $filename
     $response.Content | Out-File -FilePath $outputPath -Force -Encoding UTF8
     Write-Log "Downloaded Dotabod config file to the Dota 2 directory."
 
-    # Locate the localconfig.vdf file
     $localConfigFile = Get-ChildItem -Path (Join-Path $steam 'userdata') -Recurse -Filter 'localconfig.vdf' | Select-Object -First 1
 
     if ($localConfigFile) {
@@ -618,7 +611,6 @@ function Start-DotabodInstaller {
         $steamPath = "C:\Program Files (x86)\Steam\steam.exe"
         $dota2AppId = 570
 
-        # Start Dota 2 via Steam
         if (Test-Path $steamPath) {
           Start-Process $steamPath -ArgumentList "-applaunch $dota2AppId"
           Write-Log "Dota 2 client is opening." "INFO"
@@ -637,7 +629,6 @@ function Start-DotabodInstaller {
   }
 }
 
-# Execute the installer function
 $result = Start-DotabodInstaller
 
 # Always pause at the end to ensure the window stays open

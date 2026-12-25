@@ -132,6 +132,11 @@ const nextPeriodEnd = function nextPeriodEnd(start: Date, period: string): Date 
   return end
 }
 
+// A late payment starts today. An early one keeps the remaining paid time.
+const nextPeriodStart = function nextPeriodStart(previousEnd: Date | null): Date {
+  return new Date(Math.max(previousEnd?.getTime() ?? 0, Date.now()))
+}
+
 const isOverdue = function isOverdue(invoice: Stripe.Invoice): boolean {
   return (
     invoice.status === 'open' &&
@@ -143,41 +148,6 @@ const isOverdue = function isOverdue(invoice: Stripe.Invoice): boolean {
 
 const isClosedUnpaid = function isClosedUnpaid(invoice: Stripe.Invoice): boolean {
   return invoice.status === 'uncollectible' || invoice.status === 'void'
-}
-
-const handleUnmatchedInvoice = async function handleUnmatchedInvoice({
-  invoice,
-  tx,
-  customerId,
-  userId,
-}: CryptoInvoice): Promise<boolean> {
-  // A paid invoice that credited nothing must trigger a retry. An abandoned checkout
-  // only needs a status update if an active subscription belongs to this customer.
-  if (!isClosedUnpaid(invoice) && !isOverdue(invoice)) {
-    return invoice.status !== 'paid'
-  }
-  const active = await tx.subscription.findFirst({
-    where: {
-      status: { in: [SubscriptionStatus.ACTIVE, SubscriptionStatus.PAST_DUE] },
-      stripeCustomerId: customerId,
-      userId,
-    },
-  })
-  if (active) {
-    await tx.subscription.update({
-      data: {
-        metadata: {
-          ...billingMetadata(active.metadata),
-          lastInvoiceStatus: invoice.status,
-          lastUnpaidInvoiceId: invoice.id,
-        },
-        status: isClosedUnpaid(invoice) ? SubscriptionStatus.CANCELED : SubscriptionStatus.PAST_DUE,
-        updatedAt: new Date(),
-      },
-      where: { id: active.id },
-    })
-  }
-  return true
 }
 
 const creditRenewalInvoice = async function creditRenewalInvoice(
@@ -196,12 +166,7 @@ const creditRenewalInvoice = async function creditRenewalInvoice(
   const metadata = billingMetadata(subscription.metadata)
   const pricePeriod = z.string().min(1).safeParse(metadata.priceType).data ?? 'monthly'
 
-  // A late renewal starts today. An early renewal preserves the remaining paid time.
-  const previousEnd = new Date(subscription.currentPeriodEnd ?? Date.now())
-  const newPeriodEnd = nextPeriodEnd(
-    new Date(Math.max(previousEnd.getTime(), Date.now())),
-    pricePeriod,
-  )
+  const newPeriodEnd = nextPeriodEnd(nextPeriodStart(subscription.currentPeriodEnd), pricePeriod)
   const renewalDate = new Date(newPeriodEnd)
   renewalDate.setDate(renewalDate.getDate() - 7)
 
@@ -237,7 +202,6 @@ const creditRenewalInvoice = async function creditRenewalInvoice(
 
     console.log(`Created new renewal draft invoice ${newInvoice.id} for next crypto payment period`)
 
-    // Update the subscription with the new period end and invoice ID
     await tx.subscription.update({
       data: {
         // Will expire at the end of the period
@@ -297,7 +261,9 @@ const applyCryptoInvoice = async function applyCryptoInvoice(
   })
 
   if (!subscription) {
-    return await handleUnmatchedInvoice(context)
+    // An abandoned checkout belongs to no plan, so there is nothing to change. A paid invoice
+    // that credited nothing must trigger a retry.
+    return invoice.status !== 'paid'
   }
   if (invoice.status === 'paid') {
     return await creditRenewalInvoice(context, subscription)
@@ -365,9 +331,8 @@ const handleCryptoRenewal = async function handleCryptoRenewal(
   tx: Prisma.TransactionClient,
   pricePeriod: string,
 ): Promise<boolean> {
-  const newPeriodEnd = nextPeriodEnd(subscription.currentPeriodEnd ?? new Date(), pricePeriod)
+  const newPeriodEnd = nextPeriodEnd(nextPeriodStart(subscription.currentPeriodEnd), pricePeriod)
 
-  // Update subscription with new period end
   await tx.subscription.update({
     data: {
       cancelAtPeriodEnd: true,
@@ -452,7 +417,7 @@ const applyProviderPayment = async function applyProviderPayment(
     priceId,
     customerId,
     tx,
-    existing.currentPeriodEnd ?? new Date(),
+    nextPeriodStart(existing.currentPeriodEnd),
   )
 }
 
@@ -533,11 +498,9 @@ export const handleInvoiceEvent = async function handleInvoiceEvent(
     (await withErrorHandling(
       async () => {
         const subscription = await stripe.subscriptions.retrieve(subscriptionId)
-        // Map Stripe status to our internal status
         const status = mapStripeStatus(subscription.status)
         const currentPeriodEnd = new Date(subscription.items.data[0]?.current_period_end * 1000)
 
-        // Update the subscription record with the latest status
         await tx.subscription.updateMany({
           data: {
             cancelAtPeriodEnd: subscription.cancel_at_period_end,

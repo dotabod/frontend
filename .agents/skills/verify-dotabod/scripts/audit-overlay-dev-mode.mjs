@@ -300,7 +300,7 @@ for (const viewport of viewports) {
   )
   assert(dom.rankCard, `${viewport.name}: visible rank card missing`, failures)
   assert(
-    ['Block Controls', 'LastFM Settings', 'Show Dev Image', 'Persist Dev Mode', 'Chat Messages Testing'].every(
+    ['Block Controls', 'Show Dev Image', 'Persist Dev Mode', 'Chat Messages Testing'].every(
       (label) => dom.controlText.includes(label),
     ),
     `${viewport.name}: dev controls incomplete`,
