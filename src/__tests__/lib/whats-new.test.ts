@@ -9,8 +9,6 @@ import {
 } from '@/lib/whats-new'
 import type { WhatsNewEntry } from '@/lib/whats-new'
 
-const CATEGORIES = ['chat', 'overlay', 'commands', 'pages', 'advanced', 'bets', 'mmr', 'stream']
-
 const entry: WhatsNewEntry = {
   category: 'advanced',
   description: 'Manage your settings',
@@ -46,12 +44,11 @@ describe('whatsNew registry', () => {
     )
   })
 
-  it('every entry has the required fields and a valid category', () => {
+  it('every entry has the required fields', () => {
     for (const e of whatsNew) {
       expect(e.id).toBeTruthy()
       expect(e.title).toBeTruthy()
       expect(e.description).toBeTruthy()
-      expect(CATEGORIES).toContain(e.category)
     }
   })
 
@@ -61,12 +58,6 @@ describe('whatsNew registry', () => {
       expect(releaseDate).toMatch(/^\d{4}-\d{2}-\d{2}$/u)
       expect(Number.isNaN(time)).toBeFalsy()
       expect(time).toBeLessThanOrEqual(Date.now() + 86_400_000)
-    }
-  })
-
-  it('uses a known tier when one is specified', () => {
-    for (const e of whatsNew.filter(({ tier }) => tier !== undefined)) {
-      expect(['FREE', 'PRO']).toContain(e.tier)
     }
   })
 

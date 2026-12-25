@@ -3,9 +3,12 @@ import path from 'node:path'
 
 import matter from 'gray-matter'
 
+import { selectLatestPost } from './lib/latest-post.mjs'
+
 const repositoryRoot = path.resolve(import.meta.dirname, '..')
 const postsDirectory = path.join(repositoryRoot, 'src/pages/blog')
 const outputPath = path.join(repositoryRoot, 'src/generated/blog-posts.json')
+const latestPostPath = path.join(repositoryRoot, 'src/generated/latest-post.json')
 
 const directoryEntries = await readdir(postsDirectory)
 const filenames = directoryEntries.filter((filename) => filename.endsWith('.md')).toSorted()
@@ -19,6 +22,8 @@ const posts = await Promise.all(
 
 await mkdir(path.dirname(outputPath), { recursive: true })
 await writeFile(outputPath, `${JSON.stringify(posts, null, 2)}\n`)
+// The banner is on most pages, so it gets this small file instead of every post.
+await writeFile(latestPostPath, `${JSON.stringify(selectLatestPost(posts), null, 2)}\n`)
 
 // Profiles are discovered through the streamer directory, without enumerating accounts.
 const routes = [

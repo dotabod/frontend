@@ -1,8 +1,7 @@
 import { useSyncExternalStore } from 'react'
-import useSWR from 'swr'
 
 import AnnouncementBanner from '@/components/announcement-banner'
-import { fetcher } from '@/lib/fetcher'
+import latestPostData from '@/generated/latest-post.json'
 import { whatsNewSorted } from '@/lib/whats-new'
 
 const BANNER_FRESHNESS_MS = 14 * 24 * 60 * 60 * 1000
@@ -12,11 +11,11 @@ const DISMISS_EVENT = 'dotabod-banner-dismissed'
 interface LatestPost {
   slug: string
   title: string
-  description: string
   date: string
 }
 
 interface BannerProps {
+  latestPost?: LatestPost | null
   whatsNewPath?: '/whats-new' | '/dashboard/whats-new'
 }
 
@@ -64,7 +63,7 @@ const freshTime = (date: string, now: number) => {
   return time <= now && time >= now - BANNER_FRESHNESS_MS ? time : null
 }
 
-const selectAnnouncement = (post: LatestPost | null | undefined, whatsNewPath: string) => {
+const selectAnnouncement = (post: LatestPost | null, whatsNewPath: string) => {
   const now = Date.now()
   const release = whatsNewSorted.at(0)
   const releaseTime = release ? freshTime(release.releaseDate, now) : null
@@ -114,9 +113,8 @@ const DismissibleAnnouncement = ({
   )
 }
 
-const Banner = ({ whatsNewPath = '/whats-new' }: BannerProps) => {
-  const { data, isLoading } = useSWR<{ post: LatestPost | null }>('/api/latest-post', fetcher)
-  const announcement = isLoading ? null : selectAnnouncement(data?.post, whatsNewPath)
+const Banner = ({ latestPost = latestPostData, whatsNewPath = '/whats-new' }: BannerProps) => {
+  const announcement = selectAnnouncement(latestPost, whatsNewPath)
   if (!announcement) {
     return null
   }
