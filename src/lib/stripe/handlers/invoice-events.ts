@@ -237,7 +237,6 @@ const creditRenewalInvoice = async function creditRenewalInvoice(
 
     console.log(`Created new renewal draft invoice ${newInvoice.id} for next crypto payment period`)
 
-    // Update the subscription with the new period end and invoice ID
     await tx.subscription.update({
       data: {
         // Will expire at the end of the period
@@ -367,7 +366,6 @@ const handleCryptoRenewal = async function handleCryptoRenewal(
 ): Promise<boolean> {
   const newPeriodEnd = nextPeriodEnd(subscription.currentPeriodEnd ?? new Date(), pricePeriod)
 
-  // Update subscription with new period end
   await tx.subscription.update({
     data: {
       cancelAtPeriodEnd: true,
@@ -533,11 +531,9 @@ export const handleInvoiceEvent = async function handleInvoiceEvent(
     (await withErrorHandling(
       async () => {
         const subscription = await stripe.subscriptions.retrieve(subscriptionId)
-        // Map Stripe status to our internal status
         const status = mapStripeStatus(subscription.status)
         const currentPeriodEnd = new Date(subscription.items.data[0]?.current_period_end * 1000)
 
-        // Update the subscription record with the latest status
         await tx.subscription.updateMany({
           data: {
             cancelAtPeriodEnd: subscription.cancel_at_period_end,

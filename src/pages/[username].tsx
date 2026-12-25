@@ -435,7 +435,6 @@ const ProfileCommands = ({
 
   return (
     <>
-      {/* Featured commands strip */}
       {enabledFeaturedCommands.length > 0 && (
         <section aria-labelledby='popular-commands-heading' className='mb-10'>
           <h2 id='popular-commands-heading' className='mb-3 text-xl font-semibold text-gray-100'>
@@ -655,7 +654,6 @@ export const getServerSideProps: GetServerSideProps<UserProfileProps> = async ({
   }
 
   try {
-    // Fetch user data
     const userData = await prisma.user.findFirst({
       select: {
         Account: {

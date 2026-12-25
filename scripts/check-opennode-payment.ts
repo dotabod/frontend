@@ -205,7 +205,6 @@ const checkStripeInvoice = async function checkStripeInvoice(charge: OpenNodeCha
     }
     console.log()
 
-    // Check invoice status
     if (invoice.status === 'paid') {
       console.log('✅ Invoice is marked as PAID in Stripe')
     } else if (invoice.status === 'open') {
@@ -296,7 +295,6 @@ const showRecommendations = (charge: OpenNodeCharge, hasLifetimeSubscription: bo
   const warnings: string[] = []
   const recommendations: string[] = []
 
-  // Analyze the situation
   const confirmed = charge.status === 'paid' || charge.status === 'confirmed'
   if (!confirmed) {
     issues.push(`OpenNode charge status is '${charge.status}' (expected 'paid' or 'confirmed')`)
@@ -323,7 +321,6 @@ const showRecommendations = (charge: OpenNodeCharge, hasLifetimeSubscription: bo
     }
   }
 
-  // Print findings
   if (issues.length === 0 && warnings.length === 0) {
     console.log('✅ No issues detected - payment appears to be processed correctly')
   } else {
