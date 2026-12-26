@@ -48,6 +48,7 @@ describe(reportError, () => {
 
   it.each([
     new TypeError('Failed to fetch'),
+    new TypeError('Failed to fetch (dotabod.com)'),
     new Error('Network Error'),
     new DOMException('Stopped', 'AbortError'),
   ])('keeps dropped connections out of Sentry: $message', (failure) => {

@@ -12,6 +12,15 @@ import { getSubscription } from '@/lib/server/get-subscription'
 const HUBSPOT_VISITOR_TOKEN_URL =
   'https://api.hubapi.com/visitor-identification/2026-03/tokens/create'
 
+// HubSpot's message can quote the visitor's email, so only its error category is reported.
+const readErrorCategory = async (response: Response): Promise<string> => {
+  try {
+    return z.object({ category: z.string() }).parse(await response.json()).category
+  } catch {
+    return 'no category'
+  }
+}
+
 // Best-effort, fire-and-forget: enrich the HubSpot contact without blocking the
 // Token response that gates the chat widget load.
 const enrichContact = async function enrichContact(
@@ -72,7 +81,7 @@ const handler = async function handler(req: NextApiRequest, res: NextApiResponse
 
     if (!response.ok) {
       throw new Error(
-        `HubSpot visitor token request failed: ${response.status} ${response.statusText}`,
+        `HubSpot visitor token request failed: ${response.status} ${await readErrorCategory(response)}`,
       )
     }
 

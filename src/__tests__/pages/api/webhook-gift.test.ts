@@ -11,6 +11,7 @@ describe('Stripe subscriptions after gifts', () => {
   it('records a new paid subscription separately from an existing gift for the same customer', async () => {
     configureWebhook()
     webhookTransaction()
+    vi.spyOn(prisma, '$executeRaw').mockResolvedValue(0)
     const customers: {
       retrieve: (id: string) => Promise<Pick<Stripe.Customer, 'metadata'> | Stripe.DeletedCustomer>
     } = stripe.customers

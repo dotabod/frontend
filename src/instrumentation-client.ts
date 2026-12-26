@@ -4,7 +4,12 @@
 
 import { addIntegration, init } from '@sentry/nextjs'
 
-import { importOptional, reloadOnChunkError } from '@/lib/chunk-reload'
+import {
+  importOptional,
+  isChunkLoadError,
+  isRecoveringFromChunkError,
+  reloadOnChunkError,
+} from '@/lib/chunk-reload'
 import { analyticsEnabled, subscribeToConsent } from '@/lib/cookie-manager'
 import { dropExtensionNoise } from '@/lib/sentry-client-filters'
 import { sharedSentryOptions } from '@/lib/sentry-options'
@@ -24,6 +29,12 @@ if (SENTRY_DSN !== undefined && SENTRY_DSN !== '') {
   init({
     ...sharedSentryOptions,
     beforeSend: (event, hint) => {
+      if (
+        isChunkLoadError(hint.originalException) &&
+        isRecoveringFromChunkError(() => window.sessionStorage, Date.now())
+      ) {
+        return null
+      }
       const kept = dropExtensionNoise(event, hint)
       return kept === null ? null : redactEvent(kept)
     },

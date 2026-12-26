@@ -13,6 +13,9 @@ import { emotesRequired } from '@/lib/required-emotes'
 import { getSubscription } from '@/lib/server/get-subscription'
 import { canAccessFeature } from '@/utils/subscription'
 
+const isMissingPermission = (cause: unknown) =>
+  cause instanceof Error && cause.message.includes('LACKING_PRIVILEGES')
+
 const updateActiveSet = async function updateActiveSet(
   client: GraphQLClient,
   stvResponse: SevenTVUserResponse,
@@ -73,6 +76,11 @@ const updateActiveSet = async function updateActiveSet(
     )
 
     if (missingEmotes.length > 0) {
+      // Only the streamer can fix this, by making Dotabod an editor on 7TV.
+      if (failedEmotes.some(({ error }) => isMissingPermission(error))) {
+        res.status(403).json({ message: 'Dotabod is not an editor on 7TV', missingEmotes })
+        return
+      }
       reportError('Failed to add 7TV emotes', failedEmotes[0]?.error, {
         missing: missingEmotes.length,
       })

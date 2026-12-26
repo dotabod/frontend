@@ -120,7 +120,10 @@ export const useSevenTvSetup = (requiredEmotes: RequiredEmote[]) => {
   const track = useTrack()
   const { hasAccess: hasAuto7TVAccess } = useFeatureAccess('auto7TV')
   const updateEmoteSetKey =
-    hasAuto7TVAccess && polledUser?.id !== undefined ? '/api/update-emote-set' : null
+    // 7TV refuses changes until the streamer has made Dotabod an editor.
+    hasAuto7TVAccess && polledUser?.id !== undefined && polledUser.hasDotabodEditor
+      ? '/api/update-emote-set'
+      : null
   const { error: updateEmoteSetError } = useSWR<unknown, Error>(
     updateEmoteSetKey,
     async (url: string) => {

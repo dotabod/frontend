@@ -1,12 +1,17 @@
 import { randomUUID } from 'node:crypto'
 import { setTimeout } from 'node:timers/promises'
 
+import type Stripe from 'stripe'
 import { afterAll, afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
 import prisma from '@/lib/db'
+import { stripe } from '@/lib/stripe-server'
+import { handleSubscriptionEvent } from '@/lib/stripe/handlers/subscription-events'
 import type { BillingFacts } from '@/lib/stripe/utils/billing-facts'
 import { processEventIdempotently } from '@/lib/stripe/utils/idempotency'
 import { withTransaction } from '@/lib/stripe/utils/transaction'
+
+import { stripeEvent } from '../webhook-fixtures'
 
 const describePostgres =
   process.env.RUN_STRIPE_WEBHOOK_POSTGRES_TESTS === 'true' ? describe : describe.skip
@@ -150,6 +155,55 @@ describePostgres('Stripe webhook PostgreSQL reliability', () => {
     expect(laterDelivery.kind).toBe('duplicate')
     expect(processorCalls).toBe(1)
     await expect(prisma.webhookEvent.count({ where: { stripeEventId: eventId } })).resolves.toBe(1)
+  }, 20_000)
+
+  test('saves one active subscription when creation and checkout arrive together', async () => {
+    vi.stubEnv('STRIPE_SECRET_KEY', 'sk_test_dummy')
+    const id = randomUUID()
+    const user = await prisma.user.create({ data: { name: `test-${id}` } })
+    const customers: {
+      retrieve: (
+        customerId: string,
+      ) => Promise<Pick<Stripe.Customer, 'metadata'> | Stripe.DeletedCustomer>
+    } = stripe.customers
+    vi.spyOn(customers, 'retrieve').mockResolvedValue({ metadata: { userId: user.id } })
+    const subscription = (status: string) => {
+      const event = stripeEvent('customer.subscription.created', {
+        cancel_at_period_end: false,
+        collection_method: 'charge_automatically',
+        customer: `cus_${id}`,
+        id: `sub_${id}`,
+        items: { data: [{ current_period_end: 1_900_000_000, price: { id: 'price_test' } }] },
+        metadata: {},
+        status,
+      })
+      if (event.type !== 'customer.subscription.created') {
+        throw new Error('Invalid subscription fixture')
+      }
+      return event.data.object
+    }
+    const checkoutSaved = Promise.withResolvers<boolean>()
+
+    try {
+      const checkout = withTransaction(async (tx) => {
+        const saved = await handleSubscriptionEvent(subscription('active'), tx)
+        checkoutSaved.resolve(true)
+        await setTimeout(100)
+        return saved
+      })
+      await checkoutSaved.promise
+      const creation = withTransaction(
+        async (tx) =>
+          await handleSubscriptionEvent(subscription('incomplete'), tx, { isCreation: true }),
+      )
+
+      await expect(Promise.all([checkout, creation])).resolves.toStrictEqual([true, true])
+      await expect(
+        prisma.subscription.findMany({ select: { status: true }, where: { userId: user.id } }),
+      ).resolves.toStrictEqual([{ status: 'ACTIVE' }])
+    } finally {
+      await prisma.user.delete({ where: { id: user.id } })
+    }
   }, 20_000)
 
   test('keeps the original billing fact when a later delivery is a duplicate', async () => {

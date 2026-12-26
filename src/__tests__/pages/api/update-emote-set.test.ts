@@ -150,6 +150,18 @@ describe('update-emote-set API', () => {
     ])
   })
 
+  it('returns 403 when Dotabod is not an editor of the 7TV account', async () => {
+    const error = new Error('LACKING_PRIVILEGES you are not an editor for this user')
+    request
+      .mockResolvedValueOnce(emptySet)
+      .mockRejectedValueOnce(error)
+      .mockRejectedValueOnce(error)
+      .mockResolvedValueOnce(emptySet)
+    const res = await run()
+    expect(res.statusCode).toBe(403)
+    expect(res._getJSONData()).toMatchObject({ missingEmotes: ['Emote1', 'Emote2'] })
+  })
+
   it('reports missing emotes when adding fails and sends the token in the Authorization header', async () => {
     const error = new Error('Failed to add emote')
     request
