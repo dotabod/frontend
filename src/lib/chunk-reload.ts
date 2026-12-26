@@ -69,6 +69,23 @@ export const isChunkLoadError = function isChunkLoadError(cause?: unknown): bool
   return CHUNK_ERROR_MESSAGES.some((text) => message.includes(text))
 }
 
+const ATTEMPTS_BEFORE_REPORT = 3
+
+// One reload normally fixes a missing chunk, so only a page that keeps failing is worth reporting.
+export const isRecoveringFromChunkError = function isRecoveringFromChunkError(
+  storage: () => Pick<Storage, 'getItem'>,
+  now: number,
+): boolean {
+  try {
+    const session = storage()
+    const isRecent = now - readNumber(session, RELOAD_AT_KEY) < RESET_AFTER_MS
+    return !isRecent || readNumber(session, ATTEMPTS_KEY) < ATTEMPTS_BEFORE_REPORT
+  } catch {
+    // Without session storage the page never reloads.
+    return false
+  }
+}
+
 // A page only ever starts one reload, however many chunk failures or missing providers it
 // reports.
 let reloadStarted = false
@@ -117,8 +134,8 @@ const reloadUnlessOptional = function reloadUnlessOptional(event: Event): void {
 
 // Vite's preload helper dispatches vite:preloadError when a page chunk or one of its
 // dependencies fails to load. An import that bypasses the helper only shows up as an unhandled
-// rejection, so that is watched too. Neither handler stops the error, so Sentry keeps recording
-// it.
+// rejection, so that is watched too. Neither handler stops the error, so Sentry still sees it
+// and reports it once reloading has not helped.
 export const reloadOnChunkError = function reloadOnChunkError(): void {
   if (!('window' in globalThis)) {
     return

@@ -214,7 +214,9 @@ const processWebhookEvent = async function processWebhookEvent(
       }
 
       debugLog(`Calling handleSubscriptionEvent for subscription ${subscription.id}`)
-      const handled = await handleSubscriptionEvent(subscription, tx)
+      const handled = await handleSubscriptionEvent(subscription, tx, {
+        isCreation: event.type === SUBSCRIPTION_CREATED,
+      })
       assertHandled(handled, event.type)
       debugLog(`Finished handleSubscriptionEvent for subscription ${subscription.id}`)
       break

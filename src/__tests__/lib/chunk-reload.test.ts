@@ -1,6 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { chunkReloadDelay, isChunkLoadError, reloadAfterChunkError } from '@/lib/chunk-reload'
+import {
+  chunkReloadDelay,
+  isChunkLoadError,
+  isRecoveringFromChunkError,
+  reloadAfterChunkError,
+} from '@/lib/chunk-reload'
 
 const page = () => ({ reload: vi.fn<() => void>() })
 const scheduler = () => vi.fn<(reload: () => void, delayMs: number) => void>()
@@ -56,6 +61,27 @@ describe(reloadAfterChunkError, () => {
 
     expect(later.reload).toHaveBeenCalledOnce()
     expect(schedule).not.toHaveBeenCalled()
+  })
+})
+
+const recovering = () => isRecoveringFromChunkError(() => sessionStorage, 1_000_000)
+const blocked = () => {
+  throw new DOMException('Denied', 'SecurityError')
+}
+
+describe(isRecoveringFromChunkError, () => {
+  it('stops counting as recovery once reloading has failed three times', () => {
+    sessionStorage.clear()
+    expect(recovering()).toBeTruthy()
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      expect(recovering()).toBeTruthy()
+      reloadAfterChunkError(page(), sessionStorage, 1_000_000, scheduler())
+    }
+    expect(recovering()).toBeFalsy()
+  })
+
+  it('reports at once when the page cannot reload itself', () => {
+    expect(isRecoveringFromChunkError(blocked, 1_000_000)).toBeFalsy()
   })
 })
 

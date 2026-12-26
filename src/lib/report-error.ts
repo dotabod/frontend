@@ -19,18 +19,19 @@ export const reportError = (
   })
 }
 
+// Sentry adds the host to the browser's message, as in "Failed to fetch (dotabod.com)".
 const NETWORK_FAILURE =
-  /^(?:Failed to fetch|Load failed|Network Error|NetworkError when attempting to fetch resource\.?)$/u
+  /^(?:Failed to fetch|Load failed|Network Error|NetworkError when attempting to fetch resource\.?)(?: \([^)]+\))?$/u
+
+export const isNetworkFailure = (cause: unknown): boolean =>
+  cause instanceof Error && NETWORK_FAILURE.test(cause.message)
 
 /**
  * Reports a failed browser action. Dropped connections and cancelled requests stay out of Sentry:
  * they are common, nothing here can fix them, and they would bury real failures.
  */
 export const reportActionError = (operation: string, cause: unknown): void => {
-  if (
-    cause instanceof Error &&
-    (cause.name === 'AbortError' || NETWORK_FAILURE.test(cause.message))
-  ) {
+  if (cause instanceof Error && (cause.name === 'AbortError' || isNetworkFailure(cause))) {
     console.warn(`${operation}:`, cause)
     return
   }

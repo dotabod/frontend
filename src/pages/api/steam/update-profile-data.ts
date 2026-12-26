@@ -18,6 +18,11 @@ const openDotaProfile = z.looseObject({
 const fetchOpenDotaProfile = async function fetchOpenDotaProfile(accountId: number) {
   try {
     const response = await fetch(`https://api.opendota.com/api/players/${accountId}`)
+    if (response.status === 429) {
+      // The verify page retries by itself.
+      console.warn('OpenDota rate limit reached')
+      return null
+    }
     if (!response.ok) {
       throw new Error(`OpenDota API error: ${response.status}`)
     }

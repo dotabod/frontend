@@ -9,6 +9,7 @@ import { z } from 'zod'
 import { useSubscription } from '@/hooks/use-subscription'
 import { Settings } from '@/lib/default-settings'
 import type { SettingKeys } from '@/lib/default-settings'
+import { isNetworkFailure } from '@/lib/report-error'
 import { canAccessFeature, SUBSCRIPTION_TIERS } from '@/utils/subscription'
 import type { ChatterSettingKeys } from '@/utils/subscription'
 
@@ -124,13 +125,7 @@ const patchSetting = async function patchSetting({
       type: 'success',
     })
   } catch (error) {
-    if (
-      response === undefined &&
-      error instanceof TypeError &&
-      /^(?:Failed to fetch|Load failed|NetworkError when attempting to fetch resource\.?)$/u.test(
-        error.message,
-      )
-    ) {
+    if (response === undefined && isNetworkFailure(error)) {
       addBreadcrumb({
         category: 'settings-mutation',
         data: { path: targetPath },

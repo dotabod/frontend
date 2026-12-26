@@ -1,5 +1,4 @@
-import { SubscriptionStatus, TransactionType } from '@prisma/client'
-import type { Prisma } from '@prisma/client'
+import { Prisma, SubscriptionStatus, TransactionType } from '@prisma/client'
 import type Stripe from 'stripe'
 
 import { reportError } from '@/lib/report-error'
@@ -45,6 +44,7 @@ export const mapStripeStatus = function mapStripeStatus(status: string): Subscri
 export const handleSubscriptionEvent = async function handleSubscriptionEvent(
   subscription: Stripe.Subscription,
   tx: Prisma.TransactionClient,
+  { isCreation = false }: { isCreation?: boolean } = {},
 ): Promise<boolean> {
   debugLog('Entering handleSubscriptionEvent', {
     status: subscription.status,
@@ -93,6 +93,9 @@ export const handleSubscriptionEvent = async function handleSubscriptionEvent(
       const mappedStatus = mapStripeStatus(subscription.status)
       debugLog('Mapped Stripe status', { mappedStatus, stripeStatus: subscription.status })
 
+      // Stripe sends the creation and checkout events together. Each must see what the other saved.
+      await tx.$executeRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${subscription.id}))`)
+
       debugLog('Finding existing subscription record', { stripeSubscriptionId: subscription.id })
       const existingSubscription = await tx.subscription.findFirst({
         where: {
@@ -100,7 +103,10 @@ export const handleSubscriptionEvent = async function handleSubscriptionEvent(
         },
       })
 
-      if (existingSubscription) {
+      if (existingSubscription && isCreation) {
+        // The creation event holds the oldest state, so it never replaces a saved row.
+        debugLog('Subscription already recorded', { stripeSubscriptionId: subscription.id })
+      } else if (existingSubscription) {
         debugLog('Found existing subscription, updating...', {
           id: existingSubscription.id,
           stripeSubscriptionId: subscription.id,
