@@ -7,7 +7,7 @@ const { Text } = Typography
 
 interface GiftNotificationProps {
   senderName: string
-  giftMessage?: string
+  giftMessage?: string | null
   giftType: 'monthly' | 'annual' | 'lifetime'
   giftQuantity?: number
   id: string
@@ -47,9 +47,7 @@ export const useGiftNotification = (gift: GiftNotificationProps | null, onDismis
           <Text>
             {senderName || 'Someone'} has gifted you {giftTypeDisplay}!
           </Text>
-          {giftMessage !== undefined && giftMessage !== '' && (
-            <Text italic>&quot;{giftMessage}&quot;</Text>
-          )}
+          {Boolean(giftMessage) && <Text italic>&quot;{giftMessage}&quot;</Text>}
           {totalNotifications > 1 && (
             <Text type='secondary'>You have {totalNotifications} unread gift notifications.</Text>
           )}
