@@ -11,4 +11,14 @@ describe('Cloudflare development Worker', () => {
     expect(dev.route).toBeUndefined()
     expect(dev.routes ?? []).toHaveLength(0)
   })
+
+  it.each([undefined, 'dev'])('starts on this machine without extra settings (env %s)', (env) => {
+    const { hyperdrive } = readConfig({ config: 'wrangler.jsonc', env }, { hideWarnings: true })
+
+    expect(hyperdrive).toHaveLength(1)
+    const database = new URL(hyperdrive[0].localConnectionString)
+    // Wrangler exits when the password is missing. A remote host could reach real data.
+    expect(database.password).not.toBe('')
+    expect(database.hostname).toBe('127.0.0.1')
+  })
 })
