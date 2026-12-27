@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ChatProvider, useChatDispatch, useChatMessages } from '@/components/Overlay/chat-state'
 import type { blockType } from '@/lib/dev-consts'
 import { useAegis, useRoshan } from '@/lib/hooks/rosh'
+import type { AegisState, RoshanState } from '@/lib/hooks/rosh'
 import { useSocket } from '@/lib/hooks/use-socket'
 import { setMinimapDataCreeps, setMinimapDataHeroes } from '@/lib/redux/store'
 
@@ -583,6 +584,26 @@ describe(useSocket, () => {
 
     expect(socketState.socket.on).toHaveBeenCalledTimes(socketOnCalls)
     expect(socketState.ioHandlers.get('ping')?.size).toBe(1)
+  })
+
+  it('clears the Aegis and Roshan timers when the server sends empty payloads', () => {
+    const socketProps = createSocketProps()
+    const { result } = renderHook(() => {
+      const [aegis, setAegis] = useState<AegisState>({ expireS: 300, playerId: 5 })
+      const [roshan, setRoshan] = useState<RoshanState>({ count: 1, maxS: 180, minS: 480 })
+      useSocket({ ...socketProps, setAegis, setRoshan })
+      return { aegis, roshan }
+    })
+
+    act(() => {
+      socketState.handlers.get('aegis-picked-up')?.({})
+      socketState.handlers.get('roshan-killed')?.({})
+    })
+
+    expect(result.current).toStrictEqual({
+      aegis: { expireS: 0, playerId: null },
+      roshan: { count: 0, maxS: 0, minS: 0 },
+    })
   })
 
   it('releases the transport and ping listener when the overlay unmounts', () => {
