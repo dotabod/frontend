@@ -68,6 +68,7 @@
         {
           "binding": "HYPERDRIVE",
           "id": "04710431a2fd4fde903da24b82fee25c",
+          "localConnectionString": "postgresql://postgres:postgres@127.0.0.1:5432/dotabod_test",
         },
       ],
     },
@@ -81,6 +82,8 @@
     {
       "binding": "HYPERDRIVE",
       "id": "764dd78253334cca9da8576f2ea5a537",
+      // Only `wrangler dev` reads this. It refuses to start without a URL that has a password.
+      "localConnectionString": "postgresql://postgres:postgres@127.0.0.1:5432/dotabod_test",
     },
   ],
   "previews": {

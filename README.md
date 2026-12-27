@@ -58,6 +58,8 @@ The public dev site has been off since December 2026: `dev.dotabod.com` is detac
 
 Run `pnpm exec vitest run scripts/__tests__/cloudflare-dev.test.mjs` to check the effective dev configuration offline. The test catches inherited public URLs and configured routes. Check DNS, custom domains, Access and build triggers separately in Cloudflare.
 
+To run the production bundle locally, build it with `pnpm run build:vinext`, then start it with `pnpm run start:vinext`. Pages that need no data work without a database. For the rest, the Worker connects to `dotabod_test` on `127.0.0.1:5432` as `postgres`. To use another database, set `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE` to a URL that includes a password, even if the server ignores it. Stop the old Worker before starting a new build, or the port keeps serving the old one.
+
 Development uses Doppler's `preview` configuration, preview Hyperdrive, test payments, and `NEXTAUTH_URL=https://dev.dotabod.com`. Sync its runtime secrets with `pnpm run cloudflare:dev-secrets:sync`. Production users/settings are not copied into the development database. Some third-party integration credentials remain shared; separate deployments do not imply every external service is sandboxed.
 
 The production auth URL must be set in both Workers runtime secrets and Workers Builds variables. Do not change the public `dotabod.com`/`www` DNS until cutover is approved and verified. Keep the existing Twitch callbacks for production and dev.
