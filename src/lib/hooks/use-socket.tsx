@@ -198,9 +198,10 @@ interface OverlayEvents {
   block: [WireBlockType]
   paused: [boolean]
   'notable-players': [NotablePlayer[]]
-  'aegis-picked-up': [AegisState | null | undefined]
+  // The server clears either timer by sending an empty object
+  'aegis-picked-up': [Partial<AegisState> | null | undefined]
   chatMessage: [ChatMessage]
-  'roshan-killed': [RoshanState | null | undefined]
+  'roshan-killed': [Partial<RoshanState> | null | undefined]
   connect: []
   connect_error: [Error]
   disconnect: [string]
@@ -423,7 +424,7 @@ export const useSocket = ({
       if (data === null || data === undefined) {
         return
       }
-      setAegis(data)
+      setAegis({ expireS: 0, playerId: null, ...data })
     })
     listeners.add('chatMessage', (data) => {
       dispatchChat(addChatMessage(data))
@@ -432,7 +433,7 @@ export const useSocket = ({
       if (data === null || data === undefined) {
         return
       }
-      setRoshan(data)
+      setRoshan({ count: 0, maxS: 0, minS: 0, ...data })
     })
     listeners.add('connect', () => {
       console.log('Socket connected event fired')
