@@ -6,6 +6,7 @@ import { useSWRConfig } from 'swr'
 import { z } from 'zod'
 
 import { usePaymentRedirect } from '@/components/Subscription/use-payment-redirect'
+import { trackCheckout } from '@/lib/track-checkout'
 
 import { BillingNotice } from './billing-notice'
 
@@ -251,7 +252,14 @@ export const PaymentStatusAlert = () => {
     void router.replace('/dashboard/billing', undefined, { shallow: true })
   }
 
-  if (paid === 'false') {
+  const unfinished = paid === 'false'
+  useEffect(() => {
+    if (unfinished) {
+      trackCheckout('checkout_unfinished')
+    }
+  }, [unfinished])
+
+  if (unfinished) {
     return (
       <BillingNotice
         tone='info'

@@ -1,4 +1,5 @@
 import type { NextApiRequest, NextApiResponse } from 'next'
+import { z } from 'zod'
 
 import { getServerSessionForAnyStatus } from '@/lib/api/get-server-session'
 import { authOptions } from '@/lib/auth'
@@ -6,6 +7,8 @@ import prisma from '@/lib/db'
 import { reportError } from '@/lib/report-error'
 import { getSubscription } from '@/lib/server/get-subscription'
 import { stripe } from '@/lib/stripe-server'
+
+const portalRequest = z.object({ flow: z.literal('payment_method_update') })
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== 'POST') {
@@ -58,9 +61,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const returnUrl = baseUrl.startsWith('http') ? baseUrl : `https://${baseUrl}`
 
     // Create customer portal session
+    const flow = portalRequest.safeParse(req.body).data?.flow
     const portalSession = await stripe.billingPortal.sessions.create({
       customer: customerId,
       return_url: `${returnUrl}/dashboard/billing`,
+      ...(flow !== undefined && { flow_data: { type: flow } }),
     })
 
     res.status(200).json({ url: portalSession.url })

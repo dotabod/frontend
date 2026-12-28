@@ -55,6 +55,7 @@ const coveredRoutes = {
   'stripe/create-checkout.ts': 'POST',
   'stripe/credit-balance.ts': 'GET',
   'stripe/crypto-invoice.ts': 'POST',
+  'stripe/gift-renewal.ts': 'GET',
   'stripe/holiday-offer.ts': 'GET',
   'test-gift-notification.ts': 'GET',
   'update-emote-set.ts': 'GET',

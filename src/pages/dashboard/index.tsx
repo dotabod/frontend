@@ -21,6 +21,7 @@ import { SETTINGS_SWR_OPTIONS } from '@/lib/hooks/use-update-setting'
 import { requireDashboardAccess } from '@/lib/server/dashboard-access'
 import { SETUP_SIGNAL_KEYS } from '@/lib/setup-signal-keys'
 import { useTrack } from '@/lib/track'
+import { trackCheckout } from '@/lib/track-checkout'
 import { GRACE_PERIOD_END, isInGracePeriod } from '@/utils/subscription'
 
 const paymentDescription = (query: NextRouter['query']) => {
@@ -39,6 +40,13 @@ const paymentDescription = (query: NextRouter['query']) => {
   }
   const plan = days > 0 ? `${days}-day trial` : 'subscription'
   return `Your ${plan} with full access to all features begins now.`
+}
+
+const checkoutProvider = ({ crypto, paypal }: NextRouter['query']) => {
+  if (crypto === 'true') {
+    return 'crypto'
+  }
+  return paypal === 'true' ? 'paypal' : 'card'
 }
 
 const loadConfetti = async () => await import('canvas-confetti')
@@ -217,6 +225,10 @@ const SetupPage = () => {
     }
 
     const crypto = router.query.crypto === 'true'
+    trackCheckout('checkout_completed', {
+      payment_method: checkoutProvider(router.query),
+      trial: router.query.trial === 'true',
+    })
     const description = (
       <PaymentCelebration crypto={crypto} description={paymentDescription(router.query)} />
     )

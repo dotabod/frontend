@@ -6,6 +6,9 @@ import { reportActionError } from '@/lib/report-error'
 
 const PORTAL_FALLBACK_ERROR = "We couldn't open Stripe billing. Try again in a moment."
 
+// Opens the card form directly instead of the portal's overview.
+type PortalFlow = 'payment_method_update'
+
 const portalResult = z.object({
   code: z.string().optional(),
   error: z.string().optional(),
@@ -27,10 +30,14 @@ export const useBillingPortal = () => {
   const { message } = App.useApp()
   const [isLoading, setIsLoading] = useState(false)
 
-  const openPortal = async () => {
+  const openPortal = async (flow?: PortalFlow) => {
     try {
       const response = await fetch('/api/stripe/portal', {
         method: 'POST',
+        ...(flow !== undefined && {
+          body: JSON.stringify({ flow }),
+          headers: { 'Content-Type': 'application/json' },
+        }),
       })
 
       const payload = await readPortal(response)
@@ -60,9 +67,9 @@ export const useBillingPortal = () => {
     }
   }
 
-  const handlePortalAccess = async () => {
+  const handlePortalAccess = async (flow?: PortalFlow) => {
     setIsLoading(true)
-    await openPortal().finally(() => {
+    await openPortal(flow).finally(() => {
       setIsLoading(false)
     })
   }

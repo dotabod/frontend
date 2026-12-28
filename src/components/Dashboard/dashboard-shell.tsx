@@ -15,7 +15,7 @@ import useSWR from 'swr'
 import Banner from '@/components/banner'
 import CookieConsent from '@/components/cookie-consent'
 import { DisableToggle } from '@/components/Dashboard/disable-toggle'
-import { PastDueNotice } from '@/components/Dashboard/past-due-notice'
+import { PlanNotice } from '@/components/Dashboard/plan-notice'
 import { SubscriptionBadge } from '@/components/Dashboard/subscription-badge'
 import HubSpot from '@/components/hub-spot'
 import { DarkLogo } from '@/components/logo'
@@ -408,7 +408,9 @@ const DashboardShell = ({ children, seo }: { children: React.ReactElement; seo?:
             >
               <div className='flex min-h-full flex-col bg-gray-950'>
                 <Content className='dashboard-main @container mx-auto w-full max-w-7xl min-w-0 flex-1 space-y-5 px-4 py-6 sm:space-y-6 sm:px-6 lg:px-8 lg:py-8'>
-                  <PastDueNotice pathname={router.pathname} subscription={subscription} />
+                  {!isLoading && !data.user.isImpersonating && (
+                    <PlanNotice pathname={router.pathname} subscription={subscription} />
+                  )}
                   {children}
                 </Content>
                 <footer className='shrink-0 border-t border-white/8 bg-gray-950 px-6 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-center text-xs text-gray-400'>

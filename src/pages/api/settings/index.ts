@@ -10,6 +10,7 @@ import prisma from '@/lib/db'
 import { Settings } from '@/lib/default-settings'
 import { getSubscription } from '@/lib/server/get-subscription'
 import { readOverlaySettings } from '@/lib/server/overlay-settings'
+import { isLiveStripeSubscription } from '@/lib/stripe/live-subscription'
 import { dynamicSettingSchema, settingKeySchema } from '@/lib/validations/setting'
 import {
   FEATURE_TIERS,
@@ -103,6 +104,20 @@ const getSettingsSubscription = function getSettingsSubscription<
     ...subscription,
     tier: subscription.tier,
   }
+}
+
+// A failed card renewal pauses Pro, but the owner has to see it to fix it. Only the owner's own
+// dashboard gets this: public profiles, overlays and managers just see a free plan.
+const getOwnerSubscription = function getOwnerSubscription(
+  subscriptions: SettingsSubscriptionRow[],
+) {
+  const subscription = getSettingsSubscription(subscriptions)
+  const pastDue = subscriptions.find(
+    (row) => row.status === 'PAST_DUE' && isLiveStripeSubscription(row),
+  )
+  return subscription.status === null && pastDue !== undefined
+    ? { ...pastDue, tier: SUBSCRIPTION_TIERS.FREE }
+    : subscription
 }
 
 const userNotFound = 'User not found'
@@ -223,7 +238,7 @@ const sendDashboard = async (id: string, impersonating: boolean, res: NextApiRes
   }
 
   const { subscription: rows, ...userData } = data
-  const subscription = getSettingsSubscription(rows)
+  const subscription = impersonating ? getSettingsSubscription(rows) : getOwnerSubscription(rows)
 
   res.json({
     ...userData,

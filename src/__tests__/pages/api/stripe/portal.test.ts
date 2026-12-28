@@ -67,6 +67,23 @@ describe('/api/stripe/portal', () => {
     expect(res._getJSONData()).toStrictEqual({ url: 'https://billing.stripe.com/session/active' })
   })
 
+  it('opens the card form directly when asked', async () => {
+    getSubscriptionMock.mockResolvedValue({ ...activeSubscription(), stripeCustomerId: 'cus_gift' })
+    portalCreateMock.mockResolvedValue({ url: 'https://billing.stripe.com/session/card' })
+    const { req, res } = createApiMocks({
+      cookies: await sessionCookies('user_123'),
+      method: 'POST',
+    })
+    req.body = { flow: 'payment_method_update' }
+    await handler(req, res)
+
+    expect(portalCreateMock).toHaveBeenCalledWith({
+      customer: 'cus_gift',
+      flow_data: { type: 'payment_method_update' },
+      return_url: 'https://dotabod.com/dashboard/billing',
+    })
+  })
+
   it('falls back to historical customer ID when active subscription has none', async () => {
     getSubscriptionMock.mockResolvedValue(null)
     historicalSubscriptionFindFirstMock.mockResolvedValue({ stripeCustomerId: 'cus_hist_123' })
