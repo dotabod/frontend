@@ -433,7 +433,7 @@ export const getSubscriptionStatusInfo = function getSubscriptionStatusInfo(
     case SubscriptionStatus.PAST_DUE: {
       return {
         badge: 'red',
-        message: 'Payment failed - update payment method to avoid cancellation',
+        message: 'Payment failed. Update your payment method to restore Pro.',
         type: 'error',
       }
     }
@@ -699,7 +699,7 @@ export const getBillingSummaryInfo = function getBillingSummaryInfo({
     return {
       creditMessage,
       description:
-        'Update your payment method to keep access to Pro features and avoid cancellation.',
+        'Pro is paused. Update your card or pay the open invoice in Stripe to turn it back on.',
       headline: 'Your payment needs attention',
       nextStepLabel: 'Next step',
       nextStepValue: hasStripeCustomer ? 'Update your payment method in Stripe' : supportLabel,
@@ -835,6 +835,11 @@ export const hasPaidPlan = function hasPaidPlan(
   // Check for lifetime subscription
   if (subscription.transactionType === 'LIFETIME') {
     return true
+  }
+
+  // A failed renewal pauses Pro until it is paid.
+  if (subscription.status === SubscriptionStatus.PAST_DUE) {
+    return false
   }
 
   // Check for recurring subscription with Stripe ID

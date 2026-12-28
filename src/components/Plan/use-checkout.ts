@@ -9,6 +9,7 @@ import { isFeatureEnabled } from '@/lib/feature-flags'
 import { paidTimeLeft } from '@/lib/paid-time-left'
 import { reportActionError } from '@/lib/report-error'
 import { HolidayOfferUnavailableError } from '@/lib/stripe'
+import { trackCheckout } from '@/lib/track-checkout'
 import { SUBSCRIPTION_TIERS } from '@/utils/subscription'
 import type { PricePeriod } from '@/utils/subscription'
 
@@ -57,6 +58,22 @@ const readPaymentOptions = () => ({
   paypalEnabled: isFeatureEnabled('enablePaypalPayments'),
 })
 
+const trackSignIn = (tier: SubscriptionTier, { method, period }: Selection) => {
+  if (tier === SUBSCRIPTION_TIERS.PRO) {
+    trackCheckout('checkout_sign_in', { payment_method: method, plan_period: period })
+  }
+}
+
+const trackPurchase = (action: CheckoutAction, { method, period }: Selection) => {
+  if (action === 'subscribe' || action === 'change') {
+    trackCheckout('begin_checkout', { payment_method: method, plan_period: period })
+  }
+}
+
+// The settings API answers with an empty free plan, not null, for members without one.
+const hasNoPlan = (subscription: { status: string | null } | null) =>
+  (subscription?.status ?? null) === null
+
 const expectsDiscount = (newCard: boolean, displayed: boolean, returning: boolean) =>
   newCard && (displayed || returning) ? true : undefined
 
@@ -94,7 +111,7 @@ export const useCheckout = function useCheckout(tier: SubscriptionTier) {
   const signedIn = userId !== undefined
   const newCard = isNewCardSubscription(action, selection)
   const { offer, clearOffer } = useHolidayOffer({
-    enabled: newCard && !loading && subscription === null,
+    enabled: newCard && !loading && hasNoPlan(subscription),
     period: selection.period,
     userId,
   })
@@ -108,6 +125,7 @@ export const useCheckout = function useCheckout(tier: SubscriptionTier) {
   const redirect = async () => {
     try {
       if (userId === undefined) {
+        trackSignIn(tier, selection)
         await signIn('twitch', { callbackUrl: signInCallback(tier, selection, expectOffer) })
         return
       }
@@ -119,7 +137,9 @@ export const useCheckout = function useCheckout(tier: SubscriptionTier) {
         }
         return
       }
-      window.location.assign(await checkoutUrl(action, selection, userId, expectOffer))
+      const url = await checkoutUrl(action, selection, userId, expectOffer)
+      trackPurchase(action, selection)
+      window.location.assign(url)
     } catch (error) {
       let message = 'We couldn’t open checkout. Please try again.'
       if (error instanceof HolidayOfferUnavailableError) {

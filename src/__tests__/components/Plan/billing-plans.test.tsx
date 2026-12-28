@@ -26,9 +26,10 @@ interface Options {
   subscription?: {
     cancelAtPeriodEnd?: boolean
     currentPeriodEnd?: string
-    status: string
-    stripeSubscriptionId: string | null
-    transactionType: string
+    status: string | null
+    stripePriceId?: string
+    stripeSubscriptionId?: string | null
+    transactionType?: string
     tier: string
   }
   credit?: number
@@ -125,6 +126,23 @@ describe(BillingPlans, () => {
     expect(screen.getByRole('button', { name: 'Sign in with Twitch' })).toBeVisible()
     expect(screen.getByRole('status')).toHaveTextContent('14-day free trial')
     expect(screen.getByRole('status')).toHaveTextContent('Otherwise, $6 is due today')
+  })
+
+  // This is what /api/settings returns for a member without a plan.
+  const freePlan = { status: null, stripePriceId: '', tier: 'FREE' }
+
+  it('shows the trial to signed-in members without a plan', async () => {
+    renderPlans({ subscription: freePlan })
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Continue to Stripe' })).toBeEnabled()
+    })
+    expect(screen.getByRole('status')).toHaveTextContent('14-day free trial')
+  })
+
+  it('shows a holiday offer to signed-in members without a plan', async () => {
+    renderPlans({ offer: winter, subscription: freePlan })
+    select(/annual/iu)
+    await expect(screen.findByText('Winter welcome')).resolves.toBeVisible()
   })
 
   it('passes the signed-in homepage choice through billing before opening a new checkout', () => {

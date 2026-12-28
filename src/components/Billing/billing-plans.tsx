@@ -1,12 +1,35 @@
 import { useSession } from 'next-auth/react'
 import { useRouter } from 'next/router'
+import { useEffect, useRef } from 'react'
 
 import { useSubscriptionContext } from '@/contexts/subscription-context'
+import { trackCheckout } from '@/lib/track-checkout'
 import { gracePeriodPrettyDate } from '@/utils/subscription'
 
 import Plan from '../Plan/plan'
 import { plans } from '../Plan/plans'
 import { SubscriptionStatus } from '../Subscription/subscription-status'
+
+// The homepage has its plans far below the fold, so loading the page doesn't count as a view.
+const usePricingView = (page: string) => {
+  const plansRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const element = plansRef.current
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        observer.disconnect()
+        trackCheckout('view_pricing', { page })
+      }
+    })
+    if (element !== null) {
+      observer.observe(element)
+    }
+    return () => {
+      observer.disconnect()
+    }
+  }, [page])
+  return plansRef
+}
 
 interface BillingPlansProps {
   showTitle?: boolean
@@ -16,6 +39,7 @@ export const BillingPlans = ({ showTitle = true }: BillingPlansProps) => {
   const { data: session } = useSession()
   const { inGracePeriod, hasActivePlan } = useSubscriptionContext()
   const router = useRouter()
+  const plansRef = usePricingView(router.pathname === '/' ? 'homepage' : 'billing')
   if (session?.user.isImpersonating === true) {
     return null
   }
@@ -24,7 +48,7 @@ export const BillingPlans = ({ showTitle = true }: BillingPlansProps) => {
   const waitingForCallback = router.pathname === '/dashboard/billing' && !router.isReady
 
   return (
-    <div>
+    <div ref={plansRef}>
       {showTitle && (
         <div className='mx-auto mb-8 max-w-3xl text-center'>
           <h2

@@ -141,7 +141,7 @@ const ProCheckout = ({
   let trial: string | undefined
   if (isNewCardSubscription && inGracePeriod) {
     trial = `free access until ${gracePeriodPrettyDate}`
-  } else if (isNewCardSubscription && hasTrial && subscription === null) {
+  } else if (isNewCardSubscription && hasTrial && (subscription?.status ?? null) === null) {
     trial = 'a 14-day free trial'
   }
 

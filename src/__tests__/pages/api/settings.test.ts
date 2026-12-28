@@ -191,6 +191,45 @@ describe('settings API', () => {
     expect(res._getJSONData()).toMatchObject({ settings: createSettingsResult().settings })
   })
 
+  describe('with a failed renewal', () => {
+    const pastDue = {
+      status: 'PAST_DUE',
+      stripeCustomerId: 'cus_test',
+      stripePriceId: 'price_monthly',
+      stripeSubscriptionId: 'sub_test',
+      tier: 'PRO',
+      transactionType: 'RECURRING',
+    }
+    const readSettings = async (query = {}) => {
+      const user = { ...createSettingsResult(), subscription: [pastDue] }
+      findFirst.mockResolvedValue(user)
+      queryRaw.mockResolvedValue([user])
+      const { req, res } = createApiMocks({ method: 'GET', query })
+      await handler(req, res)
+      return res._getJSONData()
+    }
+
+    it('tells the owner without giving Pro access', async () => {
+      mockOwner()
+      await expect(readSettings()).resolves.toMatchObject({
+        subscription: { ...pastDue, tier: 'FREE' },
+      })
+    })
+
+    it('hides it from managers', async () => {
+      getServerSession.mockResolvedValue(apiSession({ id: OWNER_ID, isImpersonating: true }))
+      await expect(readSettings()).resolves.toMatchObject({
+        subscription: { status: null, tier: 'FREE' },
+      })
+    })
+
+    it.each([{ id: PUBLIC_ID }, { username: 'streamer' }])('hides it from %o', async (query) => {
+      await expect(readSettings(query)).resolves.toMatchObject({
+        subscription: { status: null, tier: 'FREE' },
+      })
+    })
+  })
+
   it('stores the per-stream WL mode as JSON null', async () => {
     mockOwner()
     const { req, res } = createApiMocks({ method: 'POST' })

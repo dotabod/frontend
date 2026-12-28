@@ -3,6 +3,7 @@ import { CreditCardIcon } from 'lucide-react'
 import Link from 'next/link'
 
 import { BillingNotice } from '@/components/Billing/billing-notice'
+import { isGiftStarted } from '@/lib/gift-started'
 import type { SubscriptionRow } from '@/utils/subscription'
 
 interface PastDueNoticeProps {
@@ -18,20 +19,23 @@ export const PastDueNotice = ({ pathname, subscription }: PastDueNoticeProps) =>
     return null
   }
 
+  const gifted = isGiftStarted(subscription)
   return (
     <BillingNotice
       tone='error'
       icon={<CreditCardIcon size={18} />}
-      title='Your Pro payment failed'
+      title={gifted ? 'Your gifted Pro has ended' : 'Your Pro payment failed'}
       action={
         <Link href='/dashboard/billing'>
           <Button size='small' type='primary' danger>
-            Fix payment
+            {gifted ? 'Keep Pro' : 'Fix payment'}
           </Button>
         </Link>
       }
     >
-      Update your payment method to keep Pro and avoid cancellation.
+      {gifted
+        ? 'Add a card and pay the open invoice in Stripe to turn Pro back on.'
+        : 'Pro is paused. Update your card or pay the open invoice in Stripe to turn it back on.'}
     </BillingNotice>
   )
 }
