@@ -21,12 +21,15 @@ This repository contains the Dotabod website, dashboard, and OBS overlay. It is 
 - Fast static gate: `pnpm check`
 - Full quality gate: `pnpm quality`
 - Format/fix: `pnpm format:fix` and `pnpm lint:fix`
+- Merging, watching the deploy, checking the live site and production indexes: [production release](.agents/skills/dotabod-frontend-verification/references/production-release.md)
 - Real Twitch sign-in on localhost: [local Twitch login](.agents/skills/local-twitch-login/SKILL.md)
 - GitHub CI workflow: `.github/workflows/ci.yml`
 - Manually dispatch CI for a pushed branch: `gh workflow run ci.yml --ref <branch>`
 - Watch the dispatched run: `gh run watch --exit-status`
 
 Install dependencies only when package or lockfile inputs changed, or when the installed environment is missing or inconsistent.
+
+To fix a vulnerable package that a parent pins, add an override to `pnpm-workspace.yaml` limited to the vulnerable range. A plain `pnpm install` may answer `Already up to date` and ignore it. Use `pnpm install --no-frozen-lockfile --config.optimistic-repeat-install=false`, then check the lockfile diff and `pnpm why <package>`.
 
 ## On the Windows PC
 
@@ -41,9 +44,11 @@ Run tests, builds, and browser checks locally with isolated fixtures and local s
 
 Production runs the vinext Worker build, not `next start`. For changes to routing, layouts, caching, sessions or database access, follow [Worker verification](.agents/skills/dotabod-frontend-verification/references/worker-verification.md). Passing unit tests and `next build` are not enough.
 
-`next dev` and the builds rewrite `tsconfig.json` and `next-env.d.ts`, and `next dev` appends Next.js notes to this file. Review those edits and leave them out of commits.
+`next dev` and the builds rewrite `tsconfig.json` and `next-env.d.ts`. Review those edits and leave them out of commits. If `pnpm typecheck` fails inside `.next/types` after a build, that file is left over from the build: delete `.next/types` and run it again.
 
-For pre-merge verification, push a feature branch, dispatch `ci.yml` for that branch, and wait for a successful conclusion. Do not merge or push the change to `master` until remote CI passes.
+A new worktree has no `node_modules`. Run `npx -y pnpm@11.2.2 install --frozen-lockfile` there first.
+
+For pre-merge verification, push a feature branch, dispatch `ci.yml` for that branch, and wait for a successful conclusion. Do not merge or push the change to `master` until remote CI passes. A merge deploys to dotabod.com straight away, and it does not apply `supabase/migrations`.
 
 ## Code conventions
 
@@ -61,6 +66,11 @@ Routes live in `src/app`. There is no `src/pages`.
 - Pages can't set response headers. Call `sharePage()` to cache one in the Worker, only after its data has loaded and only when the page is the same for every visitor.
 - Pages stream, so the response is returned before rendering ends. Anything opened per request in `src/cloudflare-worker.ts` must stay open until the body is sent. `holdUntilSent()` does this for the database client.
 - Keep `htmlLimitedBots` in `next.config.mjs` and `nameUserAgent()` in the Worker. Without them, pages with `generateMetadata` send their title, canonical and share tags in `<body>`, and some redirects answer 200.
+- Do not add `loading.tsx` or a Suspense boundary above a loader that calls `sharePage()`, `notFound()` or `redirect()`. Streaming then sends the headers first, so the status stays 200 and, from reading the code, the page is no longer cached.
+- vinext gives `error.tsx` only `error` and `reset`, not the `retry` in the Next.js docs. To try again, call `router.refresh()` and `reset()`.
+- Nobody can click on a stream, so the overlay and widget must stay transparent when they fail and reload themselves. See `src/components/Overlay/overlay-error.tsx`.
+- Browser code may import only types from `@prisma/client`. Take the values from `src/utils/subscription-enums.ts`, or the whole Prisma runtime ships to visitors and CI fails.
+- Response headers are set in three places: `next.config.mjs`, `public/_headers` for static files, and `src/lib/install-script.ts`. Redirects defined in `next.config.mjs` get none of them.
 - Error boundaries must rethrow errors that have a `digest`. That is how `redirect()` and `notFound()` work.
 - `HEAD` runs a route's `GET` handler. Use another method for new routes that write.
 - Read input with `readQuery()` and `readBody()` from `@/lib/api/request`. Signed webhooks need the raw `request.text()`.
