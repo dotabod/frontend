@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 
-import { pageMetadata } from '@/lib/page-metadata'
+import { avatarShare, pageMetadata } from '@/lib/page-metadata'
 import { sharePage } from '@/lib/server/page-policy'
 
 import GiftSubscriptionPage from './gift-page'
@@ -19,10 +19,11 @@ const load = async ({ params }: Pick<GiftRouteProps, 'params'>) => {
 }
 
 export const generateMetadata = async (props: GiftRouteProps): Promise<Metadata> => {
-  const { displayName, username } = await load(props)
+  const { displayName, image, username } = await load(props)
   return pageMetadata({
     canonicalUrl: `https://dotabod.com/${username}/gift`,
     description: `Support ${displayName} by gifting them Dotabod Pro.`,
+    ...avatarShare(image, displayName),
     noindex: true,
     title: `Gift Dotabod Pro to ${displayName} | Dotabod`,
   })
