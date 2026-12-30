@@ -22,6 +22,10 @@ const bypassesCache = (headers: Headers) =>
   [...headers.keys()].some(isRouterHeader) ||
   /no-cache|no-store|max-age=0/iu.test(headers.get(cacheControl) ?? '')
 const homePolicy = 'public, max-age=0, s-maxage=3600'
+// Cloudflare rewrites Cache-Control on what cache.match() returns: production added max-age=14400,
+// so browsers kept pages for four hours. Each entry records what its first visitor was sent, here.
+const sentPolicyHeader = 'x-dotabod-sent-cache-control'
+const noPolicy = 'none'
 // What vinext puts on a static page, before and after its own cache holds it. Neither suits the
 // homepage, which must refresh hourly.
 const staticPolicies = new Set([
@@ -92,6 +96,24 @@ const withoutPolicy = (response: Response) => {
   return page
 }
 
+// A hit sends what the first response did. An entry that doesn't say what that was is a miss.
+const fromCache = (cached: Response) => {
+  const policy = cached.headers.get(sentPolicyHeader)
+  if (policy === null) {
+    return null
+  }
+  const page = new Response(cached.body, cached)
+  page.headers.delete(sentPolicyHeader)
+  // Added by the cache. A browser would guess a freshness from it, then revalidate past this cache.
+  page.headers.delete('last-modified')
+  if (policy === noPolicy) {
+    page.headers.delete(cacheControl)
+  } else {
+    page.headers.set(cacheControl, policy)
+  }
+  return page
+}
+
 const storePage = async (cache: PageCache, request: Request, copy: Response) => {
   try {
     await cache.put(request, copy)
@@ -116,12 +138,9 @@ export const servePublicPage = async (
   try {
     cache = await openCache()
     const cached = await cache.match(request)
-    if (cached) {
-      // Keep the synthetic homepage TTL local to this build's cache namespace.
-      if (url.pathname === '/' && cached.headers.get(cacheControl) === homePolicy) {
-        return withoutPolicy(cached)
-      }
-      return cached
+    const page = cached && fromCache(cached)
+    if (page) {
+      return page
     }
   } catch {
     // Cache failures must not take down the site.
@@ -131,12 +150,15 @@ export const servePublicPage = async (
   const response = await render()
   const home = url.pathname === '/'
   if (canStorePage(response, home, json)) {
-    const copy = response.clone()
+    const sent = home ? withoutPolicy(response) : response
+    const copy = sent.clone()
+    copy.headers.set(sentPolicyHeader, sent.headers.get(cacheControl) ?? noPolicy)
     if (home) {
+      // The cache needs a TTL that browsers must not get.
       copy.headers.set(cacheControl, homePolicy)
     }
     context.waitUntil(storePage(cache, request, copy))
-    return home ? withoutPolicy(response) : response
+    return sent
   }
   return response
 }
