@@ -9,7 +9,7 @@ import { z } from 'zod'
 // With `cron`, the Worker must be fresh and its database unreachable, so its first event is a
 // scheduled run that fails.
 // With `render`, the same applies to a page that cannot load its data. Only the onRequestError hook
-// in src/instrumentation.ts reports that, and it must not send the visitor's session cookie. It needs
+// in src/instrumentation.ts reports that, and it must not send any of the visitor's cookies. It needs
 // its own fresh Worker: Sentry drops an error identical to the last one, so after a failed cron run
 // the page's error would never be sent.
 // Stands in for Sentry on localhost. The Worker must run with SENTRY_DSN pointing at this port.
@@ -121,17 +121,17 @@ const checkCron = async () => {
 // Nothing catches this page's queries, so only the framework's error hook can report it.
 const checkRenderError = async () => {
   const status = await get('/streamers', {
-    cookie: `next-auth.session-token=${probeCookie}; __Secure-next-auth.session-token=${probeCookie}`,
+    cookie: `next-auth.session-token=${probeCookie}; __Secure-next-auth.session-token=${probeCookie}; _ga=${probeCookie}`,
   })
   await delay(3000)
   if (status !== 500 || !renderErrorReported) {
     throw new Error(`A page that failed to render (${status}) did not reach Sentry`)
   }
   if (cookieLeaked) {
-    throw new Error("The visitor's session cookie was sent to Sentry")
+    throw new Error('A cookie of the visitor was sent to Sentry')
   }
   assertNoLogs()
-  console.log('A failed page render reaches Sentry without the session cookie')
+  console.log("A failed page render reaches Sentry without the visitor's cookies")
 }
 
 const checkRequests = async () => {
