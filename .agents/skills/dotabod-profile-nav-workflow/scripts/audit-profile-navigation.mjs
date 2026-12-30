@@ -30,8 +30,10 @@ const { evaluate, send, socket, waitFor } = await connectPage(cdpUrl)
 
 async function navigate(route, readySelector = 'nav[aria-label="Profile sections"]') {
   await send('Page.navigate', { url: `${baseUrl}${route}` })
+  // The page stays hidden until React takes over. Links clicked before that reload the whole page.
   await waitFor(
-    `document.readyState === 'complete' && Boolean(document.querySelector(${JSON.stringify(readySelector)}))`,
+    `document.readyState === 'complete' && [document.querySelector(${JSON.stringify(readySelector)})]
+      .some((element) => element && getComputedStyle(element).visibility === 'visible')`,
     route,
   )
 

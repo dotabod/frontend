@@ -30,7 +30,7 @@ If the credentials ever go missing, search the T3 threads on the linked machines
 
 ## Worker build
 
-Build it with steps 1 and 2 of [Worker verification](../dotabod-frontend-verification/references/worker-verification.md), then run `node scripts/local-login.mjs --worker` in a new shell. The script replaces the build's dummy Twitch values. Rebuild after every code change, because `dist/` does not update itself.
+Build it with steps 1 and 2 of [Worker verification](../dotabod-frontend-verification/references/worker-verification.md), then run `node scripts/local-login.mjs --worker` in a new shell. The script replaces the build's dummy Twitch values. Rebuild after every code change, because `dist/` does not update itself. Step 1 also starts a database that this login does not use; remove it with `docker rm --force --volumes dotabod-worker-pg`.
 
 ## What to check
 
