@@ -60,6 +60,7 @@ Routes live in `src/app`. There is no `src/pages`.
 - Every dashboard page calls `requireDashboardAccess()` itself. The layout stays mounted between pages, so a check there runs only once.
 - Pages can't set response headers. Call `sharePage()` to cache one in the Worker, only after its data has loaded and only when the page is the same for every visitor.
 - Pages stream, so the response is returned before rendering ends. Anything opened per request in `src/cloudflare-worker.ts` must stay open until the body is sent. `holdUntilSent()` does this for the database client.
+- Keep `htmlLimitedBots` in `next.config.mjs` and `nameUserAgent()` in the Worker. Without them, pages with `generateMetadata` send their title, canonical and share tags in `<body>`, and some redirects answer 200.
 - Error boundaries must rethrow errors that have a `digest`. That is how `redirect()` and `notFound()` work.
 - `HEAD` runs a route's `GET` handler. Use another method for new routes that write.
 - Read input with `readQuery()` and `readBody()` from `@/lib/api/request`. Signed webhooks need the raw `request.text()`.
