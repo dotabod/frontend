@@ -1,7 +1,8 @@
-import { getSession, signOut } from 'next-auth/react'
+import { getSession, signOut, useSession } from 'next-auth/react'
 import { useEffect, useRef } from 'react'
 
 const SYNC_WAIT_MS = 3000
+const RENEW_EVERY_MS = 60 * 60 * 1000
 
 let pending: Promise<unknown> = Promise.resolve()
 
@@ -37,6 +38,26 @@ export const sessionSynced = async () => {
 export const signOutAfterSync = async (options?: { callbackUrl?: string }) => {
   await sessionSynced()
   await signOut(options)
+}
+
+/**
+ * Only /api/auth/session renews the three-day cookie, so a tab left open has to keep asking. Not
+ * SessionProvider's refetchInterval: a failed request there shows the user as signed out, and
+ * sign-outs don't wait for it.
+ */
+export const useSessionRenewal = () => {
+  const signedIn = useSession().status === 'authenticated'
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (signedIn) {
+        // Only the cookie needs this, so don't tell other tabs to refetch.
+        pending = getSession({ broadcast: false })
+      }
+    }, RENEW_EVERY_MS)
+    return () => {
+      clearInterval(timer)
+    }
+  }, [signedIn])
 }
 
 /** Call this above the page, so its effect runs before the page can sign the user out. */

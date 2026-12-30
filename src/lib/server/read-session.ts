@@ -11,7 +11,8 @@ interface SessionSource {
 
 /**
  * next-auth's own session, whose managed-channel ID is still encrypted. Reading it doesn't renew
- * the cookie. The browser's request to /api/auth/session does that.
+ * the cookie. Only the browser's requests to /api/auth/session do that: one when the app loads, then
+ * useSessionRenewal's while the tab stays open.
  */
 export const readSession = async ({ cookies, headers }: SessionSource): Promise<Session | null> => {
   const request = {

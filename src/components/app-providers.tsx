@@ -19,7 +19,7 @@ import { SubscriptionProvider } from '@/contexts/subscription-context'
 import { SubscriptionProviderMain } from '@/hooks/subscription-provider'
 import { googleConsent, useCookiePreferences } from '@/lib/cookie-manager'
 import { useHydrated } from '@/lib/hooks/use-hydrated'
-import { useSessionSync } from '@/lib/session-sync'
+import { useSessionRenewal, useSessionSync } from '@/lib/session-sync'
 import themeConfig, { tagConfig } from '@/lib/theme/theme-config'
 
 // Consent changes update scripts without re-rendering the route and every UI provider.
@@ -48,6 +48,7 @@ const ConsentScripts = () => {
 const SessionEffects = ({ sessionFromServer }: { sessionFromServer: boolean }) => {
   useSentrySession()
   useSessionSync(sessionFromServer)
+  useSessionRenewal()
   return null
 }
 
