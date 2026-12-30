@@ -1,4 +1,4 @@
-import { readdirSync, statSync } from 'node:fs'
+import { readdirSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
 
 import { render } from '@testing-library/react'
@@ -68,5 +68,35 @@ describe('images on public pages', () => {
     expect(medals.filter((file) => size(`/images/ranks/${smallMedal(file)}`) > 9000)).toStrictEqual(
       [],
     )
+  })
+})
+
+describe('browser caching of the files images load from', () => {
+  const headers = readFileSync(path.join(publicFolder, '_headers'), 'utf-8').replaceAll('\r', '')
+  const cached = [
+    ...headers.matchAll(/^(?<rule>\/\S+)\n {2}Cache-Control: public, max-age=/gmu),
+  ].map((match) => String(match.groups?.rule))
+  const folders = readdirSync(path.join(publicFolder, 'images'), { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+
+  it('keeps every image folder except the overlay art and dev screenshots', () => {
+    // The flags folder under public/ is a different one, with hashed names.
+    const expected = folders.filter((folder) => folder !== 'overlay' && folder !== 'dev')
+
+    expect(cached).toStrictEqual(
+      expect.arrayContaining(expected.map((folder) => `/images/${folder}/*`)),
+    )
+    expect(cached.filter((rule) => rule.startsWith('/images/overlay'))).toStrictEqual([])
+  })
+
+  it('gives every font a single cache rule', () => {
+    const fontRules = cached.filter((rule) => rule.startsWith('/fonts/'))
+    const matching = readdirSync(path.join(publicFolder, 'fonts'))
+      // Nothing loads the unsplit Inter file any more.
+      .filter((file) => file !== 'Inter-roman.var.woff2')
+      .map((file) => fontRules.filter((rule) => `/fonts/${file}`.startsWith(rule.replace('*', ''))))
+
+    expect(matching.map((rules) => rules.length)).toStrictEqual(matching.map(() => 1))
   })
 })

@@ -6,6 +6,29 @@
 /flags/*
   Cache-Control: public, max-age=31536000, immutable
 
+# These names have no hash, so browsers keep them for a day and then refresh in the background.
+# /images/overlay/* is left out so that replaced overlay art shows up at once.
+/images/404.webp
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/images/dashboard/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/images/emotes/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/images/flags/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/images/hero/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/images/ranks/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/images/rosh/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/images/setup/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/fonts/Inter-italic.var.woff2
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/fonts/radiance*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
 # These names contain a hash of the file. The older Inter-roman.var.woff2 is not matched.
 /fonts/Inter-roman-*
   Cache-Control: public, max-age=31536000, immutable

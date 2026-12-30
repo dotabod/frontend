@@ -60,6 +60,8 @@ const nextConfig = {
         protocol: 'https',
       },
     ],
+    // Production does not resize images, so load them straight from the static files.
+    unoptimized: true,
   },
   // `standalone` bundles a `node server.js` for self-hosting and is only for that. On Vercel
   // (Next 16) it breaks the build: `onBuildComplete` chmods `.next/output/static/404.html`,
