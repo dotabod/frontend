@@ -31,6 +31,8 @@
   --text-9xl--line-height: 1;
 
   --animate-fade-in: fade-in 0.5s linear forwards;
+  --animate-link-pending: link-pending 0.7s ease-in-out 150ms infinite alternate;
+  --animate-link-pending-still: link-pending 0s linear 150ms forwards;
   --animate-marquee: marquee var(--marquee-duration) linear infinite;
   --animate-spin-slow: spin 4s linear infinite;
   --animate-spin-slower: spin 6s linear infinite;
@@ -73,6 +75,14 @@
   @keyframes fade-in {
     from {
       opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes link-pending {
+    from {
+      opacity: 0.4;
     }
     to {
       opacity: 1;
