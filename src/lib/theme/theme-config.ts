@@ -98,6 +98,9 @@ const themeConfig: ThemeConfig = {
       itemSelectedColor: colors.purple300,
     },
   },
+  // antd scopes its variables to this class. Left to itself it derives one from where the provider
+  // sits, so the build-time stylesheet's variables would not apply until React runs.
+  cssVar: { key: 'css-var-dotabod' },
   // Set hash to false to avoid hash-based class names which can cause issues in SSR
   hashed: false,
   token: {
