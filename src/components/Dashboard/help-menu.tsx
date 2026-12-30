@@ -2,7 +2,7 @@ import { QuestionMarkCircleIcon } from '@heroicons/react/24/outline'
 import { Button, Popover } from 'antd'
 import { MessageCircle } from 'lucide-react'
 import Link from 'next/link'
-import { useRouter } from 'next/router'
+import { useRouter } from 'next/navigation'
 
 import { openSupportChat } from '@/lib/support-chat'
 
@@ -21,7 +21,7 @@ export const HelpMenu = ({ collapsed = false, onNavigate }: HelpMenuProps) => {
   const router = useRouter()
   const openChat = async () => {
     if (!(await openSupportChat())) {
-      await router.push('/dashboard/help')
+      router.push('/dashboard/help')
     }
   }
   const content = (

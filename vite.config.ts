@@ -4,6 +4,21 @@ import { cloudflare } from '@cloudflare/vite-plugin'
 import { sentryVitePlugin } from '@sentry/vite-plugin'
 import vinext from 'vinext'
 import { defineConfig } from 'vite'
+import type { Plugin } from 'vite'
+
+// plugin-rsc adds Vite's `node` condition, which outranks `workerd` in Prisma's exports. The Node
+// build compiles WebAssembly at runtime, and Workers forbid that.
+const resolveForWorkers: Plugin = {
+  configEnvironment(name, config) {
+    if (name === 'rsc' && config.resolve?.conditions) {
+      config.resolve.conditions = config.resolve.conditions.filter(
+        (condition) => condition !== 'node',
+      )
+    }
+  },
+  enforce: 'post',
+  name: 'dotabod:resolve-for-workers',
+}
 
 export default defineConfig({
   build: {
@@ -18,7 +33,9 @@ export default defineConfig({
   },
   plugins: [
     vinext(),
-    cloudflare(),
+    // The App Router renders in the rsc environment, which hands HTML rendering to ssr.
+    cloudflare({ viteEnvironment: { childEnvironments: ['ssr'], name: 'rsc' } }),
+    resolveForWorkers,
     // Without SENTRY_AUTH_TOKEN it skips the upload but still deletes the maps,
     // So a build never deploys them as public assets.
     sentryVitePlugin({

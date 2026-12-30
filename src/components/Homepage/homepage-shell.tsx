@@ -1,4 +1,5 @@
-import Head from 'next/head'
+'use client'
+
 import type { ReactNode } from 'react'
 
 import Banner from '@/components/banner'
@@ -10,55 +11,25 @@ import useMaybeSignout from '@/lib/hooks/use-maybe-signout'
 
 import HubSpot from '../hub-spot'
 
-interface SEOProps {
-  title: string
-  description: string
-  canonicalUrl?: string
-  ogType?: string
-  noindex?: boolean
-}
-
 const HomepageShell = ({
   streamerPage,
   children,
-  seo,
 }: {
   streamerPage?: boolean
   children?: ReactNode
-  seo: SEOProps
 }) => {
   useMaybeSignout()
 
-  const { title, description, canonicalUrl, ogType = 'website', noindex = false } = seo
-
   return (
     <>
-      <Head>
-        <title>{title}</title>
-        <link
-          rel='preload'
-          href='/fonts/Inter-roman-latin.76e69d28.woff2'
-          as='font'
-          type='font/woff2'
-          crossOrigin='anonymous'
-        />
-        <meta name='description' content={description} />
-        {noindex && <meta name='robots' content='noindex' />}
-        {canonicalUrl !== undefined && <link rel='canonical' href={canonicalUrl} />}
-        <meta property='og:type' content={ogType} />
-        {canonicalUrl !== undefined && <meta property='og:url' content={canonicalUrl} />}
-        <meta property='og:title' content={title} />
-        <meta property='og:description' content={description} />
-        <meta property='og:image' content='https://dotabod.com/images/welcome.png' />
-        <meta name='twitter:card' content='summary_large_image' />
-        <style global jsx>{`
-          html,
-          #__next,
-          body {
-            background-color: ${streamerPage === true ? '#0d101a' : '#1f2937'};
-          }
-        `}</style>
-      </Head>
+      <link
+        rel='preload'
+        href='/fonts/Inter-roman-latin.76e69d28.woff2'
+        as='font'
+        type='font/woff2'
+        crossOrigin='anonymous'
+      />
+      <style>{`html, body, #root { background-color: ${streamerPage === true ? '#0d101a' : '#1f2937'}; }`}</style>
 
       <SitePalette />
       <Banner />

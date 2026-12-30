@@ -18,7 +18,7 @@ export const useTrack = () => {
     if (!analyticsEnabled()) {
       return
     }
-    // The same default GTM queue is initialized by ConsentScripts in _app.
+    // The same default GTM queue is initialized by ConsentScripts in AppProviders.
     queueEvent({ event, user: twitchId ?? '', ...properties })
   })
 }

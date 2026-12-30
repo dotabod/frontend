@@ -7,11 +7,12 @@ import type { Session } from 'next-auth'
 import { useSession } from 'next-auth/react'
 import Image from 'next/image'
 import Link from 'next/link'
-import { useRouter } from 'next/router'
+import { usePathname } from 'next/navigation'
 import { useState } from 'react'
 import useSWR from 'swr'
 
 import { filterNav, navConfig, navItemToMenuItem } from '@/components/Dashboard/navigation'
+import { isDashboardPath } from '@/lib/dashboard-path'
 import { fetcher } from '@/lib/fetcher'
 import { useNotifications } from '@/lib/hooks/use-notifications'
 import { reportActionError } from '@/lib/report-error'
@@ -265,11 +266,11 @@ interface UserButtonProps {
 }
 
 export const UserButton = ({ user, className }: UserButtonProps) => {
-  const router = useRouter()
+  const pathname = usePathname()
   const [failedAvatar, setFailedAvatar] = useState<string>()
   const avatar = user.image && user.image !== failedAvatar ? user.image : '/images/hero/default.png'
 
-  const shouldFetchSettings = router.isReady && router.pathname.startsWith('/dashboard')
+  const shouldFetchSettings = isDashboardPath(pathname)
   const { data, isLoading: isSettingsLoading } = useSWR<{ stream_online?: boolean }>(
     shouldFetchSettings ? '/api/settings' : null,
     fetcher,

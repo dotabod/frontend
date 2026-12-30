@@ -1,5 +1,5 @@
 import { createSelector } from '@reduxjs/toolkit'
-import { useRouter } from 'next/router'
+import { useParams, usePathname } from 'next/navigation'
 import useSWR from 'swr'
 
 import { SubscriptionContext } from '@/hooks/use-subscription'
@@ -34,9 +34,10 @@ const selectSubscription = createSelector(
 )
 
 export const SubscriptionProviderMain = ({ children }: { children: React.ReactNode }) => {
-  const router = useRouter()
+  const pathname = usePathname()
+  const { userId } = useParams()
   const { data, isLoading } = useSWR<SettingsSubscriptionResponse>(
-    settingsPath(router.isReady, router.pathname, router.query.userId),
+    settingsPath(pathname, userId),
     fetcher,
     SETTINGS_SWR_OPTIONS,
   )

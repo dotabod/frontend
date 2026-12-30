@@ -1,18 +1,21 @@
 import { setUser } from '@sentry/nextjs'
-import type { NextApiHandler, NextApiRequest, NextApiResponse } from 'next'
 
 import { getServerSession } from '@/lib/api/get-server-session'
-import { authOptions } from '@/lib/auth'
+import { readQuery } from '@/lib/api/request'
+import type { RouteHandler, RouteParams } from '@/lib/api/request'
 
 const hasIdentifier = (value: string | string[] | undefined) =>
   !Array.isArray(value) && value !== undefined && value !== ''
 
-export const withAuthentication = function withAuthentication(handler: NextApiHandler) {
-  return async (req: NextApiRequest, res: NextApiResponse) => {
-    const session = await getServerSession(req, res, authOptions)
+export const withAuthentication = function withAuthentication<Params extends RouteParams>(
+  handler: RouteHandler<Params>,
+): RouteHandler<Params> {
+  return async (request, context) => {
+    const session = await getServerSession(request)
+    const query = readQuery(request, await context.params)
     const user = session?.user
-    const userId = req.query.id ?? user?.id ?? req.query.token
-    const { username } = req.query
+    const userId = query.id ?? user?.id ?? query.token
+    const { username } = query
 
     if (Boolean(process.env.NEXT_PUBLIC_SENTRY_DSN) && user && user.id) {
       setUser({
@@ -26,10 +29,9 @@ export const withAuthentication = function withAuthentication(handler: NextApiHa
     }
 
     if (!hasIdentifier(userId) && !hasIdentifier(username)) {
-      res.status(403).json({ message: 'Unauthorized' })
-      return
+      return Response.json({ message: 'Unauthorized' }, { status: 403 })
     }
 
-    await handler(req, res)
+    return await handler(request, context)
   }
 }

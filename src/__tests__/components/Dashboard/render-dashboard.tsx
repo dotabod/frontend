@@ -2,14 +2,13 @@ import { MantineProvider } from '@mantine/core'
 import { render } from '@testing-library/react'
 import { App, ConfigProvider } from 'antd'
 import { SessionContext } from 'next-auth/react'
-import { RouterContext } from 'next/dist/shared/lib/router-context.shared-runtime'
-import type { NextRouter } from 'next/router'
-import type { ReactElement } from 'react'
+import type { ComponentProps, ReactElement } from 'react'
 import { SWRConfig } from 'swr'
 import type { SWRConfiguration } from 'swr'
 import { vi } from 'vitest'
 
-import { createMockRouter, createMockSession } from '@/__tests__/utils/mock-factories'
+import { createMockSession } from '@/__tests__/utils/mock-factories'
+import { Navigation } from '@/__tests__/utils/navigation'
 import { SubscriptionProvider } from '@/contexts/subscription-context'
 import { SubscriptionProviderMain } from '@/hooks/subscription-provider'
 import type { SubscriptionRow } from '@/utils/subscription'
@@ -38,10 +37,9 @@ const subscriptionFor = (status: SubscriptionRow['status']): SubscriptionRow => 
   userId: 'user_test',
 })
 
-interface DashboardOptions {
+interface DashboardOptions extends Omit<ComponentProps<typeof Navigation>, 'children'> {
   role?: 'user' | 'admin'
   isImpersonating?: boolean
-  router?: NextRouter
   status?: SubscriptionRow['status']
   fallback?: SWRConfiguration['fallback']
 }
@@ -51,9 +49,9 @@ export const renderDashboard = (
   {
     role = 'user',
     isImpersonating = false,
-    router = createMockRouter(),
     status,
     fallback,
+    ...navigation
   }: DashboardOptions = {},
 ) => {
   const session = createMockSession()
@@ -72,7 +70,7 @@ export const renderDashboard = (
   }
   return render(
     <SessionContext.Provider value={session}>
-      <RouterContext.Provider value={router}>
+      <Navigation {...navigation}>
         <SWRConfig value={{ fallback: cache, provider: () => new Map(), revalidateOnMount: false }}>
           <MantineProvider>
             <ConfigProvider theme={{ token: { motion: false } }}>
@@ -84,7 +82,7 @@ export const renderDashboard = (
             </ConfigProvider>
           </MantineProvider>
         </SWRConfig>
-      </RouterContext.Provider>
+      </Navigation>
     </SessionContext.Provider>,
   )
 }

@@ -1,12 +1,13 @@
 import type { SubscriptionTier } from '@prisma/client'
 import { App } from 'antd'
 import { signIn, useSession } from 'next-auth/react'
-import { useRouter } from 'next/router'
-import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { usePathname, useRouter } from 'next/navigation'
+import { useEffect, useEffectEvent, useRef, useState, useTransition } from 'react'
 
 import { useSubscriptionContext } from '@/contexts/subscription-context'
 import { isFeatureEnabled } from '@/lib/feature-flags'
 import { paidTimeLeft } from '@/lib/paid-time-left'
+import { replaceQuery } from '@/lib/replace-query'
 import { reportActionError } from '@/lib/report-error'
 import { HolidayOfferUnavailableError } from '@/lib/stripe'
 import { trackCheckout } from '@/lib/track-checkout'
@@ -77,16 +78,45 @@ const hasNoPlan = (subscription: { status: string | null } | null) =>
 const expectsDiscount = (newCard: boolean, displayed: boolean, returning: boolean) =>
   newCard && (displayed || returning) ? true : undefined
 
-export const useCheckout = function useCheckout(tier: SubscriptionTier) {
+// A repeated parameter stays an array, which restoredSelection rejects.
+const readCallback = (searchParams: URLSearchParams) =>
+  Object.fromEntries(
+    ['plan', 'period', 'crypto', 'paypal', 'holiday'].map((key) => {
+      const values = searchParams.getAll(key)
+      return [key, values.length > 1 ? values : values[0]]
+    }),
+  )
+
+// Removes a Twitch callback from the address bar. False means another mount already used it, or the
+// browser refused, and opening a provider then could charge someone twice.
+const consumeCallback = (tier: SubscriptionTier) => {
+  const callback = readCallback(new URLSearchParams(window.location.search))
+  if (restoredSelection(callback, tier) === null) {
+    return false
+  }
+  try {
+    replaceQuery({ crypto: null, holiday: null, paypal: null, period: null, plan: null })
+    return true
+  } catch {
+    return false
+  }
+}
+
+export const useCheckout = function useCheckout(
+  tier: SubscriptionTier,
+  searchParams?: URLSearchParams,
+) {
   const router = useRouter()
+  const pathname = usePathname()
+  const [navigating, startNavigation] = useTransition()
   const { data: session, status } = useSession()
   const { modal } = App.useApp()
   const { subscription, isLoading } = useSubscriptionContext()
   const options = readPaymentOptions()
 
   // Keep the choice after removing the callback parameters, including on cancellation or failure.
-  const requested =
-    router.pathname === '/dashboard/billing' ? restoredSelection(router.query, tier) : null
+  const callback = searchParams === undefined ? {} : readCallback(searchParams)
+  const requested = restoredSelection(callback, tier)
   const [pickedPeriod, setPickedPeriod] = useState<PricePeriod | null>(requested?.period ?? null)
   const [pickedMethod, setPickedMethod] = useState<PaymentMethod | null>(requested?.method ?? null)
   const [state, setState] = useState<CheckoutState>({
@@ -105,8 +135,8 @@ export const useCheckout = function useCheckout(tier: SubscriptionTier) {
   const paidUntil = paidTimeLeft(subscription)
   const action = checkoutAction(tier, current, selection, paidUntil)
   const closed = closedActions.has(action)
-  const loading = status === 'loading' || isLoading || !router.isReady
-  const busy = state.status === 'busy'
+  const loading = status === 'loading' || isLoading
+  const busy = state.status === 'busy' || navigating
   const userId = session?.user.id
   const signedIn = userId !== undefined
   const newCard = isNewCardSubscription(action, selection)
@@ -115,7 +145,7 @@ export const useCheckout = function useCheckout(tier: SubscriptionTier) {
     period: selection.period,
     userId,
   })
-  const returningWithOffer = requested !== null && router.query.holiday === 'true'
+  const returningWithOffer = requested !== null && callback.holiday === 'true'
   const expectOffer = expectsDiscount(newCard, Boolean(offer), returningWithOffer)
 
   const reset = () => {
@@ -131,10 +161,12 @@ export const useCheckout = function useCheckout(tier: SubscriptionTier) {
       }
       // The public homepage has no billing data. Resolve any existing membership before
       // starting a new purchase, using the same route as the return from Twitch.
-      if (router.pathname === '/' && action === 'subscribe') {
-        if (!(await router.push(signInCallback(tier, selection, expectOffer)))) {
-          reset()
-        }
+      if (pathname === '/' && action === 'subscribe') {
+        // The button stays busy until the navigation finishes or another one replaces it.
+        startNavigation(() => {
+          router.push(signInCallback(tier, selection, expectOffer))
+        })
+        reset()
         return
       }
       const url = await checkoutUrl(action, selection, userId, expectOffer)
@@ -175,21 +207,9 @@ export const useCheckout = function useCheckout(tier: SubscriptionTier) {
     void redirect()
   }
 
-  const resume = useEffectEvent(async () => {
-    const query = { ...router.query }
-    delete query.plan
-    delete query.period
-    delete query.crypto
-    delete query.paypal
-    delete query.holiday
+  const resume = useEffectEvent(() => {
     // Consume a Twitch callback once before opening a provider, even when a dialog is canceled.
-    const replaced = await router
-      .replace({ pathname: router.pathname, query }, undefined, {
-        scroll: false,
-        shallow: true,
-      })
-      .catch(() => false)
-    if (!replaced || closed) {
+    if (!consumeCallback(tier) || closed) {
       reset()
       return
     }
@@ -198,6 +218,7 @@ export const useCheckout = function useCheckout(tier: SubscriptionTier) {
       return
     }
     if (requested !== null && !isMethodEnabled(requested.method, options)) {
+      // oxlint-disable-next-line react-doctor/no-adjust-state-on-prop-change -- Runs once, after the callback leaves the URL.
       setState({
         message:
           'Your previous payment method is unavailable. Review your choice before continuing.',
@@ -215,7 +236,7 @@ export const useCheckout = function useCheckout(tier: SubscriptionTier) {
       return
     }
     resumed.current = true
-    void resume()
+    resume()
   }, [readyToResume])
 
   return {

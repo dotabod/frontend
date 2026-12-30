@@ -67,19 +67,19 @@ jobs:
           RUN_OVERLAY_POSTGRES_TESTS: 'true'
       - name: Prove webhook transaction reliability
         run: >-
-          pnpm exec vitest run src/__tests__/pages/api/stripe/utils/idempotency.postgres.test.ts
+          pnpm exec vitest run src/__tests__/app/api/stripe/utils/idempotency.postgres.test.ts
         env:
           DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/dotabod_test
           DIRECT_URL: postgresql://postgres:postgres@127.0.0.1:5432/dotabod_test
           RUN_STRIPE_WEBHOOK_POSTGRES_TESTS: 'true'
       - name: Prove PayPal events that arrive together are safe in PostgreSQL
-        run: pnpm exec vitest run src/__tests__/pages/api/webhooks/paypal.postgres.test.ts
+        run: pnpm exec vitest run src/__tests__/app/api/webhooks/paypal.postgres.test.ts
         env:
           DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/dotabod_test
           DIRECT_URL: postgresql://postgres:postgres@127.0.0.1:5432/dotabod_test
           RUN_PAYPAL_POSTGRES_TESTS: 'true'
       - name: Prove NOWPayments progress writes in PostgreSQL
-        run: pnpm exec vitest run src/__tests__/pages/api/webhooks/nowpayments.postgres.test.ts
+        run: pnpm exec vitest run src/__tests__/app/api/webhooks/nowpayments.postgres.test.ts
         env:
           DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/dotabod_test
           DIRECT_URL: postgresql://postgres:postgres@127.0.0.1:5432/dotabod_test
@@ -292,10 +292,20 @@ jobs:
             fi
           done
 
+          # Links load pages as a stream, which reports a failed query inside a 200 response.
+          curl --fail --silent --show-error --header 'RSC: 1' \
+            --output "${RUNNER_TEMP}/navigation-smoke.txt" \
+            'http://127.0.0.1:8787/streamers?_rsc'
+          if ! grep -q 'Dota 2 streamers using Dotabod' "${RUNNER_TEMP}/navigation-smoke.txt" ||
+            grep -qE '^[0-9a-f]+:E\{' "${RUNNER_TEMP}/navigation-smoke.txt"; then
+            cat "${log_file}"
+            exit 1
+          fi
+
           pnpm exec prisma generate
 
           if ! pnpm exec vitest run --environment node \
-            src/__tests__/pages/api/webhooks/nowpayments.postgres.test.ts \
+            src/__tests__/app/api/webhooks/nowpayments.postgres.test.ts \
             -t 'honors signed progress over HTTP'; then
             cat "${log_file}"
             exit 1

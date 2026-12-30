@@ -3,11 +3,11 @@ import { act, render, waitFor } from '@testing-library/react'
 import Cookies from 'js-cookie'
 import { SessionContext } from 'next-auth/react'
 import type { SessionContextValue } from 'next-auth/react'
-import { RouterContext } from 'next/dist/shared/lib/router-context.shared-runtime'
 import { StrictMode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { createMockRouter, createMockSession } from '@/__tests__/utils/mock-factories'
+import { createMockSession } from '@/__tests__/utils/mock-factories'
+import { Navigation } from '@/__tests__/utils/navigation'
 import HubSpot from '@/components/hub-spot'
 import { forgetChatRequest, openSupportChat } from '@/lib/support-chat'
 
@@ -33,13 +33,12 @@ const signedIn = (user = visitor) => {
   return { ...session, data: { ...session.data, user: { ...session.data.user, ...user } } }
 }
 
-const router = createMockRouter()
-const chat = (session: SessionContextValue = guest, route = router) => (
-  <RouterContext.Provider value={route}>
+const chat = (session: SessionContextValue = guest, pathname = '/dashboard') => (
+  <Navigation pathname={pathname}>
     <SessionContext.Provider value={session}>
       <HubSpot />
     </SessionContext.Provider>
-  </RouterContext.Provider>
+  </Navigation>
 )
 
 const allow = (choice: { marketing?: boolean; preferences?: boolean }) => {
@@ -134,9 +133,7 @@ describe(HubSpot, () => {
   })
 
   it('renders nothing and never touches HubSpot on /overlay/[userId]', () => {
-    const { container } = render(
-      chat(signedIn(), createMockRouter({ pathname: '/overlay/[userId]' })),
-    )
+    const { container } = render(chat(signedIn(), '/overlay/user_test'))
     expect(container).toBeEmptyDOMElement()
     expect(chatScript()).toBeNull()
     expect(window.hsConversationsSettings).toBeUndefined()

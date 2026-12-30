@@ -1,3 +1,5 @@
+'use client'
+
 import { Bars3Icon } from '@heroicons/react/24/outline'
 import { CopyButton } from '@mantine/core'
 import { Button, Drawer, Layout, Menu, theme } from 'antd'
@@ -5,9 +7,8 @@ import type { MenuProps } from 'antd'
 import { clsx } from 'clsx'
 import { Check, Copy } from 'lucide-react'
 import { useSession } from 'next-auth/react'
-import Head from 'next/head'
 import Link from 'next/link'
-import { useRouter } from 'next/router'
+import { usePathname } from 'next/navigation'
 import type React from 'react'
 import { useState } from 'react'
 import useSWR from 'swr'
@@ -35,16 +36,6 @@ import { filterNav, findBestMatchingMenuItem, navConfig, navItemToMenuItem } fro
 import { SettingsSearch } from './settings-search'
 
 const { Header, Sider, Content } = Layout
-
-// Add SEO interface
-interface SEOProps {
-  title?: string
-  description?: string
-  ogImage?: string
-  canonicalUrl?: string
-  ogType?: string
-  noindex?: boolean
-}
 
 // Fetch only rejects when the request never completes, which here is almost always the
 // Member leaving the page (e.g. to Stripe checkout), so these stay out of Sentry.
@@ -260,52 +251,24 @@ const MobileMenu = (props: NavProps) => {
   )
 }
 
-const DashboardHead = ({ seo }: { seo?: SEOProps }) => {
-  // Default SEO values
-  const defaultTitle = 'Dashboard | Dotabod'
-  const defaultDescription =
-    'Manage your Dotabod settings, commands, and features to enhance your Dota 2 streaming experience.'
-  const host =
-    process.env.NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL ??
-    (typeof window === 'undefined' ? 'dotabod.com' : window.location.host)
-  const defaultOgImage = `https://${host}/images/welcome.png`
-  const defaultUrl = `https://${host}/dashboard`
-
-  // Use SEO props if provided, otherwise use defaults
-  const pageTitle = seo?.title ?? defaultTitle
-  const pageDescription = seo?.description ?? defaultDescription
-  const pageImage = seo?.ogImage ?? defaultOgImage
-  const pageUrl = seo?.canonicalUrl ?? defaultUrl
-  const pageType = seo?.ogType ?? 'website'
-  return (
-    <Head>
-      <title>{pageTitle}</title>
-      <meta name='title' content={pageTitle} />
-      <meta name='description' content={pageDescription} />
-      <meta property='og:type' content={pageType} />
-      <meta property='og:url' content={pageUrl} />
-      <meta property='og:title' content={pageTitle} />
-      <meta property='og:description' content={pageDescription} />
-      <meta property='og:image' content={pageImage} />
-
-      <meta property='twitter:card' content='summary_large_image' />
-      <meta property='twitter:url' content={pageUrl} />
-      <meta property='twitter:title' content={pageTitle} />
-      <meta property='twitter:description' content={pageDescription} />
-      <meta property='twitter:image' content={pageImage} />
-
-      {seo?.canonicalUrl !== undefined && <link rel='canonical' href={seo.canonicalUrl} />}
-
-      {/* Dashboard pages should generally not be indexed by search engines */}
-      {seo?.noindex === true && <meta name='robots' content='noindex, nofollow' />}
-    </Head>
-  )
+// The server has the session too, but some pages read `window` while rendering.
+const useDashboardReady = () => {
+  const hydrated = useHydrated()
+  const { status } = useSession()
+  return hydrated && status === 'authenticated'
 }
 
-const DashboardShell = ({ children, seo }: { children: React.ReactElement; seo?: SEOProps }) => {
-  const hydrated = useHydrated()
+/** Every dashboard page puts its client part in this. It stays empty until the shell is ready. */
+export const DashboardContent = ({ children }: { children: React.ReactNode }) => {
+  const ready = useDashboardReady()
+  // oxlint-disable-next-line react/jsx-no-useless-fragment -- Returning a bare ReactNode trips promise-function-async.
+  return <>{ready && children}</>
+}
+
+const DashboardShell = ({ children }: { children: React.ReactNode }) => {
+  const ready = useDashboardReady()
   const { status, data } = useSession()
-  const router = useRouter()
+  const pathname = usePathname()
   // `broken` (set by the Sider breakpoint) is our single "is mobile" signal.
   const [broken, setBroken] = useState(false)
   const copyOverlayUrl = useBaseUrl(`overlay/${data?.user?.id ?? ''}`)
@@ -327,13 +290,13 @@ const DashboardShell = ({ children, seo }: { children: React.ReactElement; seo?:
     { revalidateOnFocus: false, revalidateOnReconnect: false, shouldRetryOnError: false },
   )
 
-  // The server has the session too, but some pages read `window` while rendering.
-  if (!hydrated || status !== 'authenticated') {
-    return null
+  if (!ready || status !== 'authenticated') {
+    // A page's redirect() or notFound() works only if the page renders, so never drop it here.
+    // oxlint-disable-next-line react/jsx-no-useless-fragment -- Returning a bare ReactNode trips promise-function-async.
+    return <>{children}</>
   }
 
-  const [path] = router.asPath.split(/[?#]/u)
-  const { key: current, parentKey } = findBestMatchingMenuItem(path || router.pathname)
+  const { key: current, parentKey } = findBestMatchingMenuItem(pathname)
   const navProps = {
     colorBgLayout,
     current,
@@ -343,7 +306,6 @@ const DashboardShell = ({ children, seo }: { children: React.ReactElement; seo?:
 
   return (
     <>
-      <DashboardHead seo={seo} />
       <SitePalette />
       <HubSpot />
       <div data-testid='dashboard-viewport' className='h-dvh overflow-hidden bg-gray-950'>
@@ -373,7 +335,7 @@ const DashboardShell = ({ children, seo }: { children: React.ReactElement; seo?:
 
             <Header className='dashboard-toolbar flex h-auto! min-h-16 shrink-0 items-center justify-between gap-1 border-b border-white/8 bg-gray-900! px-2! py-2! leading-normal! sm:gap-3 sm:px-4! md:min-h-18 md:gap-4 md:px-6! lg:px-8!'>
               <div className='flex min-w-0 flex-1 items-center gap-2 md:gap-3'>
-                {broken && <MobileMenu key={router.asPath} {...navProps} />}
+                {broken && <MobileMenu key={pathname} {...navProps} />}
                 <div className='w-full max-w-md min-w-0'>
                   <SettingsSearch />
                 </div>
@@ -409,7 +371,7 @@ const DashboardShell = ({ children, seo }: { children: React.ReactElement; seo?:
               <div className='flex min-h-full flex-col bg-gray-950'>
                 <Content className='dashboard-main @container mx-auto w-full max-w-7xl min-w-0 flex-1 space-y-5 px-4 py-6 sm:space-y-6 sm:px-6 lg:px-8 lg:py-8'>
                   {!isLoading && !data.user.isImpersonating && (
-                    <PlanNotice pathname={router.pathname} subscription={subscription} />
+                    <PlanNotice pathname={pathname} subscription={subscription} />
                   )}
                   {children}
                 </Content>

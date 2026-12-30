@@ -11,7 +11,7 @@ const loadHooks = async () => {
 
 const reloadAttempts = () => sessionStorage.getItem('dotabod:chunk-reload-attempts')
 
-describe('subscription hooks rendered without _app', () => {
+describe('subscription hooks rendered without their providers', () => {
   beforeEach(() => {
     sessionStorage.clear()
     vi.spyOn(console, 'error').mockImplementation(() => {})

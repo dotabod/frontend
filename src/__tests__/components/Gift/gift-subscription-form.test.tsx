@@ -2,10 +2,10 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { App, ConfigProvider } from 'antd'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { readGiftQuery } from '@/app/(site)/(streamer)/gift/read-gift-query'
 import { GiftSubscriptionForm } from '@/components/Gift/GiftSubscriptionForm/gift-subscription-form'
 import { SubscriptionContext } from '@/hooks/use-subscription'
 import { createGiftCheckoutSession } from '@/lib/gift-subscription'
-import { getServerSideProps } from '@/pages/gift'
 
 const subscription = { isLoading: false, isSubscribed: false, subscription: null }
 
@@ -115,20 +115,16 @@ describe(GiftSubscriptionForm, () => {
 })
 
 describe('Legacy gift links', () => {
-  it('redirects to the recipient before rendering and preserves cancellation feedback', async () => {
-    await expect(
-      getServerSideProps({ query: { canceled: 'true', username: 'Streamer' } }),
-    ).resolves.toStrictEqual({
-      redirect: { destination: '/streamer/gift?canceled=true', permanent: false },
+  it('redirects to the recipient before rendering and preserves cancellation feedback', () => {
+    expect(readGiftQuery({ canceled: 'true', username: 'Streamer' })).toStrictEqual({
+      redirect: '/streamer/gift?canceled=true',
     })
   })
 
   it.each([{ username: 'invalid/name' }, { username: ['a', 'b'] }])(
     'keeps an invalid or repeated username $username on the generic gift page',
-    async ({ username }) => {
-      await expect(getServerSideProps({ query: { username } })).resolves.toStrictEqual({
-        props: { canceled: false },
-      })
+    ({ username }) => {
+      expect(readGiftQuery({ username })).toStrictEqual({ canceled: false })
     },
   )
 })

@@ -8,15 +8,11 @@ export const SETTINGS_SWR_OPTIONS = {
   revalidateOnReconnect: false,
 } as const
 
-export const settingsPath = (isReady: boolean, pathname: string, queryId?: string | string[]) => {
-  if (!isReady) {
-    return null
-  }
-  const userId = Array.isArray(queryId) ? queryId[0] : queryId
+export const settingsPath = (pathname: string, paramId?: string | string[]) => {
+  const userId = Array.isArray(paramId) ? paramId[0] : paramId
   if (userId !== undefined && userId !== '') {
     return `/api/settings?id=${encodeURIComponent(userId)}`
   }
-  return pathname.startsWith('/dashboard') || pathname.startsWith('/overlay')
-    ? '/api/settings'
-    : null
+  // A streamer's profile can be /overlayfan or /dashboard_guy, so match the whole segment.
+  return /^\/(?:dashboard|overlay)(?:\/|$)/u.test(pathname) ? '/api/settings' : null
 }

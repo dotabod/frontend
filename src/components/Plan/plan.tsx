@@ -28,6 +28,7 @@ interface PlanProps {
   logo: ReactElement
   features: (string | ReactElement)[]
   hasTrial?: boolean
+  searchParams?: URLSearchParams
 }
 
 type Checkout = ReturnType<typeof useCheckout>
@@ -173,8 +174,17 @@ const ProCheckout = ({
   )
 }
 
-const Plan = ({ name, tier, price, description, features, logo, hasTrial = false }: PlanProps) => {
-  const checkout = useCheckout(tier)
+const Plan = ({
+  name,
+  tier,
+  price,
+  description,
+  features,
+  logo,
+  hasTrial = false,
+  searchParams,
+}: PlanProps) => {
+  const checkout = useCheckout(tier, searchParams)
   const { selection, current, options } = checkout
   const pro = tier === SUBSCRIPTION_TIERS.PRO
   const isCurrent =

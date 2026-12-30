@@ -1,9 +1,10 @@
 import { SubscriptionTier, TransactionType } from '@prisma/client'
 import { Bitcoin } from 'lucide-react'
 import Link from 'next/link'
-import { useRouter } from 'next/router'
+import { usePathname } from 'next/navigation'
 import useSWR from 'swr'
 
+import { isDashboardPath } from '@/lib/dashboard-path'
 import { Settings } from '@/lib/default-settings'
 import { fetcher } from '@/lib/fetcher'
 import { SETTINGS_SWR_OPTIONS, useUpdateSetting } from '@/lib/hooks/use-update-setting'
@@ -16,7 +17,7 @@ interface Interest {
 }
 
 export const CryptoInterest = ({ period }: { period: PricePeriod }) => {
-  const router = useRouter()
+  const pathname = usePathname()
   const {
     data: interest,
     isSaving,
@@ -40,7 +41,7 @@ export const CryptoInterest = ({ period }: { period: PricePeriod }) => {
     void mutate({ userCount: Math.max(0, count + (interested ? -1 : 1)) }, false)
   }
 
-  if (!router.pathname.startsWith('/dashboard')) {
+  if (!isDashboardPath(pathname)) {
     return (
       <Link
         href='/dashboard/billing#compare-plans'

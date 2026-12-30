@@ -95,7 +95,7 @@ doctor
 
 exec node .agents/skills/dotabod-frontend-verification/scripts/run-frontend-verification.mjs \
   --output-dir artifacts/verify-dotabod/profile-navigation \
-  --check-command 'pnpm exec vitest run src/__tests__/pages/match-history.test.tsx src/__tests__/pages/collection-navigation.test.tsx src/__tests__/pages/profile-match-overview.test.tsx' \
+  --check-command 'pnpm exec vitest run src/__tests__/app/match-history.test.tsx src/__tests__/app/collection-navigation.test.tsx src/__tests__/app/profile-match-overview.test.tsx' \
   --check-command 'pnpm check' \
   --check-command 'git diff --check' \
   --env NEXT_PUBLIC_GSI_WEBSOCKET_URL=http://127.0.0.1:9 \

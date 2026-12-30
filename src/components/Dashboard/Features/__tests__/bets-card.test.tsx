@@ -1,10 +1,9 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { App, ConfigProvider } from 'antd'
-import { RouterContext } from 'next/dist/shared/lib/router-context.shared-runtime'
-import type { NextRouter } from 'next/router'
 import { SWRConfig } from 'swr'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { createMockRouter, Navigation } from '@/__tests__/utils/navigation'
 import { SubscriptionProviderMain } from '@/hooks/subscription-provider'
 import { defaultSettings, Settings } from '@/lib/default-settings'
 import { useUpdateSetting } from '@/lib/hooks/use-update-setting'
@@ -23,26 +22,14 @@ const unexpectedNavigation = (): never => {
   throw new Error('Prediction edits should stay on the current page')
 }
 
-const route = '/dashboard/features'
-const router: NextRouter = {
-  asPath: route,
+const router = createMockRouter({
   back: unexpectedNavigation,
-  basePath: '',
-  beforePopState: unexpectedNavigation,
-  events: { emit: unexpectedNavigation, off: unexpectedNavigation, on: unexpectedNavigation },
   forward: unexpectedNavigation,
-  isFallback: false,
-  isLocaleDomain: false,
-  isPreview: false,
-  isReady: true,
-  pathname: route,
   prefetch: unexpectedNavigation,
   push: unexpectedNavigation,
-  query: {},
-  reload: unexpectedNavigation,
+  refresh: unexpectedNavigation,
   replace: unexpectedNavigation,
-  route,
-}
+})
 
 const field = (label: string) => screen.getByLabelText(label)
 const edit = (label: string, value: string) => {
@@ -104,7 +91,7 @@ const renderConnectedForm = (request: typeof fetch, withOtherSetting = false) =>
   }
   vi.stubGlobal('fetch', fetchSettings)
   render(
-    <RouterContext.Provider value={router}>
+    <Navigation pathname='/dashboard/features' router={router}>
       <SWRConfig value={{ provider: () => new Map() }}>
         <ConfigProvider theme={{ token: { motion: false } }}>
           <App>
@@ -115,7 +102,7 @@ const renderConnectedForm = (request: typeof fetch, withOtherSetting = false) =>
           </App>
         </ConfigProvider>
       </SWRConfig>
-    </RouterContext.Provider>,
+    </Navigation>,
   )
 }
 

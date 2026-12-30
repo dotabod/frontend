@@ -112,7 +112,7 @@ The cleanup intentionally preserves `artifacts/verify-dotabod/profile-navigation
 
 - [scripts/run-profile-verification.sh](scripts/run-profile-verification.sh): guarded entry point for doctor and the complete mapped browser pass. Invoke it with `--doctor` or with no arguments.
 - [shared harness](../dotabod-frontend-verification/scripts/run-frontend-verification.mjs): owns ports, Postgres, generation, build, Next, Chromium, axe, reports, and cleanup. Do not reproduce its lifecycle commands.
-- [fixture seed](../dotabod-profile-nav-workflow/scripts/seed-profile-fixture.mjs): fetches public profile props and writes only to a localhost database.
+- [fixture seed](../dotabod-profile-nav-workflow/scripts/seed-profile-fixture.mjs): writes a made-up profile, and only to a localhost database.
 - [browser adapter](../dotabod-profile-nav-workflow/scripts/audit-profile-navigation.mjs): captures screenshots and the machine-readable route audit.
 - [overlay fixture](scripts/seed-overlay-fixture.mjs): adds an active Pro subscription to the disposable profile user and records its generated ID.
 - [overlay adapter](scripts/audit-overlay-dev-mode.mjs): drives the deterministic OBS dev overlay and captures its audit and screenshots.

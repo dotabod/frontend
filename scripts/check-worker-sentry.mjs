@@ -83,17 +83,13 @@ const getPrivate = async (path, signedIn) => {
   if (!(response.headers.get('cache-control') ?? '').includes('no-store')) {
     throw new Error(`${path} holds a session but may be stored`)
   }
-  return body
 }
 
 /** @param {Record<string, string>} signedIn - Headers with a session cookie. */
 const checkDashboardIsPrivate = async (signedIn) => {
-  const html = await getPrivate('/dashboard', signedIn)
-  const buildId = /"buildId":"(?<id>[^"]+)"/u.exec(html)?.groups?.id
-  if (buildId === undefined) {
-    throw new Error('The dashboard page has no build ID')
-  }
-  await getPrivate(`/_next/data/${buildId}/dashboard.json`, signedIn)
+  await getPrivate('/dashboard', signedIn)
+  // Links inside the app fetch the page in this form instead of HTML.
+  await getPrivate('/dashboard?_rsc', { ...signedIn, RSC: '1' })
 }
 
 const assertNoLogs = () => {

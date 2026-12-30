@@ -1,10 +1,8 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
-import { RouterContext } from 'next/dist/shared/lib/router-context.shared-runtime'
-import type { NextRouter } from 'next/router'
 import { StrictMode } from 'react'
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 
-import { createMockRouter } from '@/__tests__/utils/mock-factories'
+import { Navigation } from '@/__tests__/utils/navigation'
 import { PaymentStatusAlert } from '@/components/Billing/payment-status-alert'
 
 // SWR binds the focus timer on import, so it needs the same clock as the poller.
@@ -12,16 +10,13 @@ vi.hoisted(() => {
   vi.useFakeTimers()
 })
 
-const processing = (invoice: string) => ({ crypto: 'true', invoice, payment: 'processing' })
+const processing = (invoice: string) => `crypto=true&invoice=${invoice}&payment=processing`
 
-const alertFor = (query: NextRouter['query']) => {
-  const router = createMockRouter({ pathname: '/dashboard/billing', query })
-  return (
-    <RouterContext.Provider value={router}>
-      <PaymentStatusAlert />
-    </RouterContext.Provider>
-  )
-}
+const alertFor = (search: string) => (
+  <Navigation pathname='/dashboard/billing' search={search}>
+    <PaymentStatusAlert />
+  </Navigation>
+)
 
 const payment = (invoiceId: string, type: string) =>
   Response.json({
@@ -58,23 +53,20 @@ describe(PaymentStatusAlert, () => {
   it('explains an incomplete return without checking or recreating a payment', () => {
     const request = vi.fn<typeof fetch>()
     vi.stubGlobal('fetch', request)
-    const router = createMockRouter({ pathname: '/dashboard/billing', query: { paid: 'false' } })
-    render(
-      <RouterContext.Provider value={router}>
-        <PaymentStatusAlert />
-      </RouterContext.Provider>,
-    )
+    window.history.replaceState(null, '', '/dashboard/billing?paid=false')
+    render(alertFor('paid=false'))
     expect(screen.getByRole('status')).toHaveTextContent('Checkout didn’t finish')
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
-    expect(router.replace).toHaveBeenCalledWith('/dashboard/billing', undefined, { shallow: true })
+    expect(window.location.pathname).toBe('/dashboard/billing')
+    expect(window.location.search).toBe('')
     expect(request).not.toHaveBeenCalled()
   })
 
   it('does not poll for ambiguous invoices or unrelated payment callbacks', async () => {
     const request = vi.fn<typeof fetch>()
     vi.stubGlobal('fetch', request)
-    const { rerender } = render(alertFor({ ...processing('in_test'), invoice: ['one', 'two'] }))
-    rerender(alertFor({ invoice: 'in_test', payment: 'processing' }))
+    const { rerender } = render(alertFor('crypto=true&invoice=one&invoice=two&payment=processing'))
+    rerender(alertFor('invoice=in_test&payment=processing'))
     await advance(60_000)
     expect(request).not.toHaveBeenCalled()
   })
@@ -136,7 +128,7 @@ describe(PaymentStatusAlert, () => {
     fireEvent.click(button)
     expect(request).toHaveBeenCalledTimes(2)
     expect(request.mock.calls[1]?.[0]).toBe('/api/stripe/crypto-invoice')
-    rerender(alertFor({}))
+    rerender(alertFor(''))
     expect(request.mock.calls[1]?.[1]?.signal?.aborted).toBeTruthy()
     pending.resolve(Response.json({ error: 'No open invoice' }, { status: 404 }))
     await advance()

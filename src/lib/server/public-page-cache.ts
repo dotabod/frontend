@@ -6,17 +6,29 @@ const bypassHeaders = [
   'cookie',
   'authorization',
   'range',
-  'rsc',
   'x-nextjs-data',
   'x-middleware-prefetch',
-  'next-router-state-tree',
   'upgrade',
   'pragma',
   'if-none-match',
   'if-modified-since',
 ]
 const cacheControl = 'cache-control'
+// vinext lists these in every App Router response's Vary. A request with one wants something other
+// than the page's plain HTML.
+const isRouterHeader = (name: string) => /^(?:rsc$|next-|x-vinext-)/iu.test(name)
+const bypassesCache = (headers: Headers) =>
+  bypassHeaders.some((name) => headers.has(name)) ||
+  [...headers.keys()].some(isRouterHeader) ||
+  /no-cache|no-store|max-age=0/iu.test(headers.get(cacheControl) ?? '')
 const homePolicy = 'public, max-age=0, s-maxage=3600'
+// What vinext puts on a static page, before and after its own cache holds it. Neither suits the
+// homepage, which must refresh hourly.
+const staticPolicies = new Set([
+  null,
+  'no-store, must-revalidate',
+  's-maxage=31536000, stale-while-revalidate',
+])
 
 // Only the public profile lookups accept a query. Never match an OBS id,
 // a duplicate parameter or a request containing both a username and an id.
@@ -44,8 +56,7 @@ const isPublicNavigation = (request: Request, url: URL, json: boolean) => {
   const { headers } = request
   const accept = headers.get('accept') ?? '*/*'
   return (
-    !bypassHeaders.some((name) => headers.has(name)) &&
-    !/no-cache|no-store|max-age=0/iu.test(headers.get(cacheControl) ?? '') &&
+    !bypassesCache(headers) &&
     (accept.includes('*/*') || accept.includes(json ? 'application/json' : 'text/html'))
   )
 }
@@ -58,15 +69,27 @@ const canStorePage = (response: Response, home: boolean, json: boolean) => {
   ) {
     return false
   }
-  if (headers.has('set-cookie') || headers.has('vary') || headers.has('location')) {
+  const vary = headers.get('vary')?.split(',') ?? []
+  if (
+    headers.has('set-cookie') ||
+    headers.has('location') ||
+    !vary.every((name) => isRouterHeader(name.trim()))
+  ) {
     return false
   }
   // The homepage is static. Dynamic pages must explicitly opt in to shared caching.
-  const policy = headers.get(cacheControl)
   return (
-    (home && policy === null) ||
-    /^public, s-maxage=[1-9]\d*(?:, stale-while-revalidate=\d+)?$/u.test(policy ?? '')
+    (home && staticPolicies.has(headers.get(cacheControl))) ||
+    /^public, s-maxage=[1-9]\d*(?:, stale-while-revalidate=\d+)?$/u.test(
+      headers.get(cacheControl) ?? '',
+    )
   )
+}
+
+const withoutPolicy = (response: Response) => {
+  const page = new Response(response.body, response)
+  page.headers.delete(cacheControl)
+  return page
 }
 
 const storePage = async (cache: PageCache, request: Request, copy: Response) => {
@@ -96,9 +119,7 @@ export const servePublicPage = async (
     if (cached) {
       // Keep the synthetic homepage TTL local to this build's cache namespace.
       if (url.pathname === '/' && cached.headers.get(cacheControl) === homePolicy) {
-        const page = new Response(cached.body, cached)
-        page.headers.delete(cacheControl)
-        return page
+        return withoutPolicy(cached)
       }
       return cached
     }
@@ -111,10 +132,11 @@ export const servePublicPage = async (
   const home = url.pathname === '/'
   if (canStorePage(response, home, json)) {
     const copy = response.clone()
-    if (home && !copy.headers.has(cacheControl)) {
+    if (home) {
       copy.headers.set(cacheControl, homePolicy)
     }
     context.waitUntil(storePage(cache, request, copy))
+    return home ? withoutPolicy(response) : response
   }
   return response
 }

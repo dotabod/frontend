@@ -12,22 +12,9 @@ vi.mock(
 const ID = 'made-up-overlay-id'
 const EMAIL = 'someone%40example.com'
 
-const addNextData = () => {
-  const nextData = document.createElement('script')
-  nextData.id = '__NEXT_DATA__'
-  nextData.type = 'application/json'
-  nextData.textContent = JSON.stringify({
-    page: '/overlay/[userId]',
-    props: {},
-    query: { userId: ID },
-  })
-  document.head.append(nextData)
-}
-
 describe('what the browser SDK sends', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
-    document.querySelector('#__NEXT_DATA__')?.remove()
     window.history.replaceState(null, '', '/')
   })
 
@@ -38,7 +25,6 @@ describe('what the browser SDK sends', () => {
     vi.stubGlobal('fetch', send)
     vi.stubEnv('SENTRY_DSN', 'https://key@sentry.example.com/1')
     vi.spyOn(Math, 'random').mockReturnValue(0)
-    addNextData()
 
     // Overlays are not traced, so start on a page that is and move to the overlay URL.
     window.history.replaceState(null, '', '/dashboard')

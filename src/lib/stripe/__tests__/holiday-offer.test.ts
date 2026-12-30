@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { createApiMocks } from '@/__tests__/pages/api/api-fixtures'
-import { configureCheckout } from '@/__tests__/pages/api/stripe/checkout-fixture'
+import { apiRequest } from '@/__tests__/app/api/api-fixtures'
+import { configureCheckout } from '@/__tests__/app/api/stripe/checkout-fixture'
 import prisma from '@/lib/db'
 import { stripe } from '@/lib/stripe-server'
 
@@ -12,9 +12,10 @@ import { createCardCheckout, createHolidayPreview, holidayBilling } from '../hol
 import type { CustomerMatch } from '../holiday-offer-service'
 
 const { apiSession, getServerSession, subscriptionLookup } =
-  await import('@/__tests__/pages/api/session-fixture')
-const { default: getOffer } = await import('@/pages/api/stripe/holiday-offer')
-const { default: startCheckout } = await import('@/pages/api/stripe/create-checkout')
+  await import('@/__tests__/app/api/session-fixture')
+const offerRoute = await import('@/app/api/stripe/holiday-offer/route')
+const { POST: startCheckout } = await import('@/app/api/stripe/create-checkout/route')
+const getOffer = async () => await offerRoute.GET(apiRequest('/api/stripe/holiday-offer'))
 
 type Billing = Parameters<typeof createHolidayPreview>[0]
 type Promotion = Awaited<ReturnType<Billing['getPromotion']>>
@@ -168,38 +169,37 @@ describe('Stripe holiday offers', () => {
 
     it('returns a private read-only response to signed-out visitors', async () => {
       getServerSession.mockResolvedValue(null)
-      const { req, res } = createApiMocks({ method: 'GET' })
-      await getOffer(req, res)
-      expect(res._getStatusCode()).toBe(200)
-      expect(res.getHeader('Cache-Control')).toBe('private, no-store')
-      expect(res._getJSONData()).toStrictEqual({
+      const res = await getOffer()
+      expect(res.status).toBe(200)
+      expect(res.headers.get('Cache-Control')).toBe('private, no-store')
+      await expect(res.json()).resolves.toStrictEqual({
         offer: { code, eligiblePeriods: ['monthly'], endsAt, label, provider: 'stripe', startsAt },
       })
       expect(transaction).not.toHaveBeenCalled()
       expect(create).not.toHaveBeenCalled()
     })
 
-    it('refuses writes to the offer endpoint before resolving the session', async () => {
-      const { req, res } = createApiMocks({ method: 'POST' })
-      await getOffer(req, res)
-      expect(res._getStatusCode()).toBe(405)
-      expect(res.getHeader('Allow')).toBe('GET')
-      expect(getServerSession).not.toHaveBeenCalled()
-    })
+    it.each(['DELETE', 'HEAD', 'OPTIONS', 'PATCH', 'POST', 'PUT'] as const)(
+      'refuses %s to the offer endpoint before resolving the session',
+      (method) => {
+        const res = offerRoute[method]()
+        expect(res.status).toBe(405)
+        expect(res.headers.get('Allow')).toBe('GET')
+        expect(getServerSession).not.toHaveBeenCalled()
+      },
+    )
 
     it('never treats an authentication lookup failure as an anonymous preview', async () => {
       getServerSession.mockRejectedValue(new Error('session unavailable'))
-      const { req, res } = createApiMocks({ method: 'GET' })
-      await getOffer(req, res)
-      expect(res._getJSONData()).toStrictEqual({ offer: null })
+      const res = await getOffer()
+      await expect(res.json()).resolves.toStrictEqual({ offer: null })
       expect(getPromotion).not.toHaveBeenCalled()
     })
 
     it('rechecks the displayed offer and ignores client identity, amounts and discount IDs', async () => {
-      const preview = createApiMocks({ method: 'GET' })
-      await getOffer(preview.req, preview.res)
-      expect(preview.res._getJSONData()).toMatchObject({ offer: { code } })
-      const { req, res } = createApiMocks({
+      const preview = await getOffer()
+      await expect(preview.json()).resolves.toMatchObject({ offer: { code } })
+      const request = apiRequest('/api/stripe/create-checkout', {
         body: {
           amount: 1,
           discounts: [{ coupon: 'untrusted' }],
@@ -210,8 +210,8 @@ describe('Stripe holiday offers', () => {
         },
         method: 'POST',
       })
-      await startCheckout(req, res)
-      expect(res._getJSONData()).toStrictEqual({ url })
+      const res = await startCheckout(request)
+      await expect(res.json()).resolves.toStrictEqual({ url })
       expect(getPromotion).toHaveBeenCalledTimes(2)
       const [[session]] = create.mock.calls
       expect(session).toMatchObject({
@@ -226,14 +226,15 @@ describe('Stripe holiday offers', () => {
 
     it('returns an actionable conflict with no redirect when a redemption fails', async () => {
       create.mockRejectedValue(new Error('redemption limit reached'))
-      const { req, res } = createApiMocks({
+      const request = apiRequest('/api/stripe/create-checkout', {
         body: { expectHolidayOffer: true, priceId: 'price_mo' },
         method: 'POST',
       })
-      await startCheckout(req, res)
-      expect(res._getStatusCode()).toBe(409)
-      expect(res._getJSONData()).toMatchObject({ code: 'HOLIDAY_OFFER_UNAVAILABLE' })
-      expect(res._getJSONData()).not.toHaveProperty('url')
+      const res = await startCheckout(request)
+      expect(res.status).toBe(409)
+      const conflict: unknown = await res.json()
+      expect(conflict).toMatchObject({ code: 'HOLIDAY_OFFER_UNAVAILABLE' })
+      expect(conflict).not.toHaveProperty('url')
       expect(create).toHaveBeenCalledOnce()
     })
   })

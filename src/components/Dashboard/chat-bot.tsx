@@ -1,10 +1,12 @@
+'use client'
+
 import { CopyButton } from '@mantine/core'
 import { Alert, Button, Spin, Tabs, Tooltip } from 'antd'
 import { clsx } from 'clsx'
 import { ExternalLinkIcon, ShieldCheck, Smile, Trophy } from 'lucide-react'
 import Image from 'next/image'
 import Link from 'next/link'
-import { useRouter } from 'next/router'
+import { useSearchParams } from 'next/navigation'
 import useSWR from 'swr'
 
 import { TierBadge } from '@/components/Dashboard/Features/tier-badge'
@@ -17,6 +19,7 @@ import {
   useUpdateAccount,
   useUpdateSetting,
 } from '@/lib/hooks/use-update-setting'
+import { replaceQuery } from '@/lib/replace-query'
 import { emotesRequired } from '@/lib/required-emotes'
 import { useTrack } from '@/lib/track'
 import { Card } from '@/ui/card'
@@ -207,7 +210,7 @@ const SevenTvTabs = ({
   />
 )
 
-const setupMethod = (query: string | string[] | undefined, canAutomate: boolean) => {
+const setupMethod = (query: string | null, canAutomate: boolean) => {
   if (query === 'auto' || query === 'manual') {
     return query
   }
@@ -224,31 +227,8 @@ const ChatBot = () => {
   useSWR(hasAutoModeratorAccess ? '/api/make-dotabod-mod' : null, fetcher, SETTINGS_SWR_OPTIONS)
   const { data: modStatus } = useSetupModStatus()
   const { emotes, loading, updateEmoteSetError, user } = useSevenTvSetup(emotesRequired)
-  const router = useRouter()
-  const { modType, sevenTvType } = router.query
+  const searchParams = useSearchParams()
   const { hasAccess: canAddEmotes } = useFeatureAccess('auto7TV')
-
-  const updateUrlWithModType = (newType: 'auto' | 'manual') => {
-    void router.replace(
-      {
-        pathname: router.pathname,
-        query: { ...router.query, modType: newType },
-      },
-      undefined,
-      { shallow: true },
-    )
-  }
-
-  const updateUrlWith7TVType = (newType: 'auto' | 'manual') => {
-    void router.replace(
-      {
-        pathname: router.pathname,
-        query: { ...router.query, sevenTvType: newType },
-      },
-      undefined,
-      { shallow: true },
-    )
-  }
 
   // Wait for the server. The form below disappears once this step is complete.
   const { confirmed: mmr } = useUpdateSetting<number>(Settings.mmr)
@@ -293,14 +273,14 @@ const ChatBot = () => {
           <p className='mt-4! text-sm text-emerald-300'>Dotabod is a moderator in your channel.</p>
         ) : (
           <Tabs
-            activeKey={setupMethod(modType, hasAutoModeratorAccess)}
+            activeKey={setupMethod(searchParams.get('modType'), hasAutoModeratorAccess)}
             destroyOnHidden
             onTabClick={(key) => {
               track('chatbot/change_mod_tab', { tab: key })
             }}
             onChange={(key) => {
               if (key === 'auto' || key === 'manual') {
-                updateUrlWithModType(key)
+                replaceQuery({ modType: key })
               }
             }}
             items={[
@@ -356,10 +336,12 @@ const ChatBot = () => {
         </h2>
         <div className='text-sm text-gray-300'>
           <SevenTvTabs
-            activeKey={setupMethod(sevenTvType, canAddEmotes)}
+            activeKey={setupMethod(searchParams.get('sevenTvType'), canAddEmotes)}
             emotes={emotes}
             loading={loading}
-            onChange={updateUrlWith7TVType}
+            onChange={(key) => {
+              replaceQuery({ sevenTvType: key })
+            }}
             track={track}
             updateEmoteSetError={updateEmoteSetError}
             user={user}

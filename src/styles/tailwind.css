@@ -259,7 +259,7 @@
     filter: blur(10px);
   }
 
-  #__next {
+  #root {
     min-height: 100%;
     height: 100%;
     display: grid;
@@ -673,8 +673,7 @@ a:not(.ant-btn) {
 body,
 html,
 #root,
-.ant-app,
-#__next {
+.ant-app {
   height: 100%;
   width: 100%;
   margin: 0;

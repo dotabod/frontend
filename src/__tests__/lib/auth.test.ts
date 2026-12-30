@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 // oxlint-disable-next-line anti-slop/no-module-mocking -- Simulates the API-route initialization failure that previously took down the auth module through a circular import.
-vi.mock(import('@/pages/api/get-moderated-channels'), () => {
+vi.mock(import('@/app/api/get-moderated-channels/route'), () => {
   throw new Error('Auth must not initialize the moderated-channels API route')
 })
 

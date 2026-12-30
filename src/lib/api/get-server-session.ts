@@ -1,11 +1,9 @@
-import type { NextApiRequest, NextApiResponse } from 'next'
-import { getServerSession as getNextServerSession } from 'next-auth'
-import type { AuthOptions, Session } from 'next-auth'
+import type { Session } from 'next-auth'
 import { decode } from 'next-auth/jwt'
+import type { NextRequest } from 'next/server'
 
 import { accountStatus } from '@/lib/server/account-status'
-
-type SessionArgs = [NextApiRequest, NextApiResponse, AuthOptions]
+import { readSession } from '@/lib/server/read-session'
 
 const withAccountId = async (session: Session) => {
   const secret = process.env.NEXTAUTH_SECRET
@@ -33,23 +31,22 @@ const withAccountId = async (session: Session) => {
 }
 
 // Middleware and handlers each read the session, so one request shares one status lookup.
-const requestStatus = new WeakMap<NextApiRequest, ReturnType<typeof accountStatus>>()
+const requestStatus = new WeakMap<NextRequest, ReturnType<typeof accountStatus>>()
 
 // Only for routes that must answer whatever the account's status is.
-export const getServerSessionForAnyStatus = async (...args: SessionArgs) => {
-  const session: Session | null = await getNextServerSession(...args)
+export const getServerSessionForAnyStatus = async (request: NextRequest) => {
+  const session = await readSession(request)
   return session && (await withAccountId(session))
 }
 
 // Applies the dashboard's account status rule: an account that may not open the dashboard gets the
 // same answer as a request with no session. If the status can't be read, the request fails.
-export const getServerSession = async (...args: SessionArgs) => {
-  const session: Session | null = await getNextServerSession(...args)
+export const getServerSession = async (request: NextRequest) => {
+  const session = await readSession(request)
   if (!session || (session.user?.id ?? '') === '') {
     return null
   }
-  const [req] = args
-  const status = requestStatus.get(req) ?? accountStatus(session.user)
-  requestStatus.set(req, status)
+  const status = requestStatus.get(request) ?? accountStatus(session.user)
+  requestStatus.set(request, status)
   return (await status) === 'active' ? await withAccountId(session) : null
 }

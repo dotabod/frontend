@@ -192,7 +192,7 @@ export default withSentryConfig(nextConfig, {
   },
 
   // The browser reports straight to Sentry. Left unset, a build with VERCEL=1, which our Worker
-  // build uses, writes a public relay route into src/pages/api.
+  // build uses, writes a public relay route into the app's API.
   // oxlint-disable-next-line typescript/no-deprecated -- No other option turns the route off.
   tunnelRoute: false,
 

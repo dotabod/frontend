@@ -2,7 +2,7 @@ import type { GiftTransaction, Prisma } from '@prisma/client'
 import type { Stripe } from 'stripe'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { stripeEvent } from '@/__tests__/pages/api/stripe/webhook-fixtures'
+import { stripeEvent } from '@/__tests__/app/api/stripe/webhook-fixtures'
 import { createNodePrismaClient } from '@/lib/db'
 import { stripe } from '@/lib/stripe-server'
 import { handleChargeRefunded } from '@/lib/stripe/handlers/charge-events'

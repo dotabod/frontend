@@ -1,5 +1,7 @@
+'use client'
+
 import { useSession } from 'next-auth/react'
-import { useRouter } from 'next/router'
+import { usePathname } from 'next/navigation'
 import { useEffect, useRef } from 'react'
 
 import { useSubscriptionContext } from '@/contexts/subscription-context'
@@ -33,19 +35,21 @@ const usePricingView = (page: string) => {
 
 interface BillingPlansProps {
   showTitle?: boolean
+  /**
+   * Restores a choice after Twitch sign-in. Pass `useSearchParams()`, not the server's copy, which
+   * would still hold a callback that was already used. Leave it out on static pages.
+   */
+  searchParams?: URLSearchParams
 }
 
-export const BillingPlans = ({ showTitle = true }: BillingPlansProps) => {
+export const BillingPlans = ({ showTitle = true, searchParams }: BillingPlansProps) => {
   const { data: session } = useSession()
   const { inGracePeriod, hasActivePlan } = useSubscriptionContext()
-  const router = useRouter()
-  const plansRef = usePricingView(router.pathname === '/' ? 'homepage' : 'billing')
+  const plansRef = usePricingView(usePathname() === '/' ? 'homepage' : 'billing')
   if (session?.user.isImpersonating === true) {
     return null
   }
   const [free, pro] = plans
-  // Dashboard sign-in callbacks can arrive after hydration. Seed the checkout once the query is ready.
-  const waitingForCallback = router.pathname === '/dashboard/billing' && !router.isReady
 
   return (
     <div ref={plansRef}>
@@ -74,12 +78,9 @@ export const BillingPlans = ({ showTitle = true }: BillingPlansProps) => {
           )}
         </div>
       )}
-      <div
-        key={waitingForCallback ? 'loading' : 'ready'}
-        className='mx-auto grid max-w-2xl grid-cols-1 items-start gap-6 lg:max-w-5xl lg:grid-cols-[1.25fr_1fr] lg:gap-8'
-      >
-        <Plan {...pro} />
-        <Plan {...free} />
+      <div className='mx-auto grid max-w-2xl grid-cols-1 items-start gap-6 lg:max-w-5xl lg:grid-cols-[1.25fr_1fr] lg:gap-8'>
+        <Plan {...pro} searchParams={searchParams} />
+        <Plan {...free} searchParams={searchParams} />
       </div>
     </div>
   )

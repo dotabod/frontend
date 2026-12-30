@@ -2,12 +2,12 @@ import { MantineProvider } from '@mantine/core'
 import { render } from '@testing-library/react'
 import { App, ConfigProvider } from 'antd'
 import { SessionProvider } from 'next-auth/react'
-import { RouterContext } from 'next/dist/shared/lib/router-context.shared-runtime'
 import type { ReactNode } from 'react'
 import { SWRConfig } from 'swr'
 import { vi } from 'vitest'
 
-import { createMockRouter, createMockSession } from '@/__tests__/utils/mock-factories'
+import { createMockSession } from '@/__tests__/utils/mock-factories'
+import { Navigation } from '@/__tests__/utils/navigation'
 import { SubscriptionProvider } from '@/contexts/subscription-context'
 import { SubscriptionProviderMain } from '@/hooks/subscription-provider'
 
@@ -67,10 +67,9 @@ export const stubSettingsApi = ({ accounts = [], mmr = 0, settings = [] }: Snaps
 
 export const renderDashboard = (children: ReactNode) => {
   const cache = new Map()
-  const router = createMockRouter()
   const { data: session } = createMockSession()
   const page = (content: ReactNode) => (
-    <RouterContext.Provider value={router}>
+    <Navigation>
       <SessionProvider session={session} refetchOnWindowFocus={false}>
         <SWRConfig value={{ provider: () => cache }}>
           <SubscriptionProviderMain>
@@ -84,7 +83,7 @@ export const renderDashboard = (children: ReactNode) => {
           </SubscriptionProviderMain>
         </SWRConfig>
       </SessionProvider>
-    </RouterContext.Provider>
+    </Navigation>
   )
   const { rerender } = render(page(children))
   return {

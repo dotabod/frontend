@@ -1,10 +1,10 @@
 import { act, render, screen, waitFor } from '@testing-library/react'
 import type { Session } from 'next-auth'
 import { SessionProvider, useSession } from 'next-auth/react'
-import { RouterContext } from 'next/dist/shared/lib/router-context.shared-runtime'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { createMockRouter, createMockSession } from '@/__tests__/utils/mock-factories'
+import { createMockSession } from '@/__tests__/utils/mock-factories'
+import { createMockRouter, Navigation } from '@/__tests__/utils/navigation'
 import { PageSession } from '@/components/page-session'
 import { sessionSynced } from '@/lib/session-sync'
 
@@ -34,20 +34,19 @@ const messageFromAnotherTab = () => {
 }
 
 describe('session sent with a dashboard page', () => {
-  const replace = vi.fn<(url: string) => Promise<boolean>>()
-  const router = createMockRouter({ asPath: '/dashboard/commands', replace })
+  const refresh = vi.fn<() => void>()
+  const router = createMockRouter({ refresh })
   const appFor = (session?: Session) => (
-    <RouterContext.Provider value={router}>
+    <Navigation pathname='/dashboard/commands' router={router}>
       <SessionProvider session={session} refetchOnWindowFocus={false}>
         <PageSession session={session}>
           <Status />
         </PageSession>
       </SessionProvider>
-    </RouterContext.Provider>
+    </Navigation>
   )
 
   beforeEach(() => {
-    replace.mockResolvedValue(true)
     vi.spyOn(console, 'error').mockReturnValue()
     // next-auth reports failed requests to its log endpoint.
     vi.spyOn(navigator, 'sendBeacon').mockReturnValue(true)
@@ -76,7 +75,7 @@ describe('session sent with a dashboard page', () => {
 
     rerender(appFor(sessionFor('Streamer')))
     expect(screen.getByText('authenticated Streamer')).toBeInTheDocument()
-    expect(replace).not.toHaveBeenCalled()
+    expect(refresh).not.toHaveBeenCalled()
   })
 
   it('is checked again by the server before an open tab trusts it after a failure', async () => {
@@ -87,9 +86,7 @@ describe('session sent with a dashboard page', () => {
     // Nothing shows until the server answers, because the user may have signed out.
     await expect(screen.findByText('unauthenticated nobody')).resolves.toBeInTheDocument()
     await waitFor(() => {
-      expect(replace).toHaveBeenCalledExactlyOnceWith('/dashboard/commands', undefined, {
-        scroll: false,
-      })
+      expect(refresh).toHaveBeenCalledOnce()
     })
 
     rerender(appFor(sessionFor('New channel')))
@@ -97,7 +94,7 @@ describe('session sent with a dashboard page', () => {
 
     messageFromAnotherTab()
     expect(screen.getByText('unauthenticated nobody')).toBeInTheDocument()
-    expect(replace).toHaveBeenCalledTimes(2)
+    expect(refresh).toHaveBeenCalledTimes(2)
   })
 
   it('makes a sign-out wait for the browser request, which could renew the cookie', async () => {

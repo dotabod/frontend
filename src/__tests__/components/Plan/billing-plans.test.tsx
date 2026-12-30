@@ -1,13 +1,15 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { App, ConfigProvider } from 'antd'
 import { SessionProvider } from 'next-auth/react'
-import { RouterContext } from 'next/dist/shared/lib/router-context.shared-runtime'
-import type { NextRouter } from 'next/router'
-import { StrictMode } from 'react'
+import type { AppRouterInstance } from 'next/dist/shared/lib/app-router-context.shared-runtime'
+import { useSearchParams } from 'next/navigation'
+import { StrictMode, useLayoutEffect, useState } from 'react'
+import type { ComponentProps } from 'react'
 import { SWRConfig } from 'swr'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { createMockRouter, createMockSession } from '@/__tests__/utils/mock-factories'
+import { createMockSession } from '@/__tests__/utils/mock-factories'
+import { createMockRouter, Navigation } from '@/__tests__/utils/navigation'
 import { BillingPlans } from '@/components/Billing/billing-plans'
 import { Pricing } from '@/components/pricing'
 import { SubscriptionProvider } from '@/contexts/subscription-context'
@@ -22,7 +24,8 @@ interface Options {
   signedIn?: boolean
   locale?: string
   impersonating?: boolean
-  query?: NextRouter['query']
+  query?: Record<string, string>
+  copies?: number
   subscription?: {
     cancelAtPeriodEnd?: boolean
     currentPeriodEnd?: string
@@ -35,6 +38,28 @@ interface Options {
   credit?: number
 }
 
+// The billing page passes its live query in. The homepage is static and doesn't.
+const BillingPage = () => <BillingPlans showTitle={false} searchParams={useSearchParams()} />
+
+// Next patches replaceState so that useSearchParams follows it.
+const LiveNavigation = ({ children, ...props }: ComponentProps<typeof Navigation>) => {
+  const [search, setSearch] = useState(window.location.search)
+  useLayoutEffect(() => {
+    const followUrl = () => {
+      setSearch(window.location.search)
+    }
+    window.addEventListener('test:replace-state', followUrl)
+    return () => {
+      window.removeEventListener('test:replace-state', followUrl)
+    }
+  }, [])
+  return (
+    <Navigation {...props} search={search}>
+      {children}
+    </Navigation>
+  )
+}
+
 const renderPlans = ({
   offer = null,
   homepage = false,
@@ -42,20 +67,18 @@ const renderPlans = ({
   locale = 'en',
   impersonating = false,
   query,
+  copies = 1,
   subscription,
   credit = 0,
 }: Options = {}) => {
   const session = createMockSession().data
   session.user.locale = locale
   session.user.isImpersonating = impersonating
-  const replace = vi.fn<NextRouter['replace']>().mockResolvedValue(true)
-  const push = vi.fn<NextRouter['push']>().mockResolvedValue(true)
-  const router = createMockRouter({
-    pathname: homepage ? '/' : '/dashboard/billing',
-    push,
-    query: query ?? {},
-    replace,
-  })
+  const push = vi.fn<AppRouterInstance['push']>()
+  const router = createMockRouter({ push })
+  const pathname = homepage ? '/' : '/dashboard/billing'
+  const search = new URLSearchParams(query).toString()
+  window.history.replaceState(null, '', `${pathname}?${search}`)
   const request = vi.fn<typeof fetch>().mockResolvedValue(Response.json({}, { status: 503 }))
   const fetchPage = async (input: RequestInfo | URL, init?: RequestInit) => {
     if (input === '/api/auth/session') {
@@ -76,26 +99,41 @@ const renderPlans = ({
     return await request(input, init)
   }
   vi.stubGlobal('fetch', fetchPage)
-  render(
+  const page = () => (
     <StrictMode>
-      <RouterContext.Provider value={router}>
+      <LiveNavigation pathname={pathname} router={router}>
         <SessionProvider session={signedIn ? session : null} refetchOnWindowFocus={false}>
           <SWRConfig value={{ provider: () => new Map() }}>
             <ConfigProvider theme={{ token: { motion: false } }}>
               <App>
                 <SubscriptionProviderMain>
                   <SubscriptionProvider>
-                    {homepage ? <Pricing /> : <BillingPlans showTitle={false} />}
+                    {homepage ? (
+                      <Pricing />
+                    ) : (
+                      Array.from({ length: copies }, (_, copy) => <BillingPage key={copy} />)
+                    )}
                   </SubscriptionProvider>
                 </SubscriptionProviderMain>
               </App>
             </ConfigProvider>
           </SWRConfig>
         </SessionProvider>
-      </RouterContext.Provider>
-    </StrictMode>,
+      </LiveNavigation>
+    </StrictMode>
   )
-  return { push, replace, request }
+  const changeUrl = window.history.replaceState.bind(window.history)
+  const replaceState = vi
+    .spyOn(window.history, 'replaceState')
+    .mockImplementation((data, unused, url) => {
+      changeUrl(data, unused, url)
+      window.dispatchEvent(new Event('test:replace-state'))
+    })
+  const view = render(page())
+  const rerender = () => {
+    view.rerender(page())
+  }
+  return { push, replaceState, request, rerender }
 }
 
 const select = (name: RegExp) => {
@@ -116,6 +154,7 @@ const defaults = { ...featureFlags }
 describe(BillingPlans, () => {
   afterEach(() => {
     vi.unstubAllGlobals()
+    vi.restoreAllMocks()
     Object.assign(featureFlags, defaults)
   })
 
@@ -203,22 +242,48 @@ describe(BillingPlans, () => {
   })
 
   it('consumes a restored annual PayPal choice once, preserving it on checkout failure', async () => {
-    const { replace, request } = renderPlans({
+    const { replaceState, request, rerender } = renderPlans({
       query: { from: 'pricing', paypal: 'true', period: 'annual', plan: 'PRO' },
     })
     const warning = await screen.findByRole('alert')
     expect(warning).toHaveTextContent('couldn’t open checkout')
-    expect(replace).toHaveBeenCalledExactlyOnceWith(
-      { pathname: '/dashboard/billing', query: { from: 'pricing' } },
-      undefined,
-      { scroll: false, shallow: true },
-    )
+    rerender()
+    expect(replaceState.mock.calls.map((call) => String(call[2]))).toStrictEqual([
+      `${window.location.origin}/dashboard/billing?from=pricing`,
+    ])
     expect(request).toHaveBeenCalledExactlyOnceWith(
       '/api/paypal/create-checkout',
       expect.objectContaining({ body: JSON.stringify({ period: 'annual' }) }),
     )
     expect(screen.getByRole('radio', { name: /annual/iu })).toBeChecked()
     expect(screen.getByRole('radio', { name: 'PayPal' })).toBeChecked()
+  })
+
+  it('opens one checkout when two copies of the plans read the same callback', async () => {
+    const { replaceState, request } = renderPlans({
+      copies: 2,
+      query: { paypal: 'true', period: 'annual', plan: 'PRO' },
+    })
+    await screen.findByRole('alert')
+    await waitFor(() => {
+      expect(screen.getAllByRole('button', { name: 'Continue to PayPal' })).toHaveLength(2)
+    })
+    expect(replaceState).toHaveBeenCalledOnce()
+    expect(request).toHaveBeenCalledOnce()
+  })
+
+  it('does not open a checkout while the callback is still in the address bar', async () => {
+    const { replaceState, request } = renderPlans({
+      query: { paypal: 'true', period: 'annual', plan: 'PRO' },
+    })
+    replaceState.mockImplementation(() => {
+      throw new Error('Too many calls to the history API')
+    })
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Continue to PayPal' })).toBeEnabled()
+    })
+    expect(replaceState).toHaveBeenCalledOnce()
+    expect(request).not.toHaveBeenCalled()
   })
 
   it('preserves an explicit lifetime crypto callback for a new account', async () => {
@@ -310,14 +375,12 @@ describe(BillingPlans, () => {
   })
 
   it('protects a preview through the callback even when no offer is available after sign-in', async () => {
-    const { replace, request } = renderPlans({
+    const { replaceState, request } = renderPlans({
       query: { holiday: 'true', period: 'annual', plan: 'PRO' },
     })
     await screen.findByRole('alert')
-    expect(replace).toHaveBeenCalledWith({ pathname: '/dashboard/billing', query: {} }, undefined, {
-      scroll: false,
-      shallow: true,
-    })
+    expect(replaceState).toHaveBeenCalledOnce()
+    expect(window.location.href).toMatch(/\/dashboard\/billing$/u)
     expect(request).toHaveBeenCalledExactlyOnceWith(
       '/api/stripe/create-checkout',
       expect.objectContaining({

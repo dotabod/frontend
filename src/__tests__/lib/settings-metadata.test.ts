@@ -20,18 +20,22 @@ const anchors = (page: string, files: string[], dynamicIds: string[] = []) => {
 
 const existingAnchors = new Set([
   ...anchors('/dashboard/commands', [], Object.keys(CommandDetail)),
-  ...anchors('/dashboard/features', ['pages/dashboard/features/index.tsx']),
-  ...anchors('/dashboard/features/advanced', ['pages/dashboard/features/advanced.tsx']),
+  ...anchors('/dashboard/features', ['app/(dashboard)/dashboard/features/features-page.tsx']),
+  ...anchors('/dashboard/features/advanced', [
+    'app/(dashboard)/dashboard/features/advanced/advanced-page.tsx',
+  ]),
   ...anchors(
     '/dashboard/features/chat',
     [
-      'pages/dashboard/features/chat.tsx',
+      'app/(dashboard)/dashboard/features/chat/chat-page.tsx',
       'components/Dashboard/Features/chatter-card.tsx',
       'components/Dashboard/Features/dotabod-chatter.tsx',
     ],
     Object.keys(chatterInfo).map((key) => `chatters.${key}`),
   ),
-  ...anchors('/dashboard/features/overlay', ['pages/dashboard/features/overlay.tsx']),
+  ...anchors('/dashboard/features/overlay', [
+    'app/(dashboard)/dashboard/features/overlay/overlay-features-page.tsx',
+  ]),
 ])
 
 describe('settings search index', () => {

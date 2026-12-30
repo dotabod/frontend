@@ -6,7 +6,7 @@ import matter from 'gray-matter'
 import { selectLatestPost } from './lib/latest-post.mjs'
 
 const repositoryRoot = path.resolve(import.meta.dirname, '..')
-const postsDirectory = path.join(repositoryRoot, 'src/pages/blog')
+const postsDirectory = path.join(repositoryRoot, 'src/content/blog')
 const outputPath = path.join(repositoryRoot, 'src/generated/blog-posts.json')
 const latestPostPath = path.join(repositoryRoot, 'src/generated/latest-post.json')
 
