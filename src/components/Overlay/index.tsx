@@ -14,6 +14,7 @@ import { PickScreenOverlays } from '@/components/Overlay/blocker/pick-screen-ove
 import { ChatMessagesOverlay } from '@/components/Overlay/chat-messages-overlay'
 import { InGameOverlays } from '@/components/Overlay/in-game-overlays'
 import { MainScreenOverlays } from '@/components/Overlay/main-screen-overlays'
+import { useReloadWithoutSettings } from '@/components/Overlay/overlay-error'
 import type { PollData } from '@/components/Overlay/poll-overlay'
 import { PollOverlays } from '@/components/Overlay/poll-overlays'
 import { Settings } from '@/lib/default-settings'
@@ -156,6 +157,7 @@ const OverlayContent = ({
   const dispatch = useDispatch()
   const isDotabodDisabled = useSettingEnabled(Settings.commandDisable)
   const { original, error, mutate: refreshSettings } = useUpdateSetting()
+  useReloadWithoutSettings({ error, original })
   const [connected, setConnected] = useState(false)
   const [showDevImage, setShowDevImage] = useState(true)
   const [showMainScreenOverlay, setShowMainScreenOverlay] = useState(false)

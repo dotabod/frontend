@@ -7,6 +7,7 @@ import { useEffect, useEffectEvent, useState } from 'react'
 import type { EffectCallback } from 'react'
 import { io } from 'socket.io-client'
 
+import { useReloadWithoutSettings } from '@/components/Overlay/overlay-error'
 import { AnimatedRankBadge } from '@/components/Overlay/rank/animated-rank-badge'
 import { useOverlayRank } from '@/components/Overlay/rank/use-overlay-rank'
 import { AnimatedWL } from '@/components/Overlay/wl/animated-wl'
@@ -25,7 +26,8 @@ const isMaintenanceMode = process.env.NEXT_PUBLIC_IS_IN_MAINTENANCE_MODE === 'tr
 
 const WidgetPage = () => {
   const { userId } = useParams()
-  const { mutate, original } = useUpdateSetting()
+  const { error, mutate, original } = useUpdateSetting()
+  const waitingForSettings = useReloadWithoutSettings({ error, original })
   const res = useTransformRes()
   const { wlPosition } = useOverlayPositions()
   const isRight = useSettingEnabled(Settings.minimapRight)
@@ -79,7 +81,8 @@ const WidgetPage = () => {
     }
   }, [userId])
 
-  if (isMaintenanceMode) {
+  // Without settings the card would show an empty record on stream.
+  if (isMaintenanceMode || waitingForSettings) {
     return null
   }
 
