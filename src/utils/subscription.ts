@@ -1,9 +1,9 @@
-import { SubscriptionStatus, SubscriptionTier, TransactionType } from '@prisma/client'
 import type { Subscription } from '@prisma/client'
 
 import type { StatusInfo } from '@/components/Subscription/types'
 import type { defaultSettings, SettingKeys } from '@/lib/default-settings'
 import { formatDate } from '@/utils/format-date'
+import { SubscriptionStatus, SubscriptionTier, TransactionType } from '@/utils/subscription-enums'
 
 export interface BillingSummaryInfo {
   headline: string

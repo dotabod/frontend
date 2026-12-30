@@ -1,4 +1,3 @@
-import { SubscriptionTier } from '@prisma/client'
 import { z } from 'zod'
 
 import { createPaypalCheckout } from '@/lib/paypal-client'
@@ -11,6 +10,7 @@ import {
   isSubscriptionActive,
 } from '@/utils/subscription'
 import type { SubscriptionRow } from '@/utils/subscription'
+import { SubscriptionTier } from '@/utils/subscription-enums'
 
 import type { PaymentMethod, Selection } from './resolve-payment-method'
 
