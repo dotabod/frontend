@@ -2,7 +2,7 @@ import { captureMessage } from '@sentry/nextjs'
 import NextAuth from 'next-auth'
 import type { NextRequest } from 'next/server'
 
-import { readQuery } from '@/lib/api/request'
+import { readBody, readQuery } from '@/lib/api/request'
 import { authOptions } from '@/lib/auth'
 import { resolveOAuthCallbackShortCircuit } from '@/lib/oauth-callback-guard'
 
@@ -16,6 +16,14 @@ const handler = async (
     query: readQuery(request, await context.params),
   })
   if (shortCircuit === null) {
+    // NextAuth throws on JSON it can't parse, which answers 500. Check a copy of the body, so
+    // NextAuth can still read the original.
+    if (request.method === 'POST') {
+      const { error } = await readBody(request.clone())
+      if (error) {
+        return error
+      }
+    }
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- SAFETY: next-auth types its handler as any and returns a Response to route handlers.
     return (await NextAuth(request, context, authOptions)) as Response
   }
