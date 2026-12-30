@@ -1,20 +1,24 @@
 'use client'
 
-import { captureException } from '@sentry/nextjs'
 import NextError from 'next/error'
-import { useEffect } from 'react'
+import { usePathname } from 'next/navigation'
+
+import { useReloadOverlay } from '@/components/Overlay/overlay-error'
+import { useReportRouteError } from '@/lib/hooks/use-report-route-error'
+import { isOverlayPath } from '@/lib/overlay-path'
 
 export interface ErrorPageProps {
   error: Error & { digest?: string }
 }
 
 const ErrorPage = ({ error }: ErrorPageProps) => {
-  useEffect(() => {
-    // A digest marks an error from the server, which onRequestError has already reported.
-    if (error.digest === undefined) {
-      captureException(error)
-    }
-  }, [error])
+  // Reached on a stream when the overlay's own layout fails, above the group's error.tsx.
+  const onStream = isOverlayPath(usePathname())
+  useReportRouteError(error)
+  useReloadOverlay(onStream)
+  if (onStream) {
+    return null
+  }
 
   return (
     <>

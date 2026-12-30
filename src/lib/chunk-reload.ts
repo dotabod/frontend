@@ -109,6 +109,12 @@ export const reloadForMissingAppShell = function reloadForMissingAppShell(): voi
   startReload()
 }
 
+// For an overlay that crashed for any other reason. It reloads with the same backoff, so a crash
+// that keeps happening settles at one reload every five minutes.
+export const reloadBrokenOverlay = function reloadBrokenOverlay(): void {
+  startReload()
+}
+
 const optionalFailures = new Set<unknown>()
 
 // Imports something the page works without, so a failure must not reload the page. The caller
