@@ -12,7 +12,7 @@ interface BaseNotification {
 interface GiftNotification extends BaseNotification {
   type: 'GIFT_SUBSCRIPTION'
   senderName: string
-  giftMessage?: string
+  giftMessage?: string | null
   giftType: 'monthly' | 'annual' | 'lifetime'
   giftQuantity?: number
 }
