@@ -13,14 +13,15 @@ This repository contains the Dotabod website, dashboard, and OBS overlay. It is 
 
 - Local production build: `pnpm build-local`
 - Targeted test: `pnpm exec vitest run <test file or pattern>`
-- Dashboard command search and row persistence: `pnpm exec vitest run src/__tests__/pages/dashboard/commands.test.tsx src/components/Dashboard/__tests__/matches-command.test.ts`
-- Offline request checks for scheduled delivery counts, Steam callback replay, release note redirects and partial OpenNode notifications: `pnpm exec vitest run src/__tests__/pages/api/scheduled-messages.test.ts src/__tests__/pages/verify.test.tsx src/__tests__/pages/whats-new.test.ts src/__tests__/pages/api/webhooks/opennode.test.ts`
+- Dashboard command search and row persistence: `pnpm exec vitest run src/__tests__/app/dashboard/commands.test.tsx src/components/Dashboard/__tests__/matches-command.test.ts`
+- Offline request checks for scheduled delivery counts, Steam callback replay, release note redirects and partial OpenNode notifications: `pnpm exec vitest run src/__tests__/app/api/scheduled-messages.test.ts src/__tests__/app/verify.test.tsx src/__tests__/app/whats-new.test.ts src/__tests__/app/api/webhooks/opennode.test.ts`
 - All tests: `pnpm test`
 - Lint ratchet: `pnpm lint`
 - Typecheck: `pnpm typecheck`
 - Fast static gate: `pnpm check`
 - Full quality gate: `pnpm quality`
 - Format/fix: `pnpm format:fix` and `pnpm lint:fix`
+- Real Twitch sign-in on localhost: [local Twitch login](.agents/skills/local-twitch-login/SKILL.md)
 - GitHub CI workflow: `.github/workflows/ci.yml`
 - Manually dispatch CI for a pushed branch: `gh workflow run ci.yml --ref <branch>`
 - Watch the dispatched run: `gh run watch --exit-status`
@@ -31,10 +32,16 @@ Install dependencies only when package or lockfile inputs changed, or when the i
 
 - `python` and `python3` are Microsoft Store placeholders that only print an error. Run Python with uv, in UTF-8 mode so names with accents print: `PYTHONUTF8=1 uv run --no-project python script.py`. Add `--with <package>` for a library.
 - `pnpm` is not on the PATH. Use `npx -y pnpm@11.2.2` in its place.
+- Package scripts that set a variable first, such as `build:vinext`, fail because pnpm runs them in `cmd`. Run the tools directly from Git Bash: see [Worker verification](.agents/skills/dotabod-frontend-verification/references/worker-verification.md).
+- Do not strip the environment with `env -i`. Without `SystemDrive`, Chrome and Node tools create a literal `%SystemDrive%` folder in the repository.
 
 ## Verification environment
 
 Run tests, builds, and browser checks locally with isolated fixtures and local services. Finish `pnpm build:vinext` before running Node tests in the same checkout. It generates the Worker Prisma client, so run `pnpm exec prisma generate` afterward to restore the Node client before Vitest.
+
+Production runs the vinext Worker build, not `next start`. For changes to routing, layouts, caching, sessions or database access, follow [Worker verification](.agents/skills/dotabod-frontend-verification/references/worker-verification.md). Passing unit tests and `next build` are not enough.
+
+`next dev` and the builds rewrite `tsconfig.json` and `next-env.d.ts`, and `next dev` appends Next.js notes to this file. Review those edits and leave them out of commits.
 
 For pre-merge verification, push a feature branch, dispatch `ci.yml` for that branch, and wait for a successful conclusion. Do not merge or push the change to `master` until remote CI passes.
 
@@ -44,7 +51,21 @@ For pre-merge verification, push a feature branch, dispatch `ci.yml` for that br
 - Use `@/` imports where configured.
 - Follow mobile-first Tailwind patterns and prefer existing utilities/components over new custom CSS.
 - Formatting uses Oxfmt: two-space indentation, single quotes, and no semicolons.
-- Match the surrounding state-management and pages/app-router conventions rather than migrating architecture incidentally.
+- Match the surrounding state-management conventions rather than migrating architecture incidentally.
+
+## App Router
+
+Routes live in `src/app`. There is no `src/pages`.
+
+- Every dashboard page calls `requireDashboardAccess()` itself. The layout stays mounted between pages, so a check there runs only once.
+- Pages can't set response headers. Call `sharePage()` to cache one in the Worker, only after its data has loaded and only when the page is the same for every visitor.
+- Pages stream, so the response is returned before rendering ends. Anything opened per request in `src/cloudflare-worker.ts` must stay open until the body is sent. `holdUntilSent()` does this for the database client.
+- Error boundaries must rethrow errors that have a `digest`. That is how `redirect()` and `notFound()` work.
+- `HEAD` runs a route's `GET` handler. Use another method for new routes that write.
+- Read input with `readQuery()` and `readBody()` from `@/lib/api/request`. Signed webhooks need the raw `request.text()`.
+- Usernames are top-level routes. Test for the dashboard with `isDashboardPath()`, because `startsWith('/dashboard')` also matches `/dashboard_guy`.
+- Keep `resolveForWorkers` in `vite.config.ts`. Without it the Worker bundles Prisma's Node build and every query fails.
+- In tests, wrap components in `Navigation` from `src/__tests__/utils/navigation.tsx` and call route handlers with `apiRequest()` and `routeContext()` from `src/__tests__/app/api/api-fixtures.ts`.
 
 ## Tests and verification
 
@@ -53,6 +74,9 @@ For pre-merge verification, push a feature branch, dispatch `ci.yml` for that br
 - Use `vi.stubEnv()` for environment changes and reset mocks between tests.
 - Add regression tests for behavior changes when they meaningfully demonstrate the result. Use proportionate validation for prose, formatting, generated output, and low-impact configuration changes.
 - For visual changes, inspect the rendered result at affected desktop and mobile sizes. Use the project verification skills only when their route/scope matches or production-bundle browser verification is needed.
+- When moving or replacing a page, compare it with the live site at desktop and mobile sizes: layout, title, canonical, robots and cache headers. Then click to it from another page as well as loading it directly.
+- After an intended change to an Oxlint config, `pnpm lint` reports a policy change. Fix all findings first, delete `tools/quality/oxlint-baseline.json`, then run `OXLINT_BASELINE_BOOTSTRAP=1 node tools/quality/verify-oxlint-baseline.ts --bootstrap`. Never do this to hide findings.
+- `.gitignore` hides new folders in `.agents/skills`. Add an exception there, and a pointer in `.claude/skills`, or the skill stays on one machine.
 - During implementation, run targeted checks. Before PR readiness, run `pnpm quality` and `pnpm test`, and require the GitHub `CI` workflow to pass; distinguish pre-existing failures from regressions.
 
 Finish when the requested behavior is implemented, the affected surface has been inspected, and relevant checks pass. Report any blocked or unverified requirement with the specific reason and the smallest next step.

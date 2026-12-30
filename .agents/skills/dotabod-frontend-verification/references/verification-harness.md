@@ -2,7 +2,7 @@
 
 The harness owns the disposable production-like environment. Feature adapters own data and assertions.
 
-Use macOS or Linux with Bash, Chromium and POSIX process groups. Database-backed checks also require PostgreSQL tools. On Windows, use an available local Linux or WSL environment after checking prerequisites. If none is available, complete independent local checks and report browser verification as blocked. Do not substitute production services or weaken the local-database and cleanup safeguards.
+Use macOS or Linux with Bash, Chromium and POSIX process groups. Database-backed checks also require PostgreSQL tools. On Windows, run the same audits through [Worker verification](worker-verification.md) instead. Do not substitute production services or weaken the local-database and cleanup safeguards.
 
 ## Homepage
 
