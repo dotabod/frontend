@@ -207,8 +207,9 @@ const DashboardNav = ({ current, parentKey, items, colorBgLayout, onMenuClick }:
 }
 
 // Route changes and returning to desktop both unmount this drawer so it can
-// never obscure the new page, even when a nested link handles the tap.
-const MobileMenu = (props: NavProps) => {
+// never obscure the new page, even when a nested link handles the tap. A tap on
+// another page leaves it open until then, so the link can show that it is loading.
+const MobileMenu = ({ pathname, ...props }: NavProps & { pathname: string }) => {
   const [drawerOpen, setDrawerOpen] = useState(false)
   const { colorBgLayout } = props
   return (
@@ -242,8 +243,11 @@ const MobileMenu = (props: NavProps) => {
       >
         <DashboardNav
           {...props}
-          onMenuClick={() => {
-            setDrawerOpen(false)
+          onMenuClick={({ key }) => {
+            // No route change follows a tap on the current page.
+            if (key === pathname) {
+              setDrawerOpen(false)
+            }
           }}
         />
       </Drawer>
@@ -335,7 +339,7 @@ const DashboardShell = ({ children }: { children: React.ReactNode }) => {
 
             <Header className='dashboard-toolbar flex h-auto! min-h-16 shrink-0 items-center justify-between gap-1 border-b border-white/8 bg-gray-900! px-2! py-2! leading-normal! sm:gap-3 sm:px-4! md:min-h-18 md:gap-4 md:px-6! lg:px-8!'>
               <div className='flex min-w-0 flex-1 items-center gap-2 md:gap-3'>
-                {broken && <MobileMenu key={pathname} {...navProps} />}
+                {broken && <MobileMenu key={pathname} pathname={pathname} {...navProps} />}
                 <div className='w-full max-w-md min-w-0'>
                   <SettingsSearch />
                 </div>

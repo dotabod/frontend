@@ -3,6 +3,7 @@ import Link from 'next/link'
 import type { FC } from 'react'
 
 import { Badge } from '@/components/badge'
+import { LinkPending } from '@/components/link-pending'
 import { getRankDetail, smallMedal } from '@/lib/ranks'
 import type { StreamerTier } from '@/lib/ranks'
 import { formatCount } from '@/utils/format-number'
@@ -67,6 +68,7 @@ export const StreamerCard: FC<{ streamer: StreamerSummary }> = ({ streamer }) =>
               className='truncate font-medium text-gray-100! after:absolute after:inset-0 hover:text-white!'
             >
               {label}
+              <LinkPending className='inset-x-4 top-0' />
             </Link>
             {isLive && (
               <span className='flex flex-shrink-0 items-center gap-1 rounded-md bg-red-700 px-1.5 py-0.5 text-[10px] font-medium tracking-wide text-white uppercase'>

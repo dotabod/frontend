@@ -5,6 +5,7 @@ import { Fragment } from 'react'
 import type { SyntheticEvent } from 'react'
 
 import { Container } from '@/components/container'
+import { LinkPending } from '@/components/link-pending'
 import { normalizeProfileLogin, PROFILE_SECTIONS } from '@/components/profile-sections'
 import type { ProfileSection } from '@/components/profile-sections'
 
@@ -36,9 +37,10 @@ export const ProfileSectionNav = ({ current, username }: ProfileSectionNavProps)
               key={item.section}
               href={login === null ? '/streamers' : `/${login}${item.path}`}
               aria-current={item.section === current ? 'page' : undefined}
-              className='shrink-0 border-b-2 border-transparent py-3 text-sm font-medium whitespace-nowrap text-gray-400! transition-colors first-letter:uppercase hover:border-gray-700 hover:text-gray-200! focus-visible:outline-2! focus-visible:-outline-offset-2 focus-visible:outline-purple-400 aria-[current=page]:border-purple-500 aria-[current=page]:text-purple-200!'
+              className='relative shrink-0 border-b-2 border-transparent py-3 text-sm font-medium whitespace-nowrap text-gray-400! transition-colors first-letter:uppercase hover:border-gray-700 hover:text-gray-200! focus-visible:outline-2! focus-visible:-outline-offset-2 focus-visible:outline-purple-400 aria-[current=page]:border-purple-500 aria-[current=page]:text-purple-200!'
             >
               {item.label}
+              <LinkPending className='inset-x-0 -bottom-0.5' />
             </Link>
           ))}
         </nav>
@@ -103,7 +105,7 @@ export const ProfileIdentity = ({
       <Link
         prefetch={false}
         href={profileHref}
-        className='group inline-flex min-w-0 items-center gap-2.5 rounded-md font-medium text-gray-100! transition-colors hover:text-white! focus-visible:outline-2! focus-visible:outline-offset-2 focus-visible:outline-purple-400'
+        className='group relative inline-flex min-w-0 items-center gap-2.5 rounded-md font-medium text-gray-100! transition-colors hover:text-white! focus-visible:outline-2! focus-visible:outline-offset-2 focus-visible:outline-purple-400'
       >
         <ProfileAvatar
           image={image}
@@ -111,6 +113,7 @@ export const ProfileIdentity = ({
           className='size-7 shrink-0 rounded-full bg-gray-800 object-cover ring-1 ring-white/15 transition-colors group-hover:ring-purple-400/70'
         />
         <span className='truncate'>{displayName}</span>
+        <LinkPending className='inset-x-0 -bottom-1' />
       </Link>
 
       {hasTrail &&
@@ -125,9 +128,10 @@ export const ProfileIdentity = ({
               <Link
                 prefetch={false}
                 href={item.href}
-                className='rounded-sm text-gray-300! transition-colors hover:text-white! focus-visible:outline-2! focus-visible:outline-offset-2 focus-visible:outline-purple-400'
+                className='relative rounded-sm text-gray-300! transition-colors hover:text-white! focus-visible:outline-2! focus-visible:outline-offset-2 focus-visible:outline-purple-400'
               >
                 {item.label}
+                <LinkPending className='inset-x-0 -bottom-1' />
               </Link>
             )}
           </Fragment>
