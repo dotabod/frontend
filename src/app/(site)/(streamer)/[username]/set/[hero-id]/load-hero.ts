@@ -27,7 +27,7 @@ export const loadHero = cache(async (login: string, heroId: number): Promise<Det
       image: true,
       name: true,
     },
-    where: { name: username },
+    where: { bannedAt: null, name: username },
   })
 
   if (!user) {

@@ -37,6 +37,7 @@ describe('subscription/by-username API', () => {
         id: true,
       },
       where: {
+        bannedAt: null,
         name: 'nonexistentuser',
       },
     })

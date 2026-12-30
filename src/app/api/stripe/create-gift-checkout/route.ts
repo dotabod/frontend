@@ -43,6 +43,7 @@ const findGiftRecipient = async (recipientUsername: string): Promise<GiftRecipie
   const recipientUser = await prisma.user.findFirst({
     where: {
       OR: [{ displayName: recipientUsername }, { name: recipientUsername }],
+      bannedAt: null,
     },
   })
 

@@ -89,6 +89,7 @@ export const loadProfile = cache(async (rawUsername: string): Promise<UserProfil
       stream_online: true,
     },
     where: {
+      bannedAt: null,
       name: username,
     },
   })
