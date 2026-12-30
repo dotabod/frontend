@@ -414,6 +414,7 @@ model matches {
   @@index([updated_at], map: "bets_updated_at_idx")
   @@index([won, lobby_type, created_at, id], map: "idx_bets_on_won_lobbytype_createdat_id")
   @@index([userId, hero_name, won], map: "matches_user_hero_result_idx")
+  @@index([userId, updated_at], map: "matches_user_updated_at_idx")
 }
 
 model OpenNodeCharge {
