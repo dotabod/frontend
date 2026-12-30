@@ -2,6 +2,7 @@ import type { User } from '@prisma/client'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { cachePolicy } from '@/__tests__/utils/cache-policy'
 import { createMockRouter, Navigation } from '@/__tests__/utils/navigation'
 import { loadRecipient } from '@/app/(site)/(streamer)/[username]/gift/load-recipient'
 import GiftRoute from '@/app/(site)/(streamer)/[username]/gift/page'
@@ -228,6 +229,21 @@ describe('cosmetic collection profile navigation', () => {
       image: 'https://cdn.example/streamer.png',
       username: 'streamer',
     })
+  })
+
+  it.each([
+    [{}, 'public, s-maxage=300, stale-while-revalidate=3600'],
+    [{ canceled: 'true' }, 'private, no-store'],
+  ])('answers a gift page visit with %j as %s', async (query, policy) => {
+    vi.spyOn(users, 'findFirst').mockResolvedValue(identity)
+    const visit = async () => {
+      await GiftRoute({
+        params: Promise.resolve({ username: 'streamer' }),
+        searchParams: Promise.resolve(query),
+      })
+    }
+
+    await expect(cachePolicy(visit)).resolves.toBe(policy)
   })
 
   it('marks canceled gift checkouts and rejects missing or unsafe usernames', async () => {

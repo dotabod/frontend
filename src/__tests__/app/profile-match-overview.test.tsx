@@ -2,6 +2,7 @@ import type { matches, User } from '@prisma/client'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { cachePolicy } from '@/__tests__/utils/cache-policy'
 import { Navigation } from '@/__tests__/utils/navigation'
 import { loadProfile } from '@/app/(site)/(streamer)/[username]/load-profile'
 import { generateMetadata } from '@/app/(site)/(streamer)/[username]/page'
@@ -193,7 +194,10 @@ describe('public profile match overview', () => {
     })
 
     findFirst.mockRejectedValueOnce(new Error('Database unavailable'))
-    await expect(visit('Streamer')).rejects.toThrow('Database unavailable')
+    const failedVisit = async () => {
+      await expect(visit('Streamer')).rejects.toThrow('Database unavailable')
+    }
+    await expect(cachePolicy(failedVisit)).resolves.toBe('private, no-store')
   })
 
   it('loads all-time hero performance and the five latest resolved matches', async () => {
