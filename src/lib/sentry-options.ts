@@ -2,15 +2,16 @@ import type { init } from '@sentry/nextjs'
 
 type DataCollection = NonNullable<NonNullable<Parameters<typeof init>[0]>['dataCollection']>
 
-// Header, cookie and query names that can identify someone. Sentry already strips credentials.
+// Header and query names that can identify someone. Sentry already strips credentials.
 const identifying = {
   deny: ['forwarded', '-ip', 'remote-', 'via', '-user'],
 }
 
 // Sentry 11 collects user details, cookies, request bodies and query values unless told
-// otherwise. Keep sending only what version 10 did.
+// otherwise. Keep sending no more than version 10 did.
 const dataCollection: DataCollection = {
-  cookies: identifying,
+  // Filtering by name would still send analytics IDs, such as _ga.
+  cookies: false,
   databaseQueryData: false,
   frameContextLines: 7,
   genAI: { inputs: false, outputs: false },

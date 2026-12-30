@@ -5,9 +5,13 @@ import { gunzipSync } from 'node:zlib'
 import { encode } from 'next-auth/jwt'
 import { z } from 'zod'
 
-// Usage: node scripts/check-worker-sentry.mjs <worker origin> <port> [cron]
+// Usage: node scripts/check-worker-sentry.mjs <worker origin> <port> [cron|render]
 // With `cron`, the Worker must be fresh and its database unreachable, so its first event is a
 // scheduled run that fails.
+// With `render`, the same applies to a page that cannot load its data. Only the onRequestError hook
+// in src/instrumentation.ts reports that, and it must not send any of the visitor's cookies. It needs
+// its own fresh Worker: Sentry drops an error identical to the last one, so after a failed cron run
+// the page's error would never be sent.
 // Stands in for Sentry on localhost. The Worker must run with SENTRY_DSN pointing at this port.
 // Server tracing doubled production CPU once, so ordinary requests must send nothing, while a
 // server error still has to arrive, without the identity of whoever used the isolate before.
@@ -17,11 +21,14 @@ import { z } from 'zod'
 const [origin = 'http://127.0.0.1:8787', port = '9321', mode = 'requests'] = process.argv.slice(2)
 const itemHeader = z.object({ type: z.string() })
 const probeUser = 'sentry-isolation-probe'
+const probeCookie = 'sentry-cookie-probe'
 
 /** @type {string[]} */
 const received = []
 let identityLeaked = false
 let logsAttached = false
+let renderErrorReported = false
+let cookieLeaked = false
 
 /** @param {string} line - One line of a Sentry envelope. */
 const itemType = (line) => {
@@ -49,6 +56,9 @@ const readEnvelope = async (request) => {
       const payload = lines[index + 1] ?? ''
       identityLeaked ||= type === 'event' && payload.includes(probeUser)
       logsAttached ||= type === 'event' && payload.includes('"category":"console"')
+      renderErrorReported ||=
+        type === 'event' && payload.includes('"auto.function.nextjs.on_request_error"')
+      cookieLeaked ||= payload.includes(probeCookie)
     }
   }
 }
@@ -108,6 +118,22 @@ const checkCron = async () => {
   console.log('A failed cron run reaches Sentry')
 }
 
+// Nothing catches this page's queries, so only the framework's error hook can report it.
+const checkRenderError = async () => {
+  const status = await get('/streamers', {
+    cookie: `next-auth.session-token=${probeCookie}; __Secure-next-auth.session-token=${probeCookie}; _ga=${probeCookie}`,
+  })
+  await delay(3000)
+  if (status !== 500 || !renderErrorReported) {
+    throw new Error(`A page that failed to render (${status}) did not reach Sentry`)
+  }
+  if (cookieLeaked) {
+    throw new Error('A cookie of the visitor was sent to Sentry')
+  }
+  assertNoLogs()
+  console.log("A failed page render reaches Sentry without the visitor's cookies")
+}
+
 const checkRequests = async () => {
   const session = await encode({
     secret: process.env.NEXTAUTH_SECRET ?? '',
@@ -153,7 +179,8 @@ const checkRequests = async () => {
 }
 
 try {
-  await (mode === 'cron' ? checkCron() : checkRequests())
+  const checks = { cron: checkCron, render: checkRenderError }
+  await (checks[mode] ?? checkRequests)()
 } finally {
   server.close()
 }
