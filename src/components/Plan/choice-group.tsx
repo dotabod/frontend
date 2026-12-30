@@ -1,5 +1,5 @@
 import { clsx } from 'clsx'
-import { useId } from 'react'
+import { useEffectEvent, useId, useLayoutEffect, useRef } from 'react'
 import type { ReactNode } from 'react'
 
 interface Choice<T extends string> {
@@ -27,8 +27,22 @@ export const ChoiceGroup = <T extends string>({
   disabled,
 }: ChoiceGroupProps<T>) => {
   const groupId = useId()
+  const fieldset = useRef<HTMLFieldSetElement>(null)
+  // The server's radios work before React does. Take over a choice made then, or the next render
+  // undoes it.
+  const keepEarlyChoice = useEffectEvent(() => {
+    const checked = fieldset.current?.querySelector<HTMLInputElement>('input:checked')?.value
+    const early = options.find((option) => option.value === checked)
+    if (early !== undefined && early.value !== value) {
+      onChange(early.value)
+    }
+  })
+  // A layout effect runs before anything else can render and reset the radios.
+  useLayoutEffect(() => {
+    keepEarlyChoice()
+  }, [])
   return (
-    <fieldset disabled={disabled} className='relative mt-4! min-w-0'>
+    <fieldset ref={fieldset} disabled={disabled} className='relative mt-4! min-w-0'>
       <legend className='sr-only'>{legend}</legend>
       <div className='mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1'>
         <span aria-hidden className='text-sm font-medium text-gray-200'>
