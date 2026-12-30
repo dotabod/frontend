@@ -1,5 +1,6 @@
 import type { matches, User } from '@prisma/client'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { renderToString } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { cachePolicy } from '@/__tests__/utils/cache-policy'
@@ -365,6 +366,18 @@ describe('public profile match overview', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Disabled' }))
     expect(screen.getByText('APM')).toBeInTheDocument()
     expect(matchOverview).toHaveBeenCalledOnce()
+  })
+
+  it('holds the command filters until React has taken over', () => {
+    const page = <ProfilePage {...baseProps} />
+    const served = document.createElement('div')
+    served.innerHTML = renderToString(page)
+    expect(
+      served.querySelector('[aria-label="Search commands"]')?.closest('[inert]'),
+    ).not.toBeNull()
+
+    render(page)
+    expect(screen.getByLabelText('Search commands').closest('[inert]')).toBeNull()
   })
 
   it('reuses open command cards that still match while typing', () => {
