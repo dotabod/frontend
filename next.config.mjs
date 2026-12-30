@@ -157,6 +157,25 @@ const nextConfig = {
 
 nextConfig.headers = async () =>
   await Promise.resolve([
+    {
+      headers: [
+        { key: 'X-Content-Type-Options', value: 'nosniff' },
+        { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+        // 30 days for a first rollout.
+        { key: 'Strict-Transport-Security', value: 'max-age=2592000' },
+      ],
+      source: '/:path*',
+    },
+    // Streamers may frame their overlay URL in other tools, so /overlay/... stays frameable.
+    {
+      headers: [
+        {
+          key: 'Content-Security-Policy',
+          value: "frame-ancestors 'self'; base-uri 'self'; object-src 'none'",
+        },
+      ],
+      source: '/((?!overlay/).*)',
+    },
     ...['/dashboard/:path*', '/overlay/:path*', '/api/:path*'].map((source) => ({
       headers: [{ key: 'X-Robots-Tag', value: 'noindex' }],
       source,
