@@ -64,6 +64,7 @@ Routes live in `src/app`. There is no `src/pages`.
 - Error boundaries must rethrow errors that have a `digest`. That is how `redirect()` and `notFound()` work.
 - `HEAD` runs a route's `GET` handler. Use another method for new routes that write.
 - Read input with `readQuery()` and `readBody()` from `@/lib/api/request`. Signed webhooks need the raw `request.text()`.
+- Anything public that looks up a streamer must filter `bannedAt: null`, so a banned name answers exactly like one that does not exist. `src/__tests__/app/banned-profiles.test.ts` compares the two.
 - Usernames are top-level routes. Test for the dashboard with `isDashboardPath()`, because `startsWith('/dashboard')` also matches `/dashboard_guy`.
 - Keep `resolveForWorkers` in `vite.config.ts`. Without it the Worker bundles Prisma's Node build and every query fails.
 - In tests, wrap components in `Navigation` from `src/__tests__/utils/navigation.tsx` and call route handlers with `apiRequest()` and `routeContext()` from `src/__tests__/app/api/api-fixtures.ts`.
