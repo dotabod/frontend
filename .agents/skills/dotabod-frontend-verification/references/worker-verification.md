@@ -6,6 +6,8 @@ Run the blocks in order from the repository root, in one Bash shell (Git Bash on
 
 ## 1. Settings and database
 
+If another agent might run this guide on the same computer, first give your run its own ports, container name (`dotabod-worker-pg`) and output folder everywhere they appear in the blocks. Also `export WRANGLER_REGISTRY_PATH=<private folder> MINIFLARE_REGISTRY_PATH=<the same folder>`: all `wrangler dev` processes share one registry file otherwise, and that crashed a Worker.
+
 Every value is a dummy or local. Do not load Doppler here. If this prints `STOP`, do not run any more blocks, including the cleanup: another run or program is using that port.
 
 ```bash
@@ -76,10 +78,11 @@ done
 ```
 
 - It passes when it prints `Worker reports errors to Sentry and sends no traces`, `ok` for all four pages and `HIT` on every second request.
+- Run the Sentry check first, on a Worker you just started. It fails on one that has already reported errors, because Sentry drops an error identical to the last one.
 - Always check the `?_rsc` form. Links load pages that way, and a page that fails while streaming still answers 200, with an `E{` row. A plain `curl` of the page passed while every click showed an error.
 - Send both `RSC: 1` and `?_rsc`. With the header alone vinext answers 307.
 - The second request for each public page must say `HIT`. `/` must send browsers no `Cache-Control`.
-- For a change that could affect caching, compare the same headers with `https://dotabod.com`.
+- For a change that could affect caching, compare the same headers with `https://dotabod.com`. Only 200 responses are stored, so a 404 never shows `HIT`, and any cookie skips the cache. Do not time how long a page stays cached here: the local cache keeps it for the `stale-while-revalidate` time as well, while production drops it at `s-maxage`.
 - For a change to page metadata, check that the title, canonical and share tags come before `</head>`, not only that they exist. Request the page with a normal browser user agent first, then as `Discordbot`. vinext places them by user agent, but the Worker cache gives everyone the first copy.
 
 ## 5. Browser audits
@@ -114,7 +117,7 @@ wait $overlay; echo "overlay audit exit $?"
 wait $home; echo "homepage audit exit $?"
 ```
 
-Exit 0 means passed. Look at the screenshots in `artifacts/worker/` too. A timeout on a click between pages is a real failure until proven otherwise: check that page's `?_rsc` response and `wrangler.log`.
+Exit 0 means passed. If one audit fails while they run side by side, run it alone before looking for a bug: on a busy computer the homepage audit failed several times and then passed alone. If it still fails, run it on a build of `master` to see whether your change caused it. Look at the screenshots in `artifacts/worker/` too. A timeout on a click between pages is a real failure until proven otherwise: check that page's `?_rsc` response and `wrangler.log`.
 
 Most public pages show before React takes over, and clicks before that are lost or reload the whole page. Before it clicks or takes a screenshot, a browser script must wait until the element has a property starting with `__reactProps`.
 

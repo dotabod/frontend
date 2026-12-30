@@ -19,6 +19,7 @@ export const GET = async (request: NextRequest): Promise<Response> => {
         id: true,
       },
       where: {
+        bannedAt: null,
         name: username.toLowerCase(),
       },
     })

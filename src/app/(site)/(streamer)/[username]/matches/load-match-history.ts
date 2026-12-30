@@ -64,7 +64,7 @@ const loadPage = cache(
 
     const user = await prisma.user.findFirst({
       select: { displayName: true, id: true, image: true, name: true },
-      where: { name: username },
+      where: { bannedAt: null, name: username },
     })
     if (!user) {
       shareHistory()

@@ -27,7 +27,7 @@ export const loadCollection = cache(async (login: string): Promise<SetPageProps>
       image: true,
       name: true,
     },
-    where: { name: username },
+    where: { bannedAt: null, name: username },
   })
 
   if (!user) {
