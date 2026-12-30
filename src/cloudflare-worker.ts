@@ -10,6 +10,7 @@ import installScript from './lib/private/install.ps1?raw'
 import { runScheduledJobs } from './lib/scheduled-jobs'
 import { finishWrite } from './lib/server/finish-writes'
 import { holdUntilSent } from './lib/server/hold-until-sent'
+import { nameUserAgent } from './lib/server/name-user-agent'
 import { withPagePolicy } from './lib/server/page-policy'
 import { servePublicPage } from './lib/server/public-page-cache'
 import { createRequestDatabase } from './lib/server/request-database'
@@ -71,7 +72,7 @@ export default {
     }
 
     const respond = async (execution: ExecutionContextLike) =>
-      await withSentry(async () => await worker.fetch(request, env, execution))
+      await withSentry(async () => await worker.fetch(nameUserAgent(request), env, execution))
     const render = async () =>
       await database.run(env.HYPERDRIVE, context, async (execution) =>
         holdUntilSent(
