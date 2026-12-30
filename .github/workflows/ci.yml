@@ -302,6 +302,22 @@ jobs:
             exit 1
           fi
 
+          # Crawlers read the page tags from <head>, and the page cache gives them the same copy
+          # as browsers. So a browser must get the tags there too.
+          curl --fail --silent --show-error \
+            --user-agent 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36' \
+            --output "${RUNNER_TEMP}/page-tags-smoke.html" \
+            http://127.0.0.1:8787/blog/crypto-payments-nowpayments
+          if ! node -e '
+            const html = require("node:fs").readFileSync(process.argv[1], "utf8")
+            const tag = html.indexOf(`rel="canonical"`)
+            process.exit(tag !== -1 && tag < html.indexOf("</head>") ? 0 : 1)
+          ' "${RUNNER_TEMP}/page-tags-smoke.html"; then
+            echo 'The page tags are not in <head>'
+            cat "${log_file}"
+            exit 1
+          fi
+
           pnpm exec prisma generate
 
           if ! pnpm exec vitest run --environment node \

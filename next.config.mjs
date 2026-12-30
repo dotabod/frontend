@@ -18,6 +18,9 @@ const nextConfig = {
   experimental: {
     forceSwcTransforms: false,
   },
+  // Keep generateMetadata tags in <head> for every visitor. The Worker's page cache ignores user
+  // agents, so crawlers would otherwise get a browser's copy with the tags in <body>.
+  htmlLimitedBots: /.*/u,
   images: {
     remotePatterns: [
       {
