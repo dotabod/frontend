@@ -2,7 +2,7 @@
 
 The harness owns the disposable production-like environment. Feature adapters own data and assertions.
 
-Use macOS or Linux with Bash, Chromium and POSIX process groups. Database-backed checks also require PostgreSQL tools. On Windows, use an available local Linux or WSL environment after checking prerequisites. If none is available, complete independent local checks and report browser verification as blocked. Do not substitute production services or weaken the local-database and cleanup safeguards.
+Use macOS or Linux with Bash, Chromium and POSIX process groups. Database-backed checks also require PostgreSQL tools. On Windows, run the same audits through [Worker verification](worker-verification.md) instead. Do not substitute production services or weaken the local-database and cleanup safeguards.
 
 ## Homepage
 
@@ -46,7 +46,7 @@ Unless skipped or overridden, it:
 
 1. Checks that its three requested localhost ports are free.
 2. Initializes a disposable trust-auth Postgres cluster on `127.0.0.1`.
-3. Runs `pnpm generate:all`, then `pnpm exec prisma db push --skip-generate`.
+3. Runs `pnpm generate:all`, then `pnpm exec prisma db push`.
 4. Runs the optional seed command, then `pnpm exec next build --webpack`.
 5. Starts `pnpm exec next start` with safe local/dummy environment values.
 6. Starts headless Chromium with an isolated user-data directory and CDP port.

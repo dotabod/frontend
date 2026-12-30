@@ -42,6 +42,10 @@ pnpm dev
 
 1. Undo the moderator scope changes and login with a normal twitch user that you want to stream on
 
+## Signing in locally
+
+Run `node scripts/local-login.mjs` to use real Twitch sign-in on <http://localhost:3000> with a throwaway database. Setup, checks and cleanup are in the [local Twitch login guide](.agents/skills/local-twitch-login/SKILL.md).
+
 ## Homepage verification
 
 Run `pnpm verify:homepage` after installing dependencies. This builds and serves the production homepage locally, then checks the header, footer, Pricing link and keyboard billing selection in Chromium at 1440, 390 and 320 pixels. It needs no database or login. Set `CHROMIUM_BIN` if Chrome or Chromium is installed outside the standard macOS or Linux locations.

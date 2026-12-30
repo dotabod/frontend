@@ -9,7 +9,7 @@ A late progress write must leave a finished invoice finished. Two deliveries of 
 
 The model in `formal/nowpayments-progress/PaymentProgress.tla` covers one invoice, one activation, and at most one partially paid delivery each from the webhook and reconciliation. Each delivery reads before writing. The model treats the conditional PostgreSQL update in `recordNowPaymentsProgress` as atomic and counts the warning that an accepted update emits. It leaves out Stripe activation internals, other status transitions, retries after a worker crash, and alert delivery failures.
 
-- `ReadInvoice` represents the read in `src/pages/api/webhooks/nowpayments/index.ts` or the batch read in `src/lib/nowpayments-reconcile.ts`.
+- `ReadInvoice` represents the read in `src/app/api/webhooks/nowpayments/route.ts` or the batch read in `src/lib/nowpayments-reconcile.ts`.
 - `Activate` represents the finished-status write in `processConfirmedNowPaymentsPayment` in `src/lib/nowpayments-payment.ts`.
 - `WritePartialProgress` represents `recordNowPaymentsProgress` in `src/lib/nowpayments-progress.ts`, including the update count that controls warning emission.
 

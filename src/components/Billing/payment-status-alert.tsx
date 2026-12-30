@@ -1,6 +1,8 @@
+'use client'
+
 import { App, Button } from 'antd'
 import { Loader2Icon } from 'lucide-react'
-import { useRouter } from 'next/router'
+import { useSearchParams } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { useSWRConfig } from 'swr'
 import { z } from 'zod'
@@ -245,14 +247,13 @@ const InvoiceStatus = ({ invoiceId, dismiss }: { invoiceId: string; dismiss: () 
   )
 }
 
-export const PaymentStatusAlert = () => {
-  const router = useRouter()
-  const { payment, crypto, invoice, paid } = router.query
-  const dismiss = () => {
-    void router.replace('/dashboard/billing', undefined, { shallow: true })
-  }
+const dismiss = () => {
+  window.history.replaceState(null, '', '/dashboard/billing')
+}
 
-  const unfinished = paid === 'false'
+export const PaymentStatusAlert = () => {
+  const searchParams = useSearchParams()
+  const unfinished = searchParams.get('paid') === 'false'
   useEffect(() => {
     if (unfinished) {
       trackCheckout('checkout_unfinished')
@@ -275,10 +276,11 @@ export const PaymentStatusAlert = () => {
       </BillingNotice>
     )
   }
-  if (payment !== 'processing' || crypto !== 'true') {
+  if (searchParams.get('payment') !== 'processing' || searchParams.get('crypto') !== 'true') {
     return null
   }
-  if (Array.isArray(invoice) || invoice === undefined || invoice === '') {
+  const [invoice = '', ...otherInvoices] = searchParams.getAll('invoice')
+  if (invoice === '' || otherInvoices.length > 0) {
     return null
   }
   return <InvoiceStatus key={invoice} invoiceId={invoice} dismiss={dismiss} />

@@ -74,6 +74,12 @@ async function audit(result, mobile) {
     'homepage',
   )
   await evaluate('document.fonts.ready.then(() => true)', true)
+  // The server's HTML can be clicked before React takes over, and React then drops the choice.
+  await waitFor(
+    `[${JSON.stringify(toggle)}, ${JSON.stringify(billing + ' input')}].every(selector =>
+      Object.keys(document.querySelector(selector) ?? {}).some(key => key.startsWith('__reactProps')))`,
+    'React hydration',
+  )
   if (axe) await evaluate(axe)
   if (mobile) {
     await click(toggle)

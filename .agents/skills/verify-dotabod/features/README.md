@@ -7,7 +7,6 @@ This directory is the maintained source for verifying Dotabod's public streamer-
 - Run on a capable macOS/Linux developer machine or through `.github/workflows/verify-dotabod.yml` on a GitHub-hosted Linux runner.
 - For GitHub runs, the branch under test is pushed and contains the same revision the workflow checks out.
 - The standard repository `CI` workflow passes separately before PR readiness.
-- The runner can reach `https://dotabod.com` to read the public `maxid1337` collection fixture.
 - The harness owns free localhost ports `3100`, `9223`, and `55432`, a disposable Postgres cluster, a disposable Chromium profile, and a disposable axe installation.
 - The fixture user is `maxid1337`; the detail route uses hero ID `2`.
 - The overlay seed grants that disposable user an active Pro subscription and writes its generated user ID to the artifact directory.

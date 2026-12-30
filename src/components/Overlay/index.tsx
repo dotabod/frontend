@@ -2,9 +2,8 @@ import { captureException } from '@sentry/nextjs'
 import { Alert, App, Spin } from 'antd'
 import { clsx } from 'clsx'
 import { AnimatePresence, m } from 'framer-motion'
-import Head from 'next/head'
 import Image from 'next/image'
-import { useRouter } from 'next/router'
+import { useParams } from 'next/navigation'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import type { EffectCallback } from 'react'
 import { useDispatch } from 'react-redux'
@@ -153,7 +152,7 @@ const OverlayContent = ({
   isOldObs,
 }: ReturnType<typeof readEnvironment>) => {
   const { notification } = App.useApp()
-  const { userId } = useRouter().query
+  const { userId } = useParams()
   const dispatch = useDispatch()
   const isDotabodDisabled = useSettingEnabled(Settings.commandDisable)
   const { original, error, mutate: refreshSettings } = useUpdateSetting()
@@ -252,11 +251,9 @@ const OverlayContent = ({
     // This helps when users mistype URLs or accounts are deleted
     return (
       <>
-        <Head>
-          <title>Dotabod | Invalid Overlay URL</title>
-          <meta name='robots' content='noindex' />
-        </Head>
-        <style global jsx>{`
+        <title>Dotabod | Invalid Overlay URL</title>
+        <meta name='robots' content='noindex' />
+        <style>{`
           html,
           body {
             overflow: hidden;
@@ -287,7 +284,7 @@ const OverlayContent = ({
   return (
     <>
       {isOldObs && <style>@import url(/styles/obs-compat.css);</style>}
-      <style global jsx>{`
+      <style>{`
         html,
         body {
           overflow: hidden;

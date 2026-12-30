@@ -56,9 +56,9 @@ The confirmed cleanup targets are narrower:
 
 - `DisableNotification` has indexes, but no uniqueness or incident-key constraint in [prisma/schema.prisma](./prisma/schema.prisma).
 - [use-disable-reasons.tsx](./src/lib/hooks/use-disable-reasons.tsx) implements acknowledge and resolve requests, but no component calls those functions.
-- [resolve-disable.ts](./src/pages/api/settings/resolve-disable.ts) clears the reason fields and resolves notifications. It does not set the setting value to `false`, so it does not re-enable `commandDisable` by itself.
+- [resolve-disable.ts](./src/app/api/settings/resolve-disable/route.ts) clears the reason fields and resolves notifications. It does not set the setting value to `false`, so it does not re-enable `commandDisable` by itself.
 - [disable-toggle.tsx](./src/components/Dashboard/disable-toggle.tsx) changes `commandDisable`, but the normal settings write does not clear its reason fields or resolve its notifications.
-- [check-ban.ts](./src/pages/api/check-ban.ts) returns the current reason and metadata to the dashboard.
+- [check-ban.ts](./src/app/api/check-ban/route.ts) returns the current reason and metadata to the dashboard.
 
 ### Implementation checklist
 
@@ -69,7 +69,7 @@ The confirmed cleanup targets are narrower:
 - [ ] Return a clear result for recovery success, recovery failure, and a still-failing permission check.
 - [ ] Refresh the settings and disable-reason caches after recovery so the warning disappears immediately.
 - [ ] Add tests for repeated incident writes, a successful re-enable, an unsuccessful re-enable, and a new incident after a prior incident was resolved.
-- [ ] Add or extend frontend API tests near `src/__tests__/pages/api/settings-setting-key.test.ts`.
+- [ ] Add or extend frontend API tests near `src/__tests__/app/api/settings-setting-key.test.ts`.
 - [ ] Add component coverage for the disable warning and its action if the UI changes.
 
 ### Acceptance criteria
@@ -96,8 +96,8 @@ The confirmed cleanup targets are narrower:
 Relevant files:
 
 - [setting validation](./src/lib/validations/setting.ts)
-- [per-setting PATCH route](./src/pages/api/settings/%5Bsetting-key%5D.ts)
-- [legacy settings POST route](./src/pages/api/settings/index.ts)
+- [per-setting PATCH route](./src/app/api/settings/%5Bsetting-key%5D/route.ts)
+- [legacy settings POST route](./src/app/api/settings/route.ts)
 - [Last.fm controls](./src/components/Overlay/last-fm-overlay.tsx)
 - [Queue Blocker controls](./src/components/Dashboard/Features/queue-card.tsx)
 - [minimap controls](./src/components/Dashboard/Features/minimap-card.tsx)
@@ -179,7 +179,7 @@ Do not treat a default-on setting as proof that a feature ran. The current [trac
 Relevant files:
 
 - [win/loss controls](./src/components/Overlay/win-loss-overlay.tsx)
-- [adjustment API](./src/pages/api/win-loss-adjustments.ts)
+- [adjustment API](./src/app/api/win-loss-adjustments/route.ts)
 - [win/loss tests](./src/__tests__/components/Overlay/win-loss-overlay.test.tsx)
 
 ### Auto Commands
@@ -204,8 +204,8 @@ Relevant file: [Auto Commands card](./src/components/Dashboard/Features/auto-com
 Relevant files:
 
 - [PayPal checkout creation](./src/lib/paypal-checkout.ts)
-- [PayPal return route](./src/pages/api/paypal/return.ts)
-- [PayPal webhook](./src/pages/api/webhooks/paypal/index.ts)
+- [PayPal return route](./src/app/api/paypal/return/route.ts)
+- [PayPal webhook](./src/app/api/webhooks/paypal/route.ts)
 - [PayPal subscription sync](./src/lib/paypal-subscriptions.ts)
 
 ## P4: Decide the future of Rank Only

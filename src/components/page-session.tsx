@@ -1,10 +1,19 @@
+'use client'
+
 import type { Session } from 'next-auth'
 import { SessionContext, useSession } from 'next-auth/react'
-import { useRouter } from 'next/router'
+import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 
 import { holdSessionActions } from '@/lib/session-sync'
+
+// This renders before the page, so its effect runs before the page can sign the user out.
+// oxlint-disable-next-line sonarjs/function-name -- This is a component, but it only runs an effect and renders nothing.
+const HoldSessionActions = ({ loading }: { loading: boolean }) => {
+  useEffect(() => (loading ? holdSessionActions() : undefined), [loading])
+  return null
+}
 
 /**
  * SessionProvider reads its session prop only when it mounts, and treats a failed request as signed
@@ -30,11 +39,6 @@ export const PageSession = ({
     }
   }
 
-  useEffect(
-    () => (browser.status === 'loading' ? holdSessionActions() : undefined),
-    [browser.status],
-  )
-
   const signedOut = browser.status === 'unauthenticated'
   const recheck = signedOut && Boolean(session) && session === outdated
 
@@ -44,7 +48,7 @@ export const PageSession = ({
     if (recheck && rechecked.current !== outdated) {
       rechecked.current = outdated
       // The server redirects anyone who really is signed out or banned.
-      void router.replace(router.asPath, undefined, { scroll: false })
+      router.refresh()
     }
   }, [recheck, outdated, router])
 
@@ -69,5 +73,10 @@ export const PageSession = ({
     [browser, session, outdated],
   )
 
-  return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>
+  return (
+    <SessionContext.Provider value={value}>
+      <HoldSessionActions loading={browser.status === 'loading'} />
+      {children}
+    </SessionContext.Provider>
+  )
 }

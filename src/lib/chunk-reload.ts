@@ -4,8 +4,8 @@
 // network fails the same import for a chunk that still exists. Either way the page is broken
 // until it is refreshed, so reload it to fetch the current HTML and chunks.
 //
-// A failed _app chunk is worse: vinext then renders the page without _app, so every provider is
-// missing and hooks such as useSubscription throw (Sentry DOTABOD-FRONTEND-16T).
+// A failed chunk can also leave the page without its providers, and then hooks such as
+// useSubscription throw (Sentry DOTABOD-FRONTEND-16T).
 //
 // The first failure reloads at once. A failure soon after that reload used to leave the page
 // broken for good, which an overlay nobody is looking at never recovers from. Now it waits
@@ -102,9 +102,9 @@ const startReload = function startReload(): void {
   }
 }
 
-// A provider hook calls this when its provider is missing. That only happens when the _app
-// chunk failed to load and vinext rendered the page without _app, which no listener below sees,
-// so the page would stay crashed. Reloading fetches a working _app, with the same backoff.
+// A provider hook calls this when its provider is missing. Every layout
+// has them, so that means a chunk failed to load in a way no listener below sees, and the page
+// would stay crashed. Reloading fetches working chunks, with the same backoff.
 export const reloadForMissingAppShell = function reloadForMissingAppShell(): void {
   startReload()
 }

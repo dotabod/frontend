@@ -17,25 +17,15 @@ function requireLocalDatabase() {
   }
 }
 
-async function pageProps(url) {
-  const response = await fetch(url)
-  if (!response.ok) {throw new Error(`Failed to fetch ${url}: ${response.status}`)}
+const rarities = ['common', 'uncommon', 'rare', 'mythical', 'legendary', 'immortal', 'arcana']
 
-  const html = await response.text()
-  const match = html.match(
-    /<script id="__NEXT_DATA__" type="application\/json">([\s\S]*?)<\/script>/,
-  )
-  if (!match) {throw new Error(`Missing __NEXT_DATA__ on ${url}`)}
-  return JSON.parse(match[1]).props.pageProps
-}
-
-function genericItems(card) {
-  return Array.from({ length: card.itemCount }, (_, index) => ({
-    defindex: card.heroId * 1000 + index,
+function heroItems(hero, position) {
+  return Array.from({ length: 5 + (position % 4) }, (_, index) => ({
+    defindex: hero.id * 1000 + index,
     image_inventory: '',
-    market_hash_name: `${card.heroName} cosmetic ${index + 1}`,
-    name: `${card.heroName} cosmetic ${index + 1}`,
-    rarity: index === 0 ? card.bestRarity : 'common',
+    market_hash_name: `${hero.localized_name} cosmetic ${index + 1}`,
+    name: `${hero.localized_name} cosmetic ${index + 1}`,
+    rarity: index === 0 ? rarities[position % rarities.length] : 'common',
   }))
 }
 
@@ -43,18 +33,10 @@ requireLocalDatabase()
 
 const username = option('username', 'maxid1337')
 const heroId = Number(option('hero-id', '2'))
-const sourceOrigin = option('source-origin', 'https://dotabod.com').replace(/\/$/, '')
-if (!Number.isInteger(heroId)) {throw new Error('--hero-id must be an integer')}
-
-const [collection, detail] = await Promise.all([
-  pageProps(`${sourceOrigin}/${username}/set`),
-  pageProps(`${sourceOrigin}/${username}/set/${heroId}`),
-])
-
-if (!Array.isArray(collection.cards) || collection.cards.length === 0) {
-  throw new Error('Public collection fixture contains no cards')
-}
-if (!Array.isArray(detail.items)) {throw new Error('Public hero detail fixture contains no items')}
+const roster = Object.values(heroes)
+const mainHero = roster.find((hero) => hero.id === heroId)
+if (!mainHero) {throw new Error('--hero-id must be the ID of a hero')}
+const collection = [mainHero, ...roster.filter((hero) => hero !== mainHero).slice(0, 11)]
 
 const prisma = new PrismaClient({
   adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
@@ -65,40 +47,36 @@ try {
 
   const user = await prisma.user.create({
     data: {
-      displayName: collection.displayName,
-      image: collection.image,
-      name: collection.username,
+      displayName: username,
+      image: '/images/hero/default.png',
+      name: username,
     },
   })
 
-  for (const card of collection.cards) {
+  for (const [index, hero] of collection.entries()) {
     await prisma.cosmeticLoadout.create({
       data: {
-        heroId: card.heroId,
-        heroName: card.heroName,
-        items: card.heroId === detail.heroId ? detail.items : genericItems(card),
-        matchId: `profile-nav-${card.heroId}`,
-        updatedAt: new Date(card.updatedIso),
+        heroId: hero.id,
+        heroName: hero.localized_name,
+        items: heroItems(hero, index),
+        matchId: `profile-nav-${hero.id}`,
+        updatedAt: new Date(Date.now() - index * 60 * 60 * 1000),
         userId: user.id,
       },
     })
   }
 
-  const heroKeys = Object.fromEntries(Object.values(heroes).map((hero) => [hero.id, hero.name]))
-  const matchCards = Array.from(
-    { length: 25 },
-    (_, index) => collection.cards[index % collection.cards.length],
-  )
+  const matchHeroes = Array.from({ length: 25 }, (_, index) => collection[index % collection.length])
   const now = Date.now()
 
-  for (const [index, card] of matchCards.entries()) {
+  for (const [index, hero] of matchHeroes.entries()) {
     const won = index < 6
     await prisma.matches.create({
       data: {
         created_at: new Date(now - index * 24 * 60 * 60 * 1000),
         dire_score: won ? 33 : 41,
         game_mode: index % 3 === 0 ? 23 : 22,
-        hero_name: heroKeys[card.heroId] ?? 'npc_dota_hero_axe',
+        hero_name: hero.name,
         is_doubledown: index === 0,
         is_party: index % 2 === 0,
         kda: { assists: 12 + index, deaths: 3 + (index % 4), kills: 8 + index },
@@ -114,9 +92,8 @@ try {
 
   console.log(
     JSON.stringify({
-      heroItems: detail.items.length,
-      loadouts: collection.cards.length,
-      matches: matchCards.length,
+      loadouts: collection.length,
+      matches: matchHeroes.length,
       username: user.name,
     }),
   )

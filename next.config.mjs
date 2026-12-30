@@ -18,6 +18,9 @@ const nextConfig = {
   experimental: {
     forceSwcTransforms: false,
   },
+  // Keep generateMetadata tags in <head> for every visitor. The Worker's page cache ignores user
+  // agents, so crawlers would otherwise get a browser's copy with the tags in <body>.
+  htmlLimitedBots: /.*/u,
   images: {
     remotePatterns: [
       {
@@ -192,7 +195,7 @@ export default withSentryConfig(nextConfig, {
   },
 
   // The browser reports straight to Sentry. Left unset, a build with VERCEL=1, which our Worker
-  // build uses, writes a public relay route into src/pages/api.
+  // build uses, writes a public relay route into the app's API.
   // oxlint-disable-next-line typescript/no-deprecated -- No other option turns the route off.
   tunnelRoute: false,
 

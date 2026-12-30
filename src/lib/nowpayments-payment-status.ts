@@ -1,5 +1,4 @@
 import type { NowPaymentsInvoice } from '@prisma/client'
-import type { NextApiResponse } from 'next'
 import type Stripe from 'stripe'
 
 import prisma from '@/lib/db'
@@ -121,20 +120,18 @@ const describeStatus = function describeStatus(
  * subscription it should have created exists.
  */
 export const sendNowPaymentsStatus = async function sendNowPaymentsStatus(
-  res: NextApiResponse,
   invoiceId: string,
   invoice: StatusInvoice,
   store: NowPaymentsStatusStore = defaultStore,
-): Promise<void> {
+): Promise<Response> {
   const nowPaymentsInvoice = await store.findInvoice(invoiceId)
   if (nowPaymentsInvoice === null) {
-    res.status(404).json({ error: 'Payment not found' })
-    return
+    return Response.json({ error: 'Payment not found' }, { status: 404 })
   }
 
   const credited = await store.hasBeenCredited(invoiceId)
 
-  res.status(200).json({
+  return Response.json({
     amount: nowPaymentsInvoice.priceAmount,
     chargeId: nowPaymentsInvoice.nowPaymentsId,
     createdAt: nowPaymentsInvoice.createdAt,

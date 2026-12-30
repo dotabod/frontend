@@ -5,8 +5,8 @@ import type { InputRef } from 'antd'
 import { clsx } from 'clsx'
 import { ChevronRight, CornerDownRight, Search, Settings } from 'lucide-react'
 import { useSession } from 'next-auth/react'
-import { useRouter } from 'next/router'
-import { useEffect, useRef, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { startTransition, useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
 
 import type { NavIcon } from '@/components/Dashboard/navigation'
@@ -49,6 +49,7 @@ export const SettingsSearch = () => {
   const [query, setQuery] = useState('')
   const [isOpen, setIsOpen] = useState(false)
   const [selectedIndex, setSelectedIndex] = useState(0)
+  const [destination, setDestination] = useState<{ section?: string }>()
   const searchInputRef = useRef<InputRef>(null)
   const listContainerRef = useRef<HTMLDivElement>(null)
   const {
@@ -57,7 +58,7 @@ export const SettingsSearch = () => {
     results: settingResults,
   } = searchSettings(query, isAdmin, isImpersonating)
 
-  const navigateToSetting = async (result: SearchResult) => {
+  const navigateToSetting = (result: SearchResult) => {
     setIsOpen(false)
     setQuery('')
     if (isNavResult(result) && result.external) {
@@ -65,13 +66,24 @@ export const SettingsSearch = () => {
       return
     }
     const { path, section } = result.page
-    const navigated = await router.push(path)
-    if (navigated && section !== undefined && section !== '') {
-      window.requestAnimationFrame(() => {
-        highlightSection(section)
-      })
-    }
+    startTransition(() => {
+      router.push(path)
+      // React shows this together with the new page, so the section exists by then.
+      setDestination({ section })
+    })
   }
+
+  useEffect(() => {
+    const section = destination?.section ?? ''
+    const frame = window.requestAnimationFrame(() => {
+      if (section !== '') {
+        highlightSection(section)
+      }
+    })
+    return () => {
+      window.cancelAnimationFrame(frame)
+    }
+  }, [destination])
 
   const handleInputKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
     if (!isOpen) {
@@ -90,7 +102,7 @@ export const SettingsSearch = () => {
     // Enter accepts a suggestion while an input method is composing text.
     if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
       event.preventDefault()
-      void navigateToSetting(orderedResults[selectedIndex] ?? orderedResults[0])
+      navigateToSetting(orderedResults[selectedIndex] ?? orderedResults[0])
       return
     }
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -137,7 +149,7 @@ export const SettingsSearch = () => {
           selectedIndex === index && 'bg-gray-700',
         )}
         onClick={() => {
-          void navigateToSetting(result)
+          navigateToSetting(result)
         }}
         onMouseMove={() => {
           if (selectedIndex !== index) {

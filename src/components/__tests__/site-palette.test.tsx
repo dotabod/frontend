@@ -10,9 +10,7 @@ const pageGray = () => getComputedStyle(document.body).getPropertyValue('--color
 
 describe(SitePalette, () => {
   it('covers the whole page while the public shell is mounted', () => {
-    const { unmount } = renderDashboard(
-      <HomepageShell seo={{ description: 'Test', title: 'Test' }} />,
-    )
+    const { unmount } = renderDashboard(<HomepageShell />)
     expect(pageGray()).toBe('#141621')
 
     unmount()

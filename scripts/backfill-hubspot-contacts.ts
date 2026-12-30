@@ -5,7 +5,7 @@
  * CRM contact so contact coverage and subscription labels can be reconciled.
  *
  * Today contacts are only synced when a logged-in user loads a page with the
- * HubSpot chat widget (see src/pages/api/hubspot/visitor-token.ts), so coverage
+ * HubSpot chat widget (see src/app/api/hubspot/visitor-token/route.ts), so coverage
  * is partial. This walks all users and mirrors that same enrichment logic:
  * sets email, twitch_username, and dotabod_subscription via syncHubSpotContact.
  *

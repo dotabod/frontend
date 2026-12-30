@@ -14,7 +14,7 @@ const domTests = [
   'src/__tests__/lib/sentry-url-privacy-sdk.test.ts',
   'src/__tests__/lib/session-sync.test.ts',
   'src/__tests__/lib/translate-dom-guard.test.ts',
-  'src/__tests__/pages/sitemap.test.ts',
+  'src/__tests__/app/sitemap.test.ts',
   'src/components/Dashboard/__tests__/installer-poll.test.ts',
   'src/components/Dashboard/__tests__/seven-tv-polling.test.ts',
   'src/components/Dashboard/__tests__/start-browser-probe.test.ts',

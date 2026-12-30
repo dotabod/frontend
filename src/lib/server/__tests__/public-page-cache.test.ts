@@ -7,6 +7,8 @@ const publicHeaders = {
   'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300',
   'Content-Type': 'text/html; charset=utf-8',
 }
+// Every App Router response from vinext carries this.
+const routerVary = 'RSC, Next-Router-State-Tree, Next-Url, X-Vinext-Mounted-Slots'
 const setup = () => {
   const pending: Promise<unknown>[] = []
   const context = {
@@ -40,17 +42,33 @@ describe(servePublicPage, () => {
     expect(render).not.toHaveBeenCalled()
   })
 
-  it('keeps the static homepage TTL internal on both misses and hits', async () => {
+  it.each<Record<string, string>>([
+    {},
+    { 'Cache-Control': 'no-store, must-revalidate' },
+    { 'Cache-Control': 's-maxage=31536000, stale-while-revalidate' },
+  ])('keeps the static homepage TTL internal on misses and hits for %o', async (policy) => {
     const { get, match, put, render } = setup()
-    render.mockResolvedValue(new Response('home', { headers: { 'Content-Type': 'text/html' } }))
+    render.mockResolvedValue(
+      new Response('home', { headers: { 'Content-Type': 'text/html', ...policy } }),
+    )
     const miss = await get('/')
     const [[, copy]] = put.mock.calls
     expect(copy.headers.get('cache-control')).toContain('s-maxage=3600')
     match.mockResolvedValue(copy)
     const hit = await get('/')
-    expect(hit.headers.get('cache-control')).toBe(miss.headers.get('cache-control'))
+    expect(miss.headers.get('cache-control')).toBeNull()
+    expect(hit.headers.get('cache-control')).toBeNull()
     await expect(hit.text()).resolves.toBe('home')
     expect(render).toHaveBeenCalledOnce()
+  })
+
+  it('stores App Router pages, whose Vary names only router headers', async () => {
+    const { get, put, render } = setup()
+    render.mockResolvedValue(
+      new Response('fresh', { headers: { ...publicHeaders, Vary: routerVary } }),
+    )
+    await get('/fixture')
+    expect(put).toHaveBeenCalledOnce()
   })
 
   it('stores a clone with the page freshness policy and leaves the original readable', async () => {
@@ -112,14 +130,20 @@ describe(servePublicPage, () => {
     expect(open).not.toHaveBeenCalled()
   })
 
-  it.each(['Cookie', 'Authorization', 'Range', 'RSC', 'x-nextjs-data', 'Next-Router-State-Tree'])(
-    'bypasses requests with %s',
-    async (header) => {
-      const { get, open } = setup()
-      await get('/fixture', { headers: { [header]: 'test' } })
-      expect(open).not.toHaveBeenCalled()
-    },
-  )
+  it.each([
+    'Cookie',
+    'Authorization',
+    'Range',
+    'RSC',
+    'x-nextjs-data',
+    'Next-Router-State-Tree',
+    'Next-Url',
+    'X-Vinext-Mounted-Slots',
+  ])('bypasses requests with %s', async (header) => {
+    const { get, open } = setup()
+    await get('/fixture', { headers: { [header]: 'test' } })
+    expect(open).not.toHaveBeenCalled()
+  })
 
   it('honors reloads, non-HTML requests and non-GET methods', async () => {
     const { get, open } = setup()
@@ -132,6 +156,8 @@ describe(servePublicPage, () => {
   it.each<Record<string, string>>([
     { 'Set-Cookie': 'example' },
     { Vary: 'Origin' },
+    { Vary: `${routerVary}, Cookie` },
+    { Vary: '*' },
     { 'Cache-Control': 'private, no-store' },
     { 'Content-Type': 'application/json' },
   ])('never stores an unsafe response %o', async (headers) => {
@@ -148,6 +174,17 @@ describe(servePublicPage, () => {
     )
     await get('/fixture')
     render.mockResolvedValueOnce(new Response('retry', { headers: publicHeaders, status: 500 }))
+    await get('/')
+    expect(put).not.toHaveBeenCalled()
+  })
+
+  it('never stores a homepage that became private', async () => {
+    const { get, put, render } = setup()
+    render.mockResolvedValue(
+      new Response('home', {
+        headers: { 'Cache-Control': 'private, no-store', 'Content-Type': 'text/html' },
+      }),
+    )
     await get('/')
     expect(put).not.toHaveBeenCalled()
   })

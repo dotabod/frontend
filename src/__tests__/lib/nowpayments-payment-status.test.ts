@@ -1,12 +1,10 @@
 import type { NowPaymentsInvoice } from '@prisma/client'
-import type { NextApiRequest, NextApiResponse } from 'next'
-import { createMocks } from 'node-mocks-http'
 import { describe, expect, it, vi } from 'vitest'
 
 import { sendNowPaymentsStatus } from '@/lib/nowpayments-payment-status'
 
-type Store = NonNullable<Parameters<typeof sendNowPaymentsStatus>[3]>
-type StripeInvoice = Parameters<typeof sendNowPaymentsStatus>[2]
+type Store = NonNullable<Parameters<typeof sendNowPaymentsStatus>[2]>
+type StripeInvoice = Parameters<typeof sendNowPaymentsStatus>[1]
 
 const stripeInvoice: StripeInvoice = {
   amount_due: 600,
@@ -43,19 +41,18 @@ const createStore = (row: NowPaymentsInvoice | null, credited = false) => {
 }
 
 const poll = async (status: string, credited = false) => {
-  const { res } = createMocks<NextApiRequest, NextApiResponse>()
   const fakes = createStore({ ...nowPaymentsInvoice, status }, credited)
-  await sendNowPaymentsStatus(res, 'in_1', stripeInvoice, fakes.store)
-  return { fakes, res }
+  const response = await sendNowPaymentsStatus('in_1', stripeInvoice, fakes.store)
+  return { fakes, response }
 }
 
 describe(sendNowPaymentsStatus, () => {
   it('finds the NOWPayments invoice by the Stripe invoice id on the return URL', async () => {
-    const { fakes, res } = await poll('waiting')
+    const { fakes, response } = await poll('waiting')
 
-    expect(res._getStatusCode()).toBe(200)
+    expect(response.status).toBe(200)
     expect(fakes.findInvoice).toHaveBeenCalledExactlyOnceWith('in_1')
-    expect(res._getJSONData()).toMatchObject({
+    await expect(response.json()).resolves.toMatchObject({
       amount: 6,
       chargeId: 'np_inv_1',
       currency: 'usd',
@@ -66,13 +63,12 @@ describe(sendNowPaymentsStatus, () => {
   })
 
   it('answers 404 when there is no NOWPayments invoice for the Stripe invoice', async () => {
-    const { res } = createMocks<NextApiRequest, NextApiResponse>()
     const fakes = createStore(null)
 
-    await sendNowPaymentsStatus(res, 'in_1', stripeInvoice, fakes.store)
+    const response = await sendNowPaymentsStatus('in_1', stripeInvoice, fakes.store)
 
-    expect(res._getStatusCode()).toBe(404)
-    expect(res._getJSONData()).toStrictEqual({ error: 'Payment not found' })
+    expect(response.status).toBe(404)
+    await expect(response.json()).resolves.toStrictEqual({ error: 'Payment not found' })
     expect(fakes.hasBeenCredited).not.toHaveBeenCalled()
   })
 
@@ -87,25 +83,25 @@ describe(sendNowPaymentsStatus, () => {
     ['refunded', 'warning', 'Payment was refunded'],
     ['something_new', 'unknown', 'Payment status unknown'],
   ])('reports a %s payment as %s', async (status, type, message) => {
-    const { res } = await poll(status)
+    const { response } = await poll(status)
 
-    expect(res._getJSONData()).toMatchObject({ statusInfo: { message, type } })
+    await expect(response.json()).resolves.toMatchObject({ statusInfo: { message, type } })
   })
 
   it('reports a finished payment as active once its subscription exists', async () => {
-    const { fakes, res } = await poll('finished', true)
+    const { fakes, response } = await poll('finished', true)
 
     expect(fakes.hasBeenCredited).toHaveBeenCalledExactlyOnceWith('in_1')
-    expect(res._getJSONData()).toMatchObject({
+    await expect(response.json()).resolves.toMatchObject({
       status: 'finished',
       statusInfo: { message: 'Payment completed successfully', type: 'success' },
     })
   })
 
   it('does not call a finished payment active when no subscription was created for it', async () => {
-    const { res } = await poll('finished', false)
+    const { response } = await poll('finished', false)
 
-    expect(res._getJSONData()).toMatchObject({
+    await expect(response.json()).resolves.toMatchObject({
       status: 'finished',
       statusInfo: { message: 'Payment received, activation needs attention', type: 'warning' },
     })

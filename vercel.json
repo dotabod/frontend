@@ -3,7 +3,7 @@
   "installCommand": "pnpm install --frozen-lockfile",
   "outputDirectory": ".next",
   "functions": {
-    "src/pages/api/**/*.ts": {
+    "src/app/api/**/route.ts": {
       "memory": 512
     }
   }

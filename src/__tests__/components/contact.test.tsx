@@ -4,15 +4,15 @@ import { message } from 'antd'
 import axios from 'axios'
 import { SessionContext } from 'next-auth/react'
 import type { SessionContextValue } from 'next-auth/react'
-import { RouterContext } from 'next/dist/shared/lib/router-context.shared-runtime'
 import { SWRConfig } from 'swr'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { createMockRouter, createMockSession } from '@/__tests__/utils/mock-factories'
+import { createMockSession } from '@/__tests__/utils/mock-factories'
+import { Navigation } from '@/__tests__/utils/navigation'
+import ContactPage from '@/app/(site)/(default)/contact/contact-page'
+import HomepageShell from '@/components/Homepage/homepage-shell'
 import { SubscriptionContext } from '@/hooks/use-subscription'
-import ContactPage from '@/pages/contact'
 
-const router = createMockRouter({ isReady: false, pathname: '/contact' })
 const subscription = { isLoading: false, isSubscribed: false, subscription: null }
 const guest: SessionContextValue = {
   data: null,
@@ -20,15 +20,17 @@ const guest: SessionContextValue = {
   update: vi.fn<SessionContextValue['update']>(),
 }
 const page = (session: SessionContextValue = guest) => (
-  <RouterContext.Provider value={router}>
+  <Navigation pathname='/contact'>
     <SessionContext.Provider value={session}>
       <SubscriptionContext.Provider value={subscription}>
         <SWRConfig value={{ provider: () => new Map(), revalidateOnMount: false }}>
-          <ContactPage />
+          <HomepageShell>
+            <ContactPage />
+          </HomepageShell>
         </SWRConfig>
       </SubscriptionContext.Provider>
     </SessionContext.Provider>
-  </RouterContext.Provider>
+  </Navigation>
 )
 const emailInput = () => screen.getByLabelText('Email')
 const messageInput = () => screen.getByLabelText('Message')

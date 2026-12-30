@@ -36,7 +36,7 @@ For new behavior, confirm the expected regression before implementing when pract
 
 ## Project-specific cascade traps
 
-`src/pages/_app.tsx` loads Ant Design's unlayered reset after Tailwind, and `src/styles/tailwind.css` applies purple to ordinary anchors. On this navigation, ordinary Tailwind text and focus utilities can therefore look correct in source but lose in the production cascade.
+`src/app/layout.tsx` loads Ant Design's unlayered reset after Tailwind, and `src/styles/tailwind.css` applies purple to ordinary anchors. On this navigation, ordinary Tailwind text and focus utilities can therefore look correct in source but lose in the production cascade.
 
 - Verify computed styles in the production bundle, not only class names or jsdom output.
 - If the reset wins, use narrowly scoped Tailwind important modifiers on the affected utilities, such as `text-gray-400!`, `text-purple-200!`, or `focus-visible:outline-2!`.
@@ -47,7 +47,7 @@ For new behavior, confirm the expected regression before implementing when pract
 
 Read [references/verification.md](references/verification.md) before production browser verification. It adapts the shared `dotabod-frontend-verification` harness; do not duplicate the infrastructure lifecycle in this specialized skill.
 
-- Use [scripts/seed-profile-fixture.mjs](scripts/seed-profile-fixture.mjs) to seed an isolated local Postgres database from maxid1337's public collection props.
+- Use [scripts/seed-profile-fixture.mjs](scripts/seed-profile-fixture.mjs) to seed an isolated local Postgres database with a made-up maxid1337 profile.
 - Use [scripts/audit-profile-navigation.mjs](scripts/audit-profile-navigation.mjs) against the final production bundle to capture screenshots and assert route links, current state, typography, colors, overflow, period controls, hero sibling links, keyboard focus, navigation clicks, and optional axe results.
 - Inspect all six screenshots. Computed-style output alone does not catch a visually weak active/inactive hierarchy.
 - Hide the HubSpot iframe only inside the screenshot runner. Do not change product code for clean screenshots.

@@ -1,5 +1,5 @@
 import { useSession } from 'next-auth/react'
-import { useRouter } from 'next/router'
+import { usePathname } from 'next/navigation'
 import { useEffect, useEffectEvent, useRef } from 'react'
 import { z } from 'zod'
 
@@ -52,13 +52,13 @@ const useHubSpotTracking = (enabled: boolean, email: string, name: string) => {
 // oxlint-disable-next-line sonarjs/function-name -- This is a component, but it only loads scripts and renders nothing.
 const HubSpot = () => {
   const { data, status } = useSession()
-  const { pathname } = useRouter()
+  const pathname = usePathname()
   const { loaded, preferences } = useCookiePreferences()
   const requested = useChatRequested()
   // /overlay is a dashboard page. Only /overlay/[userId] and its children run in OBS.
   const enabled =
     status !== 'loading' &&
-    !pathname.startsWith('/overlay/[userId]') &&
+    !pathname.startsWith('/overlay/') &&
     typeof window !== 'undefined' &&
     window.location.protocol === 'https:'
   const chatEnabled = enabled && (preferences.preferences || requested)

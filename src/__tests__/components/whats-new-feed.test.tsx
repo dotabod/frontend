@@ -1,13 +1,12 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { RouterContext } from 'next/dist/shared/lib/router-context.shared-runtime'
+import { SWRConfig } from 'swr'
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import { createMockRouter } from '@/__tests__/utils/mock-factories'
+import { Navigation } from '@/__tests__/utils/navigation'
 import WhatsNewFeed from '@/components/Dashboard/Features/whats-new-feed'
 import { SubscriptionContext } from '@/hooks/use-subscription'
 import type { WhatsNewEntry } from '@/lib/whats-new'
 
-const router = createMockRouter({ isReady: false })
 const subscription = { isLoading: false, isSubscribed: false, subscription: null }
 
 const entries: WhatsNewEntry[] = [
@@ -40,11 +39,13 @@ const entries: WhatsNewEntry[] = [
 describe(WhatsNewFeed, () => {
   beforeEach(() => {
     render(
-      <RouterContext.Provider value={router}>
-        <SubscriptionContext.Provider value={subscription}>
-          <WhatsNewFeed entries={entries} readOnly />
-        </SubscriptionContext.Provider>
-      </RouterContext.Provider>,
+      <Navigation>
+        <SWRConfig value={{ isPaused: () => true }}>
+          <SubscriptionContext.Provider value={subscription}>
+            <WhatsNewFeed entries={entries} readOnly />
+          </SubscriptionContext.Provider>
+        </SWRConfig>
+      </Navigation>,
     )
   })
 

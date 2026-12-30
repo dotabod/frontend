@@ -2,7 +2,6 @@ import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { renderDashboard } from '@/__tests__/components/Dashboard/render-dashboard'
-import { createMockRouter } from '@/__tests__/utils/mock-factories'
 import { BillingOverview } from '@/components/Billing/billing-overview'
 import { SubscriptionAlerts } from '@/components/Subscription/subscription-alerts'
 import { SubscriptionStatus } from '@/components/Subscription/subscription-status'
@@ -26,7 +25,6 @@ const renderAlerts = ({
   hideManageButton,
   overview = false,
 }: AlertOptions) => {
-  const router = createMockRouter({ pathname: '/dashboard/billing' })
   const handlePortalAccess = vi.fn<() => Promise<void>>().mockResolvedValue()
   const request = vi.fn<typeof fetch>()
   vi.stubGlobal('fetch', request)
@@ -50,7 +48,7 @@ const renderAlerts = ({
         hideManageButton={hideManageButton}
       />
     </>,
-    { fallback, router },
+    { fallback, pathname: '/dashboard/billing' },
   )
   return { handlePortalAccess, request }
 }

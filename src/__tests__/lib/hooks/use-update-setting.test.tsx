@@ -1,13 +1,12 @@
 import { NodeClient, defaultStackParser, getCurrentScope, getIsolationScope } from '@sentry/nextjs'
 import { act, renderHook, screen } from '@testing-library/react'
 import { App, ConfigProvider } from 'antd'
-import { RouterContext } from 'next/dist/shared/lib/router-context.shared-runtime'
 import type { PropsWithChildren } from 'react'
 import { SWRConfig } from 'swr'
 import type { State } from 'swr'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { createMockRouter } from '@/__tests__/utils/mock-factories'
+import { Navigation } from '@/__tests__/utils/navigation'
 import { SubscriptionProviderMain } from '@/hooks/subscription-provider'
 import { SubscriptionContext } from '@/hooks/use-subscription'
 import type { SubscriptionContextType } from '@/hooks/use-subscription'
@@ -26,7 +25,6 @@ type Snapshot =
   | (ReturnType<typeof useUpdateSetting>['original'] & { subscription?: typeof pro })
 
 const setup = (initial: Snapshot, accounts?: SettingsSteamAccount[]) => {
-  const router = createMockRouter()
   const cache = new Map<string, State<unknown, Error>>()
   cache.set(path, { data: initial })
   if (accounts) {
@@ -41,7 +39,7 @@ const setup = (initial: Snapshot, accounts?: SettingsSteamAccount[]) => {
     .fn<(value: SubscriptionContextType | null) => null>()
     .mockReturnValue(null)
   const wrapper = ({ children }: PropsWithChildren) => (
-    <RouterContext.Provider value={router}>
+    <Navigation>
       <SWRConfig value={{ provider: () => cache }}>
         <ConfigProvider theme={{ token: { motion: false } }}>
           <App>
@@ -52,7 +50,7 @@ const setup = (initial: Snapshot, accounts?: SettingsSteamAccount[]) => {
           </App>
         </ConfigProvider>
       </SWRConfig>
-    </RouterContext.Provider>
+    </Navigation>
   )
   const finish = async (status = 200) => {
     await act(async () => {

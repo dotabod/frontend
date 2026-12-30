@@ -1,3 +1,5 @@
+'use client'
+
 import { QuestionCircleOutlined } from '@ant-design/icons'
 import { CopyButton } from '@mantine/core'
 import { Button, Tabs, Tag } from 'antd'
@@ -5,9 +7,10 @@ import { clsx } from 'clsx'
 import { useSession } from 'next-auth/react'
 import Image from 'next/image'
 import Link from 'next/link'
-import { useRouter } from 'next/router'
+import { useSearchParams } from 'next/navigation'
 
 import { useBaseUrl } from '@/lib/hooks/use-base-url'
+import { replaceQuery } from '@/lib/replace-query'
 import { useTrack } from '@/lib/track'
 import { Card } from '@/ui/card'
 
@@ -155,20 +158,8 @@ const OBSOverlay = () => {
   const track = useTrack()
   const copyURL = useBaseUrl(`overlay/${user ? user.id : ''}`)
 
-  const router = useRouter()
-  const { overlayType } = router.query
+  const overlayType = useSearchParams().get('overlayType')
   const activeKey = overlayType === 'text' || overlayType === 'video' ? overlayType : 'auto'
-
-  const updateUrlWithOverlayType = (newOverlayType: 'auto' | 'text' | 'video') => {
-    void router.replace(
-      {
-        pathname: router.pathname,
-        query: { ...router.query, overlayType: newOverlayType },
-      },
-      undefined,
-      { shallow: true },
-    )
-  }
 
   return (
     <Card>
@@ -186,7 +177,7 @@ const OBSOverlay = () => {
           }}
           onChange={(key) => {
             if (key === 'auto' || key === 'text' || key === 'video') {
-              updateUrlWithOverlayType(key)
+              replaceQuery({ overlayType: key })
             }
           }}
           items={[

@@ -1,14 +1,13 @@
 import { render, screen } from '@testing-library/react'
-import { RouterContext } from 'next/dist/shared/lib/router-context.shared-runtime'
 import type { ComponentProps } from 'react'
+import { SWRConfig } from 'swr'
 import { describe, expect, it } from 'vitest'
 
-import { createMockRouter } from '@/__tests__/utils/mock-factories'
+import { Navigation } from '@/__tests__/utils/navigation'
 import WhatsNewFeatureCard from '@/components/Dashboard/Features/whats-new-feature-card'
 import { SubscriptionContext } from '@/hooks/use-subscription'
 import type { WhatsNewEntry } from '@/lib/whats-new'
 
-const router = createMockRouter({ isReady: false })
 const subscription = { isLoading: false, isSubscribed: false, subscription: null }
 
 const release: WhatsNewEntry = {
@@ -38,11 +37,13 @@ const { demo: _demo, ...withoutDemo } = entry
 
 const renderCard = (props: Partial<ComponentProps<typeof WhatsNewFeatureCard>> = {}) => {
   render(
-    <RouterContext.Provider value={router}>
-      <SubscriptionContext.Provider value={subscription}>
-        <WhatsNewFeatureCard entry={entry} master latest {...props} />
-      </SubscriptionContext.Provider>
-    </RouterContext.Provider>,
+    <Navigation>
+      <SWRConfig value={{ isPaused: () => true }}>
+        <SubscriptionContext.Provider value={subscription}>
+          <WhatsNewFeatureCard entry={entry} master latest {...props} />
+        </SubscriptionContext.Provider>
+      </SWRConfig>
+    </Navigation>,
   )
 }
 

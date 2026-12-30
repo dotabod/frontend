@@ -1,7 +1,6 @@
 import { Button, Checkbox, Input, InputNumber, Select } from 'antd'
 import type { CheckboxChangeEvent } from 'antd'
 import { m, useMotionValue } from 'framer-motion'
-import { useRouter } from 'next/router'
 import { useRef, useState } from 'react'
 
 import { Settings } from '@/lib/default-settings'
@@ -12,6 +11,24 @@ import { useUpdateSetting } from '@/lib/hooks/use-update-setting'
 
 import { addChatMessage } from './chat-queue'
 import { useChatDispatch, useChatMessages } from './chat-state'
+
+const handleReload = () => {
+  window.location.reload()
+}
+
+const enableDevMode = () => {
+  window.localStorage.setItem('isDev', 'true')
+  handleReload()
+}
+
+const handleDevModeToggle = (e: CheckboxChangeEvent) => {
+  if (e.target.checked) {
+    enableDevMode()
+  } else {
+    window.localStorage.removeItem('isDev')
+    handleReload()
+  }
+}
 
 export const DevControls = ({
   block,
@@ -28,7 +45,6 @@ export const DevControls = ({
   const x = useMotionValue(0)
   const y = useMotionValue(0)
   const dragStart = useRef({ x: 0, y: 0 })
-  const router = useRouter()
   const isDevMode = useIsDevMode()
   const [testChatMessage, setTestChatMessage] = useState('')
   const chatMessages = useChatMessages()
@@ -65,20 +81,6 @@ export const DevControls = ({
 
   const handleShowDevImageChange = (e: CheckboxChangeEvent) => {
     setShowDevImage(e.target.checked)
-  }
-
-  const handleDevModeToggle = (e: CheckboxChangeEvent) => {
-    if (e.target.checked) {
-      window.localStorage.setItem('isDev', 'true')
-    } else {
-      window.localStorage.removeItem('isDev')
-    }
-
-    router.reload()
-  }
-
-  const handleReload = () => {
-    router.reload()
   }
 
   const handleAddSampleMessage = (message: string) => {
@@ -270,16 +272,10 @@ export const DevControls = ({
 
 // Dev mode toggle button for development environment
 export const DevModeToggle = () => {
-  const router = useRouter()
   const isDevMode = useIsDevMode()
 
   if (typeof process === 'undefined' || process.env.NODE_ENV !== 'development' || isDevMode) {
     return null
-  }
-
-  const enableDevMode = () => {
-    window.localStorage.setItem('isDev', 'true')
-    router.reload()
   }
 
   return (

@@ -1,4 +1,4 @@
-import { useRouter } from 'next/router'
+import { useParams } from 'next/navigation'
 import { useEffect } from 'react'
 
 import { Settings } from '@/lib/default-settings'
@@ -15,8 +15,7 @@ declare global {
 }
 
 export const useOBS = ({ connected, block }: { connected: boolean; block: blockType }) => {
-  const router = useRouter()
-  const { userId } = router.query
+  const { userId } = useParams()
 
   const hasSceneSwitcher = useSettingEnabled(Settings['obs-scene-switcher'])
 

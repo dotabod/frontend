@@ -1,19 +1,17 @@
 import { screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import { createMockRouter } from '@/__tests__/utils/mock-factories'
 import DashboardShell from '@/components/Dashboard/dashboard-shell'
 
 import { renderDashboard } from './render-dashboard'
 
 const renderShell = (pastDue = false) => {
-  const pathname = '/dashboard/features'
   renderDashboard(
     <DashboardShell>
       <main>Dashboard content</main>
     </DashboardShell>,
     {
-      router: createMockRouter({ asPath: pathname, pathname }),
+      pathname: '/dashboard/features',
       status: pastDue ? 'PAST_DUE' : 'ACTIVE',
     },
   )

@@ -23,7 +23,7 @@ Preconditions:
 
 - The branch is pushed and workflow dispatch is authorized.
 - The GitHub-hosted doctor passes.
-- The public fixture for `maxid1337` includes hero ID `2`, its item list, and at least one sibling loadout.
+- The seeded fixture for `maxid1337` includes hero ID `2`, its item list, and at least one sibling loadout.
 
 - **Run.** Dispatch `gh workflow run verify-dotabod.yml --ref "$(git branch --show-current)"`. The adapter visits `/maxid1337/set/2` at desktop and mobile sizes.
 - **Check current state.** `nav[aria-label="Profile sections"]` exposes all four profile routes (`Overview`, `Match history`, `Cosmetic collection`, and `Gift Pro`) and marks only `Cosmetic collection` with `aria-current="page"`.

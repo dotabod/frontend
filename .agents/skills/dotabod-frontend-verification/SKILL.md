@@ -18,6 +18,8 @@ Use this skill for reusable verification infrastructure, regardless of route or 
 - Stop only processes started by the harness and delete only its explicit `mktemp` directories. Never point fixture setup at a non-local database.
 - Do not commit unless explicitly requested.
 
+Read [references/worker-verification.md](references/worker-verification.md) when the change touches routing, layouts, caching, sessions, database access or the Worker entry, or when you are on Windows. It checks the Cloudflare Worker that production runs, which the harness does not.
+
 Read [references/verification-harness.md](references/verification-harness.md) when preparing or running a production browser verification pass.
 
 ## Feature adapters

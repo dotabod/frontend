@@ -2,7 +2,7 @@ import { LoadingOutlined, QuestionCircleOutlined } from '@ant-design/icons'
 import { Alert, Steps, Typography } from 'antd'
 import { useSession } from 'next-auth/react'
 import Link from 'next/link'
-import { useRouter } from 'next/router'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { useEffect, useEffectEvent, useState } from 'react'
 
 import { useFeatureAccess } from '@/hooks/use-subscription'
@@ -63,14 +63,14 @@ const WindowsInstaller = () => {
   const track = useTrack()
   const router = useRouter()
   const userId = useSession().data?.user?.id ?? ''
-  const port = Math.trunc(Number(router.query.port))
+  const port = Math.trunc(Number(useSearchParams().get('port') ?? Number.NaN))
   const sanitizedPort = Number.isNaN(port) ? 8089 : Math.min(Math.max(port, 8000), 9000)
   const [currentStep, setCurrentStep] = useState(0)
   const success = currentStep >= 2
   const lnaPermissionState = useLocalPermission('installer')
 
   const closeOldTab = useEffectEvent(() => {
-    void router.replace('/404')
+    router.replace('/404')
   })
   useEffect(() => {
     const broadcastChannel = new BroadcastChannel('single-instance-check')

@@ -15,7 +15,7 @@ export const SubscriptionContext = createContext<SubscriptionContextType | null>
 export const useSubscription = function useSubscription() {
   const context = useContext(SubscriptionContext)
   if (!context) {
-    // _app always provides this, so a missing provider means the _app chunk failed to load.
+    // Every layout provides this, so a missing provider means its chunk failed to load.
     reloadForMissingAppShell()
     throw new Error('useSubscription must be used within SubscriptionProvider')
   }

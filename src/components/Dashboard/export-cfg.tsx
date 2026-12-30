@@ -1,46 +1,34 @@
+'use client'
+
 import { AppleOutlined, LinuxOutlined, WindowsOutlined } from '@ant-design/icons'
 import { Alert, Button, Tabs } from 'antd'
-import { useRouter } from 'next/router'
-import type { NextRouter } from 'next/router'
+import { useSearchParams } from 'next/navigation'
 import { useEffect, useState } from 'react'
 
 import UnixInstaller from '@/components/Dashboard/unix-installer'
+import { replaceQuery } from '@/lib/replace-query'
 import { useTrack } from '@/lib/track'
 import { Card } from '@/ui/card'
 
 import WindowsInstaller from './windows-installer'
 
-const setInstallType = async (router: NextRouter, gsiType: 'windows' | 'manual') =>
-  await router.replace(
-    { pathname: router.pathname, query: { ...router.query, gsiType } },
-    undefined,
-    {
-      shallow: true,
-    },
-  )
-
 const InstallPage = () => {
   const track = useTrack()
-  const router = useRouter()
-  const { gsiType } = router.query
+  const gsiType = useSearchParams().get('gsiType')
   const activeKey = gsiType === 'manual' ? 'manual' : 'windows'
   const [autoRoutedToManual, setAutoRoutedToManual] = useState(false)
 
-  // oxlint-disable-next-line react-doctor/no-set-state-after-await-in-effect -- The redirect runs once; the flag only ever turns on.
   useEffect(() => {
-    if (!router.isReady || gsiType !== undefined) {
+    if (gsiType !== null) {
       return
     }
-
-    const routeToInstaller = async () => {
-      const manual = !/windows/iu.test(navigator.userAgent)
-      const changed = await setInstallType(router, manual ? 'manual' : 'windows')
-      if (changed && manual) {
-        setAutoRoutedToManual(true)
-      }
+    const manual = !/windows/iu.test(navigator.userAgent)
+    replaceQuery({ gsiType: manual ? 'manual' : 'windows' })
+    if (manual) {
+      // oxlint-disable-next-line react/set-state-in-effect -- The redirect runs once; the flag only ever turns on.
+      setAutoRoutedToManual(true)
     }
-    void routeToInstaller()
-  }, [gsiType, router])
+  }, [gsiType])
 
   return (
     <Card>
@@ -56,7 +44,7 @@ const InstallPage = () => {
               <Button
                 type='link'
                 onClick={() => {
-                  void setInstallType(router, 'windows')
+                  replaceQuery({ gsiType: 'windows' })
                 }}
                 className='h-auto! p-0! align-baseline!'
               >
@@ -75,7 +63,7 @@ const InstallPage = () => {
         activeKey={activeKey}
         onChange={(key) => {
           if (key === 'windows' || key === 'manual') {
-            void setInstallType(router, key)
+            replaceQuery({ gsiType: key })
           }
         }}
         items={[

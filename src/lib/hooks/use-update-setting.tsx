@@ -1,7 +1,7 @@
 import type { SteamAccount, SubscriptionTier } from '@prisma/client'
 import { addBreadcrumb, captureException } from '@sentry/nextjs'
 import { App } from 'antd'
-import { useRouter } from 'next/router'
+import { useParams, usePathname } from 'next/navigation'
 import { useState, useSyncExternalStore } from 'react'
 import useSWR, { useSWRConfig } from 'swr'
 import { z } from 'zod'
@@ -153,17 +153,12 @@ export const useUpdate = <TData extends object, TNewValue extends object | strin
 }: UpdateProps & {
   dataTransform?: (data: TData | undefined, newValue: TNewValue) => TData
 }) => {
-  const router = useRouter()
-  const { data, error } = useSWR<TData, Error & { status?: number }>(
-    router.isReady ? path : null,
-    fetcher,
-    {
-      ...SETTINGS_SWR_OPTIONS,
-      shouldRetryOnError(err) {
-        return err.status !== 404 && err.status !== 403
-      },
+  const { data, error } = useSWR<TData, Error & { status?: number }>(path, fetcher, {
+    ...SETTINGS_SWR_OPTIONS,
+    shouldRetryOnError(err) {
+      return err.status !== 404 && err.status !== 403
     },
-  )
+  })
   const { cache, mutate } = useSWRConfig()
   const { message } = App.useApp()
 
@@ -328,10 +323,11 @@ export function useUpdateSetting<T = boolean>(
   key?: SettingKeys | ChatterSettingKeys,
 ): UpdateSettingResult<T>
 export function useUpdateSetting(key?: SettingKeys | ChatterSettingKeys) {
-  const router = useRouter()
+  const pathname = usePathname()
+  const { userId } = useParams()
   const { subscription } = useSubscription()
 
-  const url = settingsPath(router.isReady, router.pathname, router.query.userId)
+  const url = settingsPath(pathname, userId)
 
   const {
     confirmedData,

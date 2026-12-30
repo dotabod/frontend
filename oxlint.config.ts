@@ -31,6 +31,14 @@ export default defineConfig({
   },
   overrides: [
     {
+      // Next names route handlers after HTTP methods, and these endpoints never cache what they fetch.
+      files: ['src/app/**/route.ts', 'src/app/**/route.tsx'],
+      rules: {
+        'react-doctor/server-fetch-without-revalidate': 'off',
+        'sonarjs/function-name': 'off',
+      },
+    },
+    {
       // The Vitest preset sets these in its own override, so `rules` can't reach them.
       files: ['**/*.{test,spec}.{ts,tsx,js,jsx,mjs}', '**/__tests__/**/*.{ts,tsx,js,jsx,mjs}'],
       plugins: ['vitest'],

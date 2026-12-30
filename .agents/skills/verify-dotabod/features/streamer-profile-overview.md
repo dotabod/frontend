@@ -22,7 +22,7 @@ Preconditions:
 
 - The branch is pushed and workflow dispatch is authorized.
 - `.agents/skills/verify-dotabod/scripts/run-profile-verification.sh --doctor` passes in the GitHub-hosted runner.
-- The public fixture contains at least one cosmetic card and the seed creates 25 representative matches.
+- The seeded fixture contains at least one cosmetic card and the seed creates 25 representative matches.
 
 - **Run.** Dispatch `gh workflow run verify-dotabod.yml --ref "$(git branch --show-current)"`. The helper launches the isolated production bundle and visits `/maxid1337` at both mapped viewports.
 - **Find the overview.** The adapter waits for `[data-testid="profile-match-overview"]`. It finds semantic tables named `Most played heroes` and `Latest matches` with one to five rows each.

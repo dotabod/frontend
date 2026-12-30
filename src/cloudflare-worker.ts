@@ -9,6 +9,9 @@ import { createInstallResponse } from './lib/install-script'
 import installScript from './lib/private/install.ps1?raw'
 import { runScheduledJobs } from './lib/scheduled-jobs'
 import { finishWrite } from './lib/server/finish-writes'
+import { holdUntilSent } from './lib/server/hold-until-sent'
+import { nameUserAgent } from './lib/server/name-user-agent'
+import { withPagePolicy } from './lib/server/page-policy'
 import { servePublicPage } from './lib/server/public-page-cache'
 import { createRequestDatabase } from './lib/server/request-database'
 
@@ -64,22 +67,23 @@ export default {
     context: ExecutionContextLike,
   ): Promise<Response> {
     const url = new URL(request.url)
-    if (request.method === 'GET' && url.pathname === '/api/install') {
+    if (['GET', 'HEAD'].includes(request.method) && url.pathname === '/api/install') {
       return createInstallResponse(request, installScript)
     }
 
     const respond = async (execution: ExecutionContextLike) =>
-      await withSentry(async () => await worker.fetch(request, env, execution))
+      await withSentry(async () => await worker.fetch(nameUserAgent(request), env, execution))
     const render = async () =>
-      await database.run(
-        env.HYPERDRIVE,
-        context,
-        async (execution) =>
+      await database.run(env.HYPERDRIVE, context, async (execution) =>
+        holdUntilSent(
           await runWithExecutionContext(execution, async () => await respond(execution)),
+          execution,
+        ),
       )
     if (request.method !== 'GET' && request.method !== 'HEAD') {
       return await finishWrite(context, render)
     }
+    const renderPage = async () => await withPagePolicy(render)
     const version = process.env.DOTABOD_PAGE_CACHE_VERSION
     if (
       process.env.NODE_ENV !== 'production' ||
@@ -87,13 +91,13 @@ export default {
       process.env.IS_IN_MAINTENANCE_MODE === 'true' ||
       process.env.NEXT_PUBLIC_IS_IN_MAINTENANCE_MODE === 'true'
     ) {
-      return await render()
+      return await renderPage()
     }
     return await servePublicPage(
       request,
       url,
       context,
-      render,
+      renderPage,
       async () => await caches.open(`dotabod-pages-${version}`),
     )
   },

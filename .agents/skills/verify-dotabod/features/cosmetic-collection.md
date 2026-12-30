@@ -23,7 +23,7 @@ Preconditions:
 
 - The branch is pushed and workflow dispatch is authorized.
 - The GitHub-hosted doctor passes.
-- The public `maxid1337` collection has at least one card and hero `2` has a loadout; the seed writes those values only to disposable localhost Postgres.
+- The seed gives `maxid1337` a made-up collection that includes hero `2`, in disposable localhost Postgres only.
 
 - **Run.** Dispatch `gh workflow run verify-dotabod.yml --ref "$(git branch --show-current)"`. The adapter visits `/maxid1337/set` at desktop and mobile sizes.
 - **Check current state.** `nav[aria-label="Profile sections"]` has exactly one current link, labeled `Cosmetic collection`, with href `/maxid1337/set`.
