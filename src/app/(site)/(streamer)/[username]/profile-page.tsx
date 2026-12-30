@@ -16,6 +16,7 @@ import { ProfileMatchOverview } from '@/components/profile-match-overview'
 import { ProfileAvatar, ProfileSectionNav } from '@/components/profile-section-nav'
 import { normalizeProfileLogin } from '@/components/profile-sections'
 import { ProfileWinLossCounter } from '@/components/profile-win-loss-counter'
+import { useHydrated } from '@/lib/hooks/use-hydrated'
 import type { HeroPerformance, MatchHistoryRow } from '@/lib/match-history'
 import { getValueOrDefault } from '@/lib/settings'
 import { formatMonthYear } from '@/utils/format-date'
@@ -353,6 +354,7 @@ const CommandList = ({ displayName, rows }: { displayName: string | null; rows: 
   const [permission, setPermission] = useState('All')
   const [enabled, setEnabled] = useState('All')
   const [searchTerm, setSearchTerm] = useState('')
+  const hydrated = useHydrated()
   const filteredCommands = rows.filter(({ active, command }) => {
     if ((enabled === 'Enabled' && !active) || (enabled === 'Disabled' && active)) {
       return false
@@ -369,7 +371,11 @@ const CommandList = ({ displayName, rows }: { displayName: string | null; rows: 
   return (
     <>
       <h2 className='mb-4 text-xl font-semibold text-white'>Chat commands</h2>
-      <div className='mb-6 flex flex-wrap items-center gap-3 rounded-xl border border-white/10 bg-[#151927] p-3 sm:px-4'>
+      {/* The page shows before React runs, and a choice or search made then would be lost. */}
+      <div
+        inert={!hydrated}
+        className='mb-6 flex flex-wrap items-center gap-3 rounded-xl border border-white/10 bg-[#151927] p-3 sm:px-4'
+      >
         <Segmented value={enabled} onChange={setEnabled} options={statusOptions} />
         <Segmented value={permission} onChange={setPermission} options={permissionOptions} />
         <Input

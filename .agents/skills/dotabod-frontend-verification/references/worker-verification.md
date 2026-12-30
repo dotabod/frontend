@@ -119,7 +119,7 @@ wait $home; echo "homepage audit exit $?"
 
 Exit 0 means passed. If one audit fails while they run side by side, run it alone before looking for a bug: on a busy computer the homepage audit failed several times and then passed alone. If it still fails, run it on a build of `master` to see whether your change caused it. Look at the screenshots in `artifacts/worker/` too. A timeout on a click between pages is a real failure until proven otherwise: check that page's `?_rsc` response and `wrangler.log`.
 
-Pages other than `/` stay invisible until React takes over, and clicks before that are lost or reload the whole page. A browser script must wait for the page to be visible before it clicks or takes a screenshot.
+Most public pages show before React takes over, and clicks before that are lost or reload the whole page. Before it clicks or takes a screenshot, a browser script must wait until the element has a property starting with `__reactProps`.
 
 For anything behind sign-in, use the [local Twitch login](../../local-twitch-login/SKILL.md).
 

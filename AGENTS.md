@@ -75,6 +75,7 @@ Routes live in `src/app`. There is no `src/pages`.
 - `HEAD` runs a route's `GET` handler. Use another method for new routes that write.
 - Read input with `readQuery()` and `readBody()` from `@/lib/api/request`. Signed webhooks need the raw `request.text()`.
 - Anything public that looks up a streamer must filter `bannedAt: null`, so a banned name answers exactly like one that does not exist. `src/__tests__/app/banned-profiles.test.ts` compares the two.
+- Public pages show before React runs, except those listed in `src/lib/shows-before-scripts.ts`. Look at a new or changed one with scripts turned off. If it looks wrong, add its antd components to `scripts/generate-antd-styles.mjs` or add the page to that list. No test catches this.
 - Usernames are top-level routes. Test for the dashboard with `isDashboardPath()`, because `startsWith('/dashboard')` also matches `/dashboard_guy`.
 - Keep `resolveForWorkers` in `vite.config.ts`. Without it the Worker bundles Prisma's Node build and every query fails.
 - In tests, wrap components in `Navigation` from `src/__tests__/utils/navigation.tsx` and call route handlers with `apiRequest()` and `routeContext()` from `src/__tests__/app/api/api-fixtures.ts`.

@@ -20,6 +20,7 @@ import { SubscriptionProviderMain } from '@/hooks/subscription-provider'
 import { googleConsent, useCookiePreferences } from '@/lib/cookie-manager'
 import { useHydrated } from '@/lib/hooks/use-hydrated'
 import { useSessionRenewal, useSessionSync } from '@/lib/session-sync'
+import { showsBeforeScripts } from '@/lib/shows-before-scripts'
 import themeConfig, { tagConfig } from '@/lib/theme/theme-config'
 
 // Consent changes update scripts without re-rendering the route and every UI provider.
@@ -55,8 +56,8 @@ const SessionEffects = ({ sessionFromServer }: { sessionFromServer: boolean }) =
 const DataProviders = ({ children }: { children: ReactNode }) => (
   <SubscriptionProviderMain>
     <SubscriptionProvider>
-      {/* Match the build-time stylesheet. Other controls install their own rules
-          before HydratedContent reveals the page. */}
+      {/* Match the build-time stylesheet. Controls it lacks install their own rules in the
+          browser, so pages that use them stay hidden until then. */}
       <StyleProvider hashPriority='high'>{children}</StyleProvider>
     </SubscriptionProvider>
   </SubscriptionProviderMain>
@@ -86,6 +87,7 @@ export const AppProviders = ({
   // Both readers below use only the value from their first render.
   const initialSession = useHydrated() ? undefined : (session ?? undefined)
   const content = <UiProviders>{children}</UiProviders>
+  const pathname = usePathname()
   return (
     <SessionProvider
       session={initialSession}
@@ -96,7 +98,11 @@ export const AppProviders = ({
         <SessionEffects sessionFromServer={Boolean(initialSession)} />
         <DataProviders>
           {/* The homepage ships its above-the-fold styles in the initial CSS. */}
-          {usePathname() === '/' ? content : <HydratedContent>{content}</HydratedContent>}
+          {pathname === '/' ? (
+            content
+          ) : (
+            <HydratedContent showsFirst={showsBeforeScripts(pathname)}>{content}</HydratedContent>
+          )}
         </DataProviders>
       </PageSession>
     </SessionProvider>
