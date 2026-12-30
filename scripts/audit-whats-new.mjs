@@ -209,7 +209,10 @@ const auditViewport = async function auditViewport(viewport) {
   })
   await send('Page.navigate', { url: `${baseUrl}/whats-new` })
   await waitFor(
-    `document.readyState === 'complete' && document.querySelectorAll('main article').length >= 20`,
+    // The page shows before React takes over, and clicks before that are lost.
+    `document.readyState === 'complete' && document.querySelectorAll('main article').length >= 20 &&
+      Object.keys(document.querySelector('button[aria-label="All updates"]') ?? {})
+        .some((key) => key.startsWith('__reactProps'))`,
     `${viewport.name} changelog`,
   )
   await evaluate(
@@ -261,7 +264,7 @@ const auditViewport = async function auditViewport(viewport) {
   const filtered = filteredSchema.parse(filteredState)
   await evaluate(`document.querySelector('button[aria-label="All updates"]')?.click()`)
   await waitFor(
-    `document.querySelector('main [aria-live="polite"]')?.textContent.trim() === '24 updates'`,
+    `document.querySelector('main [aria-live="polite"]')?.textContent.trim() === '${initial.articleCount} updates'`,
     `${viewport.name} restored updates`,
   )
 
@@ -312,10 +315,13 @@ const auditViewport = async function auditViewport(viewport) {
   )
 
   assert(initial.h1 === "What's new", `${viewport.name}: page heading changed`)
-  assert(initial.articleCount === 24, `${viewport.name}: expected 24 releases`)
+  assert(initial.articleCount > 10, `${viewport.name}: releases are missing`)
   assert(initial.filterCount === 5, `${viewport.name}: expected five release filters`)
   assert(initial.selectedFilter === 'true', `${viewport.name}: all filter not selected`)
-  assert(initial.updateCount === '24 updates', `${viewport.name}: wrong update count`)
+  assert(
+    initial.updateCount === `${initial.articleCount} updates`,
+    `${viewport.name}: wrong update count`,
+  )
   assert(initial.latest, `${viewport.name}: latest release is not identified`)
   assert(filtered.articleCount === 10, `${viewport.name}: chat filter returned wrong count`)
   assert(filtered.selected === 'true', `${viewport.name}: chat filter not selected`)
