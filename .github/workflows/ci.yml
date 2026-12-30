@@ -163,6 +163,13 @@ jobs:
           TWITCH_CLIENT_ID: dummy-client-id
           TWITCH_CLIENT_SECRET: dummy-client-secret
           VERCEL_ENV: production
+      - name: Keep the Prisma runtime out of browser code
+        run: |
+          test -d dist/client/_next/static
+          if grep -rl ScalarFieldEnum dist/client; then
+            echo 'These chunks import @prisma/client at runtime. Use a type-only import or src/utils/subscription-enums.ts.'
+            exit 1
+          fi
       - name: Validate Cloudflare Worker bundle
         run: pnpm exec wrangler deploy --dry-run
       - name: Check that a failed cron run reaches Sentry

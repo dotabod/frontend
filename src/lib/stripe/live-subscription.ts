@@ -1,4 +1,4 @@
-import { SubscriptionStatus } from '@prisma/client'
+import { SubscriptionStatus } from '@/utils/subscription-enums'
 
 // The checkout endpoint answers 409 with this code when the user already has a live card plan.
 export const LIVE_SUBSCRIPTION_CODE = 'LIVE_SUBSCRIPTION_EXISTS'
