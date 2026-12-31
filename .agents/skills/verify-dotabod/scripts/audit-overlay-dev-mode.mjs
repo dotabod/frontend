@@ -195,6 +195,13 @@ async function chooseSelect(index, label) {
 await send('Page.enable')
 await send('Runtime.enable')
 await send('Network.enable')
+// OBS 28 to 30 embeds Chromium 103. Take away what it lacks, so code that needs it fails here.
+await send('Page.addScriptToEvaluateOnNewDocument', {
+  source: `for (const name of ['toSorted', 'toReversed', 'toSpliced', 'with']) delete Array.prototype[name]
+    for (const name of ['withResolvers', 'try']) delete Promise[name]
+    for (const owner of [Object, Map]) delete owner.groupBy
+    delete URL.canParse; delete Array.fromAsync; delete AbortSignal.any`,
+})
 await send('Page.addScriptToEvaluateOnNewDocument', {
   source: `try { window.localStorage.setItem('isDev', 'true') } catch {}`,
 })

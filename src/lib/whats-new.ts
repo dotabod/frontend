@@ -415,7 +415,10 @@ export const whatsNewSorted = whatsNew
   .filter(
     ({ settingKey }) => isFeatureEnabled('enableLastFmOverlay') || settingKey !== 'lastFmOverlay',
   )
-  .toSorted((a, b) => b.releaseDate.localeCompare(a.releaseDate))
+  // Overlays load this file, and it runs as soon as it loads. OBS 28 to 30 has no toSorted, and
+  // filter() has already made a copy.
+  // oxlint-disable-next-line unicorn/no-array-sort -- See above.
+  .sort((a, b) => b.releaseDate.localeCompare(a.releaseDate))
 
 export interface WhatsNewDateGroup {
   releaseDate: string

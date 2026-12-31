@@ -10,6 +10,7 @@ import '@mantine/core/styles/global.css'
 import '@mantine/core/styles/Center.css'
 import '@mantine/core/styles/Progress.css'
 import 'antd/dist/reset.css'
+import { oldBrowserSupport } from '@/lib/old-browser-support'
 
 export const metadata: Metadata = {
   icons: {
@@ -35,6 +36,10 @@ export const viewport: Viewport = {
 
 const RootLayout = ({ children }: { children: ReactNode }) => (
   <html className='h-full bg-transparent' lang='en'>
+    <head>
+      {/* oxlint-disable-next-line react-doctor/nextjs-no-native-script -- It has to run before any bundled module, and next/script cannot promise that. */}
+      <script>{oldBrowserSupport}</script>
+    </head>
     <body className='min-h-dvh bg-transparent'>
       <div id='root'>{children}</div>
     </body>
