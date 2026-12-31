@@ -121,7 +121,13 @@ Exit 0 means passed. If one audit fails while they run side by side, run it alon
 
 Most public pages show before React takes over, and clicks before that are lost or reload the whole page. Before it clicks or takes a screenshot, a browser script must wait until the element has a property starting with `__reactProps`.
 
-For anything behind sign-in, use the [local Twitch login](../../local-twitch-login/SKILL.md).
+For dashboard pages, sign the audit's Chrome in as the seeded user, then open them in that tab. Without `--cdp-url` it prints a `Cookie` header for curl.
+
+```bash
+node .agents/skills/dotabod-frontend-verification/scripts/sign-in-fixture.mjs --base-url $WORKER --cdp-url http://127.0.0.1:9401
+```
+
+It adds the Twitch account row that the fixture lacks. A session without one is signed out as soon as the dashboard loads, which looks like a bug in your change. To test signing in itself, use the [local Twitch login](../../local-twitch-login/SKILL.md).
 
 ## 6. Clean up
 
