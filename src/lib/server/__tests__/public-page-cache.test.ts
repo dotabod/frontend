@@ -33,10 +33,28 @@ const setup = () => {
   return { get, match, open, put, render }
 }
 
+// What production does to a Cache-Control read back from cache.match():
+// `public, max-age=0, s-maxage=3600` comes back as `public, max-age=14400, s-maxage=3600`.
+const withBrowserTtl = (policy: string) => {
+  const [scope, ...rest] = policy.split(', ').filter((part) => !part.startsWith('max-age='))
+  return [scope, 'max-age=14400', ...rest].join(', ')
+}
+
+const useZoneCache = ({ match, put }: Pick<ReturnType<typeof setup>, 'match' | 'put'>) => {
+  put.mockImplementation(async (_request, stored) => {
+    const headers = new Headers(stored.headers)
+    headers.set('Cache-Control', withBrowserTtl(headers.get('Cache-Control') ?? 'public'))
+    headers.set('Last-Modified', 'Wed, 30 Dec 2026 14:50:37 GMT')
+    match.mockResolvedValue(new Response(await stored.arrayBuffer(), { headers }))
+  })
+}
+
 describe(servePublicPage, () => {
   it('returns cached pages without invoking the renderer', async () => {
     const { get, match, render } = setup()
-    match.mockResolvedValue(new Response('cached'))
+    match.mockResolvedValue(
+      new Response('cached', { headers: { 'x-dotabod-sent-cache-control': 'none' } }),
+    )
     const response = await get('/streamers')
     await expect(response.text()).resolves.toBe('cached')
     expect(render).not.toHaveBeenCalled()
@@ -60,6 +78,42 @@ describe(servePublicPage, () => {
     expect(hit.headers.get('cache-control')).toBeNull()
     await expect(hit.text()).resolves.toBe('home')
     expect(render).toHaveBeenCalledOnce()
+  })
+
+  it.each([
+    ['/', 'text/html', 's-maxage=31536000, stale-while-revalidate', null],
+    ['/streamers', 'text/html', publicHeaders['Cache-Control'], publicHeaders['Cache-Control']],
+    ['/api/featured-users', 'application/json', 'public, s-maxage=15', 'public, s-maxage=15'],
+  ])(
+    'sends browsers the same policy from the cache as on the first response for %s',
+    async (path, type, rendered, sent) => {
+      const { get, match, put, render } = setup()
+      useZoneCache({ match, put })
+      render.mockResolvedValue(
+        new Response('page', { headers: { 'Cache-Control': rendered, 'Content-Type': type } }),
+      )
+      const miss = await get(path)
+      const hit = await get(path)
+      expect(render).toHaveBeenCalledOnce()
+      for (const response of [miss, hit]) {
+        expect(response.headers.get('cache-control')).toBe(sent)
+        expect(response.headers.get('last-modified')).toBeNull()
+        expect(response.headers.get('x-dotabod-sent-cache-control')).toBeNull()
+      }
+      await expect(hit.text()).resolves.toBe('page')
+    },
+  )
+
+  it('renders again over an entry that does not record what browsers were sent', async () => {
+    const { get, match, put, render } = setup()
+    match.mockResolvedValue(
+      new Response('old', { headers: { 'Cache-Control': 'public, max-age=14400, s-maxage=3600' } }),
+    )
+    const response = await get('/streamers')
+    await expect(response.text()).resolves.toBe('fresh')
+    expect(response.headers.get('cache-control')).toBe(publicHeaders['Cache-Control'])
+    expect(render).toHaveBeenCalledOnce()
+    expect(put).toHaveBeenCalledOnce()
   })
 
   it('stores App Router pages, whose Vary names only router headers', async () => {

@@ -24,6 +24,8 @@ export const generateMetadata = async ({ params }: BlogPostProps): Promise<Metad
   return pageMetadata({
     canonicalUrl: `https://dotabod.com/blog/${meta.slug}`,
     description: meta.description,
+    image:
+      meta.image === null || meta.image === '' ? undefined : { alt: meta.title, url: meta.image },
     ogType: 'article',
     title: `${meta.title} | Dotabod Blog`,
   })

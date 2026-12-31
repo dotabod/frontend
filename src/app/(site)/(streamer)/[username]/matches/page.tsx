@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 
-import { pageMetadata } from '@/lib/page-metadata'
+import { avatarShare, pageMetadata } from '@/lib/page-metadata'
 
 import { loadMatchHistory } from './load-match-history'
 import type { MatchHistoryQuery } from './load-match-history'
@@ -19,10 +19,11 @@ const load = async ({ params, searchParams }: MatchHistoryRouteProps) => {
 }
 
 export const generateMetadata = async (props: MatchHistoryRouteProps): Promise<Metadata> => {
-  const { displayName, username } = await load(props)
+  const { displayName, image, username } = await load(props)
   return pageMetadata({
     canonicalUrl: `https://dotabod.com/${username}/matches`,
     description: `${displayName}'s streamed Dota 2 record, hero win rates, and recent matches tracked by Dotabod.`,
+    ...avatarShare(image, displayName),
     noindex: true,
     title: `${displayName}'s Dota 2 match history | Dotabod`,
   })

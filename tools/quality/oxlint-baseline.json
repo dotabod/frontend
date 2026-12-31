@@ -43,7 +43,6 @@
           "scripts/set-production-env.mjs",
           "scripts/sync-cloudflare-secrets.mjs",
           "scripts/update-finding-match-overlay.mjs",
-          "sentry.edge.config.ts",
           "sentry.server.config.ts",
           "src/__tests__/app/api/account-status.test.ts",
           "src/__tests__/app/api/api-fixtures.ts",

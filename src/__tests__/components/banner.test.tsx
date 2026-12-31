@@ -1,5 +1,10 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { runInNewContext } from 'node:vm'
+
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { Profiler } from 'react'
+import type { ReactElement } from 'react'
+import { hydrateRoot } from 'react-dom/client'
+import { renderToString } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import Banner from '@/components/banner'
@@ -14,6 +19,21 @@ const freshPost = {
 
 const blocked = (): never => {
   throw new DOMException('Storage denied', 'SecurityError')
+}
+
+// Puts the server's HTML in the page and runs its inline script, as a browser does.
+const serve = (element: ReactElement) => {
+  const container = document.createElement('div')
+  container.innerHTML = renderToString(element)
+  document.body.append(container)
+  const currentScript = container.querySelector('script')
+  // oxlint-disable-next-line sonarjs/code-eval -- Runs the inline script the server rendered.
+  runInNewContext(currentScript?.textContent ?? '', {
+    Date,
+    document: { currentScript },
+    localStorage,
+  })
+  return { aside: () => container.querySelector('aside'), container }
 }
 
 const banner = (
@@ -136,5 +156,33 @@ describe(Banner, () => {
     vi.setSystemTime(new Date('2026-10-12T12:00:00Z'))
     render(banner({ ...freshPost, date: '2026-10-13T08:00:00Z' }))
     expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    { hidden: false, name: 'a fresh release', now: '2026-09-28T00:00:00Z', stored: null },
+    { hidden: true, name: 'a dismissed release', now: '2026-09-28T00:00:00Z', stored: releaseId },
+    { hidden: true, name: 'an expired release', now: '2026-11-01T00:00:00Z', stored: null },
+  ])('draws $name the same before and after React takes over', async ({ hidden, now, stored }) => {
+    vi.setSystemTime(new Date(now))
+    if (stored !== null) {
+      localStorage.setItem(dismissedKey, stored)
+    }
+    const { aside, container } = serve(banner())
+    expect(aside()?.hidden).toBe(hidden)
+
+    const onRecoverableError = vi.fn<() => void>()
+    const root = await act(async () => {
+      const hydrated = hydrateRoot(container, banner(), { onRecoverableError })
+      await Promise.resolve()
+      return hydrated
+    })
+
+    expect(onRecoverableError).not.toHaveBeenCalled()
+    expect(aside() === null).toBe(hidden)
+    expect(container.querySelector('script')).toBeNull()
+    act(() => {
+      root.unmount()
+    })
+    container.remove()
   })
 })

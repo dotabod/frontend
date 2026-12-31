@@ -97,7 +97,7 @@ For the searching state it also paints out the client's baked-in "Finding Match"
 
 `node scripts/update-finding-match-overlay.mjs --help` covers the rest — feeding in a screenshot you already have, keeping the full frame to debug a bad crop, and forcing a particular state.
 
-For the picks, strategy and minimap blockers, run `node scripts/encode-blocker-art.mjs <file.png>` after replacing a PNG to rewrite the WebP the overlay serves. Keep the PNGs: existing OBS sources may link to them.
+For the picks, strategy and minimap blockers, run `node scripts/encode-blocker-art.mjs <file.png>` after replacing a PNG to rewrite the WebP the overlay serves. Keep the PNGs: existing OBS sources may link to them. The Photoshop sources are in `design/overlay/`, outside `public/` so the site does not serve them.
 
 The homepage, `/streamers` and dashboard previews serve WebP copies of the rank medals and screenshots, because production does not resize images. Run `node scripts/encode-page-images.mjs` after changing one of those PNGs.
 

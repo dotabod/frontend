@@ -22,6 +22,7 @@ import {
 import Link from 'next/link'
 import type React from 'react'
 
+import { LinkPending } from '@/components/link-pending'
 import Discord from '@/images/logos/discord'
 
 export type NavIcon = React.ComponentType<{ className?: string; 'aria-hidden'?: boolean }>
@@ -188,6 +189,7 @@ export const navItemToMenuItem = function navItemToMenuItem(
             New
           </Tag>
         )}
+        <LinkPending className='inset-x-3 bottom-1' />
       </Link>
     )
 

@@ -50,4 +50,15 @@ describe(HydratedContent, () => {
 
     expect(unmount).toHaveBeenCalledOnce()
   })
+
+  it('can show the server HTML without waiting for React', () => {
+    const html = renderToString(
+      <HydratedContent showsFirst>
+        <p>Page content</p>
+      </HydratedContent>,
+    )
+
+    expect(html).not.toContain('visibility')
+    expect(html).toContain('Page content')
+  })
 })

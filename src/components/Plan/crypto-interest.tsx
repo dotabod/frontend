@@ -1,4 +1,3 @@
-import { SubscriptionTier, TransactionType } from '@prisma/client'
 import { Bitcoin } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
@@ -9,6 +8,7 @@ import { Settings } from '@/lib/default-settings'
 import { fetcher } from '@/lib/fetcher'
 import { SETTINGS_SWR_OPTIONS, useUpdateSetting } from '@/lib/hooks/use-update-setting'
 import type { PricePeriod } from '@/utils/subscription'
+import { SubscriptionTier, TransactionType } from '@/utils/subscription-enums'
 
 interface Interest {
   interested: boolean

@@ -15,6 +15,7 @@ export const GET = async (): Promise<Response> => {
       },
       take: 10,
       where: {
+        bannedAt: null,
         followers: {
           gte: 1000,
         },

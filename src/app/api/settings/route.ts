@@ -51,6 +51,7 @@ const sendProfile = async (username: string) => {
       },
     },
     where: {
+      bannedAt: null,
       name: username.toLowerCase(),
     },
   })

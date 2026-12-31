@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 
 import { serializeJsonLd } from '@/lib/json-ld'
 import type { ProfileJsonLd } from '@/lib/json-ld'
-import { pageMetadata } from '@/lib/page-metadata'
+import { avatarShare, pageMetadata } from '@/lib/page-metadata'
 
 import { loadProfile } from './load-profile'
 import ProfilePage from './profile-page'
@@ -25,6 +25,7 @@ export const generateMetadata = async (props: ProfileRouteProps): Promise<Metada
   return pageMetadata({
     canonicalUrl: `https://dotabod.com/${userData.name}`,
     description: `Find Twitch chat commands for ${name}, browse recent Dota 2 matches, and see hero win rates and equipped cosmetics.`,
+    ...avatarShare(userData.image, name),
     ogType: 'profile',
     title: `${name}’s Dota 2 commands and stats | Dotabod`,
   })

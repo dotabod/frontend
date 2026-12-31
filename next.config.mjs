@@ -11,12 +11,14 @@ import { withSentryConfig } from '@sentry/nextjs/config'
  * @type {import('next').NextConfig}
  */
 const nextConfig = {
+  // Stops `next dev` adding its own notes to AGENTS.md, together with agentUpgrade below.
+  agentRules: false,
   env: {
     NEXT_PUBLIC_IS_IN_MAINTENANCE_MODE: process.env.IS_IN_MAINTENANCE_MODE,
     NEXT_PUBLIC_LASTFM_API_KEY: process.env.LASTFM_API_KEY,
   },
   experimental: {
-    forceSwcTransforms: false,
+    agentUpgrade: false,
   },
   // Keep generateMetadata tags in <head> for every visitor. The Worker's page cache ignores user
   // agents, so crawlers would otherwise get a browser's copy with the tags in <body>.
@@ -60,14 +62,10 @@ const nextConfig = {
         protocol: 'https',
       },
     ],
+    // Production does not resize images, so load them straight from the static files.
+    unoptimized: true,
   },
-  // `standalone` bundles a `node server.js` for self-hosting and is only for that. On Vercel
-  // (Next 16) it breaks the build: `onBuildComplete` chmods `.next/output/static/404.html`,
-  // which standalone relocates, so the deploy fails with ENOENT. Vercel already traces the
-  // Prisma engines via outputFileTracingIncludes below, so standalone isn't needed there —
-  // only emit it off-Vercel (this repo has no Docker self-host today, but keep it safe).
-  output: process.env.VERCEL === undefined || process.env.VERCEL === '' ? 'standalone' : undefined,
-  // Tell Next.js to copy the Prisma engines to the standalone output
+  // Vercel bundles each function from these traces. See vercel.json.
   outputFileTracingExcludes: {
     '*': [
       'node_modules/@swc/core-linux-x64-gnu',
@@ -124,19 +122,6 @@ const nextConfig = {
     '@rc-component/util',
     '@rc-component/trigger',
     'antd',
-    'rc-input-number',
-    'rc-input',
-    'rc-mentions',
-    'rc-menu',
-    'rc-motion',
-    'rc-notification',
-    'rc-pagination',
-    'rc-picker',
-    'rc-table',
-    'rc-textarea',
-    'rc-tooltip',
-    'rc-tree',
-    'rc-util',
   ],
   turbopack: {
     resolveAlias: {
@@ -157,6 +142,25 @@ const nextConfig = {
 
 nextConfig.headers = async () =>
   await Promise.resolve([
+    {
+      headers: [
+        { key: 'X-Content-Type-Options', value: 'nosniff' },
+        { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+        // 30 days for a first rollout.
+        { key: 'Strict-Transport-Security', value: 'max-age=2592000' },
+      ],
+      source: '/:path*',
+    },
+    // Streamers may frame their overlay URL in other tools, so /overlay/... stays frameable.
+    {
+      headers: [
+        {
+          key: 'Content-Security-Policy',
+          value: "frame-ancestors 'self'; base-uri 'self'; object-src 'none'",
+        },
+      ],
+      source: '/((?!overlay/).*)',
+    },
     ...['/dashboard/:path*', '/overlay/:path*', '/api/:path*'].map((source) => ({
       headers: [{ key: 'X-Robots-Tag', value: 'noindex' }],
       source,

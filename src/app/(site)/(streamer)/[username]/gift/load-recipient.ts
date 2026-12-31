@@ -15,7 +15,7 @@ export const loadRecipient = cache(
 
     const user = await prisma.user.findFirst({
       select: { displayName: true, image: true, name: true },
-      where: { name: login },
+      where: { bannedAt: null, name: login },
     })
     if (user === null) {
       notFound()
