@@ -5,7 +5,7 @@ import type { NextRequest } from 'next/server'
 import { accountStatus } from '@/lib/server/account-status'
 import { readSession } from '@/lib/server/read-session'
 
-const withAccountId = async (session: Session) => {
+export const withAccountId = async (session: Session) => {
   const secret = process.env.NEXTAUTH_SECRET
   if (secret === undefined || secret === '') {
     throw new Error('NEXTAUTH_SECRET is not set')
