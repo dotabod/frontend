@@ -155,6 +155,8 @@ jobs:
           DIRECT_URL: postgresql://postgres@127.0.0.1:5432/postgres
           IS_IN_MAINTENANCE_MODE: 'false'
           MONGO_URL: mongodb://127.0.0.1:27017/dotabod
+          # Nothing listens on port 9, so test overlays never reach the real socket server.
+          NEXT_PUBLIC_GSI_WEBSOCKET_URL: http://127.0.0.1:9
           NEXT_TELEMETRY_DISABLED: '1'
           NEXTAUTH_SECRET: github-actions-build-secret
           NEXTAUTH_URL: http://127.0.0.1:3000
@@ -168,6 +170,15 @@ jobs:
           test -d dist/client/_next/static
           if grep -rl ScalarFieldEnum dist/client; then
             echo 'These chunks import @prisma/client at runtime. Use a type-only import or src/utils/subscription-enums.ts.'
+            exit 1
+          fi
+      - name: Keep functions that OBS 28 to 30 lacks out of browser code
+        run: |
+          # The browser check below only runs what a page needs to load. This also covers code that
+          # runs later, such as during a match.
+          if grep -rnoE '.{0,60}(\.(toReversed|toSpliced|isWellFormed|toWellFormed)\(|(Object|Map)\.groupBy|Promise\.try|Array\.fromAsync|AbortSignal\.any|URL\.parse\(|Iterator\.from|RegExp\.escape).{0,40}' \
+            dist/client --include='*.js'; then
+            echo 'Chromium 103 lacks these. Write it another way, or add it to src/lib/old-browser-support.ts and remove it from this list.'
             exit 1
           fi
       - name: Validate Cloudflare Worker bundle
@@ -212,6 +223,15 @@ jobs:
             fi
             kill "${worker_pid}" 2>/dev/null || true
           done
+      - name: Download the browser inside OBS 28 to 30
+        run: |
+          curl --fail --silent --show-error --retry 3 \
+            --output "$RUNNER_TEMP/chromium-103.zip" \
+            https://commondatastorage.googleapis.com/chromium-browser-snapshots/Linux_x64/1002910/chrome-linux.zip
+          printf '%s  %s\n' \
+            53899aaf90d9b9768dbc54beb869a314bdc8f4d04c2ef7bab2cb480581cfa197 \
+            "$RUNNER_TEMP/chromium-103.zip" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/chromium-103.zip" -d "$RUNNER_TEMP/chromium-103"
       - name: Smoke test Cloudflare Worker runtime
         shell: bash
         env:
@@ -343,6 +363,28 @@ jobs:
           if ! pnpm exec vitest run --environment node \
             src/__tests__/app/api/webhooks/nowpayments.postgres.test.ts \
             -t 'honors signed progress over HTTP'; then
+            cat "${log_file}"
+            exit 1
+          fi
+
+          # Overlays must work in the oldest browser streamers still use inside OBS.
+          node .agents/skills/dotabod-profile-nav-workflow/scripts/seed-profile-fixture.mjs
+          node .agents/skills/verify-dotabod/scripts/seed-overlay-fixture.mjs \
+            --output "${RUNNER_TEMP}/overlay-fixture.json"
+          "${RUNNER_TEMP}/chromium-103/chrome-linux/chrome" \
+            --headless --disable-gpu --no-sandbox \
+            --remote-debugging-port=9223 \
+            --user-data-dir="${RUNNER_TEMP}/chromium-103-profile" \
+            about:blank >"${RUNNER_TEMP}/chromium-103.log" 2>&1 &
+          browser_pid=$!
+          trap 'kill "${worker_pid}" "${browser_pid}" 2>/dev/null || true' EXIT
+          if ! curl --fail --silent --show-error --retry 20 --retry-connrefused --retry-delay 1 \
+            http://127.0.0.1:9223/json/version >/dev/null; then
+            cat "${RUNNER_TEMP}/chromium-103.log"
+            exit 1
+          fi
+          if ! node scripts/check-old-obs.mjs http://127.0.0.1:8787 http://127.0.0.1:9223 \
+            "$(jq --raw-output .userId "${RUNNER_TEMP}/overlay-fixture.json")"; then
             cat "${log_file}"
             exit 1
           fi

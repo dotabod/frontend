@@ -101,6 +101,17 @@
 }
 
 /*
+  Nothing uses this. Without a rule here, the built file says "@layer components;", and Chromium 103
+  (OBS 28 to 30) freezes for good when a page with that statement loads its stylesheet from cache.
+  An overlay does that whenever it reloads itself. scripts/check-old-obs.mjs tests it.
+*/
+@layer components {
+  :root {
+    --components-layer: 1;
+  }
+}
+
+/*
   The default border color has changed to `currentColor` in Tailwind CSS v4,
   so we've added these compatibility styles to make sure everything still
   looks the same as it did with Tailwind CSS v3.
