@@ -69,6 +69,7 @@ Routes live in `src/app`. There is no `src/pages`.
 - Do not add `loading.tsx` or a Suspense boundary above a loader that calls `sharePage()`, `notFound()` or `redirect()`. Streaming then sends the headers first, so the status stays 200 and, from reading the code, the page is no longer cached.
 - vinext gives `error.tsx` only `error` and `reset`, not the `retry` in the Next.js docs. To try again, call `router.refresh()` and `reset()`.
 - Nobody can click on a stream, so the overlay and widget must stay transparent when they fail and reload themselves. See `src/components/Overlay/overlay-error.tsx`.
+- OBS 28 to 30 embeds Chromium 103, and streamers keep using it. Overlays must load there and survive reloading themselves. CI checks both with `scripts/check-old-obs.mjs`; passing in current Chrome proves nothing about it. When browser code needs a newer function, add it to `src/lib/old-browser-support.ts`.
 - Browser code may import only types from `@prisma/client`. Take the values from `src/utils/subscription-enums.ts`, or the whole Prisma runtime ships to visitors and CI fails.
 - Response headers are set in three places: `next.config.mjs`, `public/_headers` for static files, and `src/lib/install-script.ts`. Redirects defined in `next.config.mjs` get none of them.
 - Error boundaries must rethrow errors that have a `digest`. That is how `redirect()` and `notFound()` work.

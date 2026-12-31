@@ -123,6 +123,23 @@ Most public pages show before React takes over, and clicks before that are lost 
 
 For anything behind sign-in, use the [local Twitch login](../../local-twitch-login/SKILL.md).
 
+### The browser inside old OBS
+
+CI runs this on every pull request. Run it here for changes to the overlay, the root layout, global styles or shared browser code. Use the real Chromium 103: current Chrome with functions removed misses its bugs, such as a freeze when a page reloads itself.
+
+On Windows, download `https://commondatastorage.googleapis.com/chromium-browser-snapshots/Win_x64/1002927/chrome-win.zip` into a new empty folder and extract it with `/c/Windows/System32/tar.exe -xf`. On Linux, use the build in `ci.yml`.
+
+```bash
+"$CHROMIUM_103" --headless --disable-gpu --remote-debugging-port=9404 --user-data-dir="$WORKER_PROFILES/9404" about:blank >/dev/null 2>&1 &
+curl --silent --output /dev/null --retry 20 --retry-connrefused --retry-delay 1 http://127.0.0.1:9404/json/version
+remember $! >>"$OUT/pids"
+node scripts/check-old-obs.mjs $WORKER http://127.0.0.1:9404 "$(node -p 'JSON.parse(require("fs").readFileSync(process.argv[1])).userId' "$OUT/overlay-fixture.json")"
+```
+
+It passes when it prints `ok` for the overlay, widget and home page.
+
+To test OBS itself, extract a release zip from `obsproject/obs-studio` and run `bin/64bit/obs64.exe --portable --multi --remote-debugging-port=<port>` from its own folder. It then ignores any installed OBS. Add the overlay as a browser source. A reload from DevTools takes the same path as the page reloading itself, but OBS's own Refresh button skips the cache, so test both.
+
 ## 6. Clean up
 
 This stops only the process trees that blocks 3 and 5 recorded. Do not stop the Worker by port: the process listening on 8787 is `workerd`, and Wrangler starts a new one when it dies.
