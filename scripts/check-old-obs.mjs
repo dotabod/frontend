@@ -1,3 +1,4 @@
+import { once } from 'node:events'
 import { setInterval as every, setTimeout as delay } from 'node:timers/promises'
 
 // Usage: node scripts/check-old-obs.mjs <site origin> <DevTools origin> <user ID>
@@ -14,16 +15,25 @@ const reloads = 2
 // Nothing listens on the socket address in this check, so the overlay reports that.
 const expectedError = 'Connection error event fired'
 
+/** @param {string} path - DevTools address to read. */
+const readDevtools = async (path) => {
+  const response = await fetch(`${devtools}${path}`)
+  if (!response.ok) {
+    throw new Error(`DevTools answered ${response.status} for ${path}`)
+  }
+  return await response.json()
+}
+
 /** @param {string} path - Page to open in a tab of its own. */
 const openTab = async (path) => {
-  const target = await fetch(`${devtools}/json/new?about:blank`).then(async (r) => await r.json())
+  const target = await readDevtools('/json/new?about:blank')
   const socket = new WebSocket(target.webSocketDebuggerUrl)
   const opened = Promise.withResolvers()
   socket.addEventListener('open', opened.resolve, { once: true })
   socket.addEventListener('error', opened.reject, { once: true })
   await opened.promise
 
-  const waiting = new Map()
+  const answers = new EventTarget()
   const errors = new Set()
   const requested = new Set()
   let loads = 0
@@ -31,7 +41,7 @@ const openTab = async (path) => {
 
   socket.addEventListener('message', ({ data }) => {
     const { id, method, params, result } = JSON.parse(data)
-    waiting.get(id)?.(result)
+    answers.dispatchEvent(new CustomEvent(`answer ${id}`, { detail: result }))
     if (method === 'Page.loadEventFired') {
       loads += 1
     }
@@ -51,10 +61,10 @@ const openTab = async (path) => {
   /** Null when the page does not answer in time. */
   const send = async (method, params = {}) => {
     lastId += 1
-    const answer = Promise.withResolvers()
-    waiting.set(lastId, answer.resolve)
+    const answer = once(answers, `answer ${lastId}`)
     socket.send(JSON.stringify({ id: lastId, method, params }))
-    return await Promise.race([answer.promise, delay(answerWithinMs, null, { ref: false })])
+    const [event] = await Promise.race([answer, delay(answerWithinMs, [null], { ref: false })])
+    return event === null ? null : event.detail
   }
 
   await send('Page.enable')
@@ -108,7 +118,7 @@ const checkPage = async ({ name, needs, path }) => {
   const stopped = await followLoads(tab)
   const problems = [
     ...(stopped === null ? [] : [stopped]),
-    ...needs.filter((url) => !tab.requested(url)).map((url) => `never requested ${url}`),
+    ...needs.flatMap((url) => (tab.requested(url) ? [] : [`never requested ${url}`])),
     ...tab.errors(),
   ]
   await tab.close()
@@ -119,7 +129,7 @@ const checkPage = async ({ name, needs, path }) => {
   return problems.length === 0
 }
 
-const version = await fetch(`${devtools}/json/version`).then(async (r) => await r.json())
+const version = await readDevtools('/json/version')
 if (!version.Browser.includes(`/${embeddedVersion}.`)) {
   throw new Error(`Expected Chromium ${embeddedVersion}, got ${version.Browser}`)
 }
