@@ -12,6 +12,8 @@ node scripts/local-login.mjs --worker   # the production Worker build in dist/
 
 Then open <http://localhost:3000/login>. The script reads the Twitch app from Doppler, starts Postgres 17 in Docker on port 55434, applies the Prisma schema and starts the server.
 
+If the page only needs a signed-in user, not Twitch, use `sign-in-fixture.mjs` from step 5 of [Worker verification](../dotabod-frontend-verification/references/worker-verification.md) instead.
+
 ## Why it works
 
 - The development Twitch app has `http://localhost:3000/api/auth/callback/twitch` registered. Use exactly `localhost` and port 3000. `127.0.0.1` or another port fails at Twitch.
